@@ -79,8 +79,7 @@
       "app.compositions.conditions.workload-nothing-running"
     ],
     "Listy/list-composition-detail-events dataSource": [
-      "app.compositions.events.none",
-      "app.compositions.events.not-correlated"
+      "app.compositions.events.none"
     ],
     "Listy/list-composition-detail-problems dataSource": [
       "app.compositions.status.why-drift",
@@ -959,8 +958,13 @@
     "Paragraph/composition-detail-creates": {
       "text": [
         "app.compositions.creates.known",
-        "app.compositions.creates.unknown"
+        "app.compositions.creates.known-some-unreadable",
+        "app.compositions.creates.unknown",
+        "app.compositions.creates.unreadable"
       ]
+    },
+    "Paragraph/composition-detail-events-not-correlated": {
+      "text": "app.compositions.events.not-correlated"
     },
     "Paragraph/composition-detail-failed-fields": {
       "text": "app.compositions.failed-fields.line"

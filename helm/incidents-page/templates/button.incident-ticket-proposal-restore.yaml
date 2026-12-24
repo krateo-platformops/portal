@@ -1,0 +1,46 @@
+{{/* Undo of "Dismiss": shown in the requests card while the suggestion is dismissed and would otherwise be made
+     (the same conditions as the proposal, plus the dismiss annotation). It removes the annotation with a
+     merge-patch, with the caller's token (the same `patch` on incidents that Dismiss needs); the suggestion comes back. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-ticket-proposal-restore
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: incident-tickets
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Show the suggestion again
+    labelKey: app.incidents.tickets.proposal-restore
+    type: link
+    size: small
+    clickActionId: restore
+    actions:
+      rest:
+        - id: restore
+          type: rest
+          resourceRefId: restore-proposal
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          payload: {}
+          successMessage: The suggestion is back
+          successMessageKey: app.incidents.tickets.proposal-restored
+          loading:
+            display: true
+  widgetDataTemplate:
+    - forPath: actions.rest[0].payload
+      expression: '${ .restorePatch // {} }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+    - template:
+        id: restore-proposal
+        apiVersion: ${ .incidentGvr.apiVersion }
+        resource: ${ .incidentGvr.resource }
+        name: ${ .incidentGvr.name }
+        namespace: ${ .incidentGvr.namespace }
+        verb: PATCH

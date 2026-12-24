@@ -15,7 +15,7 @@ spec:
   widgetData:
     status: warning
     titleKey: app.observability.component-state.title
-    title: This component can't be read right now
+    title: This component can’t be read right now
     subTitle: Try again, or use one of the links below.
   widgetDataTemplate:
   - forPath: subTitleKey

@@ -26,6 +26,7 @@ TRANSLATABLE_FIELD_NAMES = (
     'disabledOnTabsReason',
     'disabledReason',
     'emptyText',
+    'errorDetails',
     'errorMessage',
     'expandLabel',
     'extra',

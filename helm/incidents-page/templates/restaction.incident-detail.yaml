@@ -275,7 +275,7 @@ spec:
     | (["precondition", "apply", "verify"] | map(. as $k | ($lc[$k] // null) | if . == null then null else . + { script: $k } end)) as $lastResults
     # NO ANALYSIS AGENT (alert-provider >= 0.2.88): AnalysisUnavailable=True/NoAnalysisAgent on an open
     # incident means nothing was analysed and nothing failed; a person looks into it. It turns False when
-    # an agent arrives, and a closed incident keeps what it had, so it is read on Open and Verifying only.
+    # an agent arrives; it stays on the incident when it is resolved or closed, so the reason is read in every state.
     # THE ANALYSIS STATE is one condition on the incident, type AnalysisUnavailable (alert-provider >= 0.2.95), present only
     # when there was no analysis at opening. By status and reason: True/NoAnalysisAgent (no agent on this install),
     # True/AnalysisNotConfined (a tenant-namespace incident whose analysis could not be confined: the expected state of
@@ -285,7 +285,7 @@ spec:
     | ([ ($st.conditions // [])[]? | select(.type == "AnalysisUnavailable") ][0]) as $acond
     | (if $acond != null and $acond.status == "True" then $acond else null end) as $unavailable
     | (if $acond != null and $acond.status == "False" and ($acond.reason // "") == "AnalysisAgentAvailable" then $acond else null end) as $agentNow
-    | (($state == "Open" or $state == "Verifying") and $unavailable != null) as $noAgent
+    | ($unavailable != null) as $noAgent
     | (($state == "Open" or $state == "Verifying") and $agentNow != null) as $analysisPossible
     # ANALYSED BY A PERSON (alert-provider LabelAnalysis=human, copied from the Alert to its incidents):
     # no model reads what the alert matched, by design, so there is no analysis to fail or to re-run
@@ -387,7 +387,7 @@ spec:
     | (if $state == "Verifying" then "process"
        elif ($lastVerify.exit // null) == 0 then "finish"
        elif ($lastVerify.exit // null) == 1 then "error" else "wait" end) as $verifyStatus
-    | (if $state == "Verifying" or $state == "Resolved" then 2 elif $state == "Open" then 1 else 0 end) as $fixCurrent
+    | (if $state == "Resolved" then 3 elif $state == "Verifying" then 2 elif $state == "Open" then 1 else 0 end) as $fixCurrent
     # "still holds · since 2026-10-09 09:47 UTC": a check that keeps giving the same result keeps its
     # since. An apply result is one run, so it reads "at".
     | ($lastResults | map(if . == null then null else
@@ -405,7 +405,9 @@ spec:
                   else $lastLines[1] end),
            lead: (if $aaOk then ("Apply will " + $applyWrite + ".") else "" end),
            note: "" },
-         { key: "verify", title: "Verify", titleKey: "app.incidents.fix-step.title-verify", status: $verifyStatus, last: $lastLines[2], lead: "", note: "" } ]
+         { key: "verify", title: "Verify", titleKey: "app.incidents.fix-step.title-verify", status: $verifyStatus, last: $lastLines[2], lead: "", note: "" },
+         # Close, the step of its own after Verify: its button appears once the verify script has passed (the incident is Resolved). Until then the step only says so.
+         { key: "close", title: "Close", titleKey: "app.incidents.fix-step.title-close", status: (if $state == "Closed" then "finish" elif $state == "Resolved" then "process" else "wait" end), last: null, lead: "", note: "" } ]
        # Rollback, only when the analysis wrote one: a human runs it to revert an applied fix. No check records it and it moves no state, so it has no last run.
        + (if ($fix.rollback // "") != "" then [
          { key: "rollback", title: "Rollback", titleKey: "app.incidents.fix-step.title-rollback", status: "wait", last: null, lead: "", note: "" } ] else [] end)
@@ -443,7 +445,18 @@ spec:
                + { hasPrinted: (if $printed != "" and $s.key != "apply" then "yes" else "no" end), fenceP: ($printed | fence), printed: $printed,
                    flagged: (if $s.key == "precondition" and $flagged then "yes" else "no" end),
                    hasScript: (if $script != "" then "yes" elif $s.key == "apply" and $aaOk then "skip" else "no" end),
-                   fenceS: ($script | fence), script: $script, step: $s.key }) })) as $fixSteps
+                   fenceS: ($script | fence), script: $script, step: $s.key }) }
+         # The fix can have been applied outside the portal (the cluster changed and the checks then ran): past Open, an apply that never ran from here says so.
+         | if $s.key == "apply" and $state != "Open" and $state != "Analyzing" and .mdParams.last == "notapplied"
+           then (.mdKey = "app.incidents.fix-step.body-elsewhere" | .md = (.md | sub("not applied yet"; "not applied from here"))) else . end
+         # The Close step says its own sentence in three states: not verified yet, verified (the button is there), closed.
+         | if $s.key == "close" then
+             (if $state == "Resolved" then "resolved" elif $state == "Closed" then "closed" else "other" end) as $cs
+             | . + { md: ({ resolved: "The verify script passed. Close the incident to finish it. Until you do, it stays Resolved.",
+                            closed: "This incident is closed.",
+                            other: "The Close button appears here once the verify script passes. Nothing is closed for you: a resolved incident stays Resolved until you close it." }[$cs]),
+                     mdKey: "app.incidents.fix-step.close-body", mdParams: { state: $cs } }
+           else . end)) as $fixSteps
     # Apply runs: a row per Run apply click, then each run's message, output and, when it is not the apply step's, script.
     | ($runs | map({
         when: ._when,
@@ -529,8 +542,8 @@ spec:
           | if ($exists | not) then null
             elif $state == "Analyzing" then
               (if $reAt != "" and (($doneAt == "") or (($reAt | epoch) // 0) > (($doneAt | epoch) // 0))
-               then { label: "Re-analysis since", since: $reAt, live: true, hint: $hint }
-               elif $created != "" then { label: "Analyzing since", since: $created, live: true, hint: $hint }
+               then { label: "Re-analysis since", labelKey: "app.incidents.progress.reanalysis-since", since: $reAt, live: true, hint: $hint, hintKey: "app.incidents.progress.hint" }
+               elif $created != "" then { label: "Analyzing since", labelKey: "app.incidents.progress.analyzing-since", since: $created, live: true, hint: $hint, hintKey: "app.incidents.progress.hint" }
                else null end)
             # A Verifying incident is NOT always in progress: after INCIDENT_PROVIDER_NO_VERDICT_RUNS runs
             # with no verdict, incident-provider raises ChecksUnknown=True and stops checking, and the state
@@ -540,18 +553,18 @@ spec:
               ([ ($st.conditions // [])[]? | select(.type == "ChecksUnknown" and .status == "True") ][0]) as $gaveUp
               | if $gaveUp != null then
                   (($gaveUp.lastTransitionTime // "") as $t
-                   | if $t != "" then { label: (if $gaveUp.reason == "VerifyNoVerdict" then "Fix check gave no verdict at" else "Checks gave no verdict at" end), since: $t, live: false } else null end)
+                   | if $t != "" then { label: (if $gaveUp.reason == "VerifyNoVerdict" then "Fix check gave no verdict at" else "Checks gave no verdict at" end), labelKey: (if $gaveUp.reason == "VerifyNoVerdict" then "app.incidents.progress.fix-no-verdict" else "app.incidents.progress.checks-no-verdict" end), since: $t, live: false } else null end)
                 else
-                  (($lc.precondition.since // $doneAt) as $t | if ($t // "") != "" then { label: "Checking the fix since", since: $t, live: true } else null end)
+                  (($lc.precondition.since // $doneAt) as $t | if ($t // "") != "" then { label: "Checking the fix since", labelKey: "app.incidents.progress.checking-since", since: $t, live: true } else null end)
                 end
             # No model analysed it: completedAt is when it was opened for a person, not an analysis.
-            elif $state == "Open" then (if $doneAt != "" and ($noAnalysis | not) then { label: "Analyzed at", since: $doneAt, live: false } else null end)
+            elif $state == "Open" then (if $doneAt != "" and ($noAnalysis | not) then { label: "Analyzed at", labelKey: "app.incidents.progress.analyzed-at", since: $doneAt, live: false } else null end)
             # Who resolved it, when the header can say it (audit INC-7): the meta row then leaves its
             # Resolved item out, so the time is given once. A value of resolution.by the header has no
             # words for keeps "Resolved at", and the meta row keeps its item, which names it.
             elif $state == "Resolved" then
               ((($st.resolution // {}).at // $doneAt) as $t
-               | if ($t // "") != "" then { label: ("Resolved" + (if $resolvedBy != "" then " " + $resolvedBy else "" end) + " at"), since: $t, live: false } else null end)
+               | if ($t // "") != "" then { label: ("Resolved" + (if $resolvedBy != "" then " " + $resolvedBy else "" end) + " at"), labelKey: (if $resolvedBy == "by the verify script" then "app.incidents.progress.resolved-by-verify" elif $resolvedBy == "by a person" then "app.incidents.progress.resolved-by-person" else "app.incidents.progress.resolved-at" end), since: $t, live: false } else null end)
             else null end),
         # The state pill alone: "Flagged" is not a state, so it is the header's note (headerNote).
         presence: $presence,
@@ -580,8 +593,8 @@ spec:
         alertTextKey: (if $alert == null and $alertName != "" then "app.incidents.detail.alert-gone" else "app.incidents.detail.alert-label" end),
         alertTextLabel: (if $alert == null and $alertName != "" then ("The alert " + (if $alertDisplay != "" then $alertDisplay else $alertName end) + " no longer exists") else ("Alert: " + (if $alertDisplay != "" then $alertDisplay else $alertName end)) end),
         alertTextParams: { name: (if $alertDisplay != "" then $alertDisplay else $alertName end) },
-        # The alert's state in the words of the Alerts page (portal.alertWords, the one definition both share): "Firing", never the raw "ALERT".
-        alertStateLabel: (if $alert == null then "" else alertWords($alert.status.state; (($alert.status.hyperdxAlertId // "") != ""); ((($alert.metadata.annotations // {})["krateo.io/paused"] // "") == "true")).label end),
+        # The alert's state in the words of the Alerts page (portal.alertWords, the one definition both share): "Firing", never the raw "ALERT". An alert whose state is not known (linked, no status.state, not paused) has no label, so no pill is drawn.
+        alertStateLabel: (if $alert == null or ((($alert.status.state // "") == "") and (($alert.status.hyperdxAlertId // "") != "") and ((($alert.metadata.annotations // {})["krateo.io/paused"] // "") != "true")) then "" else alertWords($alert.status.state; (($alert.status.hyperdxAlertId // "") != ""); ((($alert.metadata.annotations // {})["krateo.io/paused"] // "") == "true")).label end),
         alertStateWord: (if $alert == null then "" else alertWords($alert.status.state; (($alert.status.hyperdxAlertId // "") != ""); ((($alert.metadata.annotations // {})["krateo.io/paused"] // "") == "true")).key end),
         alertStateColor: (if $alert == null then "gray" else alertWords($alert.status.state; (($alert.status.hyperdxAlertId // "") != ""); ((($alert.metadata.annotations // {})["krateo.io/paused"] // "") == "true")).color end),
         alertOkFor: (if $alert != null and ($alert.status.state // "") == "OK" and ($alert.status.okSince // "") != "" then ("since " + ($alert.status.okSince | mom)) else "" end),
@@ -594,6 +607,10 @@ spec:
         # When it started, in the line under the title: a time token the browser writes in the viewer's zone.
         startedLabel: (if ($r | incidentWhen) != "" then ("Started " + ($r | incidentWhen | mom)) else "" end),
         startedKey: "app.incidents.detail.started",
+        # When the analysis finished, in the line under the title for every state but Open (an Open incident says it in its progress line).
+        analyzedLabel: (if ($st.completedAt // "") != "" and ($noAnalysis | not) and ($structured or $rpt != "") and $state != "Open" then ("Analyzed " + ($st.completedAt | mom)) else "" end),
+        analyzedKey: "app.incidents.detail.analyzed",
+        analyzedParams: { when: (if ($st.completedAt // "") != "" then ($st.completedAt | mom) else "" end) },
         startedParams: { when: (($r | incidentWhen) | mom) },
         diagnoseHref: ("/incidents/" + $ns + "/" + $n + "?ask="
           + (("Diagnose this incident (\"" + $n + "\" in namespace \"" + $ns
@@ -608,6 +625,10 @@ spec:
         # runAccess below ("yes", "no", "unchecked"): an action that applies but is not permitted is drawn DISABLED, with the reason, never
         # hidden (an unanswered review counts as not permitted). The reasons carry nothing of the fix beyond what the page shows.
         canClose: ($exists and $state != "Closed"),
+        # Close sits in its own step once the verify script has passed (the incident is Resolved); an incident that never verified
+        # keeps the right to be closed, from the "⋯" menu, as "Close without verifying". The two never show together.
+        canCloseVerified: ($exists and $state == "Resolved"),
+        canCloseUnverified: ($exists and $state != "Closed" and $state != "Resolved"),
         patchAccess: access("accessPatch"),
         deleteAccess: access("accessDelete"),
         runAccess: access("accessRun"),
@@ -636,10 +657,8 @@ spec:
            + ". A new analysis has been requested automatically.") else "" end),
         applyAction: (if $aaOk then { verb: $aaVerb, apiVersion: $aa.apiVersion, resource: $aa.resource, namespace: ($aa.namespace // ""), name: $aa.name, payload: (if $aaVerb == "DELETE" then null else $aa.payload end) } else null end),
         metaItems: ([ # Started is in the line under the title; times are tokens the browser writes in the viewer's language and zone.
-                      # On an Open incident the header's progress line already says "Analyzed at" this
-                      # same time (headerProgress), so the row does not say it twice.
-                      (if ($st.completedAt // "") != "" and ($noAnalysis | not) and $state != "Open" then { label: "Analyzed", labelKey: "app.incidents.meta.analyzed", value: ($st.completedAt | mom) } else empty end),
-                      (if $reanalysisPending then { label: "Re-analysis", labelKey: "app.incidents.meta.reanalysis", value: "Requested, waiting to start", valueKey: "app.incidents.meta.reanalysis-pending" }
+                      # When it was analyzed is a chip of the line under the title (analyzedLabel), or the header's progress line while Open.
+                                           (if $reanalysisPending then { label: "Re-analysis", labelKey: "app.incidents.meta.reanalysis", value: "Requested, waiting to start", valueKey: "app.incidents.meta.reanalysis-pending" }
                        elif $reanalysingStale then { label: "Re-analysing", labelKey: "app.incidents.meta.reanalysing", value: "The previous fix targeted a version the cluster does not serve", valueKey: "app.incidents.meta.reanalysis-stale" }
                        elif $reanalysis != null then
                          (($reanalysis.feedback // "") | if length > 200 then (.[0:200] + "…") else . end) as $note
@@ -649,14 +668,15 @@ spec:
                              valueParams: { count: ($reanalysis.count // 1), when: ($reanalysis.at | mom), note: $note } }
                        else empty end),
                       # Who ended it, from status.resolution.by (incident-controller): "verify" proves it fixed (Resolved); every other value closes it.
-                      # "alert-gone" (incident-provider 0.8.0) and "analysis-failed" (alert-provider) are automated closes, not a person.
+                      # "alert-gone" (incident-provider 0.8.0), "analysis-failed" and "alert-recovered" (alert-provider) are automated closes, not a person.
                       # A value this map does not know yet reads as itself in parentheses rather than being attributed to anyone.
                       # On a Resolved incident whose header says who resolved it and when (headerProgress), the row leaves it out.
                       (if ($st.resolution.at // "") == "" or ($state == "Resolved" and $resolvedBy != "") then empty
                        else ($st.resolution.at | mom) as $when
                          | (($st.resolution.by // "") | tostring) as $by
                          | { verify: { k: "app.incidents.meta.resolved-verify", t: " by the verify script" }, user: { k: "app.incidents.meta.resolved-user", t: " by a person" },
-                             "alert-gone": { k: "app.incidents.meta.resolved-alert-gone", t: " automatically: its Alert was deleted" }, "analysis-failed": { k: "app.incidents.meta.resolved-analysis-failed", t: " automatically: the analysis failed" } }[$by] as $m
+                             "alert-gone": { k: "app.incidents.meta.resolved-alert-gone", t: " automatically: its Alert was deleted" }, "analysis-failed": { k: "app.incidents.meta.resolved-analysis-failed", t: " automatically: the analysis failed" },
+                             "alert-recovered": { k: "app.incidents.meta.resolved-alert-recovered", t: " automatically: the alert went back to normal" } }[$by] as $m
                          | { label: (if $by == "verify" then "Resolved" else "Closed" end), labelKey: (if $by == "verify" then "app.incidents.state-word.resolved" else "app.incidents.state-word.closed" end),
                              value: ($when + (if $m != null then $m.t elif $by == "" then " (unknown)" else (" (" + $by + ")") end)),
                              valueKey: (if $m != null then $m.k elif $by == "" then "app.incidents.meta.resolved-unknown" else "app.incidents.meta.resolved-other" end),
@@ -687,11 +707,15 @@ spec:
               elif ($fix.apply // "") != "" then { value: "See the apply script under How to fix.", valueKey: "app.incidents.summary.fix-see-script" }
               elif $err != "" then { value: "None: the analysis failed.", valueKey: "app.incidents.summary.fix-failed" }
               else { value: "None proposed yet.", valueKey: "app.incidents.summary.fix-none" } end)) ]
+          + (if $state == "Resolved" and (($st.resolution.by // "") | tostring) == "verify" then [ { label: "Resolved", labelKey: "app.incidents.state-word.resolved", value: "The check that comes with its analysis passed.", valueKey: "app.incidents.summary.resolved-how" } ] else [] end)
           + (if $owner == "" then [] else [ ({ krateo: { label: "Who fixes it", labelKey: "app.incidents.summary.owner", value: "Krateo: the fix belongs in a component Krateo ships", valueKey: "app.incidents.summary.owner-krateo" },
                         customer: { label: "Who fixes it", labelKey: "app.incidents.summary.owner", value: "Your organization: the fix belongs in your own configuration or services", valueKey: "app.incidents.summary.owner-customer" },
                         unknown: { label: "Who fixes it", labelKey: "app.incidents.summary.owner", value: "Not determined", valueKey: "app.incidents.summary.owner-unknown" } }[$owner]) ] end)),
         evidenceLabel: ("Evidence · " + (($logRows | length) + ($resourceRows | length) | tostring)),
         evidenceCount: (($logRows | length) + ($resourceRows | length)),
+        # What the caption over the evidence counts: the cited log excerpts and metric excerpts (a source of that type, one row each)
+        # and the resources read. Counted from the rows above, so a figure is never a guess; a kind with none is left out of the sentence.
+        evidenceCounts: { logs: ([ $logRows[] | select(.kind == "Logs") ] | length), metrics: ([ $logRows[] | select(.kind == "Metrics") ] | length), resources: ($resourceRows | length) },
         logRows: $logRows,
         resourceRows: $resourceRows,
         # With exactly one resource the evidence is a facts line (Name, Type, Namespace), not a one-row table; with more, the table stays.
@@ -706,10 +730,13 @@ spec:
         traceItems: ($trace | to_entries | map(
           ([ (.value.evidenceRefs // [])[] | select(isnum and . >= 0 and . < ($sources | length)) | $num[tostring] ] | unique | map(tostring)) as $cited
           | (.value.statement // "") as $said
-          | { title: ("step " + ((.value.step // (.key + 1)) | tostring)),
+          | (.value.step // (.key + 1)) as $n
+          | { title: ("step " + ($n | tostring)), titleKey: "app.incidents.fix-step.eyebrow-step", titleParams: { n: $n },
               content: (if $said != "" then ($said + (if ($cited | length) > 0 then (" · Evidence " + ($cited | join(", "))) else "" end))
                         elif ($cited | length) > 0 then ("No statement was recorded for this step. It cites Evidence " + ($cited | join(", ")) + ".")
-                        else "No statement was recorded for this step." end) })),
+                        else "No statement was recorded for this step." end),
+              contentKey: "app.incidents.trace.content",
+              contentParams: { kind: (if $said != "" then "said" else "nostatement" end), said: $said, hasRefs: (if ($cited | length) > 0 then "yes" else "no" end), refs: ($cited | join(", ")) } })),
         fixSteps: $fixSteps,
         fixCurrent: $fixCurrent,
         fixStepsForWidget: ($fixSteps | map({ eyebrow, eyebrowKey, eyebrowParams, title, titleKey, status, resourceRefId: ("incident-rem-step-" + (.i | tostring)) })),
@@ -746,12 +773,11 @@ spec:
             elif $rpt != "" then $rpt
             elif $err != "" then ""
             elif $state == "Analyzing" then "_Analysis in progress — the root cause will appear here when it completes._"
-            else "The analysis produced no report and recorded no error." end),
+            else "No analysis was recorded for this incident." end),
         sections: {
           # An assessed owner is a Summary row even when the analysis left nothing else structured.
-          # A Summary of the Fix line alone (no Why, no owner) is no card: the line leads How to fix instead (fixLead).
+          # A Summary of the Fix line alone (no Why, no owner) is no card: the How to fix card below says the same (its own step 2), so the line is left out.
           summary: (($structured or $owner != "") and ($fixOnly | not)),
-          fixLead: $fixOnly,
           evidence: ((($logRows | length) > 0) or (($resourceRows | length) > 0)),
           evidenceLogs: (($logRows | length) > 0),
           evidenceResources: (($resourceRows | length) > 0),
@@ -768,6 +794,8 @@ spec:
           similar: (($similar | length) > 0),
           manifests: ($incidentObj != null or $alertObj != null),
           alertManifest: ($alertObj != null),
+          # The one sentence for an ended incident with nothing recorded: its own widget, which carries a catalog key.
+          proseNone: ($exists and ($structured | not) and $rpt == "" and $err == "" and $state != "Analyzing" and ($noAnalysis | not) and ($analysisPossible | not)),
           prose: (($exists | not) or (($structured | not) and (($rpt != "") or ($err == "" and ($noAnalysis | not) and ($analysisPossible | not)))))
         }
       }

@@ -1,0 +1,43 @@
+{{/* Scale — opens a Drawer hosting the Scale form (form.component-detail-scale), beside Restart in the action cluster. */}}
+{{/* The form is a typed number that moves the whole component, so it keeps its review step and its blast-radius dialog; it is not drawn inline, */}}
+{{/* where it left an empty band beside two small buttons. The drawer takes the page's route extras (name), as the alert edit drawer does. */}}
+{{/* Drawn only for a caller who may patch the Deployment (flex.component-detail-actions); anybody else gets button.component-detail-scale-denied. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: component-detail-scale-open
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: component-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Scale
+    labelKey: app.observability.component.scale
+    icon: fa-sliders
+    type: default
+    size: middle
+    clickActionId: open-scale
+    actions:
+      openDrawer:
+        - id: open-scale
+          type: openDrawer
+          resourceRefId: scale-form
+          title: Scale {name}
+          titleKey: app.observability.component.scale-drawer-title
+          size: default
+  widgetDataTemplate:
+    {{/* The drawer's title names the component: the message is plain ICU (Scale {name}), its argument comes from the page's own answer. */}}
+    - forPath: actions.openDrawer[0].titleParams
+      expression: '${ { name: (.name // "") } }'
+  resourcesRefs:
+    items:
+      - id: scale-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: component-detail-scale
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET

@@ -42,21 +42,27 @@ spec:
     - valueKey: name
       title: Pod
       titleKey: app.observability.columns.pod
+      wrap: true
+      minWidth: 160
     - valueKey: ready
       title: Ready
       titleKey: app.observability.columns.ready
+      stackBelow: 520
     - valueKey: restarts
       title: Restarts
       titleKey: app.observability.columns.restarts
+      stackBelow: 520
     - valueKey: state
       title: State
       titleKey: app.observability.columns.state
     - valueKey: age
       title: Age
       titleKey: app.observability.columns.age
+      stackBelow: 520
     - valueKey: image
       title: Image
       titleKey: app.observability.columns.image
+      stackBelow: 520
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

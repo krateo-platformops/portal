@@ -17,19 +17,19 @@ spec:
     items:
     - resourceRefId: obs-health-components
       size: 6
-      xs: 24
+      xs: 12
       lg: 6
     - resourceRefId: obs-health-compositions
       size: 6
-      xs: 24
+      xs: 12
       lg: 6
     - resourceRefId: obs-health-errors
       size: 6
-      xs: 24
+      xs: 12
       lg: 6
     - resourceRefId: obs-health-availability
       size: 6
-      xs: 24
+      xs: 12
       lg: 6
   resourcesRefs:
     items:

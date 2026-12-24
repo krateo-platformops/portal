@@ -1,0 +1,27 @@
+{{/* The same card while the incidents could not be read: whether a firing alert is being investigated is the incidents' to say, so the title says only that these alerts fire. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incidents-awaiting-unread-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, status, range, view, q]
+  widgetData:
+    title: Firing
+    titleKey: app.incidents.cards.awaiting-unread
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - listies
+    items:
+    - resourceRefId: incidents-awaiting
+  resourcesRefs:
+    items:
+    - id: incidents-awaiting
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incidents-awaiting
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET

@@ -35,6 +35,12 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHART = os.environ.get('INCIDENTS_CHART') or os.path.join(os.path.dirname(HERE), 'helm', 'incidents-page')
 JQ = os.environ.get('JQ', 'jq')
+LABEL_KEYS = {
+    'Re-analysis since': 'app.incidents.progress.reanalysis-since', 'Analyzing since': 'app.incidents.progress.analyzing-since',
+    'Checking the fix since': 'app.incidents.progress.checking-since', 'Fix check gave no verdict at': 'app.incidents.progress.fix-no-verdict',
+    'Checks gave no verdict at': 'app.incidents.progress.checks-no-verdict', 'Analyzed at': 'app.incidents.progress.analyzed-at',
+    'Resolved by the verify script at': 'app.incidents.progress.resolved-by-verify', 'Resolved by a person at': 'app.incidents.progress.resolved-by-person',
+    'Resolved at': 'app.incidents.progress.resolved-at'}
 HINT = 'Usually 2–3 min; longer when the model is rate-limited.'
 
 
@@ -135,6 +141,9 @@ def main():
         print('FAIL the incident PageHeader does not template `progress`')
     for label, inc, want in CASES:
         got = run(prog, inc)
+        # Every label is also a catalog message, and the hint too: the key follows the sentence, so the Italian page has no English lead-in.
+        if want is not None:
+            want = dict(want, labelKey=LABEL_KEYS[want['label']], **({'hintKey': 'app.incidents.progress.hint'} if 'hint' in want else {}))
         if got != want:
             bad += 1
             print(f'FAIL {label}: got {got!r}, want {want!r}')

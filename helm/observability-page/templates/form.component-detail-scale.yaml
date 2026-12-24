@@ -19,7 +19,7 @@ spec:
     name: component-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    layout: inline
+    layout: vertical
     submitActionId: scale
     schema: {}
     buttonConfig:
@@ -41,9 +41,21 @@ spec:
                  merge patch so nothing else in the spec is touched. */}}
             - name: spec
               value: '${ { replicas: (.json.replicas | tonumber) } }'
+          {{/* The dialog says what will happen in words, and names the component; it does not list old and new counts (the form shows them). The name comes from the page's answer. */}}
+          confirmation:
+            title: Scale {name}?
+            titleKey: app.observability.component.scale-confirm-title
+            message: Kubernetes starts the change right away. With 0 replicas, {name} stops until you scale it up again.
+            messageKey: app.observability.component.scale-confirm-message
+            okLabel: Scale
+            okLabelKey: app.observability.component.scale
           loading:
             display: true
   widgetDataTemplate:
+    - forPath: actions.rest[0].confirmation.titleParams
+      expression: '${ { name: (.name // "") } }'
+    - forPath: actions.rest[0].confirmation.messageParams
+      expression: '${ { name: (.name // "") } }'
     - forPath: schema
       {{/* maximum is a guard rail, not a policy: a fat-fingered 500 on a control-plane component
            is a cluster event, and nothing in this page needs to express it. */}}
@@ -51,8 +63,23 @@ spec:
         ${ { type: "object",
              required: ["replicas"],
              properties: {
-               replicas: { type: "integer", title: "Replicas", minimum: 0, maximum: 20,
-                           description: "0 stops the component. The rollout is immediate." } } } }
+               replicas: { type: "integer", title: "Replicas", titleKey: "app.observability.component.scale-replicas", minimum: 0, maximum: 20,
+                           description: "0 stops the component. The rollout is immediate.", descriptionKey: "app.observability.component.scale-replicas-help" } } } }
+    - forPath: actions
+      {{/* The confirmation names the component and says what 0 means; it does not repeat the old
+           and new counts (the form above shows them). The rest of the action is the one written
+           under widgetData.actions, repeated here because forPath replaces the whole block. */}}
+      expression: >-
+        ${ (.name // "") as $n
+        | { rest: [ { id: "scale", type: "rest", resourceRefId: "scale-deployment",
+        headers: ["Content-Type: application/merge-patch+json"], requireConfirmation: true,
+        successMessage: "Replica count updated", successMessageKey: "app.observability.component.scaled",
+        payloadToOverride: [ { name: "spec", value: "${ { replicas: (.json.replicas | tonumber) } }" } ],
+        confirmation: { title: ("Scale " + $n + "?"), titleKey: "app.observability.component.scale-confirm-title", titleParams: { name: $n },
+        message: ("Kubernetes starts the change right away. With 0 replicas, " + $n + " stops until you scale it up again."),
+        messageKey: "app.observability.component.scale-confirm-message", messageParams: { name: $n },
+        okLabel: "Scale", okLabelKey: "app.observability.component.scale" },
+        loading: { display: true } } ] } }
     - forPath: initialValues
       {{/* Seeded with what it is NOW, so the form opens showing the truth rather than a blank
            box the user has to fill from memory. */}}

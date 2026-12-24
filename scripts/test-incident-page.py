@@ -125,11 +125,11 @@ WIDGETS = (('Flex', 'page-incident-detail'), ('Flex', 'incident-detail-chips'), 
            ('Paragraph', 'incident-alert-text'), ('Paragraph', 'incident-started'), ('Paragraph', 'incident-alert-oksince'), ('Collapse', 'incident-manifests'),
            ('Card', 'incident-summary-card'), ('Descriptions', 'incident-summary-desc'), ('Card', 'incident-why-card'), ('Card', 'incident-sec-remediation-card'),
            ('Tabs', 'incident-why-tabs'), ('Timeline', 'incident-trace'), ('Flex', 'incident-evidence'), ('Descriptions', 'incident-evidence-resource-facts'),
-           ('Paragraph', 'incident-evidence-logs-title'), ('Listy', 'incident-evidence-logs'),
+           ('Paragraph', 'incident-evidence-caption'), ('Paragraph', 'incident-evidence-logs-title'), ('Listy', 'incident-evidence-logs'),
            ('Paragraph', 'incident-evidence-resources-title'), ('Table', 'incident-evidence-resources'),
            ('Markdown', 'incident-gaps'), ('Tabs', 'incident-detail-tabs'), ('YamlViewer', 'incident-manifest'),
            ('YamlViewer', 'incident-alert-manifest')) + \
-          tuple(x for i in range(4) for x in (('Flex', f'incident-rem-step-{i}'), ('Markdown', f'incident-rem-step-md-{i}')))
+          tuple(x for i in range(5) for x in (('Flex', f'incident-rem-step-{i}'), ('Markdown', f'incident-rem-step-md-{i}')))
 
 
 def page(inc, label, siblings=(), alert_obj=None, chart=None):
@@ -149,6 +149,10 @@ def check_chips(chart):
            ids(w['incident-detail-chips']['items']),
            ['incident-alert-link', 'incident-alert-state', 'incident-fact-sep-0', 'incident-alert-oksince', 'incident-fact-sep-1', 'incident-alert-ordinal',
             'incident-fact-sep-2', 'incident-started'])
+    unknown = alert()
+    unknown['status'] = {'hyperdxAlertId': 'hdx-1'}
+    out, w = page(incident(), 'unknown alert state', EARLIER + LATER, unknown, chart)
+    expect(f, 'an alert whose state is not known draws no pill', ('incident-alert-state' in ids(w['incident-detail-chips']['items']), out['alertStateLabel']), (False, ''))
     expect(f, 'ordinal counts earlier incidents only', w['incident-alert-ordinal']['text'], '4th incident from this alert')
     out, w = page(incident(), 'first', LATER, alert(), chart)
     expect(f, 'the first one', w['incident-alert-ordinal']['text'], 'First incident from this alert')
@@ -266,7 +270,12 @@ def check_reasoning(chart):
     trace = w['incident-trace']
     expect(f, 'trace: one node per step, "step N" beside the rail, no state',
            ([i['title'] for i in trace['items']], [sorted(i) for i in trace['items']], trace['mode']),
-           (['step 1', 'step 2', 'step 3', 'step 4'], [['content', 'title']] * 4, 'start'))
+           (['step 1', 'step 2', 'step 3', 'step 4'], [['content', 'contentKey', 'contentParams', 'title', 'titleKey', 'titleParams']] * 4, 'start'))
+    expect(f, 'a step\'s statement and the evidence it cites are one catalog message, so the Italian page says Evidenze and the agent\'s own words pass as they are',
+           [(i['contentKey'], i['contentParams']) for i in trace['items']][:2],
+           [('app.incidents.trace.content', {'kind': 'said', 'said': 'The alert counts logs over 15 minutes.', 'hasRefs': 'yes', 'refs': '5'}),
+            ('app.incidents.trace.content', {'kind': 'said', 'said': 'The cluster was stopped from 11:05 to 13:00.', 'hasRefs': 'yes', 'refs': '1, 2'})])
+    expect(f, 'a step label is a catalog message with its number, so the Italian page says passo N', [(i['titleKey'], i['titleParams']) for i in trace['items']], [('app.incidents.fix-step.eyebrow-step', {'n': n}) for n in (1, 2, 3, 4)])
     # A step the model wrote no statement for is not a bare "step N" (audit finding 61): the node says so, and
     # names the evidence it cites when it cites any.
     _, bare = page(incident(reasoningTrace=[{'step': 1, 'statement': '', 'evidenceRefs': [0]}, {'step': 2}]),
@@ -293,15 +302,15 @@ def check_reasoning(chart):
     base['status']['rootCause'] = {'statement': base['status']['rootCause']['statement']}
     out, wf = page(base, 'fix only', alert_obj=None, chart=chart)
     expect(f, 'a root-cause sentence used as the title loses its closing full stop', (out['title'].endswith('.'), out['title'].endswith('window')), (False, True))
-    expect(f, 'the Summary would be the Fix line alone: no card, the line leads How to fix',
-           ([i for i in ids(wf['page-incident-detail']['items']) if i == 'incident-summary-card'], ids(wf['incident-sec-remediation-card']['items'])[:2]),
-           ([], ['incident-summary-desc', 'incident-rem-widget']))
+    expect(f, 'the Summary would be the Fix line alone: no Summary card, and How to fix does not repeat the line (its step 2 says it)',
+           ([i for i in ids(wf['page-incident-detail']['items']) if i == 'incident-summary-card'], ids(wf['incident-sec-remediation-card']['items'])),
+           ([], ['incident-rem-widget']))
     out, w2 = page(incident(sources=[x for x in SOURCES if x['type'] == 'object'][:2], analyzedResources=[], reasoningTrace=[], missingContext=[], assumptions=[]),
                    'two resources', alert_obj=alert(), chart=chart)
     expect(f, 'two resources: the table, with its # column, and no facts line', (ids(w2['incident-evidence']['items']), [c['valueKey'] for c in w2['incident-evidence-resources']['columns']], out['resourceFacts']),
-           (['incident-evidence-resources'], ['num', 'name', 'type', 'namespace'], []))
+           (['incident-evidence-caption', 'incident-evidence-resources'], ['num', 'name', 'type', 'namespace'], []))
     expect(f, 'one resource: facts, not a table', (ids(w1['incident-evidence']['items']), [i['label'] for i in w1['incident-evidence-resource-facts']['items']]),
-           (['incident-evidence-resource-facts'], ['Name', 'Type', 'Namespace']))
+           (['incident-evidence-caption', 'incident-evidence-resource-facts'], ['Name', 'Type', 'Namespace']))
     # Nothing to reason with: no card.
     out, w = page(incident(sources=[], analyzedResources=[], reasoningTrace=[], missingContext=[], assumptions=[]),
                   'none', alert_obj=alert(), chart=chart)
@@ -313,7 +322,7 @@ def check_evidence(chart):
     f = []
     out, w = page(incident(), 'evidence', alert_obj=alert(), chart=chart)
     expect(f, 'two blocks, each under its title', ids(w['incident-evidence']['items']),
-           ['incident-evidence-logs-title', 'incident-evidence-logs', 'incident-evidence-resources-title', 'incident-evidence-resources'])
+           ['incident-evidence-caption', 'incident-evidence-logs-title', 'incident-evidence-logs', 'incident-evidence-resources-title', 'incident-evidence-resources'])
     expect(f, 'titles', (w['incident-evidence-logs-title']['text'], w['incident-evidence-resources-title']['text'],
                          w['incident-evidence-logs-title']['variant']), ('Log lines & metrics', 'Resources', 'eyebrow'))
     expect(f, 'log rows: numbered first, excerpt in full, kind as a tag', w['incident-evidence-logs']['dataSource'],
@@ -332,10 +341,22 @@ def check_evidence(chart):
     expect(f, 'trace cites the numbers shown, sorted, duplicates and out-of-range dropped',
            [s['content'].rpartition(' · ')[2] if ' · Evidence ' in s['content'] else '' for s in w['incident-trace']['items']],
            ['Evidence 5', 'Evidence 1, 2', '', 'Evidence 4, 6, 7'])
+    # The caption over the evidence counts what the rows count: a log excerpt and a metric excerpt each, and the resources read.
+    expect(f, 'the caption counts logs, metrics and resources from the rows', (w['incident-evidence-caption']['textKey'], w['incident-evidence-caption']['textParams']),
+           ('app.incidents.evidence.caption', {'logs': 1, 'metrics': 1, 'resources': 4, 'hasSources': 'yes', 'both': 'yes', 'total': 2, 'hasResources': 'yes', 'joiner': 'yes'}))
     # Only objects, or only log lines: one block, still titled.
     only_logs = [x for x in SOURCES if x['type'] != 'object']
     out, w = page(incident(sources=only_logs, analyzedResources=[], reasoningTrace=[]), 'logs only', alert_obj=alert(), chart=chart)
-    expect(f, 'logs only: one block, no heading of its own', ids(w['incident-evidence']['items']), ['incident-evidence-logs'])
+    expect(f, 'logs only: one block, no heading of its own', ids(w['incident-evidence']['items']), ['incident-evidence-caption', 'incident-evidence-logs'])
+    expect(f, 'logs only: the caption names no metric and no resource', w['incident-evidence-caption']['textParams'],
+           {'logs': 1, 'metrics': 1, 'resources': 0, 'hasSources': 'yes', 'both': 'yes', 'total': 2, 'hasResources': 'no', 'joiner': 'no'})
+    out, w = page(incident(sources=[SOURCES[3]], analyzedResources=[], reasoningTrace=[]), 'one log', alert_obj=alert(), chart=chart)
+    expect(f, 'one log excerpt alone: no metric is written, nothing is "and"-ed', w['incident-evidence-caption']['textParams'],
+           {'logs': 1, 'metrics': 0, 'resources': 0, 'hasSources': 'yes', 'both': 'no', 'total': 1, 'hasResources': 'no', 'joiner': 'no'})
+    out, w = page(incident(sources=[SOURCES[6]], analyzedResources=[], reasoningTrace=[]), 'events only', alert_obj=alert(), chart=chart)
+    expect(f, 'events alone back nothing the caption counts: no caption line at all', 'incident-evidence-caption' in ids(w['incident-evidence']['items']), False)
+    out, w = page(incident(sources=[], analyzedResources=[], reasoningTrace=[]), 'no evidence', alert_obj=alert(), chart=chart)
+    expect(f, 'no evidence: nothing is counted, and no caption is placed', (out['evidenceCounts'], 'incident-evidence' in ids(w['incident-why-card']['items'])), ({'logs': 0, 'metrics': 0, 'resources': 0}, False))
     out, w = page(incident(sources=[], reasoningTrace=[]), 'read only', alert_obj=alert(), chart=chart)
     expect(f, 'no sources: the resources read, numbered from 1',
            ([t['label'] for t in w['incident-why-tabs']['items']][:1], [r['num'] for r in rows(w)]), (['Evidence · 4'], ['1', '2', '3', '4']))
@@ -367,18 +388,25 @@ def check_object_refs(chart):
 def check_how_to_fix(chart):
     f = []
     out, w = page(incident(), 'fix', alert_obj=alert(), chart=chart)
-    md = [w[f'incident-rem-step-md-{i}']['markdown'] for i in range(4)]
+    md = [w[f'incident-rem-step-md-{i}']['markdown'] for i in range(5)]
     fix = incident()['status']['howToFix']
     fenced = {k: '```bash\n' + fix[k].rstrip('\n') + '\n```' for k in ('precondition', 'apply', 'verify', 'rollback')}
     expect(f, 'precondition: its last run, then its script', md[0],
            '**Last run:** still holds · since 2026-11-12 13:26 UTC\n\n' + fenced['precondition'])
     expect(f, 'apply: what Apply writes, its last run, its script', md[1],
            f'Apply will **delete** `alerts/{ALERT}` in `{NS}`.\n\n**Last run:** not applied yet\n\n' + fenced['apply'])
+    for st, key, text in (('Open', 'app.incidents.fix-step.body', 'not applied yet'), ('Verifying', 'app.incidents.fix-step.body-elsewhere', 'not applied from here'),
+                          ('Resolved', 'app.incidents.fix-step.body-elsewhere', 'not applied from here'), ('Closed', 'app.incidents.fix-step.body-elsewhere', 'not applied from here')):
+        o, _ = page(incident(state=st), f'apply step {st}', EARLIER + LATER, alert(), chart)
+        ap = next(x for x in o['fixSteps'] if x['key'] == 'apply')
+        expect(f, f'{st}: an apply that never ran from here says so past Open', (ap['mdKey'], text in ap['md']), (key, True))
     expect(f, 'verify: its last run, then its script', md[2], '**Last run:** never\n\n' + fenced['verify'])
-    expect(f, 'rollback: its script alone', md[3], fenced['rollback'])
+    expect(f, 'close: before the verify script has passed it says so, and nothing is closed for you', md[3],
+           'The Close button appears here once the verify script passes. Nothing is closed for you: a resolved incident stays Resolved until you close it.')
+    expect(f, 'rollback: its script alone', md[4], fenced['rollback'])
     expect(f, 'apply step: the text, then its action', ids(w['incident-rem-step-1']['items']), ['incident-rem-step-md-1', 'incident-rem-apply-actions'])
-    expect(f, 'other steps: the text alone', [ids(w[f'incident-rem-step-{i}']['items']) for i in (0, 2, 3)],
-           [[f'incident-rem-step-md-{i}'] for i in (0, 2, 3)])
+    expect(f, 'other steps: the text alone', [ids(w[f'incident-rem-step-{i}']['items']) for i in (0, 2, 3, 4)],
+           [[f'incident-rem-step-md-{i}'] for i in (0, 2, 3, 4)])
     expect(f, 'no Show script widgets', [d['metadata']['name'] for d in chart.docs
                                          if 'incident-rem-script-btn' in d['metadata']['name'] or 'incident-rem-script-md' in d['metadata']['name']], [])
     for word in ('controller runs', 'sandbox', 'exit **', 'exit 1 ·', 'Undoes apply. Run it'):
@@ -387,7 +415,7 @@ def check_how_to_fix(chart):
     # The marks (UX audit INC-6). The precondition runs only while Open, where "still holds" (exit 1)
     # is the answer that says the fix is still needed: a finished step, never a red one.
     expect(f, 'Open, precondition still holds: finished, apply is the step at hand',
-           [s['status'] for s in out['fixStepsForWidget']], ['finish', 'process', 'wait', 'wait'])
+           [s['status'] for s in out['fixStepsForWidget']], ['finish', 'process', 'wait', 'wait', 'wait'])
     out, _ = page(incident(state='Verifying', lastChecks={'precondition': {'exit': 1, 'since': '2026-11-12T13:26:49Z'},
                                                          'apply': {'exit': 0, 'since': '2026-11-12T13:30:00Z'}}),
                   'verifying', alert_obj=alert(), chart=chart)
@@ -396,7 +424,7 @@ def check_how_to_fix(chart):
     # No precondition script: nothing to check, so that step is not "now"; only Review & apply is.
     out, _ = page(incident(howToFix=dict(fix, precondition=''), lastChecks={}), 'no precondition', alert_obj=alert(), chart=chart)
     expect(f, 'Open, no precondition script: the apply step is the only one at hand',
-           [s['status'] for s in out['fixStepsForWidget']], ['finish', 'process', 'wait', 'wait'])
+           [s['status'] for s in out['fixStepsForWidget']], ['finish', 'process', 'wait', 'wait', 'wait'])
     # A step with no script says so.
     out, w = page(incident(howToFix=dict(fix, verify='')), 'no verify', alert_obj=alert(), chart=chart)
     expect(f, 'no script: said, and no "Last run" above it (there is nothing that ran)', w['incident-rem-step-md-2']['markdown'], '_No verify script._')

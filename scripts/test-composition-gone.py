@@ -258,8 +258,15 @@ def main():
     # Events: the two empty sentences are catalog text, not English in every language.
     evp = template(named(docs, 'Listy', 'list-composition-detail-events'), 'dataSource')
     ev = lambda cid: jq(evp, {'list': [], 'compositionId': cid})[0]
-    check('events: the empty states carry their catalog keys', (ev('abc')['titleKey'], ev('')['titleKey']), ('app.compositions.events.none', 'app.compositions.events.not-correlated'))
-    check('events: and keep the English as the literal fallback', (ev('abc')['title'], ev('')['title'].startswith('Events can’t be matched')), ('No events recorded for this composition', True))
+    check('events: the empty list says "none", with its catalog key and English', (ev('abc')['titleKey'], ev('abc')['title']), ('app.compositions.events.none', 'No events recorded for this composition'))
+    # a composition that cannot be matched to its events says so in a Paragraph (one row of the list is one line and cut the sentence), whole, with its key
+    nc = named(docs, 'Paragraph', 'composition-detail-events-not-correlated')['spec']['widgetData']
+    check('events: not matched is a Paragraph with the sentence and its catalog key', (nc['textKey'], nc['text'].startswith('Events can’t be matched')), ('app.compositions.events.not-correlated', True))
+    evcard = named(docs, 'Card', 'card-composition-detail-events')
+    evitems = lambda out: [i['resourceRefId'] for i in jq(template(evcard, 'items'), out)]
+    check('events: the card shows the Paragraph when there are no events and no composition-id, the list otherwise',
+          (evitems({'list': [], 'compositionId': ''}), evitems({'list': [], 'compositionId': 'abc'}), evitems({'list': [{'reason': 'x'}], 'compositionId': 'abc'})),
+          (['composition-detail-events-not-correlated'], ['list-composition-detail-events'], ['list-composition-detail-events']))
     # Phone width: the last column of the values table is "Default", not "Blueprint default", which was cut off at the edge at 390 px.
     cols = named(docs, 'Table', 'table-composition-detail-values')['spec']['widgetData']['columns']
     check('values table: the last column header is short and keyed', (cols[-1]['title'], cols[-1]['titleKey']), ('Default', 'app.compositions.values.column-default-short'))
@@ -359,6 +366,7 @@ def main():
     check('creates: the core group is written `core` by the publisher (PUBLISHING.md rule 20) and is the group-less core kind here', [(i['group'], i['kind']) for i in c['items']], [('apps', 'Deployment'), ('', 'ConfigMap'), ('', 'Service')])
     check('creates: no annotation is "not known", never zero', (creates(None)['known'], creates(None)['total']), (False, 0))
     check('creates: a catalog that holds no such chart is not known', creates(None, entries=[])['known'], False)
+    check('creates: a line that does not parse is counted, an absent annotation has none', (creates('1 apps/Deployment\nnonsense here\nx y/Z')['unreadable'], creates('1 apps/Deployment')['unreadable'], creates(None)['unreadable'], creates('nothing here')['known'], creates('nothing here')['unreadable']), (2, 0, 0, False, 1))
     check('creates: a line that does not parse is left out, never guessed', [(i['kind']) for i in creates('1 apps/Deployment\nnonsense here\nx y/Z')['items']], ['Deployment'])
     # WHAT THE BLUEPRINT SAYS ABOUT ITSELF (the Built from and Details cards): description and certification from the catalog entry of the version it RUNS, and the chart.
     def built(entries, installed='1.0.0', url='oci://registry.example/charts/web-chart', prog=None):

@@ -181,6 +181,7 @@ spec:
     {{- include "portal.marketplaceComponentDefs" . | nindent 4 }}
     {{- include "portal.marketplaceRequiredKinds" . | nindent 4 }}
     {{- include "portal.marketplaceInstalledDefs" . | nindent 4 }}
+    {{- include "portal.marketplaceCreatesDefs" . | nindent 4 }}
     {{- include "portal.targetHealthDefs" . | nindent 4 }}
     # Drop statusDataTemplate — it's a blueprint-author field (status projection), not something
     # the installer sets; remove it from the fetched CRD schema so it doesn't render in the form.
@@ -307,7 +308,8 @@ spec:
     # WHAT ONE COMPOSITION CREATES, from krateo.io/creates (charts PUBLISHING.md rule 20): one line per kind,
     # `<count> <group>/<Kind>`, stamped at publish and never authored. ABSENT is UNKNOWN, never zero: with no
     # annotation the notice above keeps saying it is known once installed.
-    | ([ ((($ann["krateo.io/creates"] // "") | tostring | split("\n"))[] | select(test("^[0-9]+ [^ ]+$")) | capture("^(?<n>[0-9]+) (?<kind>[^ ]+)$") | { n: (.n | tonumber), kind: .kind }) ]) as $creates
+    | createsRows($ann["krateo.io/creates"] // "") as $creates
+    | createsUnreadable($ann["krateo.io/creates"] // "") as $createsBad
     | crdNames as $crdNames
     | ([ ((.crds // []) | if type == "array" then . else [.] end | flatten | .[] | objects
           | select(any(.status.conditions[]?; .type == "Established" and .status == "True")) | .metadata.name) ]) as $crdsFound
@@ -322,7 +324,12 @@ spec:
                    title: ("A composition of it creates " + ($creates | map(.n) | add | tostring) + " resources of " + ($creates | length | tostring) + " kinds."),
                    titleKey: "app.marketplace.install.creates",
                    titleParams: { count: ($creates | map(.n) | add), kinds: ($creates | length) },
-                   description: [ $creates[] | (.n | tostring) + " " + .kind ] } ] end)) as $intro
+                   description: [ $creates[] | (.n | tostring) + " " + .kind ] } ] end)
+       + (if $noun == "controller" or $createsBad == 0 then []
+          elif ($creates | length) == 0
+          then [ { type: "warning", title: "This blueprint says what it creates, but the portal can’t read it.", titleKey: "app.marketplace.detail.creates-unreadable" } ]
+          else [ { type: "warning", title: ("The portal can’t read " + ($createsBad | tostring) + (if $createsBad == 1 then " line" else " lines" end) + " of what this blueprint says it creates."),
+                   titleKey: "app.marketplace.detail.creates-unreadable-some", titleParams: { count: $createsBad } } ] end)) as $intro
     # THE PREREQUISITES are not a notice of this form: they are `prereq`, read by the page's own Alert (one sentence for the worst state) and list below it (one row per
     # requirement: what it needs, then its state as a catalog message with the version found as a parameter). Nothing is said when the chart declares none, or when no index entry
     # was read (no declaration, so "none" would be a claim). A read that failed says so in one sentence and no number.

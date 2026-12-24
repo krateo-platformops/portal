@@ -42,7 +42,11 @@
   {{/* runtime collapse + per-item refilter. */}}
   dependsOn:
     name: crds
-    iterator: ".crds"
+    {{/* ONE LIST PER KIND, not one per definition version. Two definitions of one kind at two versions share ONE CRD (core-provider
+         docs/design/composition-version-management.md, section 3) and, with conversion None, a list at any served version returns EVERY stored
+         object: reading once per definition version listed each composition twice, in the list, in the counts and on the dashboard. The kind is
+         read at its highest version by numbers (v0-2-170 after v0-2-99); where a write goes does not depend on this version (compositions.writeTarget). */}}
+    iterator: '[ (.crds // [])[] ] | group_by([.plural, .kind]) | map(sort_by(((.version // "") | ltrimstr("v") | split("-") | map(tonumber? // 0))) | last)'
   path: ${ "/apis/composition.krateo.io/" + (.version) + "/" + (.plural) }
   verb: GET
   continueOnError: true

@@ -52,11 +52,15 @@ spec:
     - forPath: title
       expression: '${ .name // "component" }'
     {{/* Was paragraph.component-detail-subtitle's `forPath: text`, lifted verbatim. */}}
+    - forPath: subtitleKey
+      expression: '${ .subtitleKey // "" }'
+    - forPath: subtitleParams
+      expression: '${ { namespace: "{{ $.Release.Namespace }}" } + ((.dep.created // "") as $ts | if ($ts | length) == 0 then {} else { created: ("{ago:" + $ts + "}") } end) }'
     - forPath: subtitle
-      expression: '${ if (.found // false) then ("Deployment · " + "{{ $.Release.Namespace }}" + " · created " + ((.dep.created // "") as $ts | if ($ts | length) == 0 then "?" else ("{ago:" + $ts + "}") end)) else ("Deployment · " + "{{ $.Release.Namespace }}" + " · NotFound") end }'
-    {{/* Was the Tag's TWO templates (forPath: label, forPath: color), now one branch. */}}
+      expression: '${ if (.found // false) then ("Deployment · " + "{{ $.Release.Namespace }}" + ((.dep.created // "") as $ts | if ($ts | length) == 0 then "" else (" · created {ago:" + $ts + "}") end)) else ("Deployment · " + "{{ $.Release.Namespace }}" + " · NotFound") end }'
+    {{/* Was the Tag's TWO templates (forPath: label, forPath: color), now one branch. Each word is the Components tab's own (components-state.*), so the two pages say it alike. */}}
     - forPath: tags
-      expression: '${ [ ( if (.found // false) | not then {label:"NotFound", color:"gray"} elif (.dep.replicas // 0) == 0 then {label:"ScaledToZero", color:"gray"} elif (.dep.ready // 0) == (.dep.replicas // 0) then {label:"Ready", color:"green"} else {label:"NotReady", color:"red"} end ) ] }'
+      expression: '${ [ ( if (.found // false) | not then {label:"NotFound", labelKey:"app.observability.component.state-not-found", color:"gray"} elif (.dep.replicas // 0) == 0 then {label:"ScaledToZero", labelKey:"app.observability.components-state.scaled", color:"gray"} elif (.dep.ready // 0) == (.dep.replicas // 0) then {label:"Ready", labelKey:"app.observability.components-state.ready", color:"green"} else {label:"NotReady", labelKey:"app.observability.components-state.not-ready", color:"red"} end ) ] }'
   resourcesRefs:
     items:
     - id: component-detail-ask-agentiko

@@ -190,6 +190,8 @@ spec:
         routeName: (.metadata.name // ""),
         # The rule in words, the detail page's "Fires when" (alerts.firesWhenDefs): the list's Fires when column.
         firesWhen: firesWhenOf,
+        # The same rule as the parameters of the catalog message app.alerts.detail.fires-when (the viewer's language), beside the English sentence: the words are the catalog's, the numbers and names the alert's.
+        firesWhenParams: (if firesWhenOf == "" then null else firesWhenKeyed.valueParams end),
         # The alert's severity (Critical, High, Medium, Low), as alert-provider mirrors it in status.severity, else the spec's; "" when none.
         severity: ((.status.severity // .spec.severity // "") | tostring),
         routeNs: (.metadata.namespace // "{{ $.Release.Namespace }}"),
@@ -264,7 +266,7 @@ spec:
       | map(if $failed then { title, titleKey, value: "", caption: "could not be read", detail: "could not be read", detailKey: "app.alerts.stats.detail-unread", tone: "unread", route: "" } else (if .detailKey == null then del(.detailKey) else . end) end)
     # Colour marks an exception (portal.tileDefs): Firing, Not evaluated, Pending and With unresolved
     # incidents in their colour and highlighted above 0 only; OK is neutral.
-      | map(tilePaint({ alert: "red", "not-evaluated": "orange", pending: "blue", incident: "red" }; {})) as $stats
+      | map(tilePaint({ alert: "red", "not-evaluated": "gray", pending: "orange", incident: "red" }; {})) as $stats
     # INCIDENTS OPENED, per bucket over the range, the newest bucket the current hour or day.
     | (if $range == "24h" then { size: 3600, n: 24, unit: "hour" } elif $range == "30d" then { size: 86400, n: 30, unit: "day" } else { size: 86400, n: 7, unit: "day" } end) as $b
     | ((($now / $b.size) | floor) * $b.size - ($b.n - 1) * $b.size) as $start

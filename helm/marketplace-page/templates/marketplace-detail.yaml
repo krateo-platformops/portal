@@ -161,6 +161,7 @@ spec:
     {{- include "portal.marketplaceApprovedDefs" . | nindent 4 }}
     {{- include "portal.marketplaceComponentDefs" . | nindent 4 }}
     {{- include "portal.marketplaceRequiredKinds" . | nindent 4 }}
+    {{- include "portal.marketplaceCreatesDefs" . | nindent 4 }}
     withLiveOne
     | ((.name // "") | tostring) as $id
     | (($id | split("~")[0]) // "") as $n
@@ -222,7 +223,8 @@ spec:
     | (if $inst == null then false else approvedHere(.records; (.rollout // {}); $n; ($latest.digest // "")) end) as $approved
     | (((.recordsError // null) | . != null and . != [] and . != "") or ((.rolloutError // null) | . != null and . != [] and . != "")) as $evidenceUnreadable
     | ((((.records // []) | map(select(type == "object" and .name == ("blueprint-record-" + $n))) | length) > 0)) as $hasRecord
-    | ([ ((($ann["krateo.io/creates"] // "") | tostring | split("\n"))[] | select(test("^[0-9]+ [^ ]+$")) | capture("^(?<n>[0-9]+) (?<kind>[^ ]+)$") | { name: .kind, count: .n }) ]) as $createsRows
+    | ([ createsRows($ann["krateo.io/creates"] // "")[] | { name: .kind, count: (.n | tostring) } ]) as $createsRows
+    | createsUnreadable($ann["krateo.io/creates"] // "") as $createsBad
     | {
         name: $n,
         found: ($vers | length > 0),
@@ -256,10 +258,13 @@ spec:
                    else ($inst | blueprintContents($inst.version // "")) end),
         certified: $certified,
         approved: $approved,
-        certKrateoKey: (if $certified then "app.marketplace.detail.cert-krateo-yes" else "app.marketplace.detail.cert-krateo-no" end),
-        certApprovedKey: (if $approved then "app.marketplace.detail.cert-approved-yes" elif $inst == null then "app.marketplace.detail.cert-approved-new" elif $evidenceUnreadable and ($hasRecord | not) then "app.marketplace.detail.cert-approved-unreadable" elif ($hasRecord | not) then "app.marketplace.detail.cert-approved-norecord" else "app.marketplace.detail.cert-approved-no" end),
+        certKrateoKey: (if $certified then "app.marketplace.detail.cert-krateo-value-yes" else "app.marketplace.detail.cert-krateo-value-no" end),
+        certApprovedKey: (if $approved then "app.marketplace.detail.cert-approved-yes" elif $inst == null then "app.marketplace.detail.cert-approved-after-install" elif $evidenceUnreadable and ($hasRecord | not) then "app.marketplace.detail.cert-approved-unreadable" elif ($hasRecord | not) then "app.marketplace.detail.cert-approved-norecord" else "app.marketplace.detail.cert-approved-no" end),
         createsRows: $createsRows,
         createsKnown: (($createsRows | length) > 0),
+        createsUnreadable: $createsBad,
+        createsUnreadableKey: (if $createsBad == 0 then "" elif ($createsRows | length) == 0 then "app.marketplace.detail.creates-unreadable" else "app.marketplace.detail.creates-unreadable-some" end),
+        createsUnreadableParams: { count: $createsBad },
         sourceRepo: (($ann["krateo.io/source-repo"] // "") | tostring),
         sourceRepoUrl: (($ann["krateo.io/source-repo"] // "") | tostring | if . == "" then "" elif startswith("http") then . else "https://github.com/" + . end),
         compositionsCount: ($rows | length),
@@ -274,8 +279,8 @@ spec:
                                                   label: (if .state == "met" then (.range + " · met, found " + (.found | join(", "))) elif .state == "notmet" then (.range + " · not met, found " + (.found | join(", "))) elif .state == "notfound" then (.range + " · not found here") elif .state == "unreadable" then (.range + " · could not be read") elif .state == "unparsed" then (.range + " · range not understood") else (.range + " · declared, not checked") end),
                                                   labelKey: (if .state == "met" then "app.marketplace.detail.row-met" elif .state == "notmet" then "app.marketplace.detail.row-notmet" elif .state == "notfound" then "app.marketplace.detail.row-notfound" elif .state == "unreadable" then "app.marketplace.detail.row-unreadable" elif .state == "unparsed" then "app.marketplace.detail.row-unparsed" else "app.marketplace.detail.row-declared" end),
                                                   labelParams: { range: .range, found: ((.found // []) | join(", ")) } } ] + [ $kindRows[] | { name: .name, range: .text, label: .text, labelKey: .labelKey, labelParams: .labelParams, why: (.why // ""), state: .state } ] + ([ $crdRows[] | { name: .name, range: ({ found: "found and Established", missing: "not found here", unchecked: "can not be checked with your access" }[.state]), label: ({ found: "found and Established", missing: "not found here", unchecked: "can not be checked with your access" }[.state]), labelKey: ({ found: "app.marketplace.detail.row-crd-found", missing: "app.marketplace.detail.row-crd-missing", unchecked: "app.marketplace.detail.row-unchecked" }[.state]), why: $crdWhy, state: .state } ])),
-        prerequisitesKey: (if ($vers | length) == 0 then "" elif (($reqs | length) + ($crdNames | length) + ($kindRows | length)) == 0 then "app.marketplace.detail.prereq-none" elif ([ $kindRows[] | select(.state == "notunderstood" or .state == "didyoumean") ] | length) > 0 then "app.marketplace.detail.prereq-summary-notunderstood" elif (([ $kindRows[] | select(.state == "unchecked") ] | length) + ([ $crdRows[] | select(.state == "unchecked") ] | length)) > 0 then "app.marketplace.detail.prereq-summary-unchecked" else "app.marketplace.detail.prereq-summary" end),
-        prerequisitesParams: ({ met: ([ $reqs[] | select(.state == "met") ] | length), notmet: (([ $reqs[] | select(.state == "notmet") ] | length) + ([ $kindRows[] | select(.state == "notmet") ] | length)), notfound: (([ $reqs[] | select(.state == "notfound") ] | length) + ([ $crdRows[] | select(.state == "missing") ] | length) + ([ $kindRows[] | select(.state == "notfound") ] | length)), unreadable: ([ $reqs[] | select(.state == "unreadable") ] | length), declared: ([ $reqs[] | select(.state == "declared" or .state == "unparsed") ] | length), ok: (([ $crdRows[] | select(.state == "found") ] | length) + ([ $kindRows[] | select(.state == "met") ] | length)) } + ((([ $kindRows[] | select(.state == "unchecked") ] | length) + ([ $crdRows[] | select(.state == "unchecked") ] | length)) as $u | ([ $kindRows[] | select(.state == "notunderstood" or .state == "didyoumean") ] | length) as $nu | if $nu > 0 then { unchecked: $u, notunderstood: $nu } elif $u > 0 then { unchecked: $u } else {} end)),
+        prerequisitesKey: (if ($vers | length) == 0 then "" elif (($reqs | length) + ($crdNames | length) + ($kindRows | length)) == 0 then "app.marketplace.detail.prereq-none" elif ([ $kindRows[] | select(.state == "notunderstood" or .state == "didyoumean") ] | length) > 0 then "app.marketplace.detail.prereq-summary-notunderstood" elif (([ $kindRows[] | select(.state == "unchecked") ] | length) + ([ $crdRows[] | select(.state == "unchecked") ] | length)) > 0 then "app.marketplace.detail.prereq-summary-unchecked" else "app.marketplace.detail.prereq-counts" end),
+        prerequisitesParams: (({ met: ([ $reqs[] | select(.state == "met") ] | length), notmet: (([ $reqs[] | select(.state == "notmet") ] | length) + ([ $kindRows[] | select(.state == "notmet") ] | length)), notfound: (([ $reqs[] | select(.state == "notfound") ] | length) + ([ $crdRows[] | select(.state == "missing") ] | length) + ([ $kindRows[] | select(.state == "notfound") ] | length)), unreadable: ([ $reqs[] | select(.state == "unreadable") ] | length), declared: ([ $reqs[] | select(.state == "declared" or .state == "unparsed") ] | length), ok: (([ $crdRows[] | select(.state == "found") ] | length) + ([ $kindRows[] | select(.state == "met") ] | length)) } + ((([ $kindRows[] | select(.state == "unchecked") ] | length) + ([ $crdRows[] | select(.state == "unchecked") ] | length)) as $u | ([ $kindRows[] | select(.state == "notunderstood" or .state == "didyoumean") ] | length) as $nu | if $nu > 0 then { unchecked: $u, notunderstood: $nu } elif $u > 0 then { unchecked: $u } else {} end)) | . + { c2: (if .met > 0 and .notmet > 0 then "yes" else "no" end), c3: (if .met + .notmet > 0 and .notfound > 0 then "yes" else "no" end), c4: (if .met + .notmet + .notfound > 0 and .unreadable > 0 then "yes" else "no" end), c5: (if .met + .notmet + .notfound + .unreadable > 0 and .declared > 0 then "yes" else "no" end) }),
         versionRows: $versionList,
         versionsNote: (if ($vers | length) == 0 then ""
                           elif ($versionRows | map(select(.listed | not)) | length) > 0 then "unlisted"

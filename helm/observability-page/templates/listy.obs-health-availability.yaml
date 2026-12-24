@@ -26,6 +26,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ if .health then [ .health ] else [] end }'
+    expression: '${ if .health then [ .health ] else [ ({ title: "API availability", titleKey: "app.observability.health.availability-title" } + { value: "—", detail: "could not be read", detailKey: "app.observability.health.unread", color: "orange", highlight: true, route: "" }) ] end }'
   resourcesRefs:
     items: []

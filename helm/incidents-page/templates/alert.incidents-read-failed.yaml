@@ -1,0 +1,40 @@
+{{/* In place of the incidents card's list when the incidents could not be read: what failed, why by CLASS (denied, unreachable or
+     unexpected, never the backend's own words), and what to do. Retry runs the read again (not offered when the read was refused:
+     there is nothing to retry, someone has to grant access); the cause is behind "Details", the heading says the one thing the
+     person has to know. A failed read is not "no incidents", so it never reads as an empty list. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incidents-read-failed
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, status, range, view, q]
+  apiRef:
+    name: incidents-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: warning
+    showIcon: true
+    title: Incidents couldn't be read
+    titleKey: app.incidents.read-failed.title
+    description: Nothing on this page counts them until they can be read.
+    descriptionKey: app.incidents.read-failed.description
+    details: The read failed. Reload the page; if it keeps failing, ask an administrator.
+    actions:
+    - resourceRefId: incidents-retry
+  widgetDataTemplate:
+  - forPath: detailsKey
+    expression: '${ { "denied": "app.incidents.read-failed.denied", "unreachable": "app.incidents.read-failed.unreachable", "unexpected": "app.incidents.read-failed.unexpected" }[.readCauseSlug // "unexpected"] // "app.incidents.read-failed.unexpected" }'
+  {{/* Refused: nothing to retry, so no button; the detail says who can fix it. */}}
+  - forPath: actions
+    expression: '${ if (.readCauseSlug // "") == "denied" then [] else [ { resourceRefId: "incidents-retry" } ] end }'
+  resourcesRefs:
+    items:
+    - id: incidents-retry
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incidents-retry
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

@@ -1,14 +1,14 @@
-{{/* The body of each How-to-fix step (0 precondition · 1 apply · 2 verify · 3 rollback, which */}}
-{{/* exists only when the incident has a rollback script): a Flex holding the step's Markdown */}}
+{{/* The body of each How-to-fix step (0 precondition · 1 apply · 2 verify · 3 close · 4 rollback, which */}}
+{{/* exists only when the incident has a rollback script; Close shows its button once the verify script has passed): a Flex holding the step's Markdown */}}
 {{/* (what the script does, its last run, the script in a fenced block with its own copy control) */}}
 {{/* and, on the apply step only, Apply or the script's buttons. incident-detail shapes the markdown */}}
 {{/* (.fixSteps[i].md) and decides which button shows: .canApplyAction (the incident is Open, its */}}
 {{/* howToFix.applyAction is one actionable write, and no click is waiting for the controller) shows */}}
-{{/* Apply; .canApply (the same, for a fix that is only a script) shows Run apply (while no run is */}}
-{{/* unfinished) and "I applied it". Rollback has no button. While .applyStale (the applyAction */}}
+{{/* Apply; .canApply (the same, for a fix that is only a script) shows Apply (the platform runs the script, while no run is */}}
+{{/* unfinished) or, where it cannot, "Mark as applied". One filled button per step; Copy fix is beside it. Rollback has no button. While .applyStale (the applyAction */}}
 {{/* targets a version the cluster does not serve), Apply stays but is disabled, and the reason */}}
 {{/* (incident-rem-apply-stale) sits under it. */}}
-{{- range $i := until 4 }}
+{{- range $i := until 5 }}
 ---
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -30,18 +30,29 @@ spec:
     - markdowns
     - buttons
     - flexes
+    - collapses
     gap: small
     vertical: true
     align: stretch
     items:
     - resourceRefId: incident-rem-step-md-{{ $i }}
+  {{- if eq $i 3 }}
+  apiRef:
+    name: incident-detail
+    namespace: {{ $.Values.namespace }}
+  widgetDataTemplate:
+    - forPath: items
+      expression: >-
+        ${ [ { resourceRefId: "incident-rem-step-md-3" } ]
+        + (if (.canCloseVerified // false) then [ { resourceRefId: "incident-rem-close" } ] else [] end) }
+  {{- end }}
   {{- if eq $i 1 }}
   widgetDataTemplate:
     - forPath: items
       expression: >-
         ${ [ { resourceRefId: "incident-rem-step-md-1" } ]
         + (if (.canApplyAction // false) then [ { resourceRefId: "incident-rem-apply-actions" } ]
-             + (if (.applyStale // false) then [ { resourceRefId: "incident-rem-apply-stale" } ] else [] end)
+             + (if (.applyStale // false) then [ { resourceRefId: "incident-rem-apply-stale" }, { resourceRefId: "incident-rem-apply-stale-details" } ] else [] end)
            elif (.canApply // false) then [ { resourceRefId: "incident-rem-script-actions" } ] else [] end) }
   {{- end }}
   resourcesRefs:
@@ -52,6 +63,14 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: markdowns
       verb: GET
+    {{- if eq $i 3 }}
+    - id: incident-rem-close
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-rem-close
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    {{- end }}
     {{- if eq $i 1 }}
     - id: incident-rem-script-actions
       apiVersion: widgets.templates.krateo.io/v1beta1
@@ -70,6 +89,12 @@ spec:
       name: incident-rem-apply-stale
       namespace: {{ $.Values.namespace }}
       resource: markdowns
+      verb: GET
+    - id: incident-rem-apply-stale-details
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-rem-apply-stale-details
+      namespace: {{ $.Values.namespace }}
+      resource: collapses
       verb: GET
     {{- end }}
 ---
@@ -101,17 +126,51 @@ spec:
     items: []
 {{- end }}
 ---
-{{/* Why Apply is disabled: incident-detail .applyStaleNotice, the ApplyActionStale condition's */}}
-{{/* message as incident-provider wrote it. Listed only while .applyStale. */}}
+{{/* Why Apply is disabled, in a plain sentence (a fixed text: the cause is always the same). The */}}
+{{/* provider's own message (ApplyActionStale, incident-detail .applyStaleNotice: names the target and */}}
+{{/* what is served) is the raw text, folded under Details. Listed only while .applyStale. */}}
 kind: Markdown
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
   name: incident-rem-apply-stale
   namespace: {{ $.Values.namespace }}
+spec:
+  widgetData:
+    markdown: This fix no longer matches the version installed here. A new analysis has been requested.
+    markdownKey: app.incidents.fix-step.apply-stale
+  resourcesRefs:
+    items: []
+---
+kind: Collapse
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-rem-apply-stale-details
+  namespace: {{ $.Values.namespace }}
+spec:
+  widgetData:
+    allowedResources:
+    - markdowns
+    items:
+    - label: Details
+      labelKey: app.incidents.fix-step.apply-stale-details
+      resourceRefId: incident-rem-apply-stale-raw
+  resourcesRefs:
+    items:
+    - id: incident-rem-apply-stale-raw
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-rem-apply-stale-raw
+      namespace: {{ $.Values.namespace }}
+      resource: markdowns
+      verb: GET
+---
+kind: Markdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-rem-apply-stale-raw
+  namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [name, namespace]
   apiRef:
     name: incident-detail
@@ -147,13 +206,19 @@ spec:
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ [ { resourceRefId: "incident-rem-apply" } ]
+        ${ [ { resourceRefId: (if (.applyStale // false) then "incident-rem-apply-stale-btn" else "incident-rem-apply" end) } ]
         + (if (.canCopyFix // false) then [ { resourceRefId: "incident-rem-copy-fix" } ] else [] end) }
   resourcesRefs:
     items:
     - id: incident-rem-apply
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incident-rem-apply
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: incident-rem-apply-stale-btn
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-rem-apply-stale-btn
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET
@@ -200,7 +265,8 @@ spec:
   resourcesRefs:
     items: []
 ---
-{{/* A fix that is only a script: Run apply (incident-detail .canRunApply) beside "I applied it". */}}
+{{/* A fix that is only a script: ONE filled button, then Copy fix. Where the platform can run the script (incident-detail .canRunApply) it is Apply; where it
+     cannot, or the run is unfinished, it is "Mark as applied" for the person who applied it elsewhere. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -224,8 +290,7 @@ spec:
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ (if (.canRunApply // false) then [ { resourceRefId: "incident-rem-run-apply" } ] else [] end)
-        + [ { resourceRefId: "incident-rem-applied" } ]
+        ${ (if (.canRunApply // false) then [ { resourceRefId: "incident-rem-run-apply" } ] else [ { resourceRefId: "incident-rem-applied" } ] end)
         + (if (.canCopyFix // false) then [ { resourceRefId: "incident-rem-copy-fix" } ] else [] end) }
   resourcesRefs:
     items:
@@ -248,12 +313,12 @@ spec:
       resource: buttons
       verb: GET
 ---
-{{/* Run apply: the controller runs the incident's apply script with the clicking user's */}}
+{{/* Apply (a fix that is a script): the controller runs the incident's apply script with the clicking user's */}}
 {{/* Kubernetes permissions. It POSTs an IncidentApply (incident-controller) naming only the */}}
 {{/* incident; the API server stamps spec.requestedBy from the caller, and the controller runs the */}}
 {{/* script, records the run in the IncidentApply's status and emits one ApplyFinished Event on it. */}}
 {{/* On exit 0 it also records an apply check and moves the incident Open to Verifying, as */}}
-{{/* "I applied it" does. The button waits for that Event, shows its message, and reopens this page. */}}
+{{/* "Mark as applied" does. The button waits for that Event, shows its message, and reopens this page. */}}
 {{/* */}}
 {{/* The name is `<incident>-apply-<unix seconds>`, the seconds set by the browser AT THE CLICK (`{unix}` in the override */}}
 {{/* value, frontend buildPayload). The ref below carries only the stem: a `now` here would be the moment snowplow */}}
@@ -277,8 +342,10 @@ spec:
     name: incident-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: Run apply
-    labelKey: app.incidents.remediation.run-apply
+    disabledReason: 'You can’t apply this fix here: that needs permission to run fixes in this namespace. Ask an administrator.'
+    disabledReasonKey: app.incidents.remediation.cant-run-apply
+    label: Apply
+    labelKey: app.incidents.remediation.apply
     icon: fa-play
     type: primary
     size: middle
@@ -293,11 +360,10 @@ spec:
           loading:
             display: true
   widgetDataTemplate:
+    {{/* Only a clear "no" from the access check greys the button: no answer leaves it usable, because the apiserver decides anyway. The reason names the right
+         the check asks: to create incidentapplies in the incident's namespace. */}}
     - forPath: disabled
-      expression: '${ (.runAccess // "unchecked") != "yes" }'
-    - forPath: disabledReason
-      expression: >-
-        ${ if (.runAccess // "unchecked") == "yes" then "" elif (.runAccess // "unchecked") == "no" then "You need permission to run the apply for this incident. Ask an admin to grant it." else "Your access to this incident could not be checked, so this is not available. Reload the page, or ask an admin." end }
+      expression: '${ (.runAccess // "unchecked") == "no" }'
     - forPath: actions
       expression: >-
         ${ (.incidentGvr // {}) as $g
@@ -307,10 +373,12 @@ spec:
                       payload: { apiVersion: "observability.krateo.io/v1alpha1", kind: "IncidentApply",
                                  spec: { incidentRef: { name: ($g.name // "") } } },
                       onEventNavigateTo: { eventReason: "ApplyFinished", timeout: 180,
-                                           loadingMessage: "Running the apply script as you…",
+                                           loadingMessage: "Applying the fix…",
+                                           loadingMessageKey: "app.incidents.remediation.applying",
                                            url: ("/incidents/" + ($g.namespace // "") + "/" + ($g.name // "")) },
                       successMessage: "${ .event.message }",
-                      errorMessage: "${ if ((.response.message // \"\") != \"\") then .response.message else \"No result within 3 minutes. The run may still be going: its result appears under Apply runs on this page.\" end }",
+                      errorMessage: "${ if ((.response.message // \"\") != \"\") then .response.message else \"No result yet. The run may still be going; its result will appear under Apply runs.\" end }",
+                      errorMessageKey: "${ if ((.response.message // \"\") != \"\") then \"\" else \"app.incidents.remediation.run-timeout\" end }",
                       loading: { display: true } } ] } }
   resourcesRefs:
     items: []
@@ -323,11 +391,11 @@ spec:
         namespace: ${ .incidentGvr.namespace }
         verb: POST
 ---
-{{/* "I applied it": the human ran the apply script in their own terminal. Sets spec.applied on */}}
+{{/* "Mark as applied": the human ran the apply script in their own terminal. Sets spec.applied on */}}
 {{/* the Incident (merge-patch, the user's token); the controller consumes it — records an apply */}}
 {{/* check, moves Open to Verifying, runs the verify script and resets spec.applied. */}}
-{{/* P6: secondary beside "Run apply", primary when it is the only action. It sat filled beside */}}
-{{/* "Run apply", and two filled buttons do not say which one the remediation is for; when the */}}
+{{/* P6: one filled button only: this one where the platform cannot run the script (it sat filled beside */}}
+{{/* Apply, and two filled buttons do not say which one the remediation is for), nothing else when the */}}
 {{/* controller can run the script, that is the action and reporting a manual run is the other. */}}
 {{/* The same `.canRunApply` incident-rem-script-actions reads decides both. */}}
 kind: Button
@@ -344,10 +412,12 @@ spec:
     name: incident-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: I applied it
-    labelKey: app.incidents.remediation.applied
+    disabledReason: 'You can’t mark this fix as applied: that needs permission to update this incident. Ask an administrator.'
+    disabledReasonKey: app.incidents.remediation.cant-mark-applied
+    label: Mark as applied
+    labelKey: app.incidents.remediation.mark-applied
     icon: fa-circle-check
-    type: primary
+    type: default
     size: middle
     clickActionId: applied
     actions:
@@ -366,10 +436,8 @@ spec:
             display: true
   widgetDataTemplate:
     - forPath: disabled
-      expression: '${ (.patchAccess // "unchecked") != "yes" }'
-    - forPath: disabledReason
-      expression: >-
-        ${ if (.patchAccess // "unchecked") == "yes" then "" elif (.patchAccess // "unchecked") == "no" then "You need update access to this incident to mark it applied. Ask an admin to grant it." else "Your access to this incident could not be checked, so this is not available. Reload the page, or ask an admin." end }
+      expression: '${ (.patchAccess // "unchecked") == "no" }'
+    {{/* Outlined beside Apply; the page's one filled button when Apply is not there (the platform cannot run the script here). */}}
     - forPath: type
       expression: '${ if (.canRunApply // false) then "default" else "primary" end }'
   resourcesRefs:
@@ -384,7 +452,7 @@ spec:
         verb: PATCH
 ---
 {{/* Apply: sends status.howToFix.applyAction exactly as the analysis wrote it, through snowplow /call */}}
-{{/* with the signed-in user's token, then marks the incident applied the way "I applied it" does */}}
+{{/* with the signed-in user's token, then marks the incident applied the way "Mark as applied" does */}}
 {{/* (spec.applied: true; the controller records an apply check, moves Open to Verifying and runs */}}
 {{/* the verify script). The two writes are ONE `ops` set: one blast-radius confirm lists both, each */}}
 {{/* with its target and body (the patch's fields), and the incident is marked only if the fix */}}
@@ -396,11 +464,12 @@ spec:
 {{/* snowplow adds kind/apiVersion/metadata.name/namespace to a PATCH/POST ref's payload, which a */}}
 {{/* merge patch and a create both accept. Without the RBAC verb on the target the ref is withheld */}}
 {{/* and nothing is sent. */}}
+{{- define "incident.applyButton" }}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
-  name: incident-rem-apply
-  namespace: {{ $.Values.namespace }}
+  name: {{ .name }}
+  namespace: {{ (.root).Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
 spec:
@@ -408,8 +477,12 @@ spec:
   keyExtras: [name, namespace]
   apiRef:
     name: incident-detail
-    namespace: {{ $.Values.namespace }}
+    namespace: {{ (.root).Values.namespace }}
   widgetData:
+{{- if not .stale }}
+    disabledReason: 'You can’t apply this fix: that needs permission to update this incident. Ask an administrator.'
+    disabledReasonKey: app.incidents.remediation.cant-apply
+{{- end }}
     label: Apply
     labelKey: app.incidents.remediation.apply
     icon: fa-play
@@ -425,22 +498,23 @@ spec:
           loading:
             display: true
   widgetDataTemplate:
+    {{/* Only a clear "no" greys it (or a stale target): no answer leaves it usable. The right named is the one the check asks: to update this incident,
+         which is what marks it applied; the write's own right is not asked in advance, a refused write says so afterwards. */}}
     - forPath: disabled
-      expression: '${ (.applyStale // false) or ((.patchAccess // "unchecked") != "yes") }'
-    - forPath: disabledReason
-      expression: >-
-        ${ if (.patchAccess // "unchecked") == "no" then "You need update access to this incident to apply its fix. Ask an admin to grant it."
-           elif (.patchAccess // "unchecked") != "yes" then "Your access to this incident could not be checked, so this is not available. Reload the page, or ask an admin." else "" end }
+      expression: '${ {{ if .stale }}true{{ else }}(.patchAccess // "unchecked") == "no"{{ end }} }'
     - forPath: actions
       expression: >-
         ${ (.applyAction // {}) as $a
         | ("apply-target-" + (($a.verb // "PATCH") | ascii_downcase)) as $t
         | { rest: [ { id: "apply", type: "rest", resourceRefId: $t, headers: [],
                       loading: { display: true },
-                      errorMessage: ("The fix was not applied to " + ($a.resource // "the target") + ". You may not be allowed to change it: ask someone who is, or apply the fix yourself. If you are, reload the incident: the object may have changed."),
-                      errorMessageKey: "app.incidents.apply.refused",
-                      errorMessageParams: { resource: ($a.resource // "the target") },
-                      ops: [ ({ resourceRefId: $t } + (if ($a.verb // "") == "DELETE" then {} else { payload: ($a.payload // {}) } end)),
+                      ops: [ ({ resourceRefId: $t,
+                                errorMessage: (($a.resource // "the target") + " was not changed."),
+                                errorMessageKey: "app.incidents.apply.refused-sentence",
+                                errorMessageParams: { resource: ($a.resource // "the target") },
+                                errorDetails: "You may not be allowed to change it: copy the fix and apply it yourself, or ask someone who can. If you can, reload the incident: it may have changed.",
+                                errorDetailsKey: "app.incidents.apply.refused-help" }
+                              + (if ($a.verb // "") == "DELETE" then {} else { payload: ($a.payload // {}) } end)),
                              { resourceRefId: "apply-mark-incident", payload: { spec: { applied: true } } } ] } ] } }
   resourcesRefs:
     items: []
@@ -462,3 +536,10 @@ spec:
         name: ${ .incidentGvr.name }
         namespace: ${ .incidentGvr.namespace }
         verb: PATCH
+
+{{- end }}
+{{ include "incident.applyButton" (dict "root" $ "name" "incident-rem-apply" "stale" false) }}
+---
+{{/* The same Apply, drawn disabled while the target is a version the cluster does not serve (.applyStale): its reason is the note under it
+     (incident-rem-apply-stale), not the missing permission, and a button has one reason. */}}
+{{ include "incident.applyButton" (dict "root" $ "name" "incident-rem-apply-stale-btn" "stale" true) }}

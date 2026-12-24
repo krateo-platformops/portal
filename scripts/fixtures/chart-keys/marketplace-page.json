@@ -18,6 +18,10 @@
       "app.marketplace.detail.about-supported",
       "app.marketplace.detail.about-type"
     ],
+    "Descriptions/descriptions-marketplace-detail-cert-krateo items": [
+      "app.marketplace.detail.cert-krateo-value-no",
+      "app.marketplace.grid.cert-krateo"
+    ],
     "Listy/blueprint-install-prereq-list dataSource": [
       "app.marketplace.install.prereq-state-declared",
       "app.marketplace.install.prereq-state-didyoumean",
@@ -35,6 +39,8 @@
       "app.marketplace.grid.cert-krateo"
     ],
     "RESTAction/blueprint-install-formdef": [
+      "app.marketplace.detail.creates-unreadable",
+      "app.marketplace.detail.creates-unreadable-some",
       "app.marketplace.detail.row-crd-missing",
       "app.marketplace.detail.row-didyoumean",
       "app.marketplace.detail.row-found",
@@ -127,19 +133,21 @@
       "app.marketplace.grid.registries-unreadable"
     ],
     "RESTAction/marketplace-detail": [
-      "app.marketplace.detail.cert-approved-new",
+      "app.marketplace.detail.cert-approved-after-install",
       "app.marketplace.detail.cert-approved-no",
       "app.marketplace.detail.cert-approved-norecord",
       "app.marketplace.detail.cert-approved-unreadable",
       "app.marketplace.detail.cert-approved-yes",
-      "app.marketplace.detail.cert-krateo-no",
-      "app.marketplace.detail.cert-krateo-yes",
+      "app.marketplace.detail.cert-krateo-value-no",
+      "app.marketplace.detail.cert-krateo-value-yes",
+      "app.marketplace.detail.creates-unreadable",
+      "app.marketplace.detail.creates-unreadable-some",
       "app.marketplace.detail.installed-in",
       "app.marketplace.detail.installed-in-unversioned",
       "app.marketplace.detail.installed-none",
       "app.marketplace.detail.installed-unknown",
+      "app.marketplace.detail.prereq-counts",
       "app.marketplace.detail.prereq-none",
-      "app.marketplace.detail.prereq-summary",
       "app.marketplace.detail.prereq-summary-notunderstood",
       "app.marketplace.detail.prereq-summary-unchecked",
       "app.marketplace.detail.row-crd-found",
@@ -294,12 +302,7 @@
     },
     "Paragraph/marketplace-detail-cert-approved": {
       "text": [
-        "app.marketplace.detail.cert-approved-new"
-      ]
-    },
-    "Paragraph/marketplace-detail-cert-krateo": {
-      "text": [
-        "app.marketplace.detail.cert-krateo-no"
+        "app.marketplace.detail.cert-approved-after-install"
       ]
     },
     "Paragraph/marketplace-detail-compositions-note": {
@@ -342,6 +345,11 @@
     },
     "Paragraph/marketplace-detail-creates-foot": {
       "text": "app.marketplace.detail.creates-foot"
+    },
+    "Paragraph/marketplace-detail-creates-unreadable": {
+      "text": [
+        "app.marketplace.detail.creates-unreadable"
+      ]
     },
     "Paragraph/marketplace-detail-installed": {
       "text": [

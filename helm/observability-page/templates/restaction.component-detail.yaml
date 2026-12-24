@@ -156,5 +156,8 @@ spec:
                 end) } ]
           | sort_by(.ts) | reverse | .[0:20]),
         eventsFailed: ((.eventsError // null) != null),
+        {{/* The catalog message of the page's one-line texts, as data: the subtitle takes one of three sentences (the creation time is left out while it is unknown) and the events-empty note one of two. */}}
+        eventsNoteKey: (if ((.eventsError // null) != null) then "app.observability.component.events-failed" else "app.observability.component.events-empty" end),
+        subtitleKey: (if $found and (($d.metadata.creationTimestamp // "") != "") then "app.observability.component.subtitle" elif $found then "app.observability.component.subtitle-no-created" else "app.observability.component.subtitle-missing" end),
         askHref: (if $found then ("/observability/components/" + $n + "?ask=" + ($ask | @uri)) else "" end)
       }

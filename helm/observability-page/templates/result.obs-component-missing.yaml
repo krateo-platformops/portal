@@ -13,7 +13,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     status: info
-    title: "This component doesn't exist"
+    title: "This component doesn’t exist"
     titleKey: app.observability.component-state.missing-title
     subTitle: "No control-plane Deployment has this name. It may have been renamed or removed; the Components tab lists the ones that exist."
     subTitleKey: app.observability.component-state.missing

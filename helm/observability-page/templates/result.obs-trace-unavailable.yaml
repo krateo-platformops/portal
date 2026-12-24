@@ -15,7 +15,7 @@ spec:
   widgetData:
     status: warning
     titleKey: app.observability.trace-state.title
-    title: This trace can't be read right now
+    title: This trace can’t be read right now
     subTitle: Try again, or use one of the links below.
   widgetDataTemplate:
   - forPath: subTitleKey

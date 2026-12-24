@@ -41,16 +41,30 @@ spec:
         namespaceFrom: .metadata.namespace
       continueOnError: true
       errorKey: zendeskRequestsError
+    {{/* Whether the caller may open the service desk's raise form: one access review as the caller, `get` on that page's root (the page is in
+         their menu only when they may), the same question audit-page asks for its Request access pill. An answer, yes or no; no answer leaves
+         the buttons usable, because only a clear "no" greys one. */}}
+    - name: accessRaise
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: (.namespace // "{{ $.Release.Namespace }}"), name: (.name // "") } | select(.name != "") ]'
+      continueOnError: true
+      errorKey: accessRaiseError
+      access:
+        verb: get
+        group: widgets.templates.krateo.io
+        resource: flexes
+        namespace: {{ include "incidents.serviceDeskNamespace" . }}
+        name: page-request-new
   {{/* Literal `|` block: the filter carries `#` comments, which a folded block would join into */}}
   {{/* one line and so comment out the rest of the program. */}}
   filter: |
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "servicedesk.requestDefs" . | nindent 4 }}
-    # fromdateiso8601 takes `...SSZ` only: drop a fractional part and fold a +00:00 offset to Z.
-    def epoch: (if type == "string" then (sub("\\.[0-9]+"; "") | sub("(\\+00:?00)$"; "Z")) else "" end) | (fromdateiso8601? // null);
-    def stamp: (. // "") as $s | ($s | epoch) as $t
-      | if $t == null then ($s | tostring | .[0:10]) else ($t | strftime("%Y-%m-%d %H:%M UTC")) end;
     (.name // "") as $n
+    # "yes", "no" (the review answered no) or "unchecked" (no answer: not a no).
+    | ([ (.accessRaise // []) | [ . ] | flatten | .[] | objects | select(.allowed == true) ] | length > 0) as $mayRaise
+    | ([ (.accessRaise // []) | [ . ] | flatten | .[] | objects | select(has("allowed")) ] | length > 0) as $raiseAnswered
     | (.namespace // "{{ $.Release.Namespace }}") as $ns
     | ((.incident // {}) | if type == "object" and ((.metadata.name // "") != "") then . else {} end) as $r
     | (($r | length) > 0) as $exists
@@ -89,9 +103,10 @@ spec:
        | sort_by(.sortKey) | reverse
        | map({ name, namespace,
                subject: (if .subject != "" then .subject else .name end),
-               label, color,
+               label, color, labelKey,
                zendesk: (if .id != "" then ("#" + .id) else "No Zendesk # yet" end),
-               updated: ("Updated " + (.sortKey | stamp)) })) as $tickets
+               zendeskKey: (if .id != "" then "" else "app.incidents.requests.no-zendesk-number" end),
+               updatedAt: .sortKey })) as $tickets
     # "Raise a Zendesk request", here and in the proposal: the service desk's own raise form,
     # pre-filled from this incident by its request-raise-context RESTAction, which reads these two
     # parameters as the caller.
@@ -104,6 +119,8 @@ spec:
     # its name, krateo.io/ticket-proposal, so incidents already dismissed stay dismissed.)
     | ($exists and ($owner | IN("customer", "krateo")) and ($state | IN("Open", "Verifying"))
        and $ticketsState == "read" and ($tickets | length) == 0 and ($dismissed | not)) as $propose
+    | ($exists and ($owner | IN("customer", "krateo")) and ($state | IN("Open", "Verifying"))
+       and $ticketsState == "read" and ($tickets | length) == 0 and $dismissed) as $restorable
     | {
         incidentGvr: { apiVersion: "observability.krateo.io/v1alpha1", resource: "incidents", name: $n, namespace: $ns },
         name: $n,
@@ -115,10 +132,19 @@ spec:
         # Which sentence the proposal row shows is chosen by .owner (incident-ticket-proposal-text).
         # Dismiss: one annotation on the Incident, written with the caller's token — the grant Close needs.
         dismissPatch: { metadata: { annotations: { "krateo.io/ticket-proposal": "dismissed" } } },
+        # Undo of Dismiss: a null removes the annotation (merge-patch), and the proposal comes back.
+        restorePatch: { metadata: { annotations: { "krateo.io/ticket-proposal": null } } },
         raiseHref: $raiseHref,
+        raiseAccess: (if $mayRaise then "yes" elif $raiseAnswered then "no" else "unchecked" end),
         ticketRows: $tickets,
         # The requests card's one line, when it has no rows to show: none yet, a refused read, or a
         # read that failed — three different things, never drawn as one.
+        ticketsNoteKey: (if $ticketsState == "read" then (if ($tickets | length) == 0 then "app.incidents.requests.none" else "" end)
+                         elif $ticketsState == "denied" then "app.incidents.requests.access-unconfirmed"
+                         elif $ticketsState == "error" then "app.incidents.requests.read-failed"
+                         else "" end),
+        # The reason is one closed word (timeout, unreachable, other), never the error's own text: the catalog message picks the words for it, so the reason reads in the viewer's language.
+        ticketsNoteParams: { reason: (if $ticketsState == "error" then ($tErrs | readCauseKind | if . == "timeout" or . == "unreachable" then . else "other" end) else "" end) },
         ticketsNote: (if $ticketsState == "read" then (if ($tickets | length) == 0 then "No service desk request yet." else "" end)
                       elif $ticketsState == "denied" then "Your access to service desk requests could not be confirmed."
                       elif $ticketsState == "error" then ("The service desk requests raised for this incident could not be read (" + ($tErrs | readCause) + ").")
@@ -126,6 +152,7 @@ spec:
         ticketsState: $ticketsState,
         sections: {
           proposal: $propose,
+          proposalDismissed: $restorable,
           # The requests card, wherever this cluster serves ZendeskRequest: not on a 404, and not for
           # an incident that does not exist.
           tickets: ($exists and ($ticketsState | IN("read", "denied", "error"))),

@@ -155,12 +155,14 @@ spec:
     def verdict($a): if $a < 0.999 then "Below the 99.9 % target · " else "Meets the 99.9 % target · " end;
     # One SLI's latency from the rows a statement returned for it: 0 rows no samples, >1 a layout change.
     def latency($rows; $target):
-      if ($rows | length) == 0 then {state: "noSamples", p95: "No samples in this window", n: 0}
-      elif ($rows | length) > 1 then {state: "layoutChanged", p95: "Bucket layout changed: no percentile", n: ([$rows[] | .n | num // 0] | add)}
+      if ($rows | length) == 0 then {state: "noSamples", p95: "No samples in this window", p95Params: {kind: "none"}, n: 0}
+      elif ($rows | length) > 1 then {state: "layoutChanged", p95: "Bucket layout changed: no percentile", p95Params: {kind: "layout"}, n: ([$rows[] | .n | num // 0] | add)}
       else $rows[0] as $x | ($x.p95_lower_ms | num) as $lo | ($x.p95_upper_ms) as $up
+        | (if (($x.p95_within_target | num) == 1) then "met" elif ($lo != null and $lo >= $target) then "above" else "atTarget" end) as $st
         | {n: ($x.n | num // 0),
            p95: (if $up == "inf" then "above " + (($x.bounds_ms // []) | last | durationLabel) else "between " + ($lo | durationLabel) + " and " + ($up | durationLabel) end),
-           state: (if (($x.p95_within_target | num) == 1) then "met" elif ($lo != null and $lo >= $target) then "above" else "atTarget" end)}
+           p95Params: (if $up == "inf" then {kind: "above", hi: (($x.bounds_ms // []) | last | durationLabel)} else {kind: "between", lo: ($lo | durationLabel), hi: ($up | durationLabel)} end),
+           state: $st}
       end;
     (.range // "24h") as $r
     | ({"1h": "last hour", "6h": "last 6 hours", "7d": "last 7 days"}[$r] // "last 24 hours") as $span
@@ -232,9 +234,9 @@ spec:
                            ffailed: ($f.failed | num // 0 | round), ftotal: ($f.fetches | num // 0 | round) }}
           + opt("maintenanceMinutes"; (if failed("availError") then null else $mRange end)) + opt("burnMaintenanceMinutes"; $mBurn) ] as $availRange
     | (if $mode == "range" then $availRange else $avail30 end) as $avail
-    | (if failed("apiLatError") then {state: "error", p95: "Couldn’t read this from ClickHouse.", n: 0} else latency(.apiLat // []; 500) end) as $api
-    | [ {key: "krateo.page.load", label: "UI · page load"}, {key: "krateo.composition.open", label: "UI · open a composition"},
-        {key: "krateo.form.submit", label: "UI · submit a form"}, {key: "krateo.page.publish", label: "UI · publish a page"} ] as $ui
+    | (if failed("apiLatError") then {state: "error", p95: "Couldn’t read this from ClickHouse.", p95Params: {kind: "error"}, n: 0} else latency(.apiLat // []; 500) end) as $api
+    | [ {key: "krateo.page.load", label: "UI · page load", labelKey: "app.observability.slo-objective.page-load"}, {key: "krateo.composition.open", label: "UI · open a composition", labelKey: "app.observability.slo-objective.composition-open"},
+        {key: "krateo.form.submit", label: "UI · submit a form", labelKey: "app.observability.slo-objective.form-submit"}, {key: "krateo.page.publish", label: "UI · publish a page", labelKey: "app.observability.slo-objective.page-publish"} ] as $ui
     | (.uiLat // []) as $uiRows
     | {
         window: {range: $r, labelKey: (if $mode == "range" then "app.observability.slo-window.range" else "app.observability.slo-window.latency" end),
@@ -264,8 +266,8 @@ spec:
         failed: (failed("availError") or failed("apiLatError")),
         state: (if (failed("availError") or failed("apiLatError")) then "failed-" + ([ .availError, .apiLatError ] | map(select(. != null and . != [] and . != "")) | readCauseSlug) else "" end),
         layoutChanged: ($api.state == "layoutChanged"),
-        latency: ([ {objective: "API · every snowplow request", target: "≤ 500 ms"} + $api ]
-                  + [ $ui[] as $u | {objective: $u.label, target: "≤ 2 s"}
-                      + (if failed("uiLatError") then {state: "error", p95: "Couldn’t read this from ClickHouse.", n: 0}
+        latency: ([ {objective: "API · every snowplow request", objectiveKey: "app.observability.slo-objective.api", target: "≤ 500 ms"} + $api ]
+                  + [ $ui[] as $u | {objective: $u.label, objectiveKey: $u.labelKey, target: "≤ 2 s"}
+                      + (if failed("uiLatError") then {state: "error", p95: "Couldn’t read this from ClickHouse.", p95Params: {kind: "error"}, n: 0}
                          else latency([ $uiRows[] | select(.interaction == $u.key) ]; 2000) end) ])
       }

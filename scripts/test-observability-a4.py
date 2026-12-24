@@ -184,7 +184,7 @@ def check_page(c, on):
     bar = c.get('Row', 'obs-toolbar')['spec']['widgetData']
     expect(f, 'the toolbar: the range left, the search in a quarter, stacked when narrow',
            [(i['resourceRefId'], i['size'], i['xs'], i['lg']) for i in bar['items']],
-           [('obs-range-group', 18, 24, 18), ('obs-search-wrap', 6, 24, 6)])
+           [('obs-range-group', 16, 24, 16), ('obs-search-wrap', 8, 24, 8)])
     expect(f, 'the search wrap holds the search', static_items(c, 'Flex', 'obs-search-wrap'), ['obs-search'])
     search = c.get('Input', 'obs-search')['spec']['widgetData']
     expect(f, 'the search writes ?q= on Enter', (search['queryParam'], search['allowClear'], search['size'], search['placeholder']),
@@ -238,7 +238,7 @@ def check_filter_keys(c, on):
     ras = {'telemetry': 'obs-error-log-digest', 'reconciliation': 'obs-reconciliation', 'components': 'obs-components', 'traces': 'obs-traces'}
     for t, ra in ras.items():
         want = [f'obs-state-retry-{t}', 'obs-state-incidents'] + ([] if t == 'components' else ['obs-state-components'])
-        # Agentiko is already in the page header: a failed state offers Retry and the way on, not a second copy.
+        # Retry and the pages that still work; the header already carries Ask Agentiko, so the box does not repeat it.
         expect(f, f'failed actions on {t}', static_actions(c, t), want)
         rb = c.get('Button', f'obs-state-retry-{t}')['spec']
         expect(f, f'retry on {t} re-reads {ra}', (rb['apiRef']['name'], rb['resourcesRefs']['items'][0]['name'], rb['resourcesRefs']['items'][0]['verb']), (ra, ra, 'GET'))
@@ -390,6 +390,8 @@ def check_recon_cards_and_table(c, on):
     t0 = wd(c, 'Table', 'obs-recon-table', off, {'view': 'table'})
     expect(f, 'the full list, without tracing: no column of dashes', [c_['title'] for c_ in t0['columns']],
            ['Composition', 'Kind', 'State', 'Created'])
+    expect(f, 'the composition name is a link to the composition (the row\'s own route)', (first['composition'].get('href'), first['route']['stringValue']), (first['route']['stringValue'], first['route']['stringValue']))
+    expect(f, 'every row\'s link is an in-app route', [r[0].get('href', '')[:1] for r in t['dataSource']], ['/'] * len(t['dataSource']))
     expect(f, 'a row opens the composition', traces.rownav.build_row_path(t['rowNavigateTo'], t['dataSource'][0]), '/compositions/team-a/broken?apiVersion=composition.krateo.io%2Fv0-3-0&kind=FireworksApp')
     expect(f, 'trace-only rows are dropped', 'deleted' in [r['name'] for r in out['table']], False)
     return f
@@ -426,6 +428,89 @@ def check_recon_chips_and_search(c, on):
            (['obs-recon-empty', 'obs-state-actions-search-reconciliation'], 'No composition matches "zzz".'))
     expect(f, 'nothing matches: no chart', items(on, 'Row', 'obs-recon-side', none), ['obs-throughput-card', 'obs-phases-card'])
     return f
+
+
+SEARCH_SAYS = {'': 'reconciliation', 'reconciliation': 'reconciliation', 'Reconciliation': 'reconciliation', 'TELEMETRY': 'telemetry', 'components': 'components', 'Traces': 'traces'}
+
+
+def check_search_says_what_the_tab_searches(c):
+    """The one search above the tabs names, for the tab shown, what that tab searches: a catalog key per tab, the English literal beside
+    it the general text. A tab the search does not apply to (SLOs, the snowplow SLI tabs) keeps the general key."""
+    f = []
+    inp = c.get('Input', 'obs-search')
+    expect(f, 'the search reads the hint', inp['spec'].get('apiRef', {}).get('name'), 'obs-search-hint')
+    expect(f, 'the literal beside the key is the general text', inp['spec']['widgetData']['placeholder'], 'Search this page · press Enter')
+    keys = {}
+    for tab, tab_name in SEARCH_SAYS.items():
+        ex = {'tab': tab} if tab else {}
+        out = tbi.resolve(c, 'obs-search-hint', {}, ex)
+        w = wd(c, 'Input', 'obs-search', out, ex, f'search on {tab or "no tab"}')
+        keys[tab_name] = w['placeholderKey']
+        expect(f, f'{tab or "no tab"}: its key', w['placeholderKey'], f'app.observability.search.placeholder-{tab_name}')
+    expect(f, 'four different keys', len(set(keys.values())), 4)
+    for tab in ('SLOs', 'slos', 'SP · Cache', 'sp · http & logs', 'nonsense'):
+        ex = {'tab': tab}
+        w = wd(c, 'Input', 'obs-search', tbi.resolve(c, 'obs-search-hint', {}, ex), ex, f'search on {tab}')
+        expect(f, f'{tab}: the general key', w['placeholderKey'], 'app.observability.search.placeholder')
+    return f
+
+
+def check_search_hint_has_teeth(c):
+    """The check fails on a hint that says the same on every tab."""
+    import copy
+    docs = copy.deepcopy(c.docs)
+    ra = next(d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'obs-search-hint')
+    ra['spec']['filter'] = '{ tab: "other" }'
+    try:
+        got = check_search_says_what_the_tab_searches(tbi.Chart(docs))
+    except (AssertionError, LookupError, RuntimeError, KeyError, TypeError, IndexError) as exc:
+        got = [str(exc)]
+    return [] if got else ['control: a hint that says the same on every tab passed, the check is not looking']
+
+
+def check_rows_have_a_real_open_link(c):
+    """Every list that opens a row on click also has an explicit Open in the row (a button, so keyboard reachable), going where the
+    click goes: the Reconciliation full list opens the composition, the Traces list the trace, Components in its row menu."""
+    f = []
+    for name, label, want_path, click in (('obs-recon-table', 'app.observability.open.composition-row', '${route}', '{route}'),
+                                         ('obs-traces', 'app.observability.open.trace-row', '/observability/traces/${traceId}', '/observability/traces/{traceId}')):
+        w = c.get('Table', name)['spec']['widgetData']
+        expect(f, f'{name}: Open is a visible row button', (w.get('rowActionsDisplay'), [(a['actionId'], a['label'], a['labelKey']) for a in w.get('rowActions', [])]),
+               ('buttons', [('open-row', 'Open', label)]))
+        expect(f, f'{name}: Open goes where the row click goes', ([a['path'] for a in w['actions']['navigate'] if a['id'] == 'open-row'], w.get('rowNavigateTo')), ([want_path], click))
+    # On a narrow table the secondary columns are written under the name, so no name or span is cut: the column that holds the name stays.
+    tcols = c.get('Table', 'obs-traces')['spec']['widgetData']['columns']
+    expect(f, 'Traces list: what stacks below 520px', [x['valueKey'] for x in tcols if x.get('stackBelow') == 520], ['time', 'service', 'duration', 'user', 'trace'])
+    expect(f, 'Traces list: the span wraps, so no span name is cut', [x['valueKey'] for x in tcols if x.get('wrap')], ['span'])
+    expect(f, 'Traces list: the span and the status stay', [x['valueKey'] for x in tcols if 'stackBelow' not in x], ['span', 'status'])
+    for tel in (True, False):
+        out = {'telemetry': 'ok' if tel else 'none', 'table': []}
+        rcols = wd(c, 'Table', 'obs-recon-table', out, {}, 'recon list columns')['columns']
+        expect(f, f'Reconciliation list (telemetry {"read" if tel else "off"}): what stacks', [x['valueKey'] for x in rcols if x.get('stackBelow') == 520],
+               ['kind', 'last', 'p95', 'age'] if tel else ['kind', 'age'])
+        expect(f, f'Reconciliation list (telemetry {"read" if tel else "off"}): the name and the state stay', [x['valueKey'] for x in rcols if 'stackBelow' not in x], ['composition', 'state'])
+    return f
+
+
+def check_rows_open_check_has_teeth(c):
+    import copy
+    docs = copy.deepcopy(c.docs)
+    t = next(d for d in docs if d.get('kind') == 'Table' and d['metadata']['name'] == 'obs-traces')
+    t['spec']['widgetData'].pop('rowActions')
+    try:
+        got = check_rows_have_a_real_open_link(tbi.Chart(docs))
+    except (AssertionError, LookupError, RuntimeError, KeyError, TypeError, IndexError) as exc:
+        got = [str(exc)]
+    miss = [] if got else ['control: a Traces list with no Open button passed, the check is not looking']
+    docs = copy.deepcopy(c.docs)
+    t = next(d for d in docs if d.get('kind') == 'Table' and d['metadata']['name'] == 'obs-traces')
+    for col in t['spec']['widgetData']['columns']:
+        col.pop('stackBelow', None)
+    try:
+        got = check_rows_have_a_real_open_link(tbi.Chart(docs))
+    except (AssertionError, LookupError, RuntimeError, KeyError, TypeError, IndexError) as exc:
+        got = [str(exc)]
+    return miss + ([] if got else ['control: a Traces list that stacks nothing passed, the check is not looking'])
 
 
 def check_recon_query(on):
@@ -487,7 +572,7 @@ def check_range_windows(on):
     for ra in on.docs:
         if ra.get('kind') != 'RESTAction' or ra['metadata']['name'] in WINDOW_EXEMPT:
             continue
-        steps = [st for st in ra['spec']['api'] if st.get('endpointRef') and '.range' in (st.get('path') or '')]
+        steps = [st for st in ra['spec'].get('api') or [] if st.get('endpointRef') and '.range' in (st.get('path') or '')]
         if not steps:
             continue
         stub = {st['name']: ch([]) for st in ra['spec']['api']}
@@ -553,7 +638,7 @@ def check_telemetry(c, on):
     expect(f, 'a failed read: no side charts (an empty chart would read as no data)', items(c, 'Row', 'obs-tel-side', down), [])
     expect(f, 'a failed read: the line is a catalog key of its class, the literal beside it is the state-neutral fallback, never the error text',
            (wd(c, 'Paragraph', 'obs-tel-empty', down)['textKey'].startswith('app.observability.tel-empty.failed-'), 'text' in wd(c, 'Paragraph', 'obs-tel-empty', down) and wd(c, 'Paragraph', 'obs-tel-empty', down)['text']),
-           (True, "Telemetry isn't available on this tab."))
+           (True, "Telemetry isn’t available on this tab."))
     card = wd(c, 'Card', 'obs-errors-card', out)
     expect(f, 'the list card: the error cards; Summary | Full list top right',
            ([i['resourceRefId'] for i in card['items']], card['extraRefId'], card['title']),
@@ -576,7 +661,7 @@ def check_telemetry(c, on):
     expect(f, 'no error: the line, no by-service card', ((clean)['emptyText'], items(c, 'Row', 'obs-tel-side', clean)),
            ('No error was logged in the last 24 hours.', ['obs-tel-usage']))
     # The search.
-    q = digest(c, {'q': ' SNOWPLOW '})
+    q = digest(c, {'q': ' SNOWPLOW ', 'tab': 'Telemetry'})
     expect(f, 'the search: the matching groups', [r['msg'] for r in q['rows']], ['context deadline exceeded', 'informer resync slow'])
     expect(f, 'the figures count the platform, not the search', [(s['value'], s['caption']) for s in q['stats'][:2]],
            [('15', 'grouped by service and message'), ('2', 'among the 40 most frequent problems')])
@@ -584,10 +669,15 @@ def check_telemetry(c, on):
            (False, '/observability?serviceName=snowplow&q=SNOWPLOW&view=table&tab=Telemetry'))
     href, prompt = traces.ask_of(q['askHref'])
     expect(f, 'Ask Agentiko keeps it and says so', (href, prompt.endswith('these are only the errors that match it, among the 40 most frequent.')),
-           ('/observability?q=%20SNOWPLOW%20', True))
-    none = digest(c, {'q': 'zzz'})
+           ('/observability?tab=Telemetry&q=%20SNOWPLOW%20', True))
+    none = digest(c, {'q': 'zzz', 'tab': 'Telemetry'})
     expect(f, 'nothing matches: said', (none)['emptyText'], 'No error matches "zzz".')
     expect(f, 'nothing matches: the prompt does not claim no errors', traces.ask_of(none['askHref'])[1].startswith('No error my platform logged'), True)
+    # Ask Agentiko asks about the tab the person is on.
+    for tab, starts in (('Traces', 'Review the traces of my platform'), ('SLOs', 'Review the service level objectives'),
+                        ('Components', 'Review the components of my platform'), ('Reconciliation', 'Review the reconciliation'), ('', 'Review the reconciliation')):
+        expect(f, f'Ask Agentiko on the {tab or "default"} tab asks about that tab', traces.ask_of(digest(c, {'tab': tab})['askHref'])[1].startswith(starts), True)
+    expect(f, 'Ask Agentiko on Traces names the service filter', 'for the service checkout' in traces.ask_of(digest(c, {'tab': 'Traces', 'traceService': 'checkout'})['askHref'])[1], True)
     stream = gates.resolve(c.get('RESTAction', 'obs-log-stream'), {'q': 'warn'},
                            {'stream': ch([{'ts': 't', 'svc': 'a', 'lvl': 'WARN', 'msg': 'x'}, {'ts': 't', 'svc': 'b', 'lvl': 'ERROR', 'msg': 'y'}])})[2]
     expect(f, 'the stream follows the search', ([r['svc'] for r in stream['rows']], stream['read']), (['a'], 2))
@@ -676,6 +766,7 @@ def check_components(c):
     expect(f, 'routes keep both', (nr['chips'][0]['route'], 'viewChips' in nr),
            ('/observability?q=f&tab=Components', False))
     expect(f, 'the table rows follow the picked state', [r[0]['stringValue'] for r in wd(c, 'Table', 'obs-components', nr)['dataSource']], ['frontend'])
+    expect(f, 'a component\'s name is a link to its page, the name encoded', [r[0].get('href') for r in wd(c, 'Table', 'obs-components', nr)['dataSource']], ['/observability/components/frontend'])
     expect(f, 'nothing matches: said', (comps(c, {'q': 'zzz'}))['emptyText'], 'No component matches "zzz".')
     # The tiles and the health tile describe the platform, not the search: a search that matches nothing leaves their numbers alone.
     zz = comps(c, {'q': 'zzz'})
@@ -750,6 +841,8 @@ def check_traces(c):
     expect(f, 'the figures', [(s['title'], s['value'], s['caption'], s['tone']) for s in out['stats']],
            [('Errors', '1', 'spans that failed', 'error'),
             ('Services', '2', 'most: agentgateway', 'services'), ('Users', '2', 'who made AI calls', 'users')])
+    trace_cells = {x['valueKey']: x for x in wd(c, 'Table', 'obs-traces', out)['dataSource'][0]}
+    expect(f, 'the trace id is a link to the trace, the id encoded', (trace_cells['trace'].get('href'), trace_cells['traceId']['stringValue']), ('/observability/traces/' + trace_cells['traceId']['stringValue'], trace_cells['traceId']['stringValue']))
     tpl = wd(c, 'Listy', 'obs-traces-stats', out)['itemTemplate']
     cmap = wd(c, 'Listy', 'obs-traces-cards', out)['itemTemplate']['color']['map']
     expect(f, 'the strip takes colour and border from the data (portal.tileDefs)', (tpl['color'], tpl.get('highlight')),
@@ -1037,10 +1130,22 @@ def check_surface_states(c, docs):
     _, _, found = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'snowplow'}, dep_ok)
     expect(f, 'component: found says nothing, the page is the page', (found['state'], items(c, 'Flex', 'page-component-detail', found, {'name': 'snowplow'})),
            ('', ['component-detail-page-header', 'component-detail-actions', 'component-detail-grid']))
+    # the header's subtitle names the creation time only when it is known: never a "?" beside "created"
+    for created, want in (('2026-11-01T09:00:00Z', 'created {ago:2026-11-01T09:00:00Z}'), ('', None)):
+        dd = dep('snowplow', 1, 1)
+        if created:
+            dd['metadata']['creationTimestamp'] = created
+        _, _, dc = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'snowplow'}, {'name': 'snowplow', 'dep': dd, 'pods': {'items': []}, 'events': {'items': []}})
+        sub = wd(c, 'PageHeader', 'component-detail-page-header', dc, {'name': 'snowplow'})['subtitle']
+        expect(f, f'component header subtitle (created {created or "unknown"})', (sub.startswith('Deployment · '), ('created' in sub, '?' in sub) if want is None else sub.endswith(want)),
+               (True, (False, False) if want is None else True))
+        hd = wd(c, 'PageHeader', 'component-detail-page-header', dc, {'name': 'snowplow'})
+        expect(f, f'component header subtitle key (created {created or "unknown"})', (hd['subtitleKey'], sorted(hd['subtitleParams'])),
+               ('app.observability.component.subtitle', ['created', 'namespace']) if created else ('app.observability.component.subtitle-no-created', ['namespace']))
     _, _, gone = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'nope'}, {'dep': {}, 'pods': {'items': []}, 'events': {'items': []}})
     expect(f, 'component: a Deployment that does not exist', (gone['state'], items(c, 'Flex', 'page-component-detail', gone, {'name': 'nope'}),
                                                              wd(c, 'Result', 'obs-component-missing', gone)['title'], wd(c, 'Result', 'obs-component-missing', gone)['status']),
-           ('missing', ['obs-component-missing', 'obs-state-actions-component'], "This component doesn't exist", 'info'))
+           ('missing', ['obs-component-missing', 'obs-state-actions-component'], "This component doesn’t exist", 'info'))
     _, _, nf = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'nope'}, {'dep': {'__status__': {'kind': 'Status', 'code': 404, 'reason': 'NotFound', 'message': 'deployments.apps "nope" not found'}}, 'pods': {'items': []}, 'events': {'items': []}})
     expect(f, 'component: the apiserver answering 404 is a Deployment that does not exist, not a failed read', nf['state'], 'missing')
     _, _, nope = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'snowplow'}, {'dep': {'__status__': {'kind': 'Status', 'code': 503, 'message': 'x'}}, 'pods': {'items': []}, 'events': {'items': []}})
@@ -1055,7 +1160,7 @@ def check_surface_states(c, docs):
     expect(f, 'trace: no span, not an id, a failed read', (none['state'], badid['state'], down['state']), ('missing', 'invalid', 'failed-unreachable'))
     expect(f, 'trace: the page shows the state instead of the grid', (items(c, 'Flex', 'page-trace-detail', none, {'traceId': tid}), items(c, 'Flex', 'page-trace-detail', badid, {'traceId': 'x'}), items(c, 'Flex', 'page-trace-detail', down, {'traceId': tid})), (['obs-trace-missing', 'obs-state-actions-trace'], ['obs-trace-invalid', 'obs-state-actions-trace'], ['obs-trace-unavailable', 'obs-state-actions-trace']))
     # the actions rows
-    expect(f, 'slos actions', static_items(c, 'Flex', 'obs-state-actions-slos'), ['obs-state-retry-slos', 'obs-state-incidents-slos', 'observability-ask-agentiko'])
+    expect(f, 'slos actions', static_items(c, 'Flex', 'obs-state-actions-slos'), ['obs-state-retry-slos', 'obs-state-incidents-slos', 'observability-ask-agentiko-secondary'])
     expect(f, 'component actions', static_items(c, 'Flex', 'obs-state-actions-component'), ['obs-state-retry-component', 'obs-state-incidents-component', 'component-detail-ask-agentiko'])
     expect(f, 'trace actions', static_items(c, 'Flex', 'obs-state-actions-trace'), ['obs-state-retry-trace', 'obs-state-incidents-trace', 'trace-detail-ask-agentiko'])
     for k, ra in (('slos', 'obs-slo'), ('component', 'component-detail'), ('trace', 'obs-trace-detail')):
@@ -1066,6 +1171,21 @@ def check_surface_states(c, docs):
     expect(f, 'docs link on Telemetry and Traces when set', [(t, 'obs-state-docs' in static_actions(docs, t)) for t in ('telemetry', 'traces', 'reconciliation')],
            [('telemetry', True), ('traces', True), ('reconciliation', False)])
     expect(f, 'the docs link is the installer\'s value', docs.get('Button', 'obs-state-docs')['spec']['widgetData']['actions']['navigate'][0]['path'], 'https://docs.example/telemetry')
+    # The fourth tile tells "nothing to count" from "could not be read": a platform without traces has no samples, a failed read could not be read.
+    none = gates.resolve(c.get('RESTAction', 'obs-slo'), {'range': '1h'}, dict({k: ch([]) for k in ('avail', 'apiLat', 'uiLat', 'fetch', 'burn', 'avail30', 'burn1h')}))[2]['health']
+    expect(f, 'availability, no samples: said as no data, not as unread', (none['value'], none['detail'], none['detailKey'], none['color'], none['highlight']),
+           ('—', 'no samples in this window', 'app.observability.health.availability-none', '', False))
+    broke = gates.resolve(c.get('RESTAction', 'obs-slo'), {'range': '1h'}, dict({k: ch([]) for k in ('apiLat', 'uiLat', 'fetch', 'burn', 'avail30', 'burn1h')}, avail={'__status__': {'kind': 'Status', 'code': 503, 'message': 'unavailable'}}))[2]['health']
+    expect(f, 'availability, read failed: could not be read, orange', (broke['value'], broke['detailKey'], broke['color'], broke['highlight']),
+           ('—', 'app.observability.health.unread', 'orange', True))
+    hs = c.get('Row', 'obs-health-strip')['spec']['widgetData']['items']
+    expect(f, 'the four health tiles are two per row on a phone, four on a wide screen', {(i['xs'], i['lg']) for i in hs}, {(12, 6)})
+    # A health tile whose RESTAction gave nothing at all is still a tile, with its title and "could not be read", never a loose empty drawing.
+    for name, title in (('obs-health-components', 'Components ready'), ('obs-health-compositions', 'Compositions not ready'),
+                        ('obs-health-availability', 'API availability'), ('obs-health-errors', 'Errors · 24 h')):
+        ds = wd(c, 'Listy', name, {}, {}, f'{name} (no answer)')['dataSource']
+        expect(f, f'{name}: no answer still draws its tile', [(x['title'], x['value'], x['detail'], x['detailKey'], x['color']) for x in ds],
+               [(title, '—', 'could not be read', 'app.observability.health.unread', 'orange')])
     return f
 
 
@@ -1112,13 +1232,50 @@ def check_row_menu_access(c):
                (want, ['select-a-deployment']))
     expect(f, 'Scale… opens the existing scale form with the row\'s name', (tbl['actions']['openModal'][0]['resourceRefId'], tbl['actions']['openModal'][0]['extras']), ('scale-form', {'name': 'name'}))
     # the detail page
+    dep1 = dep('snowplow', 2, 2)
+    dep1['metadata']['creationTimestamp'] = '2026-11-01T09:00:00Z'
+    _, _, d1 = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'snowplow'}, {'dep': dep1, 'pods': {'items': []}, 'events': {'items': []}, 'patchAccess': review(snowplow=True)})
+    # the component page's words are catalog messages (1.8.238): the overview facts, the header's subtitle and state word, the scale form's field, the events note
+    K = 'app.observability.component.'
+    ov = wd(c, 'Descriptions', 'descriptions-component-detail-overview', d1, {'name': 'snowplow'})['items']
+    expect(f, 'overview: each fact, the Images section and each image carry their key', [(i['label'], i.get('labelKey'), i.get('sectionKey')) for i in ov],
+           [('Ready', K + 'fact-ready', None), ('Updated', K + 'fact-updated', None), ('Available', K + 'fact-available', None), ('Strategy', K + 'fact-strategy', None),
+            ('Created', K + 'fact-created', None)] + [('Image', K + 'fact-image', K + 'fact-images')] * len([i for i in ov if i.get('section') == 'images']))
+    expect(f, 'overview: the creation time is a date token the browser writes in the viewer\'s language, never the raw ISO text', [i['value'] for i in ov if i['label'] == 'Created'], ['{date:2026-11-01T09:00:00Z}'])
+    hd = wd(c, 'PageHeader', 'component-detail-page-header', d1, {'name': 'snowplow'})
+    expect(f, 'header: the subtitle is a catalog message with the namespace and the creation time', (hd['subtitleKey'], hd['subtitleParams']['namespace']), (K + 'subtitle', 'krateo-system'))
+    expect(f, 'header: the state word is the Components tab\'s own', hd['tags'][0].get('labelKey'), 'app.observability.components-state.ready')
+    _, _, dn = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'nope'}, {'dep': {'__status__': {'kind': 'Status', 'code': 404, 'reason': 'NotFound', 'message': 'not found'}}, 'pods': {'items': []}, 'events': {'items': []}})
+    hn = wd(c, 'PageHeader', 'component-detail-page-header', dn, {'name': 'nope'})
+    expect(f, 'header: a missing Deployment says so by key', (hn['subtitleKey'], hn['tags'][0].get('labelKey')), (K + 'subtitle-missing', K + 'state-not-found'))
+    expect(f, 'scale form: the field and its help are catalog messages', (lambda p: (p['titleKey'], p['descriptionKey']))(wd(c, 'Form', 'component-detail-scale', d1, {'name': 'snowplow'})['schema']['properties']['replicas']),
+           (K + 'scale-replicas', K + 'scale-replicas-help'))
+    sa = wd(c, 'Form', 'component-detail-scale', d1, {'name': 'snowplow'})['actions']['rest'][0]
+    expect(f, 'scale form: the confirmation names the component, says what 0 means, and does not state old and new counts',
+           (sa['requireConfirmation'], sa['confirmation']['titleKey'], sa['confirmation']['titleParams'], sa['confirmation']['messageKey'], sa['confirmation']['messageParams'], sa['payloadToOverride'][0]['name'], 'from' in sa['confirmation']['message']),
+           (True, K + 'scale-confirm-title', {'name': 'snowplow'}, K + 'scale-confirm-message', {'name': 'snowplow'}, 'spec', False))
+    expect(f, 'events note: empty and failed each name their message', (wd(c, 'Paragraph', 'component-detail-events-empty', d1, {'name': 'snowplow'})['textKey'], d1['eventsNoteKey']), (K + 'events-empty', K + 'events-empty'))
+    _, _, de = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'snowplow'}, {'dep': dep('snowplow', 2, 2), 'pods': {'items': []}, 'events': {'__status__': {'kind': 'Status', 'code': 403, 'message': 'forbidden'}}, 'patchAccess': review(snowplow=True)})
+    expect(f, 'events note: a failed read names its own message', (de['eventsFailed'], wd(c, 'Paragraph', 'component-detail-events-empty', de, {'name': 'snowplow'})['textKey']), (True, K + 'events-failed'))
     one = {'name': 'snowplow', 'dep': dep('snowplow', 2, 2), 'pods': {'items': []}, 'events': {'items': []}}
     for allowed in (True, False):
         _, _, d = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'snowplow'}, {'dep': dep('snowplow', 2, 2), 'pods': {'items': []}, 'events': {'items': []}, 'patchAccess': review(snowplow=allowed)})
         expect(f, f'detail: canPatch is the review ({allowed})', d['canPatch'], allowed)
         expect(f, f'detail: the actions row ({allowed})', items(c, 'Flex', 'component-detail-actions', d, {'name': 'snowplow'}),
-               ['component-detail-scale' if allowed else 'component-detail-scale-denied', 'component-detail-restart'])
+               ['component-detail-scale-open' if allowed else 'component-detail-scale-denied', 'component-detail-restart'])
         b = wd(c, 'Button', 'component-detail-restart', d, {'name': 'snowplow'})
+        if allowed:
+            so = wd(c, 'Button', 'component-detail-scale-open', d, {'name': 'snowplow'})
+            dr = so['actions']['openDrawer'][0]
+            form_ref = [r for r in c.get('Button', 'component-detail-scale-open')['spec']['resourcesRefs']['items'] if r['id'] == dr['resourceRefId']]
+            expect(f, 'detail: Scale opens the scale form in a drawer, beside Restart, with the Scale word', (so.get('labelKey'), so.get('clickActionId'), dr['type'], dr['resourceRefId'], [(r['resource'], r['name']) for r in form_ref], bool(dr.get('titleKey'))),
+                   ('app.observability.component.scale', dr['id'], 'openDrawer', 'scale-form', [('forms', 'component-detail-scale')], True))
+            expect(f, 'detail: the drawer title names the component, by parameter', (dr['title'], dr['titleKey'], dr['titleParams']), ('Scale {name}', 'app.observability.component.scale-drawer-title', {'name': 'snowplow'}))
+            fo = wd(c, 'Form', 'component-detail-scale', d, {'name': 'snowplow'})
+            cf = fo['actions']['rest'][0]['confirmation']
+            expect(f, 'detail: the Scale confirmation names the component and says what 0 does, by parameter', (cf['titleKey'], cf['titleParams'], cf['messageKey'], cf['messageParams'], 'stops until you scale it up again' in cf['message']),
+                   ('app.observability.component.scale-confirm-title', {'name': 'snowplow'}, 'app.observability.component.scale-confirm-message', {'name': 'snowplow'}, True))
+            expect(f, 'detail: the open Scale button is never drawn disabled (the denied button is the one that is)', so.get('disabled'), None)
         expect(f, f'detail: Restart disabled without access, the reason always carried ({allowed})', (b.get('disabled'), bool(b.get('disabledReason'))), (not allowed, True))
         act = b['actions']['rest'][0]
         expect(f, f'detail: Restart writes its time AT THE CLICK ({{now}}), not a time stored with the widget ({allowed})',
@@ -1588,6 +1745,10 @@ def main():
         ('Reconciliation: the layout, the side, the cap', lambda: check_recon_layout(c, on)),
         ('Reconciliation: the cards and the full list', lambda: check_recon_cards_and_table(c, on)),
         ('Reconciliation: the chips, the scope and the search', lambda: check_recon_chips_and_search(c, on)),
+        ('the search says what the tab shown searches', lambda: check_search_says_what_the_tab_searches(c)),
+        ('the search check fails on a hint that says the same everywhere', lambda: check_search_hint_has_teeth(c)),
+        ('Reconciliation and Traces rows have a real Open link', lambda: check_rows_have_a_real_open_link(c)),
+        ('the Open link check fails on a list without it', lambda: check_rows_open_check_has_teeth(c)),
         ('Reconciliation: the reads', lambda: check_recon_query(on)),
         ('every query a range chip drives reads the window the chip names', lambda: check_range_windows(on)),
         ('Telemetry: figures, errors as cards, the stream as the full list, the side, the search', lambda: check_telemetry(c, on)),

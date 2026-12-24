@@ -825,7 +825,7 @@ def check_paused_never_needs_attention():
     expect(f, 'mixed: the default list holds the NotReady one', [i['name'] for i in out['filtered']], ['orders'])
     expect(f, 'mixed: by kind, the paused one is not counted as needing attention',
            sorted((k['name'], k['label'], k['tone']) for k in out['byKind']),
-           [('AcmeFeedback', '1 · 1 paused', 'ok'), ('BuilderPublish', '1', 'ok'), ('WebApp', '1 · 1 need attention', 'bad')])
+           [('AcmeFeedback', '1 · 1 paused', 'ok'), ('BuilderPublish', '1', 'ok'), ('WebApp', '1 · 1 needs attention', 'bad')])
     prompt = parse_qs(resolve({'status': 'all'}, mixed)['askHref'].partition('?')[2])['ask'][0]
     expect(f, 'mixed, all in view: Ask Agentiko lists only the one that needs attention, not the paused one',
            prompt.split('The ones that need attention are: ')[-1].split('. For each')[0],
