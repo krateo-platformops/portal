@@ -159,8 +159,8 @@ def check_states_and_sources():
            sorted(t), sorted(['vendor-contracts', 'release-calendar', 'finops-weekly', 'old-landing', 'feat: incident-wall',
                               'team-costs', 'onboarding-hub']))
     expect(f, 'portal: states', {n: r['color'] for n, r in t.items()},
-           {'vendor-contracts': 'red', 'release-calendar': 'blue', 'finops-weekly': 'gray', 'old-landing': 'gray',
-            'feat: incident-wall': 'blue', 'team-costs': 'olive', 'onboarding-hub': 'gray'})
+           {'vendor-contracts': 'red', 'release-calendar': 'blue', 'finops-weekly': 'violet', 'old-landing': 'gray',
+            'feat: incident-wall': 'blue', 'team-costs': 'olive', 'onboarding-hub': 'dark'})
     expect(f, 'portal: an open change request says so, never PR', t['release-calendar']['label'], 'Change request open')
     expect(f, 'portal: the source keeps its word', t['vendor-contracts']['label'], 'Publish failed')
     expect(f, 'portal counts', {k: out['counts'][k] for k in ('failed', 'ready', 'draft', 'review', 'merged', 'closed', 'attention', 'all')},
@@ -168,7 +168,7 @@ def check_states_and_sources():
     bp = by_name(overview('blueprint', {'state': 'all'}))
     expect(f, 'blueprint: merged without a CD and with no registration file is merged; registered is live',
            {n: (r['label'], r['color']) for n, r in bp.items() if n in ('redis-cache', 'kafka-topic', 'postgres-ha')},
-           {'redis-cache': ('Merged', 'gray'), 'kafka-topic': ('Registered', 'green'), 'postgres-ha': ('Draft', 'gray')})
+           {'redis-cache': ('Merged', 'violet'), 'kafka-topic': ('Registered', 'green'), 'postgres-ha': ('Draft', 'dark')})
     expect(f, 'blueprint: the pre-claim change request on the blueprints repository is the Blueprint Builder\'s',
            'legacy-bp' in bp, True)
     ctl = by_name(overview('controller', {'state': 'all'}))
@@ -259,10 +259,10 @@ def check_figures():
     bp = {s['title']: s for s in overview('blueprint')['stats']}
     expect(f, 'blueprint: Drafts counts drafts and ready, captioned with the ready', (bp['Drafts']['value'], bp['Drafts']['caption']),
            ('1', '0 ready to publish'))
-    expect(f, 'blueprint: Registered', (bp['Registered']['value'], bp['Registered']['caption']), ('1', '0 in the marketplace'))
+    expect(f, 'blueprint: with the onboarding records unreadable (none in the fixture) Registered claims no approved figure', (bp['Registered']['value'], bp['Registered']['caption']), ('1', 'could not be read'))
     # A caption with a comma in it is one caption (a YAML flow mapping would split it into two keys).
-    expect(f, 'blueprint: the five figures of the board', [t for t in bp], ['Failed', 'To onboard', 'In review', 'Drafts', 'Registered'])
-    expect(f, 'blueprint: To onboard keeps its whole caption', bp['To onboard']['caption'], 'registered, not approved here')
+    expect(f, 'blueprint: the five figures of the board', [t for t in bp], ['Failed', 'To onboard', 'Change request open', 'Drafts', 'Registered'])
+    expect(f, 'blueprint: To onboard keeps its whole caption', bp['To onboard']['caption'], 'merged, installed, not approved')
     expect(f, 'a figure of several states that all need attention opens Needs attention', bp['Drafts']['route'], '/blueprint-builder')
     return f
 
@@ -342,9 +342,9 @@ def check_search_and_charts():
     expect(f, 'by state', out['byState'], [{'state': s, 'count': c} for s, c in
                                           (('Failed', 1), ('Ready to publish', 1), ('Draft', 1), ('Change request open', 2), ('Merged', 1), ('Closed', 1))])
     expect(f, 'the donut\'s legend holds only the states it draws, each in the cards\' colour', out['byStateColors'],
-           {'Failed': 'red', 'Ready to publish': 'olive', 'Draft': 'gray', 'Change request open': 'blue', 'Merged': 'gray', 'Closed': 'gray'})
+           {'Failed': 'red', 'Ready to publish': 'olive', 'Draft': 'dark', 'Change request open': 'blue', 'Merged': 'violet', 'Closed': 'gray'})
     cards = {r['name']: r['color'] for r in rows(overview('portal', {'state': 'all'}))}
-    expect(f, 'one state, one colour: card and slice', (cards['team-costs'], cards['finops-weekly']), ('olive', 'gray'))
+    expect(f, 'one state, one colour: card and slice', (cards['team-costs'], cards['finops-weekly']), ('olive', 'violet'))
     # CHART-1/CHART-3: the bucket that holds now is still filling (partial); time to merge has every bucket
     # of the trend, a bucket with no merge as no data (null, missing), never left out or drawn as 0.
     trend_w = tbi.widget(CH, 'LineChart', 'portal-builder-trend', 'data', out, {})
@@ -494,17 +494,17 @@ def check_what_the_review_asked():
            (row['label'], row['why'], row['href']),
            ('Failed', 'Cannot reach https://petstore.example.io: 401 Unauthorized.',
             '/resources/team-a/ogen.krateo.io/v1alpha1/restdefinitions/pets-store'))
-    # After the merge, the platform's work is merged (grey), not "Change request open".
+    # After the merge, the platform's work is merged (violet), not "Change request open".
     out = controller(ctl.restdef('pets-pet', 'pets', ready='False', reason='Unavailable'))
     expect(f, 'an Installed controller is merged, not open', (t(out)['pet']['label'], t(out)['pet']['color'], out['counts']['review']),
-           ('Installed', 'gray', 0))
+           ('Installed', 'violet', 0))
     out = controller(ctl.restdef('pets-pet', 'pets'))
     expect(f, 'a Ready controller is live, the only green', (t(out)['pet']['label'], t(out)['pet']['color']), ('Ready', 'green'))
     reconciling = {'metadata': {'name': 'redis-cache', 'namespace': tbi.NS}, 'spec': {'chart': {'version': '0.3.0'}},
                    'status': {'conditions': [{'type': 'Ready', 'status': 'False'}]}}
     out = overview('blueprint', {'state': 'all'}, cds={'items': CDS['items'] + [reconciling]})
     expect(f, 'a Reconciling blueprint is merged, not open', (t(out)['redis-cache']['label'], t(out)['redis-cache']['color']),
-           ('Reconciling', 'gray'))
+           ('Reconciling', 'violet'))
     # A step due, and a close the provider does not call merged: the step stays, never "Merged".
     pubs = {'items': PUBLISHES + [local_resource('publish-new-bp', 'blueprint', reg=True, days=1),
                                   local_resource('publish-maybe-bp', 'blueprint', reg=True, days=1),
@@ -580,11 +580,40 @@ def check_onboarding_and_the_next_step():
     expect(f, 'approved here: still registered, green, path says so, one button to open it',
            (approved['kafka-topic']['label'], approved['kafka-topic']['color'], approved['kafka-topic']['cta'], approved['kafka-topic']['path'], approved['kafka-topic']['ns']),
            ('Registered', 'green', 'Open blueprint', 'Approved here', tbi.NS))
+    # THE PATH SAYS Krateo certified only when the catalog entry says so (certified "true"), whatever the onboarding records hold
+    def cm(**ents):
+        data = {'blueprints-index.json': json.dumps(tbi.index({n: [dict({'name': n, 'version': '1.0.0', 'urls': [f'https://x.example/{n}-1.0.0.tgz']}, **extra)] for n, extra in ents.items()})),
+                'operators-index.json': json.dumps(tbi.index({}))}
+        return {'apiVersion': 'v1', 'kind': 'ConfigMap', 'data': data}
+    def certrun(catalog, records):
+        return by_name(tbi.resolve(CH, 'blueprint-builder-overview', {**responses(), 'catalog': catalog, 'blueprintRecords': records}, {'username': 'admin', 'state': 'all'}))
+    cert_yes = certrun(cm(**{'kafka-topic': {'certified': 'true'}}), {'items': []})
+    expect(f, 'the catalog says certified: the path says Krateo certified, even with no approval record', (cert_yes['kafka-topic']['path'], cert_yes['kafka-topic'].get('pathKey')), ('Krateo certified', 'app.builders.path.certified'))
+    expect(f, 'CONTROL: listed in the catalog but not certified: the path is still the onboarding one', certrun(cm(**{'kafka-topic': {}}), {'items': []})['kafka-topic']['path'], 'Onboarding')
+    expect(f, 'CONTROL: certified "false" is not certified', certrun(cm(**{'kafka-topic': {'certified': 'false'}}), {'items': [rec('kafka-topic', True)]})['kafka-topic']['path'], 'Approved here')
+    expect(f, 'CONTROL: another chart certified does not certify this one', certrun(cm(**{'other': {'certified': 'true'}}), {'items': []})['kafka-topic']['path'], 'Onboarding')
     # The records could not be read: no claim either way (the fixture's default has no records step at all).
     unread = by_name(tbi.resolve(CH, 'blueprint-builder-overview', {**responses()}, {'username': 'admin', 'state': 'all'}))
     expect(f, 'records not read: registered stays registered, path says only that',
            (unread['kafka-topic']['label'], unread['kafka-topic']['cta'], unread['kafka-topic']['path']),
            ('Registered', 'Open blueprint', 'Registered'))
+    # THE APPROVED COUNT is approved records only: a certified blueprint with no record is To onboard and not counted; with the records unreadable no number is claimed.
+    def regstat(catalog, records):
+        resp = {**responses(), 'catalog': catalog}
+        if records is not None:
+            resp['blueprintRecords'] = records
+        return {x['title']: x for x in tbi.resolve(CH, 'blueprint-builder-overview', resp, {'username': 'admin', 'state': 'all'})['stats']}['Registered']
+    cert_cat = cm(**{'kafka-topic': {'certified': 'true'}})
+    unread_cert = regstat(cert_cat, None)
+    expect(f, 'records unreadable and one certified: no "1 Approved here", the caption says it could not be read',
+           (unread_cert['caption'], unread_cert['captionKey']), ('could not be read', 'app.builders.tile.caption-unread'))
+    cert_norec = regstat(cert_cat, {'items': []})
+    expect(f, 'CONTROL: records read, certified with no approval record: not counted as approved here', (cert_norec['caption'], cert_norec['captionParams']), ('0 Approved here', {'count': 0}))
+    cert_rec = regstat(cert_cat, {'items': [rec('kafka-topic', True)]})
+    expect(f, 'CONTROL: certified and approved: counted once', (cert_rec['caption'], cert_rec['captionParams']), ('1 Approved here', {'count': 1}))
+    expect(f, 'the Details cell no longer carries the English "in the marketplace"', ['marketplace' in (r.get('meta') or '') for r in rows(run({'items': []}))], [False] * len(rows(run({'items': []}))))
+    tbl = CH.get('Table', 'blueprint-builder-table')['spec']['widgetData']['columns']
+    expect(f, 'the certification path column has a minimum width, so its heading is not cut', [c.get('minWidth', 0) >= 200 for c in tbl if c['valueKey'] == 'path'], [True])
     expect(f, 'a merged row with a change request keeps the whole-row link as its step',
            (unread['redis-cache']['cta'], unread['redis-cache']['path']), ('Open change request', 'Community'))
     # The table: one button per row, drawn by the row's own cell.
@@ -623,7 +652,7 @@ def check_onboarding_and_the_next_step():
     expect(f, 'three steps, each keyed', [(i['titleKey'].startswith('app.builders.first-use.'), i['descriptionKey'].startswith('app.builders.first-use.')) for i in steps], [(True, True)] * 3)
     onb = run({'items': []})
     bpo = overview('blueprint', {'state': 'all'})
-    expect(f, 'one word for the state in the Blueprint Builder: In review on the tile, the chip, the row and the card, never Change request open',
+    expect(f, 'the canvas draws the figure as Change request open and the chip and the row as In review: the chip, the row and the card keep In review',
            (sorted({c['label'] for c in bpo['stateChips'] if 'review' in c['label'].lower() or 'request' in c['label'].lower()}), sorted({r['label'] for r in bpo['table'] if r['label'] in ('In review', 'Change request open')})),
            (['In review'], ['In review']))
     expect(f, 'a to-onboard row is among the first cards and its button says Onboard', [(c['name'], c['cta']) for c in onb['cardsHead'] if c['name'] == 'kafka-topic'], [('kafka-topic', 'Onboard')])
@@ -632,6 +661,65 @@ def check_onboarding_and_the_next_step():
 
 
 CHECKS.append(check_onboarding_and_the_next_step)
+
+
+def check_hub_points_of_the_canvas():
+    """Blueprint Builder hub, as the canvas draws it: To onboard opens the onboarding start page and says what it counts;
+    the review figure is Change request open (keyed); Registered says how many are approved here; a draft card has Resume and
+    Discard only (the row link was the same target as Resume)."""
+    f = []
+    out = overview('blueprint')
+    tiles = {s['title']: s for s in out['stats']}
+    expect(f, 'To onboard opens the onboarding start page', tiles['To onboard']['route'], '/blueprints/onboard')
+    expect(f, 'To onboard caption, keyed', (tiles['To onboard']['caption'], tiles['To onboard']['captionKey']),
+           ('merged, installed, not approved', 'app.builders.tile.caption-onboard'))
+    expect(f, 'the review figure is keyed', (tiles['Change request open']['titleKey'], tiles['Change request open']['route']),
+           ('app.builders.tile.review-open', '/blueprint-builder?state=review'))
+    expect(f, 'the portal hub\'s own Change request open figure is keyed too', {s['title']: s['titleKey'] for s in overview('portal')['stats']}['Change request open'], 'app.builders.tile.review-open')
+    expect(f, 'CONTROL: the other tiles still open their chip', (tiles['Failed']['route'], tiles['Registered']['route']),
+           ('/blueprint-builder?state=failed', '/blueprint-builder?state=live'))
+    # Registered counts the registered blueprints whose path is Approved here or Krateo certified, from the same rows the table shows.
+    def rec(name, approved):
+        return {'metadata': {'name': f'blueprint-record-{name}', 'namespace': 'krateo-blueprint-records'},
+                'data': {'chart.version': '0.1.0', **({'approved.digest': 'sha256:' + 'ab' * 32} if approved else {})}}
+    def reg(records):
+        return {s['title']: s for s in tbi.resolve(CH, 'blueprint-builder-overview', {**responses(), 'blueprintRecords': records}, {'username': 'admin'})['stats']}['Registered']
+    yes, no = reg({'items': [rec('kafka-topic', True)]}), reg({'items': [rec('kafka-topic', False)]})
+    expect(f, 'an approved registered blueprint is counted', (yes['value'], yes['caption'], yes['captionKey'], yes['captionParams']),
+           ('1', '1 Approved here', 'app.builders.tile.caption-approved', {'count': 1}))
+    expect(f, 'CONTROL: a registered blueprint nobody approved is not counted (it is To onboard)', (no['value'], no['caption']), ('0', '0 Approved here'))
+    for key in ('portal', 'blueprint', 'controller'):
+        w = CH.get('Listy', f'{key}-builder-cards-drafts')['spec']['widgetData']['itemTemplate']
+        expect(f, f'{key}: a draft card has no row link, only Resume and Discard', ('navigateTo' in w, [a['actionId'] for a in w['rowActions']]), (False, ['resume', 'discard']))
+        for part in ('head', 'tail'):
+            w = CH.get('Listy', f'{key}-builder-cards-{part}')['spec']['widgetData']['itemTemplate']
+            expect(f, f'CONTROL: {key} {part}: the card still opens its row', w.get('navigateTo'), '{href}')
+    return f
+
+
+CHECKS.append(check_hub_points_of_the_canvas)
+
+
+def check_no_two_states_share_a_colour_in_the_donut():
+    """The ring and its legend tell the states apart by colour alone, so no two states the donut can name share one
+    (Draft and Merged were both gray: nobody could say which slice was which). Every hub's own map, as authored."""
+    f = []
+    for key in ('portal', 'blueprint', 'controller'):
+        doc = CH.get('PieChart', f'{key}-builder-by-state')
+        cmap = doc['spec']['widgetData']['colorMap']
+        by_colour = {}
+        for state, colour in cmap.items():
+            by_colour.setdefault(colour, []).append(state)
+        expect(f, f'{key}: no two donut states share a colour', {c: s for c, s in by_colour.items() if len(s) > 1}, {})
+    # CONTROL: the check sees a shared colour when there is one.
+    shared = {}
+    for state, colour in {'Draft': 'gray', 'Merged': 'gray'}.items():
+        shared.setdefault(colour, []).append(state)
+    expect(f, 'CONTROL: two states on one colour are reported', {c: s for c, s in shared.items() if len(s) > 1}, {'gray': ['Draft', 'Merged']})
+    return f
+
+
+CHECKS.append(check_no_two_states_share_a_colour_in_the_donut)
 
 
 def check_blueprint_hub_says_what_a_blueprint_is():

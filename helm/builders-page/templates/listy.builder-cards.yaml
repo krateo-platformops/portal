@@ -51,7 +51,9 @@ spec:
       description: '{description}'
       descriptionKeyField: descKey
       descriptionParamsField: descParams
+      {{- if ne $part "drafts" }}
       navigateTo: '{href}'
+      {{- end }}
       {{- if eq $part "drafts" }}
       rowActionsDisplay: buttons
       rowActions:

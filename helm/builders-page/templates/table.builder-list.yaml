@@ -73,6 +73,8 @@ spec:
     - valueKey: path
       title: Certification path
       titleKey: app.builders.column.certification-path
+      {{/* The heading is the longest word of the table ("PERCORSO DI CERTIFICAZIONE" in Italian, in capitals, with the sort icon): without a minimum it lost its last letter at 1240. */}}
+      minWidth: 220
     {{- end }}
     {{- if ne $key "blueprint" }}
     - valueKey: next

@@ -14,8 +14,10 @@
                   registry card listed);
        tiles      the five figures, in order: a title, the states it counts, a tone, and a caption
                   (a fixed sentence, or one of the computed captions the RESTAction names: oldest,
-                  readyDrafts, merged, market, kinds). A figure links to the chip of its state, or to
-                  Needs attention when it counts several that are all in it, else to All.
+                  readyDrafts, merged, approved, kinds). A figure links to the chip of its state, or to
+                  Needs attention when it counts several that are all in it, else to All; one that
+                  names a link goes there instead (the Blueprint Builder's To onboard: the onboarding
+                  start page, where the blueprints waiting for approval are listed).
 
      THE STATES, one lifecycle and one colour each (builders.stateColors; builder-overview sends the
      colour with every row, figure and slice, so cards, table, figures and donut cannot disagree):
@@ -23,13 +25,13 @@
        action  orange a person's step is due: install, register, or configure credentials;
        onboard orange a registered blueprint nobody approved here yet: validate, test, approve (Blueprint Builder);
        ready   olive  a draft previewed and not yet published;
-       draft   gray   a draft not previewed yet;
+       draft   dark   a draft not previewed yet;
        review  blue   a change request open (on screen "Change request open", never PR: GitLab
                       has merge requests), a branch pushed, a publish still committing;
-       merged  gray   merged, and what is left is the platform's: reconciling, registering,
+       merged  violet merged, and what is left is the platform's: reconciling, registering,
                       installing;
        live    green  registered (blueprint), Ready (controller): green is for health only;
-       closed  gray   closed without merging.
+       closed  gray   closed without merging (a neutral end, not a failure: a warm colour here would read as the red Failed slice).
      Needs attention, the default chip, is the first four. */}}
 {{- define "builders.overviews" -}}
 portal:
@@ -58,10 +60,10 @@ blueprint:
   cardTitle: Blueprints
   tiles:
     - { title: Failed, states: [failed], tone: failed, caption: "the publish failed" }
-    - { title: To onboard, states: [onboard], tone: onboard, caption: "registered, not approved here" }
-    - { title: In review, states: [review], tone: review, caption: "oldest" }
+    - { title: To onboard, states: [onboard], tone: onboard, caption: "merged, installed, not approved", link: /blueprints/onboard }
+    - { title: Change request open, states: [review], tone: review, caption: "oldest" }
     - { title: Drafts, states: [draft, ready], tone: draft, caption: "readyDrafts" }
-    - { title: Registered, states: [live], tone: live, caption: "market" }
+    - { title: Registered, states: [live], tone: live, caption: "approved" }
 controller:
   source: controllerDeliverables
   draftKind: controller
@@ -83,7 +85,7 @@ controller:
 
 {{/* One colour per state (see THE STATES above), and the colour of a figure that could not be read. */}}
 {{- define "builders.stateColors" -}}
-{failed: red, action: orange, onboard: orange, ready: olive, draft: gray, review: blue, merged: gray, live: green, closed: gray, unread: orange}
+{failed: red, action: orange, onboard: orange, ready: olive, draft: dark, review: blue, merged: violet, live: green, closed: gray, unread: orange}
 {{- end -}}
 
 {{/* The keys every widget of a builder dashboard declares: the page's filter params
