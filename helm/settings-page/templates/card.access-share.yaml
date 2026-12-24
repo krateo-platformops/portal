@@ -1,0 +1,25 @@
+{{/* Access persona: "Share a composition" — the form that shares ONE composition with this person or a group. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-share-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [username, ns]
+  widgetData:
+    title: Share a composition
+    titleKey: app.settings.access-share.title
+    titleVariant: eyebrow
+    variant: outlined
+    items:
+    - resourceRefId: access-share
+  resourcesRefs:
+    items:
+    - id: access-share
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-share
+      namespace: {{ $.Values.namespace }}
+      resource: forms
+      verb: GET

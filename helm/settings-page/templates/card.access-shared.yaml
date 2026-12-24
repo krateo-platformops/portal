@@ -1,0 +1,26 @@
+{{/* Access persona: "Shared compositions" — the compositions shared with this person one by one, under the same
+     unified Card language as the other sections of the page. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-shared-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [username, ns]
+  widgetData:
+    title: Shared compositions
+    titleKey: app.settings.access-shared.title
+    titleVariant: eyebrow
+    variant: outlined
+    items:
+    - resourceRefId: access-shared
+  resourcesRefs:
+    items:
+    - id: access-shared
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-shared
+      namespace: {{ $.Values.namespace }}
+      resource: tables
+      verb: GET

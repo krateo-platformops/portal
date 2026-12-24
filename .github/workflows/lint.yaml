@@ -769,6 +769,10 @@ jobs:
           # ThemePreview and confirmation.changes (the chart's declared floor), so it is red until that
           # is released: the same signal lint-pinned-crds gives.
           python3 scripts/test-settings-platform.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+          # Settings > Access: the Share form's two scopes (one composition by name, three levels; every composition of one blueprint in one namespace),
+          # the levels offered, the shared list. Needs the frontend-crds that carries `when` on ops (the chart's declared floor, 1.8.237), so it is red
+          # until that is released: the same signal lint-pinned-crds gives.
+          python3 scripts/test-access-share.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           python3 scripts/test-no-secret-reads.py --crds "$RUNNER_TEMP/crds/frontend-crds"
 
   # /reviews and its proposal and run pages: three RESTActions and ~50 widgets of jq over the
@@ -2213,6 +2217,9 @@ jobs:
 
       - name: Composition sharing defines (the get reads, off by default)
         run: python3 scripts/test-composition-sharing.py
+
+      - name: Share a composition, then see it (what the Access page writes is what the composition pages read)
+        run: python3 scripts/test-share-then-see.py
 
       - name: Composition detail pages for a person who holds one composition by name
         run: python3 scripts/test-composition-shared-detail.py
