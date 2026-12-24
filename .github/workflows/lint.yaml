@@ -555,6 +555,13 @@ jobs:
             python3 scripts/lint-chart-keys.py --catalog "$RUNNER_TEMP/catalog" "$(basename "$fixture" .json)"
           done
 
+      # --write on an unchanged tree must change no fixture: one that it would rewrite was edited by hand or merged with an entry twice.
+      - name: Chart key fixtures are what --write produces
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-chart-keys-write-stable.py
+
       # A `<field>Key` is resolved by the frontend only beside a field on its translatable list; a key beside `caption`, `who` or `cta` is
       # silently ignored (Italian shows English). Every chart is checked, not only those with a fixture; the list is vendored from the frontend
       # (scripts/_translatable_fields.py) and compared with the frontend's own file.

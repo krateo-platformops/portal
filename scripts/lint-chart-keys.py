@@ -90,6 +90,19 @@ spec.loader.exec_module(dangling)
 FIXTURES = os.path.join(HERE, 'fixtures', 'chart-keys')
 
 
+def load_fixture(fh):
+    """A fixture as JSON, refusing a key written twice in one object. json.load keeps the LAST silently, so a merge that left an entry twice
+    passed every plain run, and the next --write dropped the first copy as if the widget were gone."""
+    def no_duplicates(pairs):
+        seen = set()
+        for k, _ in pairs:
+            if k in seen:
+                raise ValueError(f'the key {k!r} is written twice in one object')
+            seen.add(k)
+        return dict(pairs)
+    return json.load(fh, object_pairs_hook=no_duplicates)
+
+
 def keyed(docs, prefix, shared=(), data_keys=()):
     """({ 'Kind/name': { 'path': key } }, findings of rules 1 and 3) for every widget. `shared`: further prefixes a widget's key may
     live under (the fixture's `sharedPrefixes`): the text of a helper COPIED into several charts has one set of keys, not one per chart.
@@ -352,6 +365,13 @@ def load_catalog(directory):
 
 def controls():
     """The check must see each failure it exists for."""
+    import io
+    try:
+        load_fixture(io.StringIO('{"fields": {"A/a": {"x": "app.x.y.z"}, "A/a": {"x": "app.x.y.z"}}}'))
+        raise AssertionError('a fixture with an entry written twice must be refused')
+    except ValueError:
+        pass
+    assert load_fixture(io.StringIO('{"fields": {"A/a": {}, "B/b": {}}}')) == {'fields': {'A/a': {}, 'B/b': {}}}, 'a fixture without a repeated key loads'
     P = 'app.x.'
     ok = {'Button/b': {'label': 'app.x.y.z'}}
     doc = lambda wd, tpl=None: [{'apiVersion': 'widgets.templates.krateo.io/v1beta1', 'kind': 'Button', 'metadata': {'name': 'b'},
@@ -486,10 +506,10 @@ def lint(chart, write, catalog=None):
         print(f'FAIL {chart}: no chart helm/{chart} for the fixture {fixture}')
         return 1
     if write:
-        pinned = json.load(open(fixture, encoding='utf-8')) if os.path.exists(fixture) else {'keyPrefix': 'app.' + chart.split('-')[0] + '.', 'fields': {}}
+        pinned = load_fixture(open(fixture, encoding='utf-8')) if os.path.exists(fixture) else {'keyPrefix': 'app.' + chart.split('-')[0] + '.', 'fields': {}}
     else:
         with open(fixture, encoding='utf-8') as f:
-            pinned = json.load(f)
+            pinned = load_fixture(f)
     count, out_renders = 0, []
     for render in renders_of(pinned):
         who = f'{chart} [render {render["name"]}]'
