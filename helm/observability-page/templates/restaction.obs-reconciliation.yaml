@@ -91,7 +91,8 @@ spec:
   - name: comps
     dependsOn:
       name: crds
-      iterator: .crds
+      {{/* One list per kind, at its highest version by numbers: see portal.allCompositionsStage (_composition-stages.tpl). */}}
+      iterator: '[ (.crds // [])[] ] | group_by([.plural, .kind]) | map(sort_by(((.version // "") | ltrimstr("v") | split("-") | map(tonumber? // 0))) | last)'
     path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural }
     verb: GET
     headers:

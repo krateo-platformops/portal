@@ -173,7 +173,7 @@ spec:
     - name: compositions
       dependsOn:
         name: compdefs
-        iterator: '[ (.compdefs // [])[] | select(.plural != "" and .version != "") | { plural, version } ] | unique'
+        iterator: '[ (.compdefs // [])[] | select(.plural != "" and .version != "") | { plural, version } ] | group_by(.plural) | map(sort_by((.version // "") | ltrimstr("v") | split("-") | map(tonumber? // 0)) | last)'
       path: ${ "/apis/composition.krateo.io/" + (.version) + "/" + (.plural) }
       verb: GET
       headers:
@@ -194,7 +194,7 @@ spec:
     - name: compositionsShared
       dependsOn:
         name: compdefs
-        iterator: '[ (.compdefs // [])[] | select(.plural != "" and .version != "") | { plural, version } ] | unique'
+        iterator: '[ (.compdefs // [])[] | select(.plural != "" and .version != "") | { plural, version } ] | group_by(.plural) | map(sort_by((.version // "") | ltrimstr("v") | split("-") | map(tonumber? // 0)) | last)'
       path: ${ "/apis/composition.krateo.io/" + (.version) + "/" + (.plural) }
       verb: GET
       headers:

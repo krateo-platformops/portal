@@ -231,7 +231,7 @@ spec:
     - name: peerComps
       dependsOn:
         name: peers
-        iterator: '([ .peers | arrays | .[] | { plural, version } ] + [ .compdef | objects | { plural: (.status.resource // ""), version: (((.status.apiVersion // "") | split("/"))[1] // "") } ]) | map(select(.plural != "" and .version != "")) | unique'
+        iterator: '([ .peers | arrays | .[] | { plural, version } ] + [ .compdef | objects | { plural: (.status.resource // ""), version: (((.status.apiVersion // "") | split("/"))[1] // "") } ]) | map(select(.plural != "" and .version != "")) | group_by(.plural) | map(sort_by((.version // "") | ltrimstr("v") | split("-") | map(tonumber? // 0)) | last)'
       path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural }
       verb: GET
       headers:
@@ -247,7 +247,7 @@ spec:
     - name: peerCompsShared
       dependsOn:
         name: peers
-        iterator: '([ .peers | arrays | .[] | { plural, version } ] + [ .compdef | objects | { plural: (.status.resource // ""), version: (((.status.apiVersion // "") | split("/"))[1] // "") } ]) | map(select(.plural != "" and .version != "")) | unique'
+        iterator: '([ .peers | arrays | .[] | { plural, version } ] + [ .compdef | objects | { plural: (.status.resource // ""), version: (((.status.apiVersion // "") | split("/"))[1] // "") } ]) | map(select(.plural != "" and .version != "")) | group_by(.plural) | map(sort_by((.version // "") | ltrimstr("v") | split("-") | map(tonumber? // 0)) | last)'
       path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural }
       verb: GET
       headers:

@@ -1954,6 +1954,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-by-name-no-text.py
 
+      # A composition kind is read once for a list, not once per definition version: two definitions of one kind share one CRD and a list at any
+      # served version returns every object, so each composition was listed twice. Over the charts' own stage iterators.
+      - name: A composition kind is listed once, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-listed-once.py
+
       # A tenant who cannot list the nested kind's CompositionDefinition still reaches its page from a link that names the kind.
       - name: Composition kind discovery for a caller who cannot list its definition, over the chart's own jq
         run: |

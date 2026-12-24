@@ -1,0 +1,17 @@
+{{/* The Events card when the composition cannot be matched to its events (no krateo.io/composition-id label). It is said in a Paragraph, whole and wrapped:
+     in the list below one row is one line, and the sentence was cut at the card's width. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-events-not-correlated
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  widgetData:
+    text: "Events can’t be matched to this composition: it has no krateo.io/composition-id label"
+    textKey: app.compositions.events.not-correlated
+    type: secondary
+  resourcesRefs:
+    items: []
