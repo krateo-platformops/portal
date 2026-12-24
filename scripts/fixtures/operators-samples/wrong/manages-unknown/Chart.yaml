@@ -1,0 +1,8 @@
+apiVersion: v2
+name: manages-unknown
+version: 0.1.0
+appVersion: "0.1.0"
+annotations:
+  krateo.io/kind: operator
+  krateo.io/manages: "ovh"
+  krateo.io/provides-component: "example-operator"

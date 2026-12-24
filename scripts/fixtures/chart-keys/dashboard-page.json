@@ -917,6 +917,12 @@
     },
     "Button/dashboard-customize": {
       "actions.openDrawer[0].title": "app.dashboard.customize.drawer-title",
+      "disabledReason": [
+        "app.dashboard.customize.reason-no-access",
+        "app.dashboard.customize.reason-not-enabled",
+        "app.dashboard.customize.reason-not-loaded",
+        "app.dashboard.customize.reason-unreadable"
+      ],
       "label": "app.dashboard.customize.label"
     },
     "Button/dashboard-customize-reset": {
@@ -962,6 +968,11 @@
     },
     "Button/dashboard-needs-more-link": {
       "label": "app.dashboard.needs.view-full-list"
+    },
+    "Button/dashboard-new-composition": {
+      "actions.openDrawer[0].title": "app.dashboard.new-composition.picker-title",
+      "disabledReason": "app.dashboard.new-composition.no-namespace",
+      "label": "app.dashboard.new-composition.label"
     },
     "Button/dashboard-pinned-manage": {
       "actions.openDrawer[0].title": "app.dashboard.customize.drawer-title",

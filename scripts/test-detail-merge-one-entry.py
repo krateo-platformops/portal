@@ -6,7 +6,7 @@ WHAT IT PROVES. marketplace-detail, blueprint-install-formdef and blueprint-inst
 registries into EVERY catalogue entry, 19 to 24 times for one call. They now call `withLiveOne`, which first keeps the entries of the blueprint the route names
 and merges those. This test renders the chart as it was (OLD) and as it is (NEW), takes every jq program of the three RESTActions that can reach the merge
 (the final filter, every step's iterator and userAccessFilter), runs OLD and NEW in SNOWPLOW'S OWN JQ (its gojq fork, built from a snowplow checkout as
-scripts/lint-jq-snowplow.py does; not the ordinary jq) on the same input, and compares what comes out, value by value, or the error text when both fail.
+scripts/lint-jq-snowplow.py does; not the ordinary jq) on the same input, and compares what comes out, value by value, or the error text when both fail. A difference is sorted: (a) OLD breaks off and NEW answers and (d) both break off differently are printed; (b) OLD answers and NEW answers differently and (c) OLD answers and NEW breaks off fail the test.
 
 INPUTS. A catalogue (the published index files with --catalog DIR holding blueprints-index.json and operators-index.json, else a built-in one), a live index
 (--live FILE, a helm index as JSON, else built-in), two registries, installed definitions and the other steps' answers. SCENARIOS: the plain input, and one
@@ -269,6 +269,22 @@ def count_entries(x):
     return n
 
 
+def is_error(r):
+    return isinstance(r, dict) and 'error' in r
+
+
+def difference_kind(ro, rn):
+    """How OLD and NEW differ. (a) OLD breaks off and NEW answers: a broken input no longer takes the page down (not a failure, printed).
+    (d) both break off with different messages (not a failure, printed). (b) OLD answers and NEW answers differently, and (c) OLD answers and NEW breaks off: the failures."""
+    if is_error(ro) and not is_error(rn):
+        return 'a'
+    if is_error(ro) and is_error(rn):
+        return 'd'
+    if not is_error(ro) and is_error(rn):
+        return 'c'
+    return 'b'
+
+
 def matrix(runner, label, old, new, wrong_new, exact_new, plan, tally):
     """plan: [(scenario label, input, [names])]. Compares OLD and NEW (and the controls) on every program."""
     keys = sorted(set(old) & set(new))
@@ -287,7 +303,7 @@ def matrix(runner, label, old, new, wrong_new, exact_new, plan, tally):
                 if canon(ro) == canon(rn):
                     tally['same'] += 1
                 else:
-                    tally['diffs'].append((runner.source + ' / ' + label + ' / ' + sl, nm, key, canon(ro)[:160], canon(rn)[:160]))
+                    tally['diffs'].append((runner.source + ' / ' + label + ' / ' + sl, nm, key, canon(ro)[:160], canon(rn)[:160], difference_kind(ro, rn), rn))
                 tally['self_total'] += 1
                 tally['self_same'] += canon(ro) == canon(runner.run(old[key], y))
                 if sl == 'plain' and nm not in (None, ''):
@@ -390,13 +406,27 @@ def main():
         problems.append('FAIL: control 5, a selection by exact name only did not change any answer: two entries with the same base name are not exercised')
     if compared and tally['answered'] * 2 < compared:
         problems.append('FAIL: control 4, OLD answered in fewer than half of the comparisons: the inputs are not valid enough')
-    for d in tally['diffs'][:20]:
-        problems.append('FAIL: different answer: scenario %r name %r program %s\n   OLD %s\n   NEW %s' % d)
-    if len(tally['diffs']) > 20:
-        problems.append(f'FAIL: ... and {len(tally["diffs"]) - 20} more')
+    # EVERY difference, sorted: (a) OLD breaks off, NEW answers; (d) both break off differently: printed, not failures. (b) OLD answers, NEW answers differently; (c) OLD answers, NEW breaks off: failures.
+    kinds = {k: [x for x in tally['diffs'] if x[5] == k] for k in 'abcd'}
+    print('differences: ' + ', '.join(f'({k}) {len(v)}' for k, v in kinds.items()) + f' of {len(tally["diffs"])}')
+    for k, label in (('a', 'OLD breaks off, NEW answers'), ('d', 'both break off with different messages'), ('b', 'OLD answers, NEW answers differently'), ('c', 'OLD answers, NEW breaks off')):
+        by = {}
+        for sc, nm, prog, oc, nc, _, raw in kinds[k]:
+            by.setdefault((sc, prog), []).append(nm)
+        for (sc, prog), nms in sorted(by.items(), key=lambda t: (t[0][0], str(t[0][1]))):
+            print(f'  ({k}) {label}: {len(nms)} x scenario {sc!r}, program {prog}, names {sorted(set(map(str, nms)))[:6]}')
+    seen = set()
+    for sc, nm, prog, oc, nc, _, raw in kinds['a']:
+        if (sc, prog) not in seen and len(seen) < 3:
+            seen.add((sc, prog))
+            print(f'  (a) one NEW answer in full: scenario {sc!r}, name {nm!r}, program {prog}\n      OLD {oc}\n      NEW {json.dumps(raw, sort_keys=True)[:1500]}')
+    for x in kinds['b'][:20] + kinds['c'][:20]:
+        problems.append('FAIL: different answer (%s): scenario %r name %r program %s\n   OLD %s\n   NEW %s' % (x[5], x[0], x[1], x[2], x[3], x[4]))
+    if len(kinds['b']) + len(kinds['c']) > 40:
+        problems.append(f'FAIL: ... and {len(kinds["b"]) + len(kinds["c"]) - 40} more of kinds (b) and (c)')
     for p in problems:
         print(p)
-    print('FAIL' if problems else 'ok: NEW gives the answers OLD gave in all %d comparisons' % compared)
+    print('FAIL' if problems else ('ok: NEW gives the answers OLD gave in all %d comparisons' % compared) + (' except %d where OLD broke off (a: NEW answers, d: both break off, listed above)' % (len(kinds['a']) + len(kinds['d'])) if kinds['a'] or kinds['d'] else ''))
     return len(problems)
 
 

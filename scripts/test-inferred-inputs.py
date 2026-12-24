@@ -104,12 +104,13 @@ def cm(raw):
     return None if raw is None else {'data': {'values.schema.json': raw}}
 
 
-def formdef(prog, raw, cond):
+def formdef(prog, raw, cond, **extra):
     # The CRD too, as an admin reads it: without a ConfigMap the form falls back to it (and `notice` says so).
     crd = {'spec': {'versions': [{'name': 'v0-1-0', 'schema': {'openAPIV3Schema': {'properties': {'spec': {
         'type': 'object', 'properties': {'replicas': {'x-kubernetes-int-or-string': True}}}}}}}]}}
     data = {'name': 'shop', 'namespace': 'krateo-system', 'username': 'ada', 'compdef': compdef(cond),
             'jsonschema': cm(raw), 'crd': crd, 'namespaces': ['krateo-system']}
+    data.update(extra)
     return jq(prog, data)
 
 
@@ -145,8 +146,10 @@ def main():
             bad.append(label)
             print(f'FAIL {label}:\n  got  {got!r}\n  want {want!r}')
 
+    FALLBACK = 'app.blueprints.create.notice-crd-fallback'   # the note that the form is built from the CRD: a notice of its own, said apart below
+
     def create(raw, cond):
-        return jq(create_notices, formdef(create_prog, raw, cond))
+        return [n for n in jq(create_notices, formdef(create_prog, raw, cond)) if n.get('titleKey') != FALLBACK]
 
     def edit(raw):
         return jq(edit_notices, editdef(edit_prog, raw))
@@ -168,10 +171,12 @@ def main():
           REPORT_UNTYPED != CRD_ANY_VALUE and ', '.join(CRD_ANY_VALUE) in SIX, True)
     check('create, authored: nothing', create(CM_AUTHORED, COND_AUTHORED), [])
     check('create, forged marker (stripped by core-provider): nothing', create(CM_FORGED, COND_AUTHORED), [])
-    check('create, no ConfigMap: no notices (the CRD-fallback `notice` speaks)', create(None, COND_INFERRED), [])
+    check('create, no ConfigMap: no inferred notices (the CRD-fallback notice speaks)', create(None, COND_INFERRED), [])
     check('create, inferred but no condition (an older status): the notice, without Details', create(CM_UNTYPED, None),
           [{'title': TITLE, 'description': [CREATE_BODY, SIX]}])
-    check('create, the CRD-fallback notice is unchanged', bool(formdef(create_prog, None, COND_INFERRED)['notice']), True)
+    check('create, the CRD-fallback notice is there, by its key, with the English as the literal',
+          [(n.get('titleKey'), 'options a field loads at runtime are not available' in n.get('title', '')) for n in jq(create_notices, formdef(create_prog, None, COND_INFERRED))],
+          [(FALLBACK, True)])
 
     check('edit, untyped: the shorter notice, no Details', edit(CM_UNTYPED),
           [{'title': TITLE, 'description': [EDIT_BODY, SIX]}])
@@ -205,6 +210,27 @@ def main():
             bad.append('control')
             print(f'FAIL control: without the items rule the list still names lists/mixedKinds: {got!r}')
 
+    # an operator's fixed namespace: the Marketplace opens the form with installNamespace; the picker offers that one namespace and no other
+    def find_enum(o):
+        if isinstance(o, dict):
+            if '__composition_namespace__' in o and isinstance(o['__composition_namespace__'], dict) and 'enum' in o['__composition_namespace__']:
+                return o['__composition_namespace__']['enum']
+            for v in o.values():
+                r = find_enum(v)
+                if r is not None: return r
+        elif isinstance(o, list):
+            for v in o:
+                r = find_enum(v)
+                if r is not None: return r
+    def fixed(ns_value, namespaces):
+        out = formdef(create_prog, None, COND_INFERRED, namespaces=namespaces, **({'installNamespace': ns_value} if ns_value is not None else {}))
+        return find_enum(out), out['noNamespace'], [(n.get('titleKey'), n.get('titleParams')) for n in out['notices'] if n.get('titleKey') and n.get('titleKey') != FALLBACK]
+    check('fixed namespace: only that one is offered, and said', fixed('ack-system', ['krateo-system', 'ack-system']), (['ack-system'], False, [('app.blueprints.create.ns-fixed', {'namespace': 'ack-system'})]))
+    check('fixed namespace the caller may not create in: no option, the form cannot be submitted, no sentence', fixed('ack-system', ['krateo-system']), ([], True, [('app.blueprints.create.ns-fixed-denied-title', {'namespace': 'ack-system'})]))
+    check('fixed namespace, the caller may create elsewhere: still the fixed-namespace sentence, never the general one', [t for t, _ in fixed('ack-system', ['krateo-system'])[2]], ['app.blueprints.create.ns-fixed-denied-title'])
+    check('no fixed namespace and none allowed: the general sentence (main\'s key for it), not the operator one', fixed(None, [])[2], [('app.blueprints.create.namespace-none-title', None)])
+    check('no value: every namespace the caller may create in, as before', fixed(None, ['krateo-system', 'ack-system']), (['krateo-system', 'ack-system'], False, []))
+    check('an invalid value is ignored, never offered', fixed('Not Valid', ['krateo-system', 'ack-system']), (['krateo-system', 'ack-system'], False, []))
     print(f'inferred inputs: create + edit + details over core-provider\'s sample, {len(bad)} failure(s)')
     return 1 if bad else 0
 

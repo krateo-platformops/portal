@@ -111,6 +111,30 @@ spec:
         iterator: '[ .compdef | objects | { namespace: (.metadata.namespace // "{{ .Release.Namespace }}"), resource: (.status.resource // ""), version: (((.status.apiVersion // "") | split("/"))[1] // "") } | select(.resource != "" and .version != "") ]'
       continueOnError: true
       errorKey: jsonschemaError
+    {{/* An OPERATOR'S DEFINITIONS (marketplace.definitionsLockDefs): the operators index, and one GET per kind the registered chart's newest entry declares
+         (krateo.io/requires-crd), AS THE CALLER. Creating the operator refuses without them, so this page locks that step only when a read says clearly missing or partial.
+         A kind the caller cannot read is "unchecked" and locks nothing. No chart declares them: no call. */}}
+    {{- include "portal.catalogStep" (dict "ctx" $ "name" "operators" "index" "operators") | nindent 4 }}
+    - name: defCrds
+      dependsOn:
+        name: compdef
+        iterator: >-
+          [ ((.operators.entries[(.compdef.spec.chart.repo // "")]? // []) | map(objects)) as $ov
+            | (([ $ov[] | select(.version == (.compdef.spec.chart.version // "")) ] | first) // $ov[0] // {})
+            | ((.annotations // {})["krateo.io/requires-crd"] // "") | tostring | split(",")[] | gsub("^\\s+|\\s+$"; "")
+            | select(test("^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$")) | { crd: . } ]
+      path: ${ "/apis/apiextensions.k8s.io/v1/customresourcedefinitions/" + .crd }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: defCrdsError
+      {{/* Only what the lock reads of each CRD: its name and the Established condition. */}}
+      filter: >-
+        [ (.defCrds // []) | (if type == "array" then . else [.] end) | flatten | .[] | objects
+          | if (.metadata? // null) == null then . else
+            { metadata: { name: .metadata.name },
+              status: { conditions: [ (.status.conditions // [])[] | select(.type == "Established") | { type, status } ] } } end ]
     {{/* The helm index — used to enumerate the chart's available versions (update picker). */}}
     {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints") | nindent 4 }}
     {{/* The live blueprints index too (marketplace.liveIndex), merged by withLive in the filter as */}}
@@ -345,6 +369,10 @@ spec:
     {{- include "portal.accessAnswerDefs" . | nindent 4 }}
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "portal.catalogLiveDefs" . | nindent 4 }}
+    {{- include "marketplace.definitionsLockDefs" . | nindent 4 }}
+    {{- include "portal.blueprintEvidenceDefs" . | nindent 4 }}
+    {{- include "portal.marketplaceInstalledDefs" . | nindent 4 }}
+    {{- include "portal.blueprintRegistryOriginDefs" . | nindent 4 }}
     {{- include "portal.blueprintContentsDefs" . | nindent 4 }}
     {{- include "portal.inferredInputsDefs" . | nindent 4 }}
     {{- include "portal.migratedValuesDefs" . | nindent 4 }}
@@ -382,7 +410,19 @@ spec:
     | ($d.spec.chart // {}) as $chart
     | ($chart.repo // "") as $bp
     | ($chart.version // "") as $cur
-    | ([ (if $bp == "" then [] else (.catalog.entries[$bp]? // []) end)[] | objects | .version | select(. != null and . != "") ]) as $idxVers
+    # THE OPERATOR'S DEFINITIONS: lock = creating it would fail (kinds missing or partial), never for an unread kind (marketplace.definitionsLockDefs).
+    | (((.operators.entries[$bp]? // []) | map(objects)) as $ov | (([ $ov[] | select(.version == $cur) ] | first) // $ov[0] // null)) as $opEntry
+    | ([ (.defCrds // []) | (if type == "array" then . else [.] end) | flatten | .[] | objects | select((.metadata? // null) != null) | select(any((.status.conditions // [])[]?; .type == "Established" and .status == "True")) | .metadata.name ]) as $defsFound
+    | definitionsLock($opEntry; (.operators // {}); $defsFound; (.defCrdsError // null)) as $defs
+    {{/* THE CHART'S NAME IN THE CATALOG: the repo name of a helm install; for an OCI install, which names no repo, the last segment of its address (tag and digest dropped), as the Marketplace's tile decides it
+         ("same name counts"). */}}
+    | (if $bp != "" then $bp elif (($chart.url // "") | tostring | startswith("oci://")) then (($chart.url // "") | installedChartName) else "" end) as $entName
+    {{/* THE CATALOG ENTRIES OF THIS CHART: the entries under its name, but only when this definition IS an install of them by the Marketplace's own rule (installedOf, _installed.tpl: the chart name AND the
+         address of one of the entry's tarballs). A same-named chart from another registry matches nothing, so its description, its newest version, its update and its evidence are never
+         said about this one: the page falls back to "no entry". */}}
+    | ([ { name: ($d.metadata.name // ""), ns: ($d.metadata.namespace // ""), repo: ($chart.repo // ""), url: ($chart.url // "") } ]) as $cdProj
+    | ((if $entName == "" then [] else [ (.catalog.entries[$entName]? // [])[] | objects ] end) as $named | if installedOf($entName; $named; $cdProj) != null then $named else [] end) as $catEntries
+    | ([ $catEntries[] | .version | select(. != null and . != "") ]) as $idxVers
     | (($idxVers + [$cur]) | map(select(. != "")) | unique) as $avail
     # LATEST: the newest catalog version by version number (withLiveVer, the order the Marketplace
     # sorts by), never by string ("0.1.10" sorts before "0.1.9"). NOT KNOWN — "" — when the catalog
@@ -402,6 +442,21 @@ spec:
        elif $bp == "" then ("not known: installed from " + (if (($chart.url // "") | startswith("oci://")) then "an OCI registry" else "a URL" end) + ", which is not read here"
                             + (if $sameNameLatest != "" then " (the Marketplace lists " + $urlChart + " " + $sameNameLatest + " from its own catalog)" else "" end))
        else "not known: this chart is not in the catalog" end) as $latestLabel
+    {{/* The same sentence by catalog key, for the Versions card (the Ask prompt above keeps the English text): one key per case, the two OCI/URL ones with the Marketplace's own listing as parameters. */}}
+    | (if $latest != "" then { key: "", params: {} }
+       elif $catalogFailed and $bp != "" then { key: "app.blueprints.detail.latest-catalog-unread", params: {} }
+       elif $bp == "" then
+         (if (($chart.url // "") | startswith("oci://")) then true else false end) as $oci
+         | (if $sameNameLatest != "" then { key: (if $oci then "app.blueprints.detail.latest-oci-listed" else "app.blueprints.detail.latest-url-listed" end), params: { chart: $urlChart, version: $sameNameLatest } }
+            else { key: (if $oci then "app.blueprints.detail.latest-oci" else "app.blueprints.detail.latest-url" end), params: {} } end)
+       else { key: "app.blueprints.detail.latest-not-in-catalog", params: {} } end) as $latestKeyed
+    {{/* The English text of those keys, as the row's literal (explicit sentences, one per key; the Ask prompt keeps its own wording above). */}}
+    | (if $latest != "" then $latest
+       elif $catalogFailed and $bp != "" then "Not known. The registry could not be read."
+       elif $bp == "" then
+         (if (($chart.url // "") | startswith("oci://")) then "Not known. Installed from an OCI registry, which is not read here." else "Not known. Installed from a URL, which is not read here." end)
+         + (if $sameNameLatest != "" then (" The Marketplace lists " + $urlChart + " " + $sameNameLatest + ".") else "" end)
+       else "Not known. This chart is not in the registry." end) as $latestText
     | ([ $d.status.conditions[]? | select(.type == "Ready") ][0].status // "Unknown") as $ready
     | ([ $d.status.conditions[]? | select(.type == "Synced") ][0].status // "Unknown") as $synced
     # A running composition's state is the one every page prints (portal.compositionStateDefs): a
@@ -516,7 +571,7 @@ spec:
     {{/* A definition whose chart could not be fetched shows its notice only: the certification evidence compares the recorded digest with the one served, which the platform cannot confirm then. */}}
     | (if $cst != "paused" then ($cl | cdReadyFailedAlert) else null end) as $defAlert
     | (if ($found | not) then "unknown" elif $ctrlDown then "blocked" elif $cst == "ready" then "ready" else $cst end) as $vstate
-    | ({ ready: "Healthy. You can create compositions from it now.",
+    | ({ ready: "Ready. You can create compositions from it now.",
          blocked: "Not ready. New compositions will not be created until the controller runs.",
          failed: "Not ready. The platform could not serve this blueprint.",
          drift: "Serving, but the last reconcile failed.",
@@ -583,7 +638,7 @@ spec:
     {{/* ABOUT (BPD-2): the catalog entry of the INSTALLED version, as the Marketplace reads it. A row the entry does not declare
          is not shown (no "Home: not declared" with a dash); no entry (installed from a URL, or the catalog unread), or an entry that
          declares none of them, is no card. */}}
-    | (if $bp == "" then null else ([ (.catalog.entries[$bp]? // [])[] | objects | select(.version == $cur) ] | first // null) end) as $entry
+    | ([ $catEntries[] | select(.version == $cur) ] | first // null) as $entry
     | def aboutRow($lk; $l; $nk; $n; $v; $href):
         if ($v | tostring | length) > 0 and ($v | tostring) != "null" then ({ label: $l, labelKey: $lk, value: ($v | tostring), valueStyle: "text" } + (if $href != "" then { href: $href } else {} end))
         else null end;
@@ -592,6 +647,8 @@ spec:
         if ($v | tostring | length) > 0 and ($v | tostring) != "null" then aboutRow($lk; $l; ""; ""; $v; $href)
         else { label: $l, labelKey: $lk, value: "None declared in the chart", valueKey: "app.blueprints.detail.about-none", valueStyle: "text" } end;
       ($entry // {}) as $e
+    {{/* WHICH REGISTRY: named only when the definition's address really is one the entry carries (registryRowOf, _registry-origin.tpl: stricter than installedOf, which lets an OCI install count by chart name alone for the card). */}}
+    | (($entry != null) and registryRowOf($entName; $catEntries; $cdProj[0])) as $originKnown
     | ((($e.annotations // {}) | if type == "object" then . else {} end)) as $ea
     | ((($e.maintainers // []) | if type == "array" then . else [] end) | map(select(type == "object") | (.name // "") + (if (.email // "") != "" then " <" + .email + ">" else "" end)) | map(select(. != "")) | join("; ")) as $maint
     {{/* SOURCE and DIRECTORY, from the entry's `sources` alone and without naming a provider: a source that begins with another source plus "/" is a directory of that repository (the chart's folder inside it); the repository is the first source that is not one. */}}
@@ -611,95 +668,32 @@ spec:
         aboutRow("app.blueprints.detail.about-package"; "Package"; ""; ""; (if (($chart.url // "") | startswith("oci://")) then $chart.url else "" end); ""),
         (if $kw == "" then null else { label: "Keywords", labelKey: "app.blueprints.detail.about-keywords", tags: (($e.keywords // []) | map(tostring) | map(select(. != ""))), tagColor: "gray" } end),
         aboutRow("app.blueprints.detail.about-appversion"; "App version"; "app.blueprints.detail.about-appversion-none"; "App version: not declared"; ($e.appVersion // ""); ""),
-        aboutRow("app.blueprints.detail.about-category"; "Category · maturity"; "app.blueprints.detail.about-category-none"; "Category · maturity: not declared"; $catMat; "") ] | map(select(. != null)) end) as $aboutRows
-    {{/* EVIDENCE (BPD-2): what exists today for "Approved here": the onboarding record (validated.*, approved.*, chart.digest) and the
-         rollout ConfigMap (last-test, tested-digest, tested-contract). Each criterion is Met, Not met or No evidence, with the value found
-         and the field it came from. "Krateo certified" has no row at all until the catalog carries publisher evidence (krateo-blueprints/charts#105):
-         a row reading "not available" would be read as "not certified". The contract is shown apart: it is not a criterion.
-         Not shown when the caller may read neither the record nor the rollout (a refusal), only when it is known or none. */}}
-    | ((.recordError // null) | if . == null then [] else [ [.] | flatten[] | objects | (.code // empty) ] end) as $recCodes
-    | ((.record // null) | if type == "object" and .kind == "ConfigMap" then . else null end) as $rec
-    | (if $rec != null then "found" elif ($recCodes | index(404)) != null then "none" elif ((.recordError // null) | errCause) != "" then "unreadable" else "none" end) as $recState
-    | (($rec.data // {}) | if type == "object" then . else {} end) as $rd
-    | ((.rollout // {}) | if type == "object" then . else {} end) as $ro
-    {{/* APPROVED HERE is the approval's own digest equal to the ENTRY's digest (approved.digest = the catalog entry's digest); chart.digest only says what has been submitted, and a
-         new submission leaves approved.* untouched. The record guard never lets anybody approve without a validation, a passed sandbox test and a second person for exactly that
-         digest, so for such an entry the three rows stay and say what was true at the approval: with their own dates while validated.digest / tested-digest still are the entry's
-         digest, else undated, "checked before the approval". An entry that is not the approved one is read against chart.digest as before. */}}
+        (if $catMat == "" then aboutRow("app.blueprints.detail.about-category"; "Category · maturity"; "app.blueprints.detail.about-category-none"; "Category · maturity: not declared"; $catMat; "")
+         else { label: "Category · maturity", labelKey: "app.blueprints.detail.about-category", value: ($catMat + " (self-declared)"), valueKey: "app.marketplace.detail.registry-self-declared", valueParams: { value: $catMat }, valueStyle: "text" } end),
+        {{/* The REGISTRY of this entry: this card reads the entry from the catalog read above (the built-in registry's index), so that registry's name and the index's own date. */}}
+        (((.catalog // {}).generated // "") | tostring | (try (sub("\\.[0-9]+"; "") | fromdateiso8601) catch null)) as $regAt
+        | if $originKnown | not then null else { label: "Registry", labelKey: "app.marketplace.detail.label-registry", value: ("{{ $.Values.marketplace.builtinRegistryName }}" + (if $regAt != null then ", index of " + ($regAt | todate | .[0:10]) else "" end)), valueStyle: "text" }
+          + (if $regAt != null then { valueKey: "app.marketplace.detail.registry-value", valueParams: { name: "{{ $.Values.marketplace.builtinRegistryName }}", date: ($regAt * 1000) } } else {} end) end ] | map(select(. != null)) end) as $aboutRows
+    | blueprintEvidenceOf($bpName; $e; (($e.digest // "") | tostring)) as $evx
+    | $evx.recState as $recState
+    | $evx.rd as $rd
     | (($rd["chart.digest"] // "") | tostring) as $chd
-    | (($rd["approved.digest"] // "") | tostring) as $apd
-    | (($rd["approved.by"] // "") | tostring) as $apb
-    | (($e.digest // "") | tostring) as $ed
-    | ($apb != "" and $apd != "" and $ed != "" and $apd == $ed) as $atApproval
-    | (if $atApproval then $apd else $chd end) as $cd
-    | (($rd["chart.by"] // "") | tostring) as $cby
-    | ((.rolloutError // null) | if . == null then [] else [ [.] | flatten[] | objects | (.code // empty) ] end) as $roCodes
-    | ((($roCodes | index(401)) != null) or (($roCodes | index(403)) != null)) as $rolloutHidden
-    | (($ro[$bpName + ".last-test"] // "") | tostring) as $lt
-    | (($ro[$bpName + ".tested-digest"] // "") | tostring) as $td
-    {{/* A time in a sentence is a token the browser writes in the viewer's zone ("5 Dec"), never a date cut from the ISO text; a value
-         that is not a full RFC 3339 time (a bare date) stays as it is. */}}
-    | def dateTok: if test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T") then "{date:" + . + "}" else .[0:10] end;
-      def evRow($tk; $t; $st; $dk; $d; $dp; $src; $src_new):
-        { title: $t, titleKey: $tk, source: $src, sourceNew: $src_new, detail: $d, detailKey: $dk, detailParams: $dp }
-        + ({ met: { label: "Met", labelKey: "app.blueprints.detail.evidence-met", color: "green", icon: "fa-check" },
-             not: { label: "Not met", labelKey: "app.blueprints.detail.evidence-not-met", color: "red", icon: "fa-xmark" },
-             none: { label: "No evidence", labelKey: "app.blueprints.detail.evidence-none", color: "gray", icon: "fa-question" },
-             hidden: { label: "Admins only", labelKey: "app.blueprints.detail.evidence-admins-only", color: "gray", icon: "fa-lock" } }[$st]);
-      (if $recState != "found" then [ evRow("app.blueprints.detail.evidence-validated"; "Validated"; "none"; "app.blueprints.detail.evidence-norecord"; "No onboarding record."; {}; "blueprint-record-" + $bpName; false),
-                                      evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "none"; "app.blueprints.detail.evidence-norecord"; "No onboarding record."; {}; "blueprint-rollout: last-test, tested-digest"; false),
-                                      evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "none"; "app.blueprints.detail.evidence-norecord"; "No onboarding record."; {}; "blueprint-record-" + $bpName + ": approved.by"; false) ]
-       else [
-         (($rd["validated.digest"] // "") | tostring) as $vd
-         | (if $atApproval and ($vd == "" or $vd != $cd) then evRow("app.blueprints.detail.evidence-validated"; "Validated"; "met"; "app.blueprints.detail.evidence-before-approval"; "Checked before the approval."; {}; "blueprint-record-" + $bpName + ": approved.*"; false)
-            elif $vd != "" and $vd == $cd then evRow("app.blueprints.detail.evidence-validated"; "Validated"; "met"; "app.blueprints.detail.evidence-validated-met"; ("Digest pinned and the chart renders. " + (($rd["validated.by"] // "") | tostring) + ", " + (($rd["validated.at"] // "") | tostring | dateTok)); { by: (($rd["validated.by"] // "") | tostring), at: (($rd["validated.at"] // "") | tostring | dateTok) }; "blueprint-record-" + $bpName + ": validated.*"; false)
-            elif $vd != "" then evRow("app.blueprints.detail.evidence-validated"; "Validated"; "not"; "app.blueprints.detail.evidence-validated-moved"; "It was validated at another digest."; {}; "blueprint-record-" + $bpName + ": validated.digest"; false)
-            else evRow("app.blueprints.detail.evidence-validated"; "Validated"; "none"; "app.blueprints.detail.evidence-validated-none"; "Not validated yet."; {}; "blueprint-record-" + $bpName + ": validated.*"; false) end),
-         (if $rolloutHidden then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "hidden"; "app.blueprints.detail.evidence-sandbox-admins"; "Visible to platform admins."; {}; "blueprint-rollout: last-test, tested-digest"; false)
-          elif $atApproval and (($lt | startswith("Passed") | not) or $td != $cd) then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "met"; "app.blueprints.detail.evidence-before-approval"; "Checked before the approval."; {}; "blueprint-record-" + $bpName + ": approved.*"; false)
-          elif ($lt | startswith("Passed")) and $td == $cd and $cd != "" then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "met"; "app.blueprints.detail.evidence-sandbox-met"; "The sandbox install passed at this digest."; {}; "blueprint-rollout: last-test · tested-digest"; false)
-          elif $lt != "" then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "not"; "app.blueprints.detail.evidence-sandbox-not"; "The last sandbox test did not pass at this digest."; {}; "blueprint-rollout: last-test · tested-digest"; false)
-          else evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "none"; "app.blueprints.detail.evidence-sandbox-none"; "Not sandbox-tested yet."; {}; "blueprint-rollout: last-test · tested-digest"; false) end),
-         ((($rd["approved.by"] // "") | tostring) as $ab | (($rd["approved.digest"] // "") | tostring) as $ad
-          | if $atApproval then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "met"; "app.blueprints.detail.evidence-second-approved"; ("Approved by " + $ab + ", " + (($rd["approved.at"] // "") | tostring | dateTok) + "."); { by: $ab, at: (($rd["approved.at"] // "") | tostring | dateTok) }; "blueprint-record-" + $bpName + ": approved.*"; false)
-            elif $ab != "" and $ad == $cd and $ab != $cby then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "met"; "app.blueprints.detail.evidence-second-met"; ("Approved by " + $ab + ", submitted by " + $cby + "."); { by: $ab, submitter: $cby }; "blueprint-record-" + $bpName + ": approved.by"; false)
-            elif $ab != "" then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "not"; "app.blueprints.detail.evidence-second-not"; "The approval is not by a second person at this digest."; {}; "blueprint-record-" + $bpName + ": approved.by"; false)
-            else evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "none"; "app.blueprints.detail.evidence-second-none"; "Not approved yet."; {}; "blueprint-record-" + $bpName + ": approved.by"; false) end) ]
-       end) as $approvedRows
-    | ([ $approvedRows[] | select(.color == "green") ] | length) as $approvedMet
-    | (($approvedMet == 3)) as $approvedHere
-    | (($rolloutHidden and ($approvedHere | not) and $recState == "found")) as $levelHidden
-    {{/* KRATEO CERTIFIED (the data contract): `certified: "true"` on the CATALOG ENTRY of the installed version, written at each catalog rebuild only after
-         the attestation is verified (absent means not certified; revocation is delisting). A certified blueprint is supported for good: there is no support window. The claim is the catalog's, so everyone who can see the blueprint sees it, whatever they may read of the onboarding records. */}}
-    | (((($e.certified // "") | tostring) == "true")) as $certified
-    | (if $certified then [ { title: "Real install test passed", titleKey: "app.blueprints.detail.evidence-install-test", color: "green", icon: "fa-check", label: "Met", labelKey: "app.blueprints.detail.evidence-met",
-                              detail: "Verified by Krateo when the catalog was built.", detailKey: "app.blueprints.detail.evidence-krateo-detail", source: "catalog entry: certified" } ]
-       else [] end) as $krateoRows
-    {{/* The panel is GROUPED as the canvas draws it: a head per badge with its criteria, the blueprint contract apart, the rule under it. Krateo certified is the
-         catalog entry's `certified` (R8: earned by the install test, read from the entry, no support window), so its one criterion is that test; criteria whose data does
-         not exist (a test report link, who owns the repository) are not drawn. */}}
-    | (((($ro | has($bpName + ".tested-contract")) and (($ro[$bpName + ".tested-contract"] // "") | tostring) == "v2" and $td == $cd and $cd != "") as $v2
-         | { title: "Blueprint contract", titleKey: "app.blueprints.detail.evidence-contract", color: (if $v2 then "green" else "gray" end), icon: (if $v2 then "fa-check" else "fa-minus" end),
-             label: (if $v2 then "Follows contract v2" else "Does not follow the contract" end),
-             labelKey: (if $v2 then "app.blueprints.detail.evidence-contract-v2" else "app.blueprints.detail.evidence-contract-not-followed" end),
-             detail: (if $v2 then "Proven for this digest. Separate from certification." else "No contract version is recorded for this blueprint. This is neutral: adherence is optional." end),
-             detailKey: (if $v2 then "app.blueprints.detail.evidence-contract-v2-detail" else "app.blueprints.detail.evidence-contract-not-followed-detail" end),
-             source: ("blueprint-rollout: " + $bpName + ".tested-contract") })) as $contractRow
-    | { krateo: (if $certified then { head: { titleKey: "app.blueprints.detail.evidence-head-krateo", params: { met: 1, total: 1 }, color: "green" }, rows: $krateoRows }
-                 else { head: { titleKey: "app.blueprints.detail.evidence-head-krateo-not", params: {}, color: "gray" }, rows: [] } end),
-        approved: (if $recState == "unreadable" then null
-                   elif $approvedHere then { head: { titleKey: "app.blueprints.detail.evidence-head-approved", params: { met: 3, total: 3 }, color: "green" }, rows: $approvedRows }
-                   elif $levelHidden then { head: { titleKey: "app.blueprints.detail.evidence-level-hidden", params: {}, color: "gray" }, rows: $approvedRows }
-                   else { head: { titleKey: "app.blueprints.detail.evidence-head-approved-not", params: { met: $approvedMet, total: 3 }, color: "gray" }, rows: $approvedRows } end),
-        contract: $contractRow } as $evGroups
-    | ($krateoRows + (if $recState == "unreadable" then [] else $approvedRows end) + [ $contractRow ]) as $evidenceRows
-    | {
+    | $evx.apd as $apd
+    | $evx.apb as $apb
+    | $evx.cd as $cd
+    | $evx.approvedHere as $approvedHere
+    | $evx.levelHidden as $levelHidden
+    | $evx.certified as $certified
+    | $evx.groups as $evGroups
+    | $evx.rows as $evidenceRows
+        | {
         presence: $presence,
         askHref: $askHref,
-        verdict: { state: $vstate, createBlocked: ($vstate | IN("blocked", "failed", "installing")), controllerDown: ($ctrlDown or $ctrlLost),
-                   titleKey: ({ ready: "app.blueprints.detail.verdict-ready", blocked: "app.blueprints.detail.verdict-blocked", failed: "app.blueprints.detail.verdict-failed", drift: "app.blueprints.detail.verdict-drift", installing: "app.blueprints.detail.verdict-installing", unobserved: "app.blueprints.detail.verdict-unobserved", paused: "app.blueprints.detail.verdict-paused", unknown: "app.blueprints.detail.verdict-unknown" }[$vstate]), title: $vtitle,
+        definitions: $defs,
+        verdict: { state: $vstate, createBlocked: (($vstate | IN("blocked", "failed", "installing")) or $defs.lock), controllerDown: ($ctrlDown or $ctrlLost),
+                   titleKey: (if ($vstate == "ready" and $defs.lock) then "app.blueprints.detail.verdict-definitions" elif ($vstate == "ready" and $defs.state == "unchecked") then "app.blueprints.detail.verdict-definitions-unchecked" else { ready: "app.blueprints.detail.verdict-ready", blocked: "app.blueprints.detail.verdict-blocked", failed: "app.blueprints.detail.verdict-failed", drift: "app.blueprints.detail.verdict-drift", installing: "app.blueprints.detail.verdict-installing", unobserved: "app.blueprints.detail.verdict-unobserved", paused: "app.blueprints.detail.verdict-paused", unknown: "app.blueprints.detail.verdict-unknown" }[$vstate] end), title: (if ($vstate == "ready" and $defs.lock) then "Ready. Creating from it waits for its definitions." elif ($vstate == "ready" and $defs.state == "unchecked") then "Ready. Whether its definitions are installed could not be checked from your account." else $vtitle end),
                    descriptionKey: ({ ready: "", blocked: "app.blueprints.detail.verdict-meaning-blocked", failed: "app.blueprints.detail.verdict-meaning-failed", drift: "app.blueprints.detail.verdict-meaning-drift", installing: "app.blueprints.detail.verdict-meaning-installing", unobserved: "app.blueprints.detail.verdict-meaning-unobserved", paused: "app.blueprints.detail.verdict-meaning-paused", unknown: "app.blueprints.detail.verdict-meaning-unknown" }[$vstate]), description: $vmeaning,
-                   type: (if $vstate == "ready" then "success" elif $vstate | IN("blocked", "failed", "unknown") then "danger" else "warning" end) },
+                   type: (if $vstate == "ready" and $defs.lock then "warning" elif $vstate == "ready" and $defs.state == "unchecked" then "info" elif $vstate == "ready" then "success" elif $vstate | IN("blocked", "failed", "unknown") then "danger" else "warning" end) },
         facts: ([
           ({ title: "Conditions", titleKey: "app.blueprints.detail.fact-conditions" }
            + (if $nConds == 0 then { text: "—", detail: "The platform reports no conditions yet.", detailKey: "app.blueprints.detail.fact-conditions-none", color: "gray" }
@@ -739,7 +733,12 @@ spec:
               elif $latest != "" and $latest != $cur then { text: $cur, color: "orange", detail: ($latest + " is available. {changes}"), detailKey: "app.blueprints.detail.fact-version-update-link", detailParams: { latest: $latest, changes: "{changes}" } }
               elif $latest == $cur then { text: $cur, color: "green", detail: "Up to date with the catalog.", detailKey: "app.blueprints.detail.fact-version-current" }
               else { text: $cur, color: "gray" } end))
-         ]),
+         ]
+         {{/* WRITTEN BY: which binary made the definition's last status write (status.writtenBy, core-provider#669: name, version, commit), the one the reason table to read is named by. Left out when the platform does not say (an older core-provider writes none), never filled in. */}}
+         + (((($d.status.writtenBy // {}) | if type == "object" then . else {} end) as $w
+             | if (($w.name // "") | tostring) == "" then ""
+               else ((($w.name // "") | tostring) + (if (($w.version // "") | tostring) != "" then " " + (($w.version // "") | tostring) else "" end) + (if (($w.commit // "") | tostring) != "" then " · " + (($w.commit // "") | tostring | .[0:7]) else "" end)) end) as $wb
+            | if $wb == "" then [] else [ { title: "Written by", titleKey: "app.compositions.details.written-by", text: $wb, color: "gray" } ] end)),
         # The conditions checklist (BPD-1): those that need attention first, with the platform's own message and
         # the generated next step; the rest as one collapsed group, each with its True/False word.
         {{/* `summary` is the card's headline: all healthy ("9 of 9 healthy"), or how many fail or need attention and how many are healthy. A definition with no conditions has none. */}}
@@ -762,11 +761,14 @@ spec:
               pending: ([ ($d.status.servedVersionsPendingPrune // [])[]? | objects | (.version // "") | select(. != "") ] | unique | join(", ")) }),
         {{/* `foot` says where the inputs come from, under the table: authored in the blueprint (ValuesSchemaAuthored True) or inferred from the chart's values (the condition False,
              or core-provider's marker on the schema). Said only when one of the two is known: an older core-provider reports neither, and a follower's inputs are the owner's (Unknown). */}}
-        inputsView: { rows: $inputRows, count: ($inputRows | length), required: ([ $inputRows[] | select(.required != "") ] | length),
+        inputsView: { rows: $inputRows, count: ($inputRows | length),
+                      denied: ((($inputRows | length) == 0) and (([ (.jsonschemaError // [])[]? | objects | select(.code == 403) ] | length) > 0)),
+                      unread: ((($inputRows | length) == 0) and (([ (.jsonschemaError // [])[]? | objects | select(.code == 403) ] | length) == 0) and (([ (.jsonschemaError // [])[]? | select((type == "object" | not) or ((.code // 0) | IN(403, 404) | not)) ] | length) > 0)),
+                      required: ([ $inputRows[] | select(.required != "") ] | length),
                       foot: (([ ($d.status.conditions // [])[]? | objects | select(.type == "ValuesSchemaAuthored") ] | first // {}) as $vsc
                              | (((($vso["x-krateo-values-schema"] // {}) | if type == "object" then (.source // "") else "" end)) == "inferred") as $marked
                              | if ($inputRows | length) == 0 then "" elif ($vsc.status // "") == "True" and ($marked | not) then "authored" elif ($vsc.status // "") == "False" or $marked then "inferred" else "" end) },
-        about: { rows: $aboutRows, show: (($entry != null) and any($aboutRows[]; has("valueKey") | not)) },
+        about: { rows: $aboutRows, show: (($entry != null) and any($aboutRows[]; (has("valueKey") | not) and .labelKey != "app.marketplace.detail.label-registry")) },
         # The Onboard entry (ONB-2): for a caller who may install, on a blueprint with no onboarding record and an OCI chart (the onboarding page pins by digest).
         onboard: { show: ((shown(.mayCreate)) and ($recState == "none") and (($chart.url // "") | startswith("oci://"))),
                    href: ("/blueprints/onboard?name=" + ($bpName | @uri) + "&url=" + (($chart.url // "") | @uri) + "&version=" + ($cur | @uri)) },
@@ -824,15 +826,17 @@ spec:
         # "none were created". It says nothing about what happens to those compositions when the
         # definition goes (not verified). At most ten are listed; the message gives the full count.
         confirmation: ({
-            title: ("Uninstall " + $bpName + "?"),
-            message: ("This removes the blueprint " + $bpName + " from the Platform."),
-            okLabel: "Uninstall"
-          } + (if $compsError != "" then { alert: { type: "warning", message: "The compositions created from it could not be listed." } }
+            title: ("Uninstall " + $bpName + "?"), titleKey: "app.blueprints.detail.uninstall-title", titleParams: { name: $bpName },
+            message: ("This removes the blueprint " + $bpName + " from the Platform."), messageKey: "app.blueprints.detail.uninstall-message", messageParams: { name: $bpName },
+            okLabel: "Uninstall", okLabelKey: "app.blueprints.detail.uninstall"
+          } + (if $compsError != "" then { alert: { type: "warning", message: "The compositions created from it could not be listed.", messageKey: "app.blueprints.detail.uninstall-comps-failed" } }
                elif ($comps | length) == 0 then {}
                else { alert: { type: "warning",
                                message: (($comps | length | tostring) + (if ($comps | length) == 1 then " composition was" else " compositions were" end) + " created from it."
                                          + (if ($comps | length) > 10 then " The ten most recent are listed." else "" end)),
-                               items: [ $comps[0:10][] | { label: (.name + " · " + .namespace), href: .navHref, tag: .readyLabel } ] } } end)),
+                               messageKey: (if ($comps | length) > 10 then "app.blueprints.detail.uninstall-comps-ten" else "app.blueprints.detail.uninstall-comps" end),
+                               messageParams: { count: ($comps | length) },
+                               items: [ $comps[0:10][] | { label: (.name + " · " + .namespace), href: .navHref, tag: .readyLabel, tagKey: .stateKey } ] } } end)),
         # The error Alert under the header (alert.blueprint-detail-definition-failed, portal#542): Ready
         # False with a reason core-provider declares failed, as {title, action, reason, message}
         # (cdReadyFailedAlert, _reason-actions.tpl), which is null for Ready absent, not False, without
@@ -897,8 +901,8 @@ spec:
         # helm-repo chart name (== the catalog key == the /marketplace/{name} route key),
         # gated on catalog membership so an OCI/platform CD (empty repo) never builds a broken
         # /marketplace/oci://... route — it falls back to the /marketplace index instead.
-        marketplaceHref: (if ((((.catalog.entries[$bp]? // []) | length) > 0) and ($bp != "")) then ("/marketplace/" + $bp) else "/marketplace" end),
-        inCatalog: ((((.catalog.entries[$bp]? // []) | length) > 0) and ($bp != "")),
+        marketplaceHref: (if (($catEntries | length) > 0) then ("/marketplace/" + $entName) else "/marketplace" end),
+        inCatalog: (($catEntries | length) > 0),
         chart: ($chart.repo // ($chart.url // "")),
         chartUrl: ($chart.url // ""),
         currentVersion: $cur,
@@ -906,7 +910,9 @@ spec:
         latestVersion: $latest,
         {{/* The newest catalog version is waiting for approval here (the record's submission, not the approved one): the Update's confirmation says so. False with no record or one that could not be read. */}}
         latestWaiting: ($recState == "found" and $latest != "" and waitingApproval($rd; $latest)),
-        latestLabel: $latestLabel,
+        latestLabel: $latestText,
+        latestKey: $latestKeyed.key,
+        latestKeyParams: $latestKeyed.params,
         # Newer by version number, not merely different: an installed version above the catalog's
         # (a prerelease, a chart from elsewhere) is not an update to an older one.
         updateAvailable: ($latest != "" and $cur != "" and (($latest | withLiveVer) > ($cur | withLiveVer))),

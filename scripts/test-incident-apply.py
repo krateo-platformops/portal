@@ -126,11 +126,19 @@ def runs_list(*items):
 OWNER = {'accessPatch': {'allowed': True}, 'accessDelete': {'allowed': True}, 'accessRun': {'allowed': True}, 'accessCreateAlert': {'allowed': True}}
 
 
+def status(code, reason):
+    return {'kind': 'Status', 'apiVersion': 'v1', 'status': 'Failure', 'code': code, 'reason': reason}
+
+
 def resolve(chart, inc, label, applies=NO_CRD):
     ex = {'name': inc['metadata']['name'], 'namespace': NS}
-    out = tpr.resolved(chart, 'incident-detail', {'incident': inc, 'incidents': {'items': [inc]},
-                                                   'incidentApplies': applies,
-                                                   'alert': 'ERROR:alerts "sre-pod-crashloop" not found'} | OWNER, ex)
+    resp = {'incident': inc, 'incidents': {'items': [inc]}, 'incidentApplies': applies,
+            'alert': 'ERROR:alerts "sre-pod-crashloop" not found'} | OWNER
+    if isinstance(applies, list):
+        # snowplow's own record of a failed read: a list of Status objects under the errorKey, and no result.
+        del resp['incidentApplies']
+        ex['incidentAppliesError'] = applies
+    out = tpr.resolved(chart, 'incident-detail', resp, ex)
     w = {n: tbi.resolved_widget(chart, k, n, out, ex, f'{label}: {k} {n}')['spec'].get('widgetData', {})
          for k, n in WIDGETS}
     return out, w
@@ -507,7 +515,28 @@ def check_copy_fix_is_secondary_and_carries_the_fix(chart):
     return f
 
 
+def check_runs_the_person_may_not_read_are_not_a_fix_never_applied(chart):
+    """The runs are read as the caller. A refusal (403) or another failure leaves no list: the apply step then read "not applied yet" and the page looked as if no
+    fix had been applied. It says refused / could not be read, and a cluster without the CRD (404) or a list with no run says nothing."""
+    f = []
+    cases = [('refused', [status(403, 'Forbidden')], 'denied', True, 'app.incidents.apply-runs.title-denied'),
+             ('read failed', [status(500, 'InternalError')], 'unread', True, 'app.incidents.apply-runs.title-unread'),
+             ('no CRD (404)', [status(404, 'NotFound')], 'ok', False, None),
+             ('really none', runs_list(), 'ok', False, None),
+             ('a run', runs_list(run('scr-3', 'scr-3-apply-1', 'Succeeded', 0)), 'ok', False, None)]
+    for label, applies, read, unseen, key in cases:
+        out, w = resolve(chart, incident('scr-3'), label, applies)
+        expect(f, f'{label}: read', out['applyRunsRead'], read)
+        expect(f, f'{label}: sections.applyRunsUnseen', out['sections']['applyRunsUnseen'], unseen)
+        page = [i['resourceRefId'] for i in tbi.widget(chart, 'Flex', 'page-incident-detail', 'items', out, {'name': 'scr-3', 'namespace': NS})]
+        expect(f, f'{label}: the notice is mounted only when the runs were not read', 'incident-apply-runs-unseen' in page, unseen)
+        if key:
+            expect(f, f'{label}: the notice names it', tbi.widget(chart, 'Alert', 'incident-apply-runs-unseen', 'titleKey', out, {'name': 'scr-3', 'namespace': NS}), key)
+    return f
+
+
 CHECKS = [
+    check_runs_the_person_may_not_read_are_not_a_fix_never_applied,
     check_apply_patches_a_composition,
     check_copy_fix_is_secondary_and_carries_the_fix,
     check_step_text_is_one_catalog_message_with_params,

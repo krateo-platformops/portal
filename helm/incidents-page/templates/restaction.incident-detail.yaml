@@ -331,6 +331,11 @@ spec:
        | map(. + { _when: (.status.startedAt // .metadata.creationTimestamp // "") }) | sort_by([._when, .metadata.name]) | reverse) as $runs
     # A run the controller has not finished: no phase yet, or Running. It rejects a second one, so Run apply hides.
     | ([ $runs[] | select((.status.phase // "") == "" or .status.phase == "Running") ] | first) as $runActive
+    # The runs read, in words: refused (403: the person may not list incidentapplies, which carry free text), failed for another reason, or fine. A missing CRD (404)
+    # is a cluster without Run apply, not a failure. Without this a person who may not read them sees the apply step as "not applied yet".
+    | ([ (.incidentAppliesError // []) | (if type == "array" then . else [.] end)[] ]) as $runErrs
+    | (if any($runErrs[]; type == "object" and .code == 403) then "denied"
+       elif any($runErrs[]; (type == "object" | not) or ((.code // 0) != 404)) then "unread" else "ok" end) as $runsRead
     | ($canApply and $runsOk and $runActive == null) as $canRunApply
     | (if ($fix.apply // "") != "" then $fix.apply elif $aaOk then ($aa | { verb: $aaVerb, apiVersion, resource, namespace, name, payload } | tojson) else "" end) as $copyFix
     # Which "Next step" this state shows (nextStepKey, catalog app.incidents.next.<key>), in the order the page asks it.
@@ -747,6 +752,7 @@ spec:
         fixStepsForWidget: ($fixSteps | map({ eyebrow, eyebrowKey, eyebrowParams, title, titleKey, status, resourceRefId: ("incident-rem-step-" + (.i | tostring)) })),
         applyRunRows: $runRows,
         applyRunsMd: $runsMd,
+        applyRunsRead: $runsRead,
         applyRunsLabel: ("Apply runs · " + ($runRows | length | tostring)),
         applyRunsCount: ($runRows | length),
         similar: $similar,
@@ -798,6 +804,7 @@ spec:
           noAnalysis: ($noAnalysis or $analysisPossible),
           noAnalysisOther: (($noAnalysis or $analysisPossible) and (($noAgent and ($unavailable.reason // "") != "AnalysisNotConfined" and ($unavailable.reason // "") != "NoAnalysisAgent"))),
           applyRuns: (($runRows | length) > 0),
+          applyRunsUnseen: ($hasFix and $runsRead != "ok"),
           similar: (($similar | length) > 0),
           manifests: ($incidentObj != null or $alertObj != null),
           alertManifest: ($alertObj != null),

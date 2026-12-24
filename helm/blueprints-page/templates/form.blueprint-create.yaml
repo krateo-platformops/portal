@@ -25,7 +25,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [from, name, namespace, projects]
+  keyExtras: [from, installNamespace, name, namespace, projects]
   apiRef:
     name: blueprint-formdef
     namespace: {{ $.Values.namespace }}
@@ -140,10 +140,11 @@ spec:
       expression: '${ .optionLabels // [] }'
     - forPath: fieldHelp
       expression: '${ .fieldHelp // [] }'
+    {{/* An operator whose definitions are missing or partial (marketplace.definitionsLockDefs) is locked here too, so a direct link does not get around the blueprint page's lock. */}}
     {{/* The caller may create this blueprint in NO namespace (the formdef's `noNamespace`, with the */}}
     {{/* info notice saying so): the primary button is disabled. Needs the Form's `submitDisabled`. */}}
     - forPath: submitDisabled
-      expression: '${ .noNamespace // false }'
+      expression: '${ (.noNamespace // false) or (.definitions.lock // false) }'
     {{/* Resume: a saved draft (+ the __owner key) pre-fills the form. Form merges these */}}
     {{/* over schema defaults; __owner has no schema field so it stays unrendered. */}}
     - forPath: initialValues

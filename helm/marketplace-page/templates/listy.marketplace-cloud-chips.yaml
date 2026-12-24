@@ -1,0 +1,27 @@
+{{/* The Operators tab's cloud filter: All, then each cloud the operators' own annotation names, each with the operators it would show
+     under the other filters. The RA emits none outside the Operators tab (and none when no operator names a cloud), so nothing is drawn. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-cloud-chips
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [category, cloud, community, q, section, show, sort]
+  apiRef:
+    name: blueprints-catalog
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    hideWhenEmpty: true
+    itemTemplate:
+      rowVariant: chip
+      primaryText: '{label}'
+      primaryTextKeyField: labelKey
+      navigateTo: '{route}'
+    dataSource: []
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ .cloudFacets }'
+  resourcesRefs:
+    items: []

@@ -65,7 +65,7 @@ HEALTHY = [c('Ready', 'True', 'Available'), c('Synced', 'True', 'ReconcileSucces
 def cd(conds, version='1.3.0'):
     return {'apiVersion': 'core.krateo.io/v1alpha1', 'kind': 'CompositionDefinition',
             'metadata': {'name': 'shop', 'namespace': 'krateo-system', 'creationTimestamp': '2026-12-01T00:00:00Z'},
-            'spec': {'chart': {'repo': 'shop', 'version': version}},
+            'spec': {'chart': {'repo': 'shop', 'version': version, 'url': 'https://ex.example/charts'}},
             'status': {'apiVersion': 'composition.krateo.io/v1-3-0', 'kind': 'Shop', 'resource': 'shops', 'conditions': conds}}
 
 
@@ -74,6 +74,8 @@ def comp(name, ready, synced='True', reason='Available'):
             'metadata': {'name': name, 'namespace': 'shop', 'creationTimestamp': '2026-12-02T00:00:00Z'},
             'status': {'conditions': [c('Ready', ready, reason), c('Synced', synced, 'ReconcileSuccess')]}}
 
+
+REGKEY = 'app.marketplace.detail.label-registry'
 
 def main():
     docs = render(CHART)
@@ -90,11 +92,11 @@ def main():
         'region': {'type': 'string', 'enum': ['a', 'b'], 'default': 'a'},
         'size': {'type': 'integer', 'default': 20},
         'nets': {'type': 'array', 'items': {'type': 'string'}}}}
-    ENTRY = {'version': '1.3.0', 'description': 'A database.', 'maintainers': [{'name': 'Team', 'email': 't@example.org'}],
+    ENTRY = {'version': '1.3.0', 'urls': ['https://ex.example/charts/shop-1.3.0.tgz'], 'description': 'A database.', 'maintainers': [{'name': 'Team', 'email': 't@example.org'}],
              'sources': ['https://github.com/o/r'], 'keywords': ['db', 'sql'], 'appVersion': '16', 'annotations': {'krateo.io/category': 'database', 'krateo.io/maturity': 'stable'}}
     REC = {'kind': 'ConfigMap', 'metadata': {'name': 'blueprint-record-shop'}, 'data': {
         'chart.digest': 'sha256:aaa', 'chart.by': 'ann', 'validated.digest': 'sha256:aaa', 'validated.by': 'ann', 'validated.at': '2026-12-05T10:00:00Z',
-        'approved.by': 'bob', 'approved.digest': 'sha256:aaa'}}
+        'approved.by': 'bob', 'approved.at': '2026-12-06T10:00:00Z', 'approved.digest': 'sha256:aaa'}}
     RO = {'shop.last-test': 'Passed;x', 'shop.tested-digest': 'sha256:aaa', 'shop.tested-contract': 'v2'}
 
     def run(entry=ENTRY, schema=SCHEMA, record=REC, rollout=RO, **extra):
@@ -117,6 +119,24 @@ def main():
     check('inputs: enum, integer default and list type', (rows['region']['type'], rows['size']['default'], rows['nets']['type'], rows['name']['required'], rows['name']['default']),
           ('enum a | b', '20', 'list of string', '✓', '—'))
     check('inputs: none without a schema', run(schema=None)['inputsView']['count'], 0)
+    # a refused read of the schema (403) is not "no inputs": the card says so, with no table
+    REFUSED = [{'kind': 'Status', 'apiVersion': 'v1', 'status': 'Failure', 'reason': 'Forbidden', 'code': 403}]
+    nod = run(schema=None, jsonschemaError=REFUSED)
+    check('inputs: refused read is denied, not empty', (nod['inputsView']['count'], nod['inputsView']['denied']), (0, True))
+    check('inputs: no schema and no error is not denied', run(schema=None)['inputsView']['denied'], False)
+    check('inputs: a read schema is not denied', run()['inputsView']['denied'], False)
+    card_ = docs[('Card', 'card-blueprint-detail-inputs')]
+    srv = run(schema=None, jsonschemaError=[{'kind': 'Status', 'code': 500}])
+    check('inputs: another failure is unread, not denied', (srv['inputsView']['denied'], srv['inputsView']['unread']), (False, True))
+    check('inputs: a missing ConfigMap (404) is a blueprint without a schema: neither', (lambda v: (v['denied'], v['unread']))(run(schema=None, jsonschemaError=[{'kind': 'Status', 'code': 404}])['inputsView']), (False, False))
+    check('inputs: refused is not also unread', nod['inputsView']['unread'], False)
+    check('inputs: no failure, no schema: neither', (lambda v: (v['denied'], v['unread']))(run(schema=None)['inputsView']), (False, False))
+    check('inputs: unread card: header key, no table', (jq(expr(card_, 'extraKey'), srv), jq(expr(card_, 'items'), srv)), ('app.blueprints.detail.inputs-unread', []))
+    mount = [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), nod)]
+    check('inputs: the card mounts when denied', 'card-blueprint-detail-inputs' in mount, True)
+    card = docs[('Card', 'card-blueprint-detail-inputs')]
+    check('inputs: denied card: header key, no table', (jq(expr(card, 'extraKey'), nod), jq(expr(card, 'items'), nod)), ('app.blueprints.detail.inputs-denied', []))
+    check('inputs: readable card keeps its header and table', (jq(expr(card, 'extraKey'), out), [i['resourceRefId'] for i in jq(expr(card, 'items'), out)][:1]), ('app.blueprints.detail.inputs-extra', ['table-blueprint-detail-inputs']))
     check('inputs: the card mounts only with inputs (and the contents card only with a record)', [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), out)][:2] ,
           ['card-blueprint-detail-inputs', 'card-blueprint-detail-compositions'])
     check('inputs: no card without inputs', 'card-blueprint-detail-inputs' in [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), run(schema=None))], False)
@@ -124,18 +144,75 @@ def main():
     # about
     about = {r['labelKey']: r for r in out['about']['rows']}
     check('about: declared rows carry their value and a link', (about['app.blueprints.detail.about-maintainers']['value'], about['app.blueprints.detail.about-source']['href'], about['app.blueprints.detail.about-category']['value']),
-          ('Team <t@example.org>', 'https://github.com/o/r', 'database \u00b7 stable'))
+          ('Team <t@example.org>', 'https://github.com/o/r', 'database \u00b7 stable (self-declared)'))
     kw = about['app.blueprints.detail.about-keywords']
     check('about: Keywords are tags, not a joined line', (kw.get('tags'), 'value' in kw, kw.get('tagColor')), (['db', 'sql'], False, 'gray'))
-    sparse = run(entry={'version': '1.3.0'})['about']
-    check('about: Maintainers and Home say none is declared; nothing else is invented; an entry that declares nothing is no card', ([(r['labelKey'], r['valueKey']) for r in sparse['rows']], sparse['show']),
+    sparse = run(entry={'version': '1.3.0', 'urls': ['https://ex.example/charts/shop-1.3.0.tgz']})['about']
+    check('about: Maintainers and Home say none is declared; nothing else is invented; an entry that declares nothing is no card', ([(r['labelKey'], r['valueKey']) for r in sparse['rows'] if r['labelKey'] != REGKEY], sparse['show']),
           ([('app.blueprints.detail.about-maintainers', 'app.blueprints.detail.about-none'), ('app.blueprints.detail.about-home', 'app.blueprints.detail.about-none')], False))
-    half = run(entry={'version': '1.3.0', 'keywords': ['a']})['about']
-    check('about: one declared row is enough for the card', (half['show'], [r['labelKey'].rsplit('-', 1)[1] for r in half['rows']]), (True, ['maintainers', 'home', 'keywords']))
-    pkg = run(compdef=dict(cd(HEALTHY), spec={'chart': {'repo': 'shop', 'version': '1.3.0', 'url': 'oci://ghcr.io/o/charts/shop'}}))['about']['rows']
+    half = run(entry={'version': '1.3.0', 'urls': ['https://ex.example/charts/shop-1.3.0.tgz'], 'keywords': ['a']})['about']
+    check('about: one declared row is enough for the card', (half['show'], [r['labelKey'].rsplit('-', 1)[1] for r in half['rows'] if r['labelKey'] != REGKEY]), (True, ['maintainers', 'home', 'keywords']))
+    pkg = run(entry=dict(ENTRY, urls=['oci://ghcr.io/o/charts/shop/shop-1.3.0.tgz']), compdef=dict(cd(HEALTHY), spec={'chart': {'repo': 'shop', 'version': '1.3.0', 'url': 'oci://ghcr.io/o/charts/shop'}}))['about']['rows']
     check('about: the package is the OCI address the definition pulls from', [(r['label'], r['value']) for r in pkg if r['label'] == 'Package'], [('Package', 'oci://ghcr.io/o/charts/shop')])
     check('about: no package row for a chart not pulled from an OCI registry', [r['label'] for r in out['about']['rows'] if r['label'] == 'Package'], [])
     check('about: no catalog entry, no card', run(entry=None)['about']['show'], False)
+    # the registry of the entry (the built-in catalog's, under its display name) with the date of ITS index; the category is said to be self-declared
+    ent = dict(ENTRY, urls=['https://ex.example/charts/shop-1.3.0.tgz'])
+    mine = dict(cd(HEALTHY), spec={'chart': {'repo': 'shop', 'version': '1.3.0', 'url': 'https://ex.example/charts'}})
+    other = dict(cd(HEALTHY), spec={'chart': {'repo': 'shop', 'version': '1.3.0', 'url': 'https://elsewhere.example/charts'}})
+    reg = {r['labelKey']: r for r in run(entry=ent, compdef=mine, catalog={'generated': '2026-12-14T04:26:00Z', 'entries': {'shop': [ent]}})['about']['rows']}
+    check('about: Registry names the built-in registry and its index date, as a message with milliseconds',
+          (reg[REGKEY]['value'], reg[REGKEY]['valueKey'], reg[REGKEY]['valueParams']),
+          ('krateo-blueprints, index of 2026-12-14', 'app.marketplace.detail.registry-value', {'name': 'krateo-blueprints', 'date': 1797222360000}))
+    nodate = {r['labelKey']: r for r in run(entry=ent, compdef=mine)['about']['rows']}[REGKEY]
+    check('about: CONTROL an index with no date says the name alone, with no date key', (nodate['value'], 'valueKey' in nodate), ('krateo-blueprints', False))
+    check('about: CONTROL the same chart name installed from ANOTHER address names no registry (the entry may be somebody else\'s)', [r['labelKey'] for r in run(entry=ent, compdef=other)['about']['rows'] if r['labelKey'] == REGKEY], [])
+    check('about: CONTROL a definition with no address names no registry', [r['labelKey'] for r in run(entry=ent, compdef=dict(cd(HEALTHY), spec={'chart': {'repo': 'shop', 'version': '1.3.0'}}))['about']['rows'] if r['labelKey'] == REGKEY], [])
+    wcd = cd(HEALTHY); wcd = dict(wcd, status=dict(wcd.get('status', {}), writtenBy={'name': 'core-provider', 'version': '2.13.135', 'commit': '3f9c1ab9d2e4f'}))
+    wf = [f for f in run(compdef=wcd)['facts'] if f['title'] == 'Written by']
+    check('Written by: the binary of the definition\'s last status write, with its version and a short commit; CONTROL a definition that carries none has no such fact',
+          ([(f['text'], f['titleKey']) for f in wf], [f['title'] for f in run()['facts'] if f['title'] == 'Written by']),
+          ([('core-provider 2.13.135 · 3f9c1ab', 'app.compositions.details.written-by')], []))
+    pinned = run(entry=dict(ENTRY, digest='sha256:bbb'))['evidence']['groups']['approved']['rows']
+    check('evidence: a sandbox test and an approval made at another digest say so (not "did not pass", not "not by a second person")', [r['detailKey'] for r in pinned],
+          ['app.blueprints.detail.evidence-validated-moved', 'app.blueprints.detail.evidence-sandbox-moved', 'app.blueprints.detail.evidence-second-moved'])
+    check('evidence: a record pinned at another digest than the installed version\'s entry is not evidence for it (CONTROL: with no entry digest the record\'s own digest stands)',
+          ([r['color'] for r in pinned], [r['color'] for r in out['evidence']['groups']['approved']['rows']]), (['red', 'red', 'red'], ['green', 'green', 'green']))
+    # THE ENTRY IS READ ONLY WHEN THIS DEFINITION IS AN INSTALL OF IT (the Marketplace's rule): same name, another address says nothing about this chart
+    foreign = run(entry=dict(ENTRY, urls=['https://elsewhere.example/charts/shop-1.4.0.tgz'], version='1.4.0'), compdef=mine,
+                  catalog={'entries': {'shop': [dict(ENTRY, urls=['https://elsewhere.example/charts/shop-1.4.0.tgz'], version='1.4.0', certified='true', description='SOMEBODY ELSE')]}})
+    check('foreign same-name chart: no About card, no newer version offered, no update, no certification, no Marketplace link',
+          (foreign['about']['show'], foreign['version']['latest'] if 'version' in foreign else None, foreign.get('latestVersion'), foreign.get('updateAvailable'), foreign['evidence']['groups']['krateo']['head']['titleKey'], foreign.get('inCatalog'), foreign.get('marketplaceHref')),
+          (False, None, '', False, 'app.blueprints.detail.evidence-head-krateo-not', False, '/marketplace'))
+    def stays(cdchart, urls, **kw):
+        e = dict(ENTRY, urls=urls, **kw)
+        o = run(entry=e, compdef=dict(cd(HEALTHY), spec={'chart': cdchart}), catalog={'entries': {'shop': [e, dict(e, version='1.4.0')]}})
+        return (o['about']['show'], o.get('inCatalog'), o.get('latestVersion'), o.get('updateAvailable'))
+    T = ['https://ex.example/charts/shop-1.3.0.tgz']
+    check('normal installs keep the card and the update: helm repo with and without a trailing slash',
+          (stays({'repo': 'shop', 'version': '1.3.0', 'url': 'https://ex.example/charts'}, T), stays({'repo': 'shop', 'version': '1.3.0', 'url': 'https://ex.example/charts/'}, T)),
+          ((True, True, '1.4.0', True), (True, True, '1.4.0', True)))
+    check('normal installs keep the card and the update: the live channel\'s repoBase',
+          stays({'repo': 'shop', 'version': '1.3.0', 'url': 'https://live.example/blueprints'}, ['https://ex.example/charts/shop-1.3.0.tgz'], repoBase='https://live.example/blueprints/'), (True, True, '1.4.0', True))
+    OCI = lambda url, urls=T, repo=None: stays(dict({'version': '1.3.0', 'url': url}, **({'repo': repo} if repo else {})), urls)
+    check('an OCI install keeps the card, the newest version and the update (name counts): with a tag, with a digest, with neither',
+          (OCI('oci://ghcr.io/o/charts/shop:1.3.0'), OCI('oci://ghcr.io/o/charts/shop@sha256:abc'), OCI('oci://ghcr.io/o/charts/shop')),
+          ((True, True, '1.4.0', True),) * 3)
+    check('CONTROL an OCI install of another chart name gets no card', OCI('oci://ghcr.io/o/charts/other:1.3.0'), (False, False, '', False))
+    def regrow(cdchart, urls):
+        e = dict(ENTRY, urls=urls)
+        o = run(entry=e, compdef=dict(cd(HEALTHY), spec={'chart': cdchart}), catalog={'entries': {'shop': [e]}})
+        return [r['labelKey'] for r in o['about']['rows'] if r['labelKey'] == REGKEY]
+    OWN = ['oci://ghcr.io/o/charts/shop/shop-1.3.0.tgz']
+    check('Registry row, OCI: from the entry\'s own address (tag, digest, none) -> row',
+          [regrow({'version': '1.3.0', 'url': u}, OWN) for u in ('oci://ghcr.io/o/charts/shop:1.3.0', 'oci://ghcr.io/o/charts/shop@sha256:abc', 'oci://ghcr.io/o/charts/shop/')],
+          [[REGKEY]] * 3)
+    check('CONTROL Registry row, OCI: same chart name from a foreign host -> no row (the card stays)',
+          (regrow({'version': '1.3.0', 'url': 'oci://evil.example/o/charts/shop:1.3.0'}, OWN), OCI('oci://evil.example/o/charts/shop:1.3.0', OWN)),
+          ([], (True, True, '1.4.0', True)))
+    check('about: the Registry row alone does not make a card', run(entry={'version': '1.3.0', 'urls': ['https://ex.example/charts/shop-1.3.0.tgz']})['about']['show'], False)
+    cm = {r['labelKey']: r for r in out['about']['rows']}['app.blueprints.detail.about-category']
+    check('about: category and maturity say they are self-declared', (cm['value'].endswith(' (self-declared)'), cm['valueKey'], cm['valueParams']['value'] in cm['value']), (True, 'app.marketplace.detail.registry-self-declared', True))
 
     # directory: a source that begins with another source plus "/" is that repository's directory; no provider is named
     def about_rows(sources):
@@ -163,6 +240,8 @@ def main():
         return [(row(o, k)['label'], row(o, k).get('detailKey', '')) for k in ('evidence-validated', 'evidence-sandbox', 'evidence-second')]
     cur = run(entry=ENT)
     check('approved at the entry digest, nothing moved: the three rows with their own evidence', (cur['evidence']['level'], [r[1] for r in rows3(cur)]), ('approved', ['app.blueprints.detail.evidence-validated-met', 'app.blueprints.detail.evidence-sandbox-met', 'app.blueprints.detail.evidence-second-approved']))
+    notime = run(entry=ENT, record={**REC, 'data': {k: v for k, v in REC['data'].items() if k != 'approved.at'}})
+    check('CONTROL an approval with no time never reads "Approved by bob, ." (the sentence with the submitter instead)', row(notime, 'evidence-second').get('detailKey', ''), 'app.blueprints.detail.evidence-second-met')
     pend = run(entry=ENT, record={**REC, 'data': {**REC['data'], 'chart.digest': 'sha256:bbb', 'chart.version': '1.4.0', 'chart.by': 'cy', 'validated.digest': 'sha256:bbb'}}, rollout={'shop.last-test': 'Passed;x', 'shop.tested-digest': 'sha256:bbb'})
     check('a new version waits: the old entry is still Approved here; the rows stay, undated, "checked before the approval"', (pend['evidence']['level'], [r[0] for r in rows3(pend)], [r[1] for r in rows3(pend)][:2]),
           ('approved', ['Met', 'Met', 'Met'], ['app.blueprints.detail.evidence-before-approval'] * 2))
@@ -177,6 +256,12 @@ def main():
     check('an entry that is not the approved one is read against chart.digest as before: not approved', other['evidence']['level'], 'community')
     old = run(entry=ENT, record={'kind': 'ConfigMap', 'metadata': {'name': 'blueprint-record-shop'}, 'data': {k: v for k, v in REC['data'].items() if k != 'approved.digest'}})
     check('a record from before the rule (no approved.digest): not approved here', old['evidence']['level'], 'community')
+    # AT THE APPROVAL, two things the page must not say kindly (each with its control, the same entry approved properly: cur)
+    same = run(entry=ENT, record={**REC, 'data': {**REC['data'], 'approved.by': 'ann'}})
+    check('approved by the one who submitted: the second-person row is Not met, never "approved by a second person" (control: another approver is Met)', (row(same, 'evidence-second')['label'], row(same, 'evidence-second').get('detailKey', ''), row(cur, 'evidence-second')['label']), ('Not met', row(same, 'evidence-second').get('detailKey', ''), 'Met'))
+    check('and its detail is not the approved-by sentence', row(same, 'evidence-second').get('detailKey', '') != 'app.blueprints.detail.evidence-second-approved', True)
+    failed = run(entry=ENT, rollout={'shop.last-test': 'Failed;x', 'shop.tested-digest': 'sha256:aaa'})
+    check('the last test at the approved digest did NOT pass: the sandbox row says Not met, also after the approval, not "checked before the approval" (control: a pass is Met)', (row(failed, 'evidence-sandbox')['label'], row(failed, 'evidence-sandbox').get('detailKey', '') != 'app.blueprints.detail.evidence-before-approval', row(cur, 'evidence-sandbox')['label']), ('Not met', True, 'Met'))
     none = run(record=None, recordError=[{'code': 404, 'message': 'not found'}], rollout={})
     check('not onboarded: Community, every criterion No evidence', (none['evidence']['level'], none['evidence']['show'], row(none, 'evidence-validated')['label']), ('community', True, 'No evidence'))
     denied = run(record=None, recordError=[{'code': 403, 'message': 'forbidden'}], rollout={})
@@ -360,6 +445,53 @@ def main():
     check('right column, a condition needs attention: conditions first', right_items(sick),
           ['card-blueprint-detail-conditions', 'card-blueprint-detail-evidence'])
     check('left column, refused caller: About still stands just above the Versions card', [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), denied)][-2:], ['card-blueprint-detail-about', 'card-blueprint-detail-info'])
+    # NOTHING RUNNING, NOTHING ELSE ON THE LEFT: the wide column would be one short card over empty space (the audit's no-useless-empty-space rule),
+    # so the Conditions card joins the Versions card (which always ends this column) and the certification evidence stays on the right. Any other left card keeps the columns as they were.
+    import copy
+    quiet = copy.deepcopy(out)
+    quiet.update({'rollup': {'state': 'none'}, 'inputsView': {'count': 0}, 'contents': {'state': 'none'}, 'about': {'show': False}, 'deployedOn': {'show': False}, 'migratedValues': {}})
+    quiet['evidence'] = dict(quiet.get('evidence') or {}, show=True)
+    left_of = lambda o: [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), o)]
+    check('nothing running and nothing else on the left: Conditions joins Versions, directly above it', left_of(quiet), ['card-blueprint-detail-compositions', 'card-blueprint-detail-conditions', 'card-blueprint-detail-info'])
+    check('... and the right column keeps only the evidence', right_items(quiet), ['card-blueprint-detail-evidence'])
+    quiet_sick = copy.deepcopy(quiet); quiet_sick['conditionsView'] = {'attentionCount': 1}
+    check('... also when a condition needs attention: the same place, directly above Versions', left_of(quiet_sick), ['card-blueprint-detail-compositions', 'card-blueprint-detail-conditions', 'card-blueprint-detail-info'])
+    # EVERY CARD EXACTLY ONCE across both columns, in every scenario (a card listed twice would be drawn twice, one listed nowhere would vanish).
+    both = lambda o: left_of(o) + right_items(o)
+    scenarios = {'healthy': out, 'sick': sick, 'quiet': quiet, 'quiet_sick': quiet_sick, 'denied': denied}
+    for what, change in (('About is shown', {'about': {'show': True}}), ('an input table is shown', {'inputsView': {'count': 2}}), ('what it creates is shown', {'contents': {'state': 'ready'}}),
+                         ('Deployed on is shown', {'deployedOn': {'show': True}}), ('a composition runs', {'rollup': {'state': 'list'}}), ('there is no evidence card', {'evidence': {'show': False}})):
+        scenarios['quiet + ' + what] = dict(copy.deepcopy(quiet), **change)
+    # A FAILED DEFINITION has no certification evidence and its About card goes to the right column: with no inputs and no compositions the left would
+    # hold Compositions + Versions only, the right Conditions + About (about 490 px of empty space on the left). Conditions then joins the left; About stays right.
+    failed = copy.deepcopy(quiet)
+    failed['evidence'] = {'show': False}
+    failed['definitionAlert'] = {'title': 'The definition failed'}
+    for inputs in (0, 2):
+        for about in (True, False):
+            f = copy.deepcopy(failed); f['inputsView'] = {'count': inputs}; f['about'] = {'show': about}
+            label = f"failed definition, {'with' if inputs else 'no'} inputs, {'About' if about else 'no About'}"
+            scenarios[label] = f
+            check(f'{label}: neither column is empty', (len(left_of(f)) > 0, len(right_items(f)) > 0), (True, True))
+    for name, o in scenarios.items():
+        ids = both(o)
+        check(f'{name}: every card exactly once across the two columns', sorted(set(i for i in ids if ids.count(i) > 1)), [])
+        check(f'{name}: the Versions card is listed on the left, at its end', left_of(o)[-1], 'card-blueprint-detail-info')
+        check(f'{name}: the right column never lists the Versions card', 'card-blueprint-detail-info' in right_items(o), False)
+    f = copy.deepcopy(failed); f['about'] = {'show': True}
+    check('failed definition, no inputs, About: Conditions joins Versions on the left', left_of(f), ['card-blueprint-detail-compositions', 'card-blueprint-detail-conditions', 'card-blueprint-detail-info'])
+    check('... and About alone stays on the right', right_items(f), ['card-blueprint-detail-about'])
+    # CONTROL: with the old term of the sparse condition (evidence only) the same scenario leaves Conditions + About on the right and the left short.
+    old = expr(docs[('Flex', 'blueprint-detail-col-left')], 'items')
+    new_term = '((.evidence.show // false) or ((.about.show // false) and ((.definitionAlert // null) != null)))'
+    assert new_term in old, 'the sparse condition no longer carries the failed-definition term'
+    check('CONTROL (old term): the failed definition leaves the left with Compositions and Versions only', [i['resourceRefId'] for i in jq(old.replace(new_term, '(.evidence.show // false)'), f)], ['card-blueprint-detail-compositions', 'card-blueprint-detail-info'])
+    # both columns carry the same one expression (the shared define), not two copies
+    check('both columns carry the very same sparse condition', new_term in expr(docs[('Flex', 'blueprint-detail-col-right')], 'items'), True)
+    for what, change in (('About is shown', {'about': {'show': True}}), ('an input table is shown', {'inputsView': {'count': 2}}), ('what it creates is shown', {'contents': {'state': 'ready'}}),
+                         ('Deployed on is shown', {'deployedOn': {'show': True}}), ('a composition runs', {'rollup': {'state': 'list'}}), ('there is no evidence card', {'evidence': {'show': False}})):
+        other = dict(copy.deepcopy(quiet), **change)
+        check(f'CONTROL: {what}, the columns stay as they were (Versions ends the left column, Conditions on the right)', ('card-blueprint-detail-info' in left_of(other), 'card-blueprint-detail-info' in right_items(other), 'card-blueprint-detail-conditions' in right_items(other), 'card-blueprint-detail-conditions' in left_of(other)), (True, False, True, False))
 
     print('FAIL' if bad else 'ok', f'({len(bad)} failure(s))')
     return len(bad)

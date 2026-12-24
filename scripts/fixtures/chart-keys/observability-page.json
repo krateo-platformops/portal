@@ -292,7 +292,10 @@
             "app.observability.components-state.unexpected",
             "app.observability.components-state.unreachable"
           ],
-          "title": "app.observability.components-state.title"
+          "title": [
+            "app.observability.components-state.title",
+            "app.observability.components-state.title-denied"
+          ]
         },
         "Alert/obs-reconciliation-unavailable": {
           "description": [
@@ -300,7 +303,10 @@
             "app.observability.reconciliation-state.unexpected",
             "app.observability.reconciliation-state.unreachable"
           ],
-          "title": "app.observability.reconciliation-state.title"
+          "title": [
+            "app.observability.reconciliation-state.title",
+            "app.observability.reconciliation-state.title-denied"
+          ]
         },
         "Alert/obs-slo-layout-changed": {
           "description": "app.observability.slo-layout.description",
@@ -1172,7 +1178,10 @@
             "app.observability.components-state.unexpected",
             "app.observability.components-state.unreachable"
           ],
-          "title": "app.observability.components-state.title"
+          "title": [
+            "app.observability.components-state.title",
+            "app.observability.components-state.title-denied"
+          ]
         },
         "Alert/obs-reconciliation-unavailable": {
           "description": [
@@ -1180,7 +1189,10 @@
             "app.observability.reconciliation-state.unexpected",
             "app.observability.reconciliation-state.unreachable"
           ],
-          "title": "app.observability.reconciliation-state.title"
+          "title": [
+            "app.observability.reconciliation-state.title",
+            "app.observability.reconciliation-state.title-denied"
+          ]
         },
         "Alert/obs-slo-layout-changed": {
           "description": "app.observability.slo-layout.description",

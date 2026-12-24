@@ -1650,6 +1650,13 @@ def check_failed_tab_shape(c, on):
         a = wd(c, 'Alert', 'obs-components-unavailable', bad)
         expect(f, f'components {kind}: Retry only when it can help', [x['resourceRefId'] for x in a['actions']],
                [] if denied else ['obs-state-retry-components', 'obs-state-incidents', 'observability-ask-agentiko-secondary'])
+        expect(f, f'components {kind}: a refused read names its own title key (not visible with the person\'s access), any other failure keeps the old one',
+               a['titleKey'],
+               'app.observability.components-state.title-denied' if denied else 'app.observability.components-state.title')
+        r = wd(on, 'Alert', 'obs-reconciliation-unavailable', recon_out(on, crds=s403 if denied else s503, lists={})[2])
+        expect(f, f'reconciliation {kind}: the same two titles',
+               r['titleKey'],
+               'app.observability.reconciliation-state.title-denied' if denied else 'app.observability.reconciliation-state.title')
         expect(f, f'components {kind}: the administrator line only when refused', [x['textKey'] for x in a['rowItems']], ['app.observability.state.ask-admin'] if denied else [])
         expect(f, f'components {kind}: no row of figures, the card has the whole row',
                ([x['resourceRefId'] for x in wd(c, 'Col', 'obs-tab-components', bad)['items']], [(x['resourceRefId'], x['size']) for x in wd(c, 'Row', 'obs-components-main', bad)['items']]),

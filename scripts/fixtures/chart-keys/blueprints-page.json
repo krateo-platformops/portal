@@ -10,6 +10,12 @@
     "Paragraph/blueprint-detail-verdict-title text"
   ],
   "emitted": {
+    "Alert/alert-blueprint-create-definitions rowItems": [
+      "app.blueprints.definitions.install-first"
+    ],
+    "Alert/alert-blueprint-detail-definitions rowItems": [
+      "app.blueprints.definitions.install-first"
+    ],
     "Descriptions/descriptions-blueprint-detail-info items": [
       "app.blueprints.detail.inputs-title",
       "app.blueprints.detail.versions-digest",
@@ -74,11 +80,13 @@
       "app.blueprints.detail.evidence-sandbox",
       "app.blueprints.detail.evidence-sandbox-admins",
       "app.blueprints.detail.evidence-sandbox-met",
+      "app.blueprints.detail.evidence-sandbox-moved",
       "app.blueprints.detail.evidence-sandbox-none",
       "app.blueprints.detail.evidence-sandbox-not",
       "app.blueprints.detail.evidence-second",
       "app.blueprints.detail.evidence-second-approved",
       "app.blueprints.detail.evidence-second-met",
+      "app.blueprints.detail.evidence-second-moved",
       "app.blueprints.detail.evidence-second-none",
       "app.blueprints.detail.evidence-second-not",
       "app.blueprints.detail.evidence-validated",
@@ -113,11 +121,25 @@
       "app.blueprints.detail.fact-version",
       "app.blueprints.detail.fact-version-current",
       "app.blueprints.detail.fact-version-update-link",
+      "app.blueprints.detail.latest-catalog-unread",
+      "app.blueprints.detail.latest-not-in-catalog",
+      "app.blueprints.detail.latest-oci",
+      "app.blueprints.detail.latest-oci-listed",
+      "app.blueprints.detail.latest-url",
+      "app.blueprints.detail.latest-url-listed",
       "app.blueprints.detail.rollup-label",
       "app.blueprints.detail.rollup-state",
+      "app.blueprints.detail.uninstall",
+      "app.blueprints.detail.uninstall-comps",
+      "app.blueprints.detail.uninstall-comps-failed",
+      "app.blueprints.detail.uninstall-comps-ten",
+      "app.blueprints.detail.uninstall-message",
+      "app.blueprints.detail.uninstall-title",
       "app.blueprints.detail.update-version-description",
       "app.blueprints.detail.update-version-title",
       "app.blueprints.detail.verdict-blocked",
+      "app.blueprints.detail.verdict-definitions",
+      "app.blueprints.detail.verdict-definitions-unchecked",
       "app.blueprints.detail.verdict-drift",
       "app.blueprints.detail.verdict-failed",
       "app.blueprints.detail.verdict-installing",
@@ -132,6 +154,10 @@
       "app.blueprints.detail.verdict-ready",
       "app.blueprints.detail.verdict-unknown",
       "app.blueprints.detail.verdict-unobserved",
+      "app.compositions.details.written-by",
+      "app.marketplace.detail.label-registry",
+      "app.marketplace.detail.registry-self-declared",
+      "app.marketplace.detail.registry-value",
       "app.shared.blueprint-contents.empty-body",
       "app.shared.blueprint-contents.empty-title",
       "app.shared.blueprint-contents.extra-from",
@@ -373,6 +399,10 @@
       "app.blueprints.create.namespace-only",
       "app.blueprints.create.namespace-started",
       "app.blueprints.create.namespace-started-platform",
+      "app.blueprints.create.notice-crd-fallback",
+      "app.blueprints.create.ns-fixed",
+      "app.blueprints.create.ns-fixed-denied",
+      "app.blueprints.create.ns-fixed-denied-title",
       "app.portal.namespaces.platform",
       "app.portal.namespaces.tenants-heading"
     ],
@@ -389,6 +419,8 @@
       "app.blueprints.fleet.notice-body-one",
       "app.blueprints.fleet.notice-body-two",
       "app.blueprints.fleet.notice-title",
+      "app.shared.target-health.notice-denied-body",
+      "app.shared.target-health.notice-denied-title",
       "app.shared.target-health.notice-excluded-title",
       "app.shared.target-health.notice-more",
       "app.shared.target-health.notice-unread-body",
@@ -424,9 +456,21 @@
     "app.portal."
   ],
   "fields": {
+    "Alert/alert-blueprint-create-definitions": {
+      "title": [
+        "app.blueprints.definitions.title-missing",
+        "app.blueprints.definitions.title-partial"
+      ]
+    },
     "Alert/alert-blueprint-detail-definition-failed": {
       "description": [],
       "title": []
+    },
+    "Alert/alert-blueprint-detail-definitions": {
+      "title": [
+        "app.blueprints.definitions.title-missing",
+        "app.blueprints.definitions.title-partial"
+      ]
     },
     "Alert/blueprints-onboard-alert": {
       "description": "app.blueprints.onboard.banner-detail",
@@ -438,6 +482,7 @@
     "Button/blueprint-detail-create": {
       "disabledReason": [
         "app.blueprints.detail.create-blocked-controller",
+        "app.blueprints.detail.create-blocked-definitions",
         "app.blueprints.detail.create-blocked-failed",
         "app.blueprints.detail.create-blocked-installing"
       ],
@@ -536,7 +581,11 @@
       "title": "app.blueprints.detail.versions-title"
     },
     "Card/card-blueprint-detail-inputs": {
-      "extra": "app.blueprints.detail.inputs-extra",
+      "extra": [
+        "app.blueprints.detail.inputs-denied",
+        "app.blueprints.detail.inputs-extra",
+        "app.blueprints.detail.inputs-unread"
+      ],
       "title": "app.blueprints.detail.inputs-title"
     },
     "Card/create-form-card": {
@@ -577,6 +626,10 @@
       "itemTemplate.rowActions[6].label": "app.blueprints.notready.label"
     },
     "PageHeader/blueprint-create-page-header": {
+      "subtitle": [
+        "app.blueprints.create.subtitle",
+        "app.blueprints.create.subtitle-named"
+      ],
       "title": "app.blueprints.create.title"
     },
     "PageHeader/blueprint-detail-page-header": {
@@ -588,6 +641,9 @@
     "PageHeader/blueprints-page-header": {
       "subtitle": "app.blueprints.header.subtitle",
       "title": "app.blueprints.header.title"
+    },
+    "Paragraph/blueprint-detail-about-foot": {
+      "text": "app.marketplace.detail.about-foot"
     },
     "Paragraph/blueprint-detail-compositions-denied": {
       "text": "app.blueprints.detail.compositions-denied"
@@ -714,6 +770,7 @@
   },
   "keyPrefix": "app.blueprints.",
   "sharedPrefixes": [
-    "app.shared."
+    "app.shared.",
+    "app.marketplace."
   ]
 }

@@ -25,6 +25,9 @@ spec:
     - resourceRefId: obs-state-incidents
     - resourceRefId: observability-ask-agentiko-secondary
   widgetDataTemplate:
+  {{/* Refused (403): the person may not see this tab's data at all, which is not a fault that "right now" or a retry mends: its own title key ("Not visible with your access"). */}}
+  - forPath: titleKey
+    expression: '${ if (if .emptyKind then (.emptyKind|sub("^failed-";"")) else "" end) == "denied" then "app.observability.components-state.title-denied" else "app.observability.components-state.title" end }'
   - forPath: descriptionKey
     expression: >-
       ${ { "denied": "app.observability.components-state.denied", "unreachable": "app.observability.components-state.unreachable", "unexpected": "app.observability.components-state.unexpected" }[(if .emptyKind then (.emptyKind|sub("^failed-";"")) else "" end)] // "" }

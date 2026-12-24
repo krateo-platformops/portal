@@ -1,0 +1,6 @@
+apiVersion: v2
+name: definitions-with-deployment
+version: 0.1.0
+appVersion: "1.4.2"
+annotations:
+  krateo.io/kind: definitions

@@ -1028,8 +1028,9 @@ def check_create_form_loads_field_options(chart):
     expect(f, 'no sources, no refs', option_refs(chart, 'Form', 'blueprint-create', out), [])
 
     out, doc = create('no ConfigMap', None)
-    expect(f, 'CRD fallback: the form says field order and runtime options are lost',
-           'options a field loads at runtime are not available' in doc['spec']['widgetData'].get('notice', ''), True)
+    expect(f, 'CRD fallback: the form says field order and runtime options are lost, in a notice named by its key',
+           [(n.get('titleKey'), 'options a field loads at runtime are not available' in n.get('title', '')) for n in doc['spec']['widgetData'].get('notices', [])
+            if n.get('titleKey') == 'app.blueprints.create.notice-crd-fallback'], [('app.blueprints.create.notice-crd-fallback', True)])
     expect(f, 'CRD fallback: no option refs (the CRD has no x-krateo-* keys)', out['optionRefs'], [])
     return f
 
@@ -1590,6 +1591,33 @@ def strict(schema):
     return schema
 
 
+def text_compare_problems(label, doc):
+    """The frontend compares a row action's `visibleWhenKey` and `disabledWhenKey` fields with the TEXT 'true' (RowActions.tsx), so every row that carries that field must
+    carry text: a boolean hides the button for ever, and a schema cannot see it (the field is free-form). One check for every widget that has one."""
+    keys, lists = set(), []
+
+    def walk(node):
+        if isinstance(node, dict):
+            for field in ('visibleWhenKey', 'disabledWhenKey'):
+                if isinstance(node.get(field), str):
+                    keys.add(node[field])
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            if node and all(isinstance(x, dict) for x in node):
+                lists.append(node)
+            for v in node:
+                walk(v)
+    walk(doc)
+    out = []
+    for k in sorted(keys):
+        for rows in lists:
+            for i, row in enumerate(rows):
+                if k in row and not isinstance(row[k], str):
+                    out.append(f'{label}: row {i} carries {k}={row[k]!r}: the frontend compares it with the text "true", so it must be text')
+    return out
+
+
 def validate_resolved(crds_dir):
     """Every widget the checks resolved, against its CRD. Returns the problems."""
     import jsonschema
@@ -1600,6 +1628,7 @@ def validate_resolved(crds_dir):
                 crds[doc['spec']['names']['kind']] = doc
     problems = []
     for label, doc in RESOLVED:
+        problems += text_compare_problems(label, doc)
         crd = crds.get(doc['kind'])
         if crd is None:
             problems.append(f'{label}: no CRD for kind {doc["kind"]} in {crds_dir}')

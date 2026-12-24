@@ -585,6 +585,7 @@
       ],
       "buttonConfig.primary.label": "app.settings.registries.save",
       "buttonConfig.secondary.label": "app.settings.registries.cancel",
+      "notice": "app.settings.registries.audience-notice",
       "optionLabels[0].options[0].description": "app.settings.registries.type-helm-description",
       "optionLabels[0].options[0].label": "app.settings.registries.type-helm-repository",
       "optionLabels[0].options[1].description": "app.settings.registries.type-oci-description",

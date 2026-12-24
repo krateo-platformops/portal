@@ -6,7 +6,7 @@
 namespace: krateo-blueprints
 
 # @schema
-# description: Groups granted read of these pages in `namespace`. A group listed here sees /blueprints in the sidebar and can open it; a group absent cannot list the page roots, so the entry never renders.
+# description: Groups granted read of these pages in `namespace`. A group listed here sees /blueprints in the sidebar and can open it; a group absent cannot list the page roots, so the entry never renders. The list of blueprints is also cut by the group's own right to list `compositiondefinitions` (core.krateo.io) in the namespaces whose blueprints it should see, which this chart does not grant: without it the page opens with no blueprints.
 # type: array
 # @schema
 readerGroups:
@@ -25,6 +25,11 @@ marketplacePageNamespace: krateo-marketplace
 # @schema
 marketplace:
   source: configmap
+  # @schema
+  # description: Name the blueprint page shows for the built-in registry (the catalog the About card reads its entry from), in the Registry row. Must match the settings-page's marketplace.builtinRegistry.name.
+  # type: string
+  # @schema
+  builtinRegistryName: krateo-blueprints
   configMapName: blueprints-catalog-index
   liveIndex: true
 

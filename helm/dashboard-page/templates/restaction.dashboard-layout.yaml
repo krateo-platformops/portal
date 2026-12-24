@@ -97,6 +97,7 @@ spec:
         isAdmin: isAdmin,
         firstVisit: (($owned == 0) and ($readFailed | not) and ($u != "") and (isAdmin | not)),
         available: ($state == "ready"),
+        refused: (($errs | length) > 0 and all($errs[]; type == "object" and .code == 403)),
         cmName: (if $u == "" then "" else "dashboard-" + ($u | sha256 | .[0:16]) end),
         raw: $raw,
         sections: $sections,

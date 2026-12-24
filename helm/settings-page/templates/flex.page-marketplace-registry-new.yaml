@@ -123,6 +123,9 @@ spec:
     layout: vertical
     submitActionId: save
     clearExtrasOnEdit: [probeName]
+    notice: Everyone who can sign in sees the names, descriptions and versions of this registry's charts, and its address, even if the registry needs a login.
+    noticeKey: app.settings.registries.audience-notice
+    noticeVariant: alert
     secondaryActions:
       - actionId: test
         label: Test fetch

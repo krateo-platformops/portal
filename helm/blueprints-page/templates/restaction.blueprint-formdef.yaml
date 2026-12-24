@@ -60,6 +60,30 @@ spec:
         iterator: '[ .compdef | objects | { namespace: (.metadata.namespace // "{{ .Release.Namespace }}"), resource: (.status.resource // ""), version: (((.status.apiVersion // "") | split("/"))[1] // "") } | select(.resource != "" and .version != "") ]'
       continueOnError: true
       errorKey: jsonschemaError
+    {{/* An OPERATOR'S DEFINITIONS (marketplace.definitionsLockDefs): the operators index, and one GET per kind the registered chart's newest entry declares
+         (krateo.io/requires-crd), AS THE CALLER. Creating the operator refuses without them, so this page locks that step only when a read says clearly missing or partial.
+         A kind the caller cannot read is "unchecked" and locks nothing. No chart declares them: no call. */}}
+    {{- include "portal.catalogStep" (dict "ctx" $ "name" "operators" "index" "operators") | nindent 4 }}
+    - name: defCrds
+      dependsOn:
+        name: compdef
+        iterator: >-
+          [ ((.operators.entries[(.compdef.spec.chart.repo // "")]? // []) | map(objects)) as $ov
+            | (([ $ov[] | select(.version == (.compdef.spec.chart.version // "")) ] | first) // $ov[0] // {})
+            | ((.annotations // {})["krateo.io/requires-crd"] // "") | tostring | split(",")[] | gsub("^\\s+|\\s+$"; "")
+            | select(test("^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$")) | { crd: . } ]
+      path: ${ "/apis/apiextensions.k8s.io/v1/customresourcedefinitions/" + .crd }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: defCrdsError
+      {{/* Only what the lock reads of each CRD: its name and the Established condition. */}}
+      filter: >-
+        [ (.defCrds // []) | (if type == "array" then . else [.] end) | flatten | .[] | objects
+          | if (.metadata? // null) == null then . else
+            { metadata: { name: .metadata.name },
+              status: { conditions: [ (.status.conditions // [])[] | select(.type == "Established") | { type, status } ] } } end ]
     {{/* Same gate: it used to GET `…/customresourcedefinitions/.` for an unreconciled CD. */}}
     - name: crd
       dependsOn:
@@ -139,6 +163,7 @@ spec:
     (. + { platformNs: [ (.namespaces // [])[] | objects | select(.platform == true) | .ns ] }) |
     {{- end }}
     {{- include "tenancy.platformDefs" . | nindent 4 }}
+    {{- include "marketplace.definitionsLockDefs" . | nindent 4 }}
     # Where the value of the TOP-LEVEL key $key opens (the index of its `{`) in JSON text, or null.
     # A string scan that tracks depth and skips string contents, because `index("\"properties\": ")`
     # finds the FIRST occurrence: a blueprint whose schema puts an `if: { properties: … }` (or any
@@ -231,7 +256,10 @@ spec:
     #                                no longer picked for an administrator)
     # A chosen namespace the caller may not create in is never swapped for another one silently: it is
     # listed in namespaceChoice.unavailable with its reason, and gives no start value.
-    | ((.namespaces // []) | map(if type == "string" then { ns: ., name: "" } else . end)) as $nsAll
+    # AN OPERATOR'S FIXED NAMESPACE: the Marketplace opens this form with ?extras installNamespace=<name> (the chart's krateo.io/install-namespace, a valid DNS label only). The picker then offers that one namespace and no other, and only when the caller may create there; the value can only NARROW the namespaces above, never add one.
+    | (((.installNamespace // "") | tostring) | if test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$") and length <= 63 then . else "" end) as $fixedNs
+    | ((.namespaces // []) | map(if type == "string" then { ns: ., name: "" } else . end)) as $nsAllAny
+    | (if $fixedNs == "" then $nsAllAny else [ $nsAllAny[] | select(.ns == $fixedNs) ] end) as $nsAll
     | ($nsAll | map(.ns)) as $nsOpts
     | (($nsOpts | length) == 0) as $noNs
     | ($nsAll | map(select(isPlatformNs(.ns)) | .ns)) as $platOpts
@@ -247,7 +275,14 @@ spec:
     # What the create ref names when no start value is chosen: it must be a namespace the caller can
     # create in, or snowplow drops the ref. The blueprint's own when allowed, else the first allowed.
     | (if $noNs then null elif ($nsOpts | index($blueprintNs)) != null then $blueprintNs else $nsOpts[0] end) as $refNs
-    # `default` only when there is one: a null default on an enum with no values is not a value.
+    # THE OPERATOR'S DEFINITIONS (marketplace.definitionsLockDefs): missing or partial locks the create, unread locks nothing. Read the same way as blueprint-detail.
+    | ((.compdef.spec.chart.repo // "") as $dbp | (.compdef.spec.chart.version // "") as $dcur
+       | ((.operators.entries[$dbp]? // []) | map(objects)) as $ov | (([ $ov[] | select(.version == $dcur) ] | first) // $ov[0] // null)) as $opEntry
+    | ([ (.defCrds // []) | (if type == "array" then . else [.] end) | flatten | .[] | objects | select((.metadata? // null) != null) | select(any((.status.conditions // [])[]?; .type == "Established" and .status == "True")) | .metadata.name ]) as $defsFound
+    | definitionsLock($opEntry; (.operators // {}); $defsFound; (.defCrdsError // null)) as $defs
+    # A FIXED NAMESPACE THE CALLER MAY NOT CREATE IN is said as that, not as "no namespace": the caller may well create elsewhere. The list above is read already filtered by the caller's right over the namespaces that exist, so a namespace missing from it is one the caller may not create in (the operator page checks that it exists before it sends the person here).
+    | ($fixedNs != "" and $noNs) as $fixedDenied
+        # `default` only when there is one: a null default on an enum with no values is not a value.
     | (if $nsDefault == null then {} else { default: $nsDefault } end) as $nsDefaultKey
     | ($nsAll | map((.name // "") as $nm | isPlatformNs(.ns) as $pl
           | { value: .ns, label: (if $nm == "" then .ns else $nm end) }
@@ -445,13 +480,20 @@ spec:
         # Details. [] for an authored schema, or when there is no ConfigMap (then `notice` speaks).
         # portal.inferredInputsDefs, _inferred-inputs.tpl. Approved mockup:
         # https://claude.ai/artifact/TqxGgtmyM8smwiE83BMEjD.
-        notices: ($nsNotices
+        {{/* No schema ConfigMap: the form is built from the CRD, and the note saying so is one of the notices (by catalog key), above the fields as the plain `notice` was. */}}
+        notices: ((if $stringSchema == "" then [ { type: "info", title: "This form is built from the blueprint’s CRD because its schema ConfigMap was not found: fields are in alphabetical order, and options a field loads at runtime are not available.", titleKey: "app.blueprints.create.notice-crd-fallback" } ] else [] end)
+                  + (if $fixedNs != "" and ($noNs | not)
+                    then [ { title: ("This operator is always installed in " + $fixedNs + "."), titleKey: "app.blueprints.create.ns-fixed", titleParams: { namespace: $fixedNs }, type: "info" } ]
+                    else [] end)
+                  + (if $fixedDenied
+                    then [ { type: "warning", title: ("You can’t install this operator: it always goes into " + $fixedNs + ", where you may not create anything."), titleKey: "app.blueprints.create.ns-fixed-denied-title", titleParams: { namespace: $fixedNs },
+                             paragraphs: [ { text: "Ask a platform administrator for access.", textKey: "app.blueprints.create.ns-fixed-denied" } ] } ]
+                    else $nsNotices end)
                   + ($raw | inferredInputsNotices($valuesSchemaCond; $hidden; "create"))),
         # True when the caller may create in no namespace: the Form then disables its submit (form.blueprint-create).
         noNamespace: $noNs,
-        notice: (if $stringSchema == "" then
-            "This form is built from the blueprint's CRD because its schema ConfigMap was not found: fields are in alphabetical order, and options a field loads at runtime are not available."
-          else "" end),
+        definitions: $defs,
+        notice: "",
         propertiesToHide: $hidden,
         initialValues: { __owner: $draftKey },
         apiVersion: .compdef.status.apiVersion,

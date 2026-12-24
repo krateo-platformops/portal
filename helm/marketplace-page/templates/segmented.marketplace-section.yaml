@@ -1,0 +1,25 @@
+{{/* "Blueprints | Operators", at the top of the Marketplace: the same page lists the blueprints a person shops for, or the operators a platform
+     team installs once. Blueprints is the default, so picking it removes ?section; every other param stays on the URL (search included). */}}
+kind: Segmented
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-section
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: []
+  widgetData:
+    queryParam: section
+    ariaLabel: What the Marketplace lists
+    ariaLabelKey: app.marketplace.section.aria
+    defaultValue: blueprints
+    options:
+    - value: blueprints
+      label: Blueprints
+      labelKey: app.marketplace.section.blueprints
+    - value: operators
+      label: Operators
+      labelKey: app.marketplace.section.operators
+  resourcesRefs:
+    items: []

@@ -5,6 +5,11 @@
     "marketplace": {
       "description": "Where these pages read the blueprint/operator catalog, which lives in the release namespace. MUST match the portal chart's marketplace.source.",
       "properties": {
+        "builtinRegistryName": {
+          "description": "Name the blueprint page shows for the built-in registry (the catalog the About card reads its entry from), in the Registry row. Must match the settings-page's marketplace.builtinRegistry.name.",
+          "title": "builtinRegistryName",
+          "type": "string"
+        },
         "configMapName": {
           "default": "blueprints-catalog-index",
           "title": "configMapName",
@@ -52,7 +57,7 @@
       "type": "object"
     },
     "readerGroups": {
-      "description": "Groups granted read of these pages in `namespace`. A group listed here sees /blueprints in the sidebar and can open it; a group absent cannot list the page roots, so the entry never renders. No schema default: the installer applies schema defaults, so one here would silently re-assert itself over a group set through componentValues. The chart default lives in values.yaml instead.",
+      "description": "Groups granted read of these pages in `namespace`. A group listed here sees /blueprints in the sidebar and can open it; a group absent cannot list the page roots, so the entry never renders. The list of blueprints is also cut by the group's own right to list `compositiondefinitions` (core.krateo.io) in the namespaces whose blueprints it should see, which this chart does not grant: without it the page opens with no blueprints. No schema default: the installer applies schema defaults, so one here would silently re-assert itself over a group set through componentValues. The chart default lives in values.yaml instead.",
       "items": {
         "type": "string"
       },

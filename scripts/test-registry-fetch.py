@@ -34,6 +34,7 @@ that plays three registries (public, behind basic auth, missing):
      the registries after it are still fetched and recorded; a probe of a bad index ends Failed, never unanswered.
   18. The newest version of a chart is the highest semantic version, listed first or not (0.10.0 beats 0.9.0 and its own rc), and a
      version that is not semver sorts below the rest.
+  19. `deprecated: true` on a chart's newest version survives the trimming (only the boolean true); on an older version, or as text, it is dropped.
   6. MODE=probe: status.phase Succeeded with chartsFound, listedCount (the charts carrying the listed annotation),
      the names that clash with the built-in catalog or another registry, and nothing written to the ConfigMap; a 401
      is Failed with the registry's own words.
@@ -70,11 +71,11 @@ generated: "2026-12-12T09:14:00Z"
 entries:
   redis-cache:
     - {name: redis-cache, version: 0.2.0, description: Redis, annotations: {krateo.io/kind: outcome}, digest: abc, maintainers: [{name: x}], urls: [charts/redis-cache-0.2.0.tgz]}
-    - {name: redis-cache, version: 0.1.0, annotations: {krateo.io/kind: outcome}}
+    - {name: redis-cache, version: 0.1.0, deprecated: true, annotations: {krateo.io/kind: outcome}}
   aws-rds-postgres-stack:
-    - {name: aws-rds-postgres-stack, version: 1.0.0, annotations: {krateo.io/kind: outcome}}
+    - {name: aws-rds-postgres-stack, version: 1.0.0, deprecated: true, annotations: {krateo.io/kind: outcome}}
   some-operator:
-    - {name: some-operator, version: 3.0.0}
+    - {name: some-operator, version: 3.0.0, deprecated: "true"}
 """
 SECRET_PASS = 's3cr3t-p4ss'
 
@@ -259,6 +260,10 @@ def main():
         expect(len(rc) == 2 and rc[0]['version'] == '0.2.0' and 'digest' not in rc[0] and 'maintainers' not in rc[0],
                '1. its index is in the ConfigMap, trimmed, newest version first')
         expect(len(rc) == 2 and rc[1] == {'version': '0.1.0'}, '1. older versions are kept as their number alone, so a real registry fits one ConfigMap')
+        es = idx.get('entries', {})
+        expect(es.get('aws-rds-postgres-stack', [{}])[0].get('deprecated') is True, '19. `deprecated: true` on the newest version is kept')
+        expect('deprecated' not in rc[0] and rc[1] == {'version': '0.1.0'}, '19. not deprecated stays absent, and an older version being deprecated says nothing about the chart')
+        expect('deprecated' not in es.get('some-operator', [{}])[0], '19. only the boolean true counts: the text "true" is dropped')
         s = status_of('priv')
         expect(s and s['ok'] is True and cm_for('priv') != 'ABSENT', '2. credentials from the Secret reach the registry (basic auth)')
         s = status_of('nosecret')

@@ -11,7 +11,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [category, community, q, sort, spotlight]
+  keyExtras: [category, cloud, community, q, section, show, sort, spotlight]
   apiRef:
     name: blueprints-catalog
     namespace: {{ $.Values.namespace }}

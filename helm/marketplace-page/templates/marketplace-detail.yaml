@@ -118,12 +118,122 @@ spec:
         namespaceFrom: .metadata.namespace
     {{/* PREREQUISITE CHECK: the namespaces and provider kinds the chart declares (krateo.io/requires-namespace, requires-provider), */}}
     {{/* read as the caller by _required-kinds.tpl: one GET per namespace; for a provider the group, its kinds, then its objects. */}}
+    {{/* A component can run as a StatefulSet (Google Cloud's operator does): the same read, as the caller, of the other workload kind; a row is met by either. */}}
+    - name: statefulsets
+      dependsOn:
+        name: compdefs
+        iterator: >-
+          {{- include "marketplace.catalogDefs" . | nindent 10 }}
+          {{- include "portal.marketplaceComponentDefs" . | nindent 10 }}
+          requiredComponents
+      path: ${ "/apis/apps/v1/statefulsets?labelSelector=app.kubernetes.io%2Fname%3D" + .component }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: statefulsetsError
+      userAccessFilter:
+        verb: list
+        group: apps
+        resource: statefulsets
+        namespaceFrom: .metadata.namespace
+    {{/* PREREQUISITE CHECK: the namespaces and provider kinds the chart declares (krateo.io/requires-namespace, requires-provider), */}}
+    {{/* read as the caller by _required-kinds.tpl: one GET per namespace; for a provider the group, its kinds, then its objects. */}}
+    {{/* THE CALLER'S OWN RIGHT to delete the installed operator's CompositionDefinition, asked of the authorizer (an `access` stage: RBAC only, no write), so the Delete leaves the menu on an explicit no and stays when the probe has no answer (as the blueprint page does). */}}
+    - name: mayDelete
+      dependsOn:
+        name: compdefs
+        iterator: >-
+          {{- include "marketplace.catalogDefs" . | nindent 10 }}
+          {{- include "portal.marketplaceInstalledDefs" . | nindent 10 }}
+          {{- include "portal.marketplaceInstalledCd" . | nindent 10 }}
+          installedCd
+      continueOnError: true
+      errorKey: mayDeleteError
+      access:
+        verb: delete
+        group: core.krateo.io
+        resource: compositiondefinitions
+        namespace: ${ .namespace }
+        name: ${ .name }
+    {{/* THE OPERATOR'S FIXED NAMESPACE (krateo.io/install-namespace), asked BEFORE the form, as the caller: whether it exists (the namespaces the caller can list, by name: a refused list is "not answered"), whether the caller may create the Composition in it, and whether they may create namespaces. A missing answer never blocks: the apiserver still decides. */}}
+    - name: nsAccess
+      dependsOn:
+        name: compdefs
+        iterator: >-
+          {{- include "marketplace.catalogDefs" . | nindent 10 }}
+          {{- include "portal.marketplaceInstalledDefs" . | nindent 10 }}
+          {{- include "portal.marketplaceReqKeyDefs" . | nindent 10 }}
+          {{- include "marketplace.operatorDefs" . | nindent 10 }}
+          {{- include "portal.marketplaceInstallNs" . | nindent 10 }}
+          [ installNsRows[] | { name: .ns } ]
+      continueOnError: true
+      errorKey: nsAccessError
+      access:
+        verb: get
+        group: ""
+        resource: namespaces
+        name: ${ .name }
+    - name: nsRead
+      dependsOn:
+        name: nsAccess
+        iterator: >-
+          {{- include "portal.fetchableDefs" . | nindent 10 }}
+          [ ((.nsAccess // []) | if type == "array" then . else [.] end | flatten | .[] | objects | ((.name // "") | tostring) | select(. != "") | { path: ("/api/v1/namespaces/" + .) } | select((.path | fetchablePath))) ]
+      path: ${ .path }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: nsReadError
+    - name: mayCreateComp
+      dependsOn:
+        name: compdefs
+        iterator: >-
+          {{- include "marketplace.catalogDefs" . | nindent 10 }}
+          {{- include "portal.marketplaceInstalledDefs" . | nindent 10 }}
+          {{- include "portal.marketplaceReqKeyDefs" . | nindent 10 }}
+          {{- include "marketplace.operatorDefs" . | nindent 10 }}
+          {{- include "portal.marketplaceInstallNs" . | nindent 10 }}
+          installNsCompRows
+      continueOnError: true
+      errorKey: mayCreateCompError
+      access:
+        verb: create
+        group: composition.krateo.io
+        resource: ${ .resource }
+        namespace: ${ .ns }
+    - name: mayCreateNs
+      continueOnError: true
+      errorKey: mayCreateNsError
+      access:
+        verb: create
+        group: ""
+        resource: namespaces
+        namespace: ""
     {{- include "portal.marketplaceRequiredKindsSteps" (dict "ctx" $ "dependsOn" "compdefs") | nindent 4 }}
     {{/* PREREQUISITE CHECK (D3): the CustomResourceDefinitions the chart declares it needs, in */}}
     {{/* krateo.io/requires-crd (a comma list of CRD names). One GET per name, AS THE CALLER, and a CRD counts as */}}
     {{/* present only when it is Established. A name the caller cannot read, or that does not exist, is not in */}}
     {{/* the answer and the page says "not found here" for it: that is all a read can tell. Ordered after */}}
     {{/* compdefs so it never runs before the route has a name; with no name or no declaration it makes no call. */}}
+    {{/* THE CLUSTERS A BLUEPRINT CAN BE INSTALLED ON: the KubernetesTargets the CALLER may list (the collection endpoint with the access filter: the namespaces the caller may list in), projected
+         by the one reading every cluster picker shares (targetRow/targetClass, _target-health.tpl): the probe verdict and the Ready reason, no kubeconfigRef, no Secret. A caller who may list none
+         gets no row, which is undecidable from here (the filter drops what the caller may not see without a trace): the prerequisite is then left out, never "none". */}}
+    - name: targets
+      path: /apis/core.krateo.io/v1alpha1/kubernetestargets
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: targetsError
+      userAccessFilter:
+        verb: list
+        group: core.krateo.io
+        resource: kubernetestargets
+      filter: |
+        {{- include "portal.targetHealthDefs" . | nindent 8 }}
+        [ .targets.items[]? | targetRow | . + { class: targetClass } ]
     - name: crds
       dependsOn:
         name: compdefs
@@ -137,6 +247,12 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: crdsError
+      {{/* Only what the page reads of each CRD: its name, the Established condition and the definitions-version annotation. A CRD is megabytes; the page never holds one whole. */}}
+      filter: >-
+        [ (.crds // []) | (if type == "array" then . else [.] end) | flatten | .[] | objects
+          | if (.metadata? // null) == null then . else
+            { metadata: { name: .metadata.name, annotations: { "krateo.io/definitions-version": ((.metadata.annotations // {})["krateo.io/definitions-version"]), "krateo.io/definitions-chart": ((.metadata.annotations // {})["krateo.io/definitions-chart"]) } },
+              status: { conditions: [ (.status.conditions // [])[] | select(.type == "Established") | { type, status } ] } } end ]
   {{/* NULL-SAFE. With no ?extras.name — the background prewarm resolves this RESTAction with no */}}
   {{/* route — `.entries[null]` raised "expected a string for object key but got: null" and every */}}
   {{/* widget on it failed (~670/h on the demo cluster). An absent name is found: false. */}}
@@ -151,7 +267,7 @@ spec:
   {{/* first keyword as such ("krateo") or a made-up "uncategorized" (MKT-5). A name the */}}
   {{/* catalog does not hold says so in the description and has no About rows: it showed "Category */}}
   {{/* uncategorized, Installed yes" for a platform component that only shares the name (MKT-3). */}}
-  filter: >
+  filter: |
     {{- include "marketplace.catalogDefs" . | nindent 4 }}
     {{- include "portal.blueprintContentsDefs" . | nindent 4 }}
     {{- include "portal.marketplaceInstalledDefs" . | nindent 4 }}
@@ -159,10 +275,24 @@ spec:
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
     {{- include "portal.compositionStateDefs" . | nindent 4 }}
     {{- include "portal.marketplaceApprovedDefs" . | nindent 4 }}
+    {{- include "portal.marketplaceReqKeyDefs" . | nindent 4 }}
+    {{- include "marketplace.operatorDefs" . | nindent 4 }}
+    {{- include "marketplace.crdGroupDefs" . | nindent 4 }}
+    {{- include "portal.accessAnswerDefs" . | nindent 4 }}
     {{- include "portal.marketplaceComponentDefs" . | nindent 4 }}
     {{- include "portal.marketplaceRequiredKinds" . | nindent 4 }}
     {{- include "portal.marketplaceCreatesDefs" . | nindent 4 }}
-    withLiveOne
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
+    {{- include "portal.blueprintEvidenceDefs" . | nindent 4 }}
+    {{/* The page's own blueprint is read through withLiveOne (the entries of the route's name only: the registries are merged into
+         those alone). The WHOLE catalogue (withLive) is read only where the answer needs other entries: for an operator (the blueprints
+         that need it) and for a blueprint that declares a requirement (krateo.io/requires-*: which operator provides it). */}}
+    . as $raw
+    | ($raw | withLiveOne) as $one
+    | ((($one.name // "") | tostring) as $id0
+       | ((($one.catalog // {}).entries[$id0]) // (($one.operators // {}).entries[$id0]) // [] | [ .[] | objects ] | sort_by(.version // "" | withLiveVer) | reverse | (.[0] // {}))) as $l0
+    | (if ($l0 | isOperator) or ([ (($l0.annotations // {}) | if type == "object" then . else {} end | keys[] | select(startswith("krateo.io/requires-"))) ] | length) > 0
+       then ($raw | withLive) else $one end)
     | ((.name // "") | tostring) as $id
     | (($id | split("~")[0]) // "") as $n
     | ( ((.catalog // {}).entries[$id]) // ((.operators // {}).entries[$id]) // [] | [ .[] | objects ] | sort_by(.version // "" | withLiveVer) | reverse ) as $vers
@@ -181,7 +311,8 @@ spec:
                        + (if ((.apiVersion // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.apiVersion | @uri) + "&kind=" + (.kind | @uri) else "" end)),
              readyLabel: ($state | compositionStateName),
              readyKey: ($state | compositionStateKey),
-             readyColor: $state } ] | sort_by(.created) | reverse) as $rows
+             readyColor: $state,
+             message: ((([ (.status.conditions // [])[] | select(.type == "Ready") ] | first) // {}).message // "") } ] | sort_by(.created) | reverse) as $rows
     | ($inst.version // "") as $instVersion
     | ($latest.version // "") as $latestVersion
     | (if $inst != null and $latestVersion != "" and $instVersion != "" and (($latestVersion | withLiveVer) > ($instVersion | withLiveVer)) then $latestVersion else "" end) as $updateTo
@@ -190,8 +321,8 @@ spec:
          | select(componentKey(.key))
          | { name: (.key | sub("^krateo.io/requires-"; "")), range: (.value | tostring), why: (($ann[.key + "-reason"] // "") | tostring), state: "declared" } ]
        | sort_by(.name)) as $reqs0
-    | ((.components // []) | if type == "array" then . else [.] end | map(if type == "object" and has("items") then .items else . end) | flatten | map(select(type == "object"))) as $deployments
-    | (((.componentsError // null) | . != null and . != [] and . != "")) as $componentsFailed
+    | ((((.components // []) | if type == "array" then . else [.] end) + ((.statefulsets // []) | if type == "array" then . else [.] end)) | map(if type == "object" and has("items") then .items else . end) | flatten | map(select(type == "object"))) as $deployments
+    | ((((.componentsError // null) | . != null and . != [] and . != "") or ((.statefulsetsError // null) | . != null and . != [] and . != ""))) as $componentsFailed
     | (componentRows([ $reqs0[] | select((.name | endswith("-crd") | not)) ]; $deployments; $componentsFailed)) as $checked
     | ($reqs0 | map(. as $r | (([ $checked[] | select(.name == $r.name) ] | first) // $r))) as $reqs
     | (($vers | map(select(.version != null and .version != "") | { version: (.version | tostring), digest: ((.digest // "") | tostring) })) | unique_by(.version) | sort_by(.version | withLiveVer) | reverse) as $listed
@@ -201,7 +332,16 @@ spec:
           | select(any(.status.conditions[]?; .type == "Established" and .status == "True")) | .metadata.name) ]) as $crdsFound
     | ([ ((.reqNamespaces // []) | if type == "array" then . else [.] end | flatten | .[] | objects | .metadata.name // empty) ]) as $nsFound
     | crdRows($crdNames; $crdsFound; .crdsError) as $crdRows
-    | kindRows(csvOf("krateo.io/requires-namespace") | map(select(test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"))); $nsFound; docs(.reqNamespaceAccess); provSpecs; docs(.providerGroups); docs(.providerKinds); docs(.providers); [.providerGroupsError, .providerKindsError]) as $kindRows
+    | crdGroups($crdRows; (.operators // {})) as $crdGroups
+    | kindRows(csvOf("krateo.io/requires-namespace") | map(select(test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"))); $nsFound; docs(.reqNamespaceAccess); provSpecs; docs(.providerGroups); docs(.providerKinds); docs(.providers); [.providerGroupsError, .providerKindsError]) as $kindRows0
+    {{/* THE TARGET CLUSTER, a prerequisite like the others: met when a cluster the caller may list is Connected (the pickers' own rule: Healthy, Ready, not below the floor), not met when some are listed and none is. NO ROW when none is visible: the access filter drops what the caller may not list without a trace, so "none" would be a claim the page can not make, and a standing "can not be checked" row would be noise. Does not block the install. */}}
+    | ([ (.targets // []) | if type == "array" then .[] else empty end | objects ]) as $tgAll
+    | ([ $tgAll[] | select(.class == "ok") | .name ] | unique) as $tgOk
+    | (if ($tgOk | length) > 0 then "met" else "notmet" end) as $tgState
+    | ($kindRows0 + (if ($vers | length) == 0 or ($tgAll | length) == 0 then [] else [ { name: "A target cluster that is connected", titleKey: "app.marketplace.detail.prereq-cluster-title", state: $tgState, found: "", why: "",
+          labelKey: ({ met: "app.marketplace.detail.row-cluster-met", notmet: "app.marketplace.detail.row-cluster-none" }[$tgState]),
+          labelParams: { count: ($tgOk | length), names: ($tgOk[0:3] | join(", ")) },
+          text: ({ met: (if ($tgOk | length) == 1 then "Connected: " + $tgOk[0] else (($tgOk | length | tostring) + " connected, among them " + ($tgOk[0:3] | join(", "))) end), notmet: "No target cluster is connected" }[$tgState]) } ] end)) as $kindRows
     | ($listed | map(.version)) as $listedNames
     | (($listed | map(. + { listed: true }))
        + (if $inst != null and $instVersion != "" and (($listedNames | index($instVersion)) == null) then [ { version: $instVersion, digest: "", listed: false } ] else [] end)
@@ -220,13 +360,131 @@ spec:
                        else "" end) })) as $versionList
     | ((.compdefsError // null) | . != null and . != [] and . != "") as $compdefsFailed
     | ((($latest.certified // "") | tostring) == "true") as $certified
-    | (if $inst == null then false else approvedHere(.records; (.rollout // {}); $n; ($latest.digest // "")) end) as $approved
+    | approvedHere(.records; (.rollout // {}); $n; ($latest.digest // "")) as $approved
     | (((.recordsError // null) | . != null and . != [] and . != "") or ((.rolloutError // null) | . != null and . != [] and . != "")) as $evidenceUnreadable
     | ((((.records // []) | map(select(type == "object" and .name == ("blueprint-record-" + $n))) | length) > 0)) as $hasRecord
+    {{/* THE CERTIFICATION EVIDENCE of THIS version, by the one reader the blueprint page uses (blueprintEvidenceOf): the blueprint's own record `blueprint-record-<chart name>`, read as the caller,
+         judged against the digest of the entry shown (an entry with no digest matches nothing: "-"), whether or not the chart is installed here. */}}
+    | ((.records // []) | map(select(type == "object" and .name == ("blueprint-record-" + $n))) | first // null) as $recObj
+    | ((. + { record: (if $recObj == null then null else { kind: "ConfigMap", data: ($recObj.data // {}) } end),
+              recordError: (if $recObj != null then null elif ((.recordsError // null) | . != null and . != [] and . != "") then .recordsError else [ { code: 404 } ] end) })
+       | blueprintEvidenceOf($n; $latest; (($latest.digest // "") | tostring | if . == "" then "-" else . end))) as $evx
     | ([ createsRows($ann["krateo.io/creates"] // "")[] | { name: .kind, count: (.n | tostring) } ]) as $createsRows
     | createsUnreadable($ann["krateo.io/creates"] // "") as $createsBad
+    | ($latest | isOperator) as $isOp
+    | ((($latest | displayName) | if . == "" then $n else . end)) as $title
+    | ($latest | operatorProvides) as $provides
+    | ($latest | operatorManages) as $mIds
+    | ($latest | operatorManagesUnknown) as $mUnknown
+    | (($ann["krateo.io/definitions-chart"] // "") | tostring) as $defsChart
+    | ([ $defsChart | split(",")[] | gsub("^\\s+|\\s+$"; "") | select(. != "") ] | reduce .[] as $x ([]; if index($x) == null then . + [$x] else . end)) as $packNames
+    | (($ann["krateo.io/setup"] // "") | tostring) as $setupFull
+    | ($setupFull | if length > 200 then .[0:199] + "…" else . end) as $setupCut
+    | (if $inst == null then "notinstalled" elif $compsFailed then "unreadable" elif ($rows | length) == 0 then "notsetup"
+       else (([ $rows[] | select(.readyColor != "healthy") ] | first) // $rows[0]).readyColor end) as $opState
+    | (([ $rows[] | select(.readyColor != "healthy") ] | first) // ($rows | first) // {}) as $opRow
+    | ($latest | installNsOf) as $nsSpec
+    | (((.nsReadError // null) | . != null and . != [] and . != "")) as $nsReadFailed
+    | (if $nsSpec.name == "" then null
+       elif $nsReadFailed then (if ((.nsReadError | tostring) | test("404|not found"; "i")) then false else null end)
+       elif (.nsRead // null) == null or .nsRead == [] then null else true end) as $nsExists
+    | accessVerdict(.mayCreateNs) as $mayNs
+    | accessVerdict(.mayCreateComp) as $mayComp
+    | (if ($isOp | not) or $nsSpec.raw == "" then "none"
+       elif $nsSpec.name == "" then (if $mayNs == true then "invalid" else "none" end)
+       elif $nsExists == false then (if $mayNs == true then "missingcreate" elif $mayNs == false then "missingask" else "ok" end)
+       elif $mayComp == false then "nocomp"
+       else "ok" end) as $nsState
+    | ((.crds // []) | if type == "array" then . else [.] end | flatten | map(select(type == "object" and (.metadata.name // null) != null))) as $crdDocs
+    | ([ $provides[] | $ann["krateo.io/requires-" + . + "-crd"] | select(. != null and . != "") | tostring ] | first // "") as $defRange
+    {{/* ONE LINE PER PACK. krateo.io/definitions-chart is a comma list (trimmed, a name once). A CRD belongs to the pack its own krateo.io/definitions-chart names; with a single pack a CRD without one counts for it, with several it counts for none. A pack with no version found is "version unknown", never "older". */}}
+    | ((.crdsError // null) | . != null and . != [] and . != "") as $crdsFailed
+    | (if ($packNames | length) == 0 then [ "" ] else $packNames end) as $packList
+    | [ $packList[] as $pk
+        | ([ $crdDocs[] | select(((.metadata.annotations // {})["krateo.io/definitions-chart"] // "") as $c | $c == $pk or ($c == "" and ($packList | length) == 1))
+             | (.metadata.annotations // {})["krateo.io/definitions-version"] | select(. != null and . != "") | tostring ]) as $vs
+        | ($vs | map({ v: ., k: (. | csv) }) | sort_by(.k) | (.[0].v // "")) as $low
+        | { name: $pk, version: $low,
+            state: (if ($crdNames | length) == 0 and $defsChart == "" then "none"
+                    elif ($crdDocs | length) == 0 then (if $crdsFailed and ((.crdsError | tostring) | test("403|forbidden"; "i")) then "unreadable" else "missing" end)
+                    elif $low == "" then "unknown"
+                    elif $defRange == "" then "ok"
+                    else (cSatisfies($low; $defRange) | if . == true then "ok" elif . == false then "older" else "unknown" end) end) } ] as $packStates
+    | (([ $packStates[] | select(.state == "older") ] | first) // null) as $olderPack
+    | (if $olderPack != null then "older" else (($packStates | map(.state) | (if index("unreadable") != null then "unreadable" elif index("missing") != null then "missing" elif index("unknown") != null then "unknown" elif index("ok") != null then "ok" else "none" end))) end) as $defState
+    | ($olderPack.version // (($packStates | first) // {}).version // "") as $defLow
+    | ([ ((.catalog // {}).entries // {}) | to_entries[]
+         | .key as $bid | (.value | [ .[] | objects ] | sort_by(.version // "" | withLiveVer) | reverse | (.[0] // {})) as $b
+         | select((($b.annotations // {})["krateo.io/kind"] // "") == "outcome")
+         | select(([ (($b.annotations // {}) | keys[] | select(componentKey(.)) | select(endswith("-crd") | not) | sub("^krateo\\.io/requires-"; "")) ] | any(.[]; . as $c | ($provides | index($c)) != null)))
+         | { id: ($bid | split("~")[0]), title: (($b | displayName) | if . == "" then ($b.name // $bid) else . end),
+             detail: ([ ((($b.annotations // {})["krateo.io/category"] // "") | tostring | gsub("-"; " ") | if . == "" then empty else (.[0:1] | ascii_upcase) + .[1:] end), ($b.version // "" | if . == "" then empty else "v" + . end) ] | join(" · ")),
+             navHref: ("/marketplace/" + $bid) } ] | sort_by(.title)) as $neededBy
+    | ([ ((.operators // {}).entries // {}) | to_entries[]
+         | .key as $oid | (.value | [ .[] | objects ] | sort_by(.version // "" | withLiveVer) | reverse | (.[0] // {})) as $o
+         | select($o | isOperator)
+         | ($o | operatorProvides)[] as $c | { c: $c, id: ($oid | split("~")[0]) } ] | sort_by(.id) | reduce .[] as $x ({}; if .[$x.c] == null then .[$x.c] = $x.id else . end)) as $prov
+    | ([ ((.operators // {}).entries // {}) | to_entries[]
+         | .key as $oid | (.value | [ .[] | objects ] | sort_by(.version // "" | withLiveVer) | reverse | (.[0] // {})) as $o
+         | select($o | isOperator)
+         | ($o | operatorProvides)[] as $c | { c: $c, id: ($oid | split("~")[0]), t: (($o | displayName) | if . == "" then ($oid | split("~")[0]) else . end) } ] | sort_by(.id) | reduce .[] as $x ({}; if .[$x.c] == null then .[$x.c] = $x.t else . end)) as $provTitle
+    | { definitions: [ $packStates[] | . + { detail: (.name + (if .version != "" then (if .name != "" then " · " else "" end) + .version else "" end)) } ],
+        operator: { name: $n, version: $instVersion, state: $opState,
+          detail: ($n + (if $instVersion != "" then " · " + $instVersion else "" end)) } } as $opPartsRaw
     | {
         name: $n,
+        title: $title,
+        operator: $isOp,
+        opState: (if $isOp then $opState else "" end),
+        opManages: (if $isOp then $mIds else [] end),
+        opManagesUnknown: (if $isOp then $mUnknown else [] end),
+        # WHERE THE ENTRY COMES FROM: the registry that stamped the entry (portal.registriesDefs), else the built-in catalog under its display name;
+        # the date is that registry's index own `generated` as milliseconds (the viewer's language formats it), "" when the index has none or it does not parse.
+        registryName: (if $isOp then "" else (($latest.registry // "") | if . != "" then . else "{{ $.Values.marketplace.builtinRegistryName }}" end) end),
+        registryDate: (if $isOp then "" else ((if ($latest.registry // "") != "" then ([ (.registries // [])[] | select(.name == $latest.registry) | .generated ] | first // "") else ((.catalog // {}).generated // "") end) | tostring | (try (sub("\\.[0-9]+"; "") | fromdateiso8601 | todate) catch "")) end),
+        whereText: (if $isOp then "" else ($latest | blueprintRunsOn | map(managesTable[.]) | join(", ")) end),
+        whereParams: (if $isOp then {names: "none", any: "false"} else ($latest | blueprintRunsOn | {names: cloudNames(.), any: cloudAny(.)}) end),
+        opManagesText: (if $isOp then ([ $mIds[] | managesTable[.] ] | join(", ")) else "" end),
+        opSetup: (if $isOp then $setupFull else "" end),
+        opSetupShort: (if $isOp then $setupCut else "" end),
+        opNeededBy: (if $isOp then $neededBy else [] end),
+        opNeededByCount: (if $isOp then ($neededBy | length) else 0 end),
+        opParts: (if $isOp then ([ ($opPartsRaw.definitions[] | select(.state != "none") | . + { part: "Definitions", partKey: "app.marketplace.operator.part-definitions",
+                       stateLabel: ({ ok: "Installed", older: "Older than the operator", unknown: "Version unknown", missing: "Not installed", unreadable: "Could not be read" }[.state]),
+                       stateKey: ({ ok: "app.marketplace.operator.state-ok", older: "app.marketplace.operator.state-older", unknown: "app.marketplace.operator.state-unknown", missing: "app.marketplace.operator.state-missing", unreadable: "app.marketplace.operator.state-unreadable" }[.state]),
+                       color: ({ ok: "green", older: "orange", unknown: "gray", missing: "gray", unreadable: "gray" }[.state]),
+                       {{/* installVisible is the STRING "true"/"false": the row action reads its visibleWhenKey as text and shows on "true" only. The way to install a definitions chart that is not here: its own install page (the definitions are not cards of their own). */}}
+                       installVisible: (if (.state == "missing" and (.name // "") != "") then "true" else "false" end), actionPath: ("marketplace/" + (.name // "") + "/install") }),
+                    ($opPartsRaw.operator + { part: "Operator", partKey: "app.marketplace.operator.part-operator",
+                       stateLabel: ({ notinstalled: "Not installed", unreadable: "Could not be read", notsetup: "Not set up yet", healthy: "Ready", failed: "Not ready", degraded: "Degraded", drift: "Drift", pending: "Pending", paused: "Paused", unknown: "Unknown" }[$opState] // $opState),
+                       stateKey: ({ notinstalled: "app.marketplace.operator.state-missing", unreadable: "app.marketplace.operator.state-unreadable", notsetup: "app.marketplace.operator.state-notsetup", healthy: "app.marketplace.operator.status-ready", failed: "app.marketplace.operator.status-failed", degraded: "app.marketplace.operator.status-degraded", drift: "app.shared.composition-state.drift", pending: "app.shared.composition-state.pending", paused: "app.shared.composition-state.paused", unknown: "app.marketplace.operator.status-unknown" }[$opState] // ""),
+                       color: ({ healthy: "green", failed: "red", degraded: "orange", drift: "orange", pending: "orange", notsetup: "gray" }[$opState] // "gray"), installVisible: "false", actionPath: "" }) ]) else [] end),
+        opTag: (if ($isOp | not) or ($inst == null) or $opState == "unreadable" then []
+                elif $defState == "older" then [ { label: "Update needed", labelKey: "app.marketplace.operator.tag-update", color: "orange" } ]
+                elif $opState == "notsetup" then [ { label: "Not set up yet", labelKey: "app.marketplace.operator.state-notsetup", color: "gray" } ]
+                else [ { label: ({ healthy: "Ready", failed: "Not ready", degraded: "Degraded", drift: "Drift", pending: "Pending", paused: "Paused", unknown: "Unknown" }[$opState] // $opState),
+                         labelKey: ({ healthy: "app.marketplace.operator.status-ready", failed: "app.marketplace.operator.status-failed", degraded: "app.marketplace.operator.status-degraded", drift: "app.shared.composition-state.drift", pending: "app.shared.composition-state.pending", paused: "app.shared.composition-state.paused", unknown: "app.marketplace.operator.status-unknown" }[$opState] // ""),
+                         color: ({ healthy: "green", failed: "red", degraded: "orange", drift: "orange", pending: "orange" }[$opState] // "gray") } ] end),
+        opNotice: (if ($isOp | not) or ($inst == null) then null
+                   elif ($opState | (compositionNeedsAttention or IN("pending", "paused", "unknown"))) then { kind: "state", type: (if $opState == "failed" then "error" else "warning" end), title: ($opState | compositionStateName), titleKey: ($opState | compositionStateKey), description: ($opRow.message // ""), descriptionKey: "", params: {} }
+                   elif $defState == "older" then { kind: "older", type: "warning", title: "The definitions are older than the operator", titleKey: "app.marketplace.operator.notice-older-title",
+                        description: ("The operator needs definitions " + $defRange + ", this cluster has " + $defLow + ". Update the definitions first; until then, new settings have no effect."),
+                        descriptionKey: "app.marketplace.operator.notice-older", params: { range: $defRange, version: $defLow } }
+                   elif $opState == "notsetup" then { kind: "notsetup", type: "info", title: "Installed, not set up yet", titleKey: "app.marketplace.operator.notice-notsetup-title", description: $setupCut, descriptionKey: "", params: {} }
+                   else null end),
+        opMayDelete: (if ($isOp | not) or ($inst == null) then false else (accessVerdict(.mayDelete) != false) end),
+        opDeleteBlocked: (($rows | length) > 0),
+        opDeleteConfirmation: (if ($isOp | not) or ($inst == null) then {} else ({ title: ("Delete " + $title + "?"), titleKey: "app.marketplace.operator.delete-title", titleParams: { name: $title },
+            message: "The definitions and the objects made with them stay in this cluster.", messageKey: "app.marketplace.operator.delete-message", okLabel: "Delete", okLabelKey: "app.marketplace.operator.delete" }
+            + (if ($neededBy | length) == 0 then {}
+               else { alert: { type: "warning", message: (($neededBy | length | tostring) + (if ($neededBy | length) == 1 then " blueprint needs" else " blueprints need" end) + " it. They cannot be installed without it."),
+                               messageKey: "app.marketplace.operator.delete-needed", messageParams: { count: ($neededBy | length) },
+                               items: [ $neededBy[0:10][] | { label: .title, href: .navHref } ] } } end)) end),
+        opGvr: (if ($isOp | not) or ($inst == null) then {} else { apiVersion: "core.krateo.io/v1alpha1", resource: "compositiondefinitions", name: ($inst.name // $n), namespace: ($inst.ns // "{{ $.Release.Namespace }}") } end),
+        opNs: { name: $nsSpec.name, raw: $nsSpec.raw, state: $nsState, params: { namespace: $nsSpec.name, value: $nsSpec.raw } },
+        opSetupBlocked: ($isOp and $inst != null and $opState == "notsetup" and ($nsState | IN("missingcreate", "missingask", "nocomp"))),
+        operatorAction: (if ($isOp | not) then "" elif $inst == null then "install" elif $opState == "notsetup" then "setup" elif ($rows | length) > 0 then "open" else "" end),
+        operatorOpenHref: (if ($rows | length) == 1 then $rows[0].navHref elif ($rows | length) > 1 then $blueprintHref else "" end),
         found: ($vers | length > 0),
         description: (if ($vers | length) > 0 then ($latest.description // "")
                       else ($n + " is not in the Marketplace catalog."
@@ -248,6 +506,7 @@ spec:
         chartUrl: ($latest.urls[0] // ""),
         created: ($latest.created // ""),
         digest: ($latest.digest // ""),
+        evidence: { show: (($isOp | not) and ($evx.recState != "unreadable" or $evx.certified)), groups: $evx.groups },
         installed: ($inst != null),
         installedVersion: ($inst.version // ""),
         installedNamespace: ($inst.ns // "{{ $.Release.Namespace }}"),
@@ -259,7 +518,7 @@ spec:
         certified: $certified,
         approved: $approved,
         certKrateoKey: (if $certified then "app.marketplace.detail.cert-krateo-value-yes" else "app.marketplace.detail.cert-krateo-value-no" end),
-        certApprovedKey: (if $approved then "app.marketplace.detail.cert-approved-yes" elif $inst == null then "app.marketplace.detail.cert-approved-after-install" elif $evidenceUnreadable and ($hasRecord | not) then "app.marketplace.detail.cert-approved-unreadable" elif ($hasRecord | not) then "app.marketplace.detail.cert-approved-norecord" else "app.marketplace.detail.cert-approved-no" end),
+        certApprovedKey: (if $approved then "app.marketplace.detail.cert-approved-yes" elif $inst == null and ($hasRecord | not) then "app.marketplace.detail.cert-approved-after-install" elif $evidenceUnreadable and ($hasRecord | not) then "app.marketplace.detail.cert-approved-unreadable" elif ($hasRecord | not) then "app.marketplace.detail.cert-approved-norecord" else "app.marketplace.detail.cert-approved-no" end),
         createsRows: $createsRows,
         createsKnown: (($createsRows | length) > 0),
         createsUnreadable: $createsBad,
@@ -273,14 +532,42 @@ spec:
         updateTo: $updateTo,
         blueprintHref: $blueprintHref,
         createHref: (if $blueprintHref == "" then "" else $blueprintHref + "/new" end),
-        installedKey: (if $compdefsFailed then "app.marketplace.detail.installed-unknown" elif $inst != null and $instVersion == "" then "app.marketplace.detail.installed-in-unversioned" elif $inst != null then "app.marketplace.detail.installed-in" else "app.marketplace.detail.installed-none" end),
-        installedParams: { namespace: ($inst.ns // ""), version: $instVersion },
+        installedKey: (if $compdefsFailed then "app.marketplace.detail.installed-unknown" elif $isOp and $inst != null and $opState == "notsetup" then (if $nsSpec.name != "" then (if $instVersion == "" then "app.marketplace.operator.installed-registered-unversioned" else "app.marketplace.operator.installed-registered" end) elif $instVersion == "" then "app.marketplace.operator.installed-notsetup-unversioned" else "app.marketplace.operator.installed-notsetup" end) elif $isOp and $inst != null and ($rows | length) > 0 then (if $instVersion == "" then "app.marketplace.operator.installed-running-unversioned" else "app.marketplace.operator.installed-running" end) elif $inst != null and $instVersion == "" then "app.marketplace.detail.installed-in-unversioned" elif $inst != null then "app.marketplace.detail.installed-in" elif $isOp then "app.marketplace.operator.installed-none" else "app.marketplace.detail.installed-none" end),
+        installedParams: { namespace: (if $isOp and ($rows | length) > 0 then ([ $rows[].namespace ] | unique | join(", ")) else ($inst.ns // "") end), version: $instVersion },
         prerequisites: ([ $reqs[] | . + { range: (if .state == "met" then (.range + " · met, found " + (.found | join(", "))) elif .state == "notmet" then (.range + " · not met, found " + (.found | join(", "))) elif .state == "notfound" then (.range + " · not found here") elif .state == "unreadable" then (.range + " · could not be read") elif .state == "unparsed" then (.range + " · range not understood") else (.range + " · declared, not checked") end),
                                                   label: (if .state == "met" then (.range + " · met, found " + (.found | join(", "))) elif .state == "notmet" then (.range + " · not met, found " + (.found | join(", "))) elif .state == "notfound" then (.range + " · not found here") elif .state == "unreadable" then (.range + " · could not be read") elif .state == "unparsed" then (.range + " · range not understood") else (.range + " · declared, not checked") end),
                                                   labelKey: (if .state == "met" then "app.marketplace.detail.row-met" elif .state == "notmet" then "app.marketplace.detail.row-notmet" elif .state == "notfound" then "app.marketplace.detail.row-notfound" elif .state == "unreadable" then "app.marketplace.detail.row-unreadable" elif .state == "unparsed" then "app.marketplace.detail.row-unparsed" else "app.marketplace.detail.row-declared" end),
-                                                  labelParams: { range: .range, found: ((.found // []) | join(", ")) } } ] + [ $kindRows[] | { name: .name, range: .text, label: .text, labelKey: .labelKey, labelParams: .labelParams, why: (.why // ""), state: .state } ] + ([ $crdRows[] | { name: .name, range: ({ found: "found and Established", missing: "not found here", unchecked: "can not be checked with your access" }[.state]), label: ({ found: "found and Established", missing: "not found here", unchecked: "can not be checked with your access" }[.state]), labelKey: ({ found: "app.marketplace.detail.row-crd-found", missing: "app.marketplace.detail.row-crd-missing", unchecked: "app.marketplace.detail.row-unchecked" }[.state]), why: $crdWhy, state: .state } ])),
-        prerequisitesKey: (if ($vers | length) == 0 then "" elif (($reqs | length) + ($crdNames | length) + ($kindRows | length)) == 0 then "app.marketplace.detail.prereq-none" elif ([ $kindRows[] | select(.state == "notunderstood" or .state == "didyoumean") ] | length) > 0 then "app.marketplace.detail.prereq-summary-notunderstood" elif (([ $kindRows[] | select(.state == "unchecked") ] | length) + ([ $crdRows[] | select(.state == "unchecked") ] | length)) > 0 then "app.marketplace.detail.prereq-summary-unchecked" else "app.marketplace.detail.prereq-counts" end),
-        prerequisitesParams: (({ met: ([ $reqs[] | select(.state == "met") ] | length), notmet: (([ $reqs[] | select(.state == "notmet") ] | length) + ([ $kindRows[] | select(.state == "notmet") ] | length)), notfound: (([ $reqs[] | select(.state == "notfound") ] | length) + ([ $crdRows[] | select(.state == "missing") ] | length) + ([ $kindRows[] | select(.state == "notfound") ] | length)), unreadable: ([ $reqs[] | select(.state == "unreadable") ] | length), declared: ([ $reqs[] | select(.state == "declared" or .state == "unparsed") ] | length), ok: (([ $crdRows[] | select(.state == "found") ] | length) + ([ $kindRows[] | select(.state == "met") ] | length)) } + ((([ $kindRows[] | select(.state == "unchecked") ] | length) + ([ $crdRows[] | select(.state == "unchecked") ] | length)) as $u | ([ $kindRows[] | select(.state == "notunderstood" or .state == "didyoumean") ] | length) as $nu | if $nu > 0 then { unchecked: $u, notunderstood: $nu } elif $u > 0 then { unchecked: $u } else {} end)) | . + { c2: (if .met > 0 and .notmet > 0 then "yes" else "no" end), c3: (if .met + .notmet > 0 and .notfound > 0 then "yes" else "no" end), c4: (if .met + .notmet + .notfound > 0 and .unreadable > 0 then "yes" else "no" end), c5: (if .met + .notmet + .notfound + .unreadable > 0 and .declared > 0 then "yes" else "no" end) }),
+                                                  labelParams: { range: .range, found: ((.found // []) | join(", ")) },
+                                                  title: ($provTitle[.name] // .name),
+                                                  why: (if $provTitle[.name] != null then .name else (.why // "") end),
+                                                  openVisible: (if ($prov[.name] != null) and (.state == "notfound" or .state == "notmet") then "true" else "false" end),
+                                                  actionPath: (if $prov[.name] != null then ("marketplace/" + $prov[.name]) else "" end) } ] + [ $kindRows[] | { name: .name, range: .text, label: .text, labelKey: .labelKey, labelParams: .labelParams, why: (.why // ""), state: .state } ] + ([ $crdGroups[] | { name: (if .pack == "" then "CRDs" else ("CRDs " + .pack) end),
+                                                          title: ((.count | tostring) + (if .count == 1 then " resource kind" else " resource kinds" end) + (if .pack == "" then "" else ", from " + .pack end)),
+                                                          titleKey: (if .pack == "" then "app.marketplace.detail.row-crds" else "app.marketplace.detail.row-crds-from" end),
+                                                          titleParams: { count: .count, chart: .pack },
+                                                          range: ({ found: "found and Established", missing: "not found here", partial: ((.missing | tostring) + " of " + (.count | tostring) + " not found here"), unchecked: "can not be checked with your access" }[.state]),
+                                                          label: ({ found: "found and Established", missing: "not found here", partial: ((.missing | tostring) + " of " + (.count | tostring) + " not found here"), unchecked: "can not be checked with your access" }[.state]),
+                                                          labelKey: ({ found: "app.marketplace.detail.row-crd-found", missing: "app.marketplace.detail.row-crd-missing", partial: "app.marketplace.detail.row-crds-partial", unchecked: "app.marketplace.detail.row-unchecked" }[.state]),
+                                                          labelParams: { missing: .missing, count: .count },
+                                                          why: (if $crdWhy != "" then .names + " · " + $crdWhy else .names end), state: .state,
+                                                          defsVisible: (if .installId != "" and (.state == "missing" or .state == "partial") then "true" else "false" end),
+                                                          actionPath: (if .installId != "" then ("marketplace/" + .installId + "/install") else "" end) } ])),
+        prerequisitesKey: (if ($vers | length) == 0 then "" elif (($reqs | length) + ($crdNames | length) + ($kindRows | length)) == 0 then "app.marketplace.detail.prereq-none" elif ([ $kindRows[] | select(.state == "notunderstood" or .state == "didyoumean") ] | length) > 0 then "app.marketplace.detail.prereq-summary-notunderstood" elif (([ $kindRows[] | select(.state == "unchecked") ] | length) + ([ $crdGroups[] | select(.state == "unchecked") ] | length)) > 0 then "app.marketplace.detail.prereq-summary-unchecked" else "app.marketplace.detail.prereq-counts" end),
+        prerequisitesUnmet: (any($reqs[]; .state == "notmet" or .state == "notfound") or any($kindRows[]; .state == "notmet" or .state == "notfound") or any($crdGroups[]; .state == "missing" or .state == "partial")),
+        {{/* ONE ROW PER SOURCE: a count is a row (a component, a namespace, a provider kind, or one group of resource kinds from one source), not a kind. The sentence names only the counts above zero (prereq-counts; cN is the comma after a part that has a later one). */}}
+        prerequisitesParams: ((([ $reqs[] | select(.state == "met") ] | length) + ([ $crdGroups[] | select(.state == "found") ] | length) + ([ $kindRows[] | select(.state == "met") ] | length)) as $nMet
+          | (([ $reqs[] | select(.state == "notmet") ] | length) + ([ $kindRows[] | select(.state == "notmet") ] | length)) as $nNotmet
+          | (([ $reqs[] | select(.state == "notfound") ] | length) + ([ $crdGroups[] | select(.state == "missing" or .state == "partial") ] | length) + ([ $kindRows[] | select(.state == "notfound") ] | length)) as $nNotfound
+          | ([ $reqs[] | select(.state == "unreadable") ] | length) as $nUnread
+          | ([ $reqs[] | select(.state == "declared" or .state == "unparsed") ] | length) as $nDeclared
+          | ((([ $kindRows[] | select(.state == "unchecked") ] | length) + ([ $crdGroups[] | select(.state == "unchecked") ] | length))) as $u
+          | ([ $kindRows[] | select(.state == "notunderstood" or .state == "didyoumean") ] | length) as $nu
+          | { met: $nMet, notmet: $nNotmet, notfound: $nNotfound, unreadable: $nUnread, declared: $nDeclared,
+              c2: (if $nMet > 0 and ($nNotmet + $nNotfound + $nUnread + $nDeclared) > 0 then "yes" else "no" end),
+              c3: (if $nNotmet > 0 and ($nNotfound + $nUnread + $nDeclared) > 0 then "yes" else "no" end),
+              c4: (if $nNotfound > 0 and ($nUnread + $nDeclared) > 0 then "yes" else "no" end),
+              c5: (if $nUnread > 0 and $nDeclared > 0 then "yes" else "no" end) }
+            + (if $nu > 0 then { unchecked: $u, notunderstood: $nu } elif $u > 0 then { unchecked: $u } else {} end)),
         versionRows: $versionList,
         versionsNote: (if ($vers | length) == 0 then ""
                           elif ($versionRows | map(select(.listed | not)) | length) > 0 then "unlisted"
@@ -363,6 +650,7 @@ spec:
   widgetData:
     allowedResources:
       - buttons
+      - dropdowns
     vertical: false
     {{/* Wraps on a narrow screen: a row that cannot wrap runs off the left edge at 390px and cuts its first button. */}}
     wrap: true
@@ -376,9 +664,23 @@ spec:
       expression: >-
         ${ [ { resourceRefId: "marketplace-detail-ask-agentiko" } ]
         + (if (.updateTo // "") != "" then [ { resourceRefId: "marketplace-detail-update" } ] else [] end)
-        + [ { resourceRefId: "marketplace-detail-action" } ] }
+        + [ { resourceRefId: "marketplace-detail-action" } ]
+        + (if ((.opNs // {}).state // "") == "missingcreate" then [ { resourceRefId: "marketplace-operator-create-ns" } ] else [] end)
+        + (if (.opMayDelete // false) then [ { resourceRefId: "marketplace-operator-more" } ] else [] end) }
   resourcesRefs:
     items:
+      - id: marketplace-operator-create-ns
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-operator-create-ns
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: marketplace-operator-more
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-operator-more
+        namespace: {{ $.Values.namespace }}
+        resource: dropdowns
+        verb: GET
       - id: marketplace-detail-update
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: marketplace-detail-update
@@ -427,11 +729,17 @@ spec:
           path: /marketplace
   widgetDataTemplate:
     - forPath: labelKey
-      expression: '${ if .installed then "app.marketplace.detail.create-composition" else "app.marketplace.detail.install-blueprint" end }'
+      expression: '${ if (.operator // false) then ({ install: "app.shared.action.install", setup: "app.marketplace.operator.set-up", open: "app.marketplace.grid.action-open" }[.operatorAction] // "app.shared.action.install") elif .installed then "app.marketplace.detail.create-composition" else "app.marketplace.detail.install-blueprint" end }'
+    {{/* Greyed only on a clear no from the checks on the operator's fixed namespace (opSetupBlocked); the reason is the Alert beside it. */}}
+    - forPath: disabled
+      expression: '${ .opSetupBlocked // false }'
+    {{/* With the namespace missing and creatable, Create namespace is the one possible step and carries the filled look; Set it up stays plain and grey. */}}
+    - forPath: type
+      expression: '${ if ((.opNs // {}).state // "") == "missingcreate" and (.opSetupBlocked // false) then "default" else "primary" end }'
     - forPath: icon
-      expression: '${ if .installed then "fa-plus" else "fa-download" end }'
+      expression: '${ if (.operator // false) then ({ install: "fa-download", setup: "fa-gear", open: "fa-arrow-up-right-from-square" }[.operatorAction] // "fa-download") elif .installed then "fa-plus" else "fa-download" end }'
     - forPath: actions
-      expression: '${ if .installed then { navigate: [ { id: "act", type: "navigate", path: ((.createHref // "") | if . == "" then "/blueprints" else . end) } ] } else { navigate: [ { id: "act", type: "navigate", path: ("/marketplace/" + (.name) + "/install") } ] } end }'
+      expression: '${ if (.operator // false) and .operatorAction == "setup" then { navigate: [ { id: "act", type: "navigate", path: (((.createHref // "") | if . == "" then "/blueprints" else . end) + (if ((((.opNs // {}).state // "none") | IN("ok", "nocomp")) and ((.opNs // {}).name // "") != "") then "?installNamespace=" + .opNs.name else "" end)) } ] } elif (.operator // false) and .operatorAction == "open" then { navigate: [ { id: "act", type: "navigate", path: ((.operatorOpenHref // "") | if . == "" then "/compositions" else . end) } ] } elif .installed and ((.operator // false) | not) then { navigate: [ { id: "act", type: "navigate", path: ((.createHref // "") | if . == "" then "/blueprints" else . end) } ] } else { navigate: [ { id: "act", type: "navigate", path: ("/marketplace/" + (.name) + "/install") } ] } end }'
   resourcesRefs:
     items: []
 ---
@@ -492,14 +800,74 @@ spec:
     vertical: true
     gap: middle
     allowedResources:
+      - alerts
       - cards
     items:
       {{/* "What it creates" (UX review round 3): Known once installed, else the blueprint page's states. */}}
       - resourceRefId: card-marketplace-detail-contents
       - resourceRefId: card-marketplace-detail-prereqs
       - resourceRefId: card-marketplace-detail-about
+  widgetDataTemplate:
+    - forPath: items
+      expression: >-
+        ${ if (.operator // false)
+           then ((if .opNotice == null or (.opNotice.kind == "notsetup" and ((.opNs.state // "none") | IN("missingcreate", "missingask"))) then [] else [ { resourceRefId: ({ state: "alert-marketplace-operator-notice", older: "alert-marketplace-operator-older", notsetup: "alert-marketplace-operator-notsetup" }[.opNotice.kind]) } ] end)
+                 + ([ ({ missingcreate: "alert-marketplace-operator-ns-create", missingask: "alert-marketplace-operator-ns-ask", nocomp: "alert-marketplace-operator-ns-nocomp", invalid: "alert-marketplace-operator-ns-invalid" }[(.opNs.state // "none")]) | select(. != null) | . as $r | { resourceRefId: $r } ])
+                 + [ { resourceRefId: "card-marketplace-operator-parts" }, { resourceRefId: "card-marketplace-detail-about" } ])
+           else [ { resourceRefId: "card-marketplace-detail-contents" }, { resourceRefId: "card-marketplace-detail-prereqs" }, { resourceRefId: "card-marketplace-detail-about" } ] end }
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
   resourcesRefs:
     items:
+      - id: alert-marketplace-operator-notice
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-operator-notice
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+      - id: alert-marketplace-operator-older
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-operator-older
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+      - id: alert-marketplace-operator-ns-create
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-operator-ns-create
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+      - id: alert-marketplace-operator-ns-ask
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-operator-ns-ask
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+      - id: alert-marketplace-operator-ns-nocomp
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-operator-ns-nocomp
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+      - id: alert-marketplace-operator-ns-invalid
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-operator-ns-invalid
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+      - id: alert-marketplace-operator-notsetup
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-operator-notsetup
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+      - id: card-marketplace-operator-parts
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-marketplace-operator-parts
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
       - id: card-marketplace-detail-prereqs
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: card-marketplace-detail-prereqs
@@ -536,19 +904,36 @@ spec:
       - cards
     items:
       - resourceRefId: card-marketplace-detail-installed
-      - resourceRefId: card-marketplace-detail-cert
+      - resourceRefId: card-marketplace-detail-evidence
       - resourceRefId: card-marketplace-detail-versions
+  widgetDataTemplate:
+    - forPath: items
+      expression: >-
+        ${ if (.operator // false)
+           then [ { resourceRefId: "card-marketplace-detail-installed" } ]
+                + (if (.opNeededByCount // 0) > 0 then [ { resourceRefId: "card-marketplace-operator-needed-by" } ] else [] end)
+                + [ { resourceRefId: "card-marketplace-detail-versions" } ]
+           else [ { resourceRefId: "card-marketplace-detail-installed" } ] + (if (.evidence.show // false) then [ { resourceRefId: "card-marketplace-detail-evidence" } ] else [] end) + [ { resourceRefId: "card-marketplace-detail-versions" } ] end }
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
   resourcesRefs:
     items:
+      - id: card-marketplace-operator-needed-by
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-marketplace-operator-needed-by
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
       - id: card-marketplace-detail-installed
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: card-marketplace-detail-installed
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET
-      - id: card-marketplace-detail-cert
+      - id: card-marketplace-detail-evidence
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: card-marketplace-detail-cert
+        name: card-marketplace-detail-evidence
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET
@@ -648,7 +1033,7 @@ spec:
     items: []
   widgetDataTemplate:
     - forPath: items
-      expression: '${ if .found == false then [] else ((.sources // []) | map(tostring | select(. != ""))) as $srcs | ([ $srcs[] | . as $x | select(any($srcs[]; . as $y | $y != $x and ($x | startswith($y + "/")))) ]) as $dirs | (([ $srcs[] | select(. as $x | ($dirs | index($x)) == null) ] | first) // ($srcs | first // "")) as $src | (([ $dirs[] | select(startswith($src + "/")) ] | first) // "") as $dir | [ { label: "Latest version", labelKey: "app.marketplace.detail.about-latest", value: (.version // "") }, { label: "App version", labelKey: "app.marketplace.detail.about-appversion", value: (.appVersion // "") }, { label: "Category", labelKey: "app.marketplace.detail.about-category", value: (.category // "") }, { label: "Maturity", labelKey: "app.marketplace.detail.about-maturity", value: (.maturity // "") }, { label: "Krateo supported", labelKey: "app.marketplace.detail.about-supported", value: (.krateoSupportedVersion // "") }, { label: "Type", labelKey: "app.marketplace.detail.about-type", value: (.type // "") }, { label: "Home", labelKey: "app.marketplace.detail.about-home", value: (.home // ""), href: (.home // "") }, { label: "Source", labelKey: "app.marketplace.detail.about-source", value: $src, href: $src }, { label: "Directory", labelKey: "app.marketplace.detail.about-directory", value: (if $dir == "" then "" else ("…/" + ($src | sub("^https?://"; "") | split("/") | last) + ($dir | ltrimstr($src))) end), href: (if ($dir | startswith("http")) then $dir else "" end) }, { label: "Source repository", labelKey: "app.marketplace.detail.about-source-repo", value: (.sourceRepo // ""), href: (.sourceRepoUrl // "") }, { label: "Package", labelKey: "app.marketplace.detail.about-package", value: (.chartUrl // ""), href: ((.chartUrl // "") | if startswith("http") then . else "" end) }, { label: "Maintainers", labelKey: "app.marketplace.detail.about-maintainers", lines: (.maintainers // []) }, { label: "Keywords", labelKey: "app.marketplace.detail.about-keywords", value: (.keywordsText // "") }, { label: "Kubernetes", labelKey: "app.marketplace.detail.about-kubeversion", value: (.kubeVersion // "") }, { label: "Dependencies", labelKey: "app.marketplace.detail.about-dependencies", lines: (.dependencies // []) }, { label: "Digest", labelKey: "app.marketplace.detail.about-digest", value: (.digest // "") } ] | map(select((.value // "") != "" or ((.lines // []) | length) > 0)) | map(if (.href // "") == "" then del(.href) else . end) end }'
+      expression: '${ if .found == false then [] else ((.sources // []) | map(tostring | select(. != ""))) as $srcs | ([ $srcs[] | . as $x | select(any($srcs[]; . as $y | $y != $x and ($x | startswith($y + "/")))) ]) as $dirs | (([ $srcs[] | select(. as $x | ($dirs | index($x)) == null) ] | first) // ($srcs | first // "")) as $src | (([ $dirs[] | select(startswith($src + "/")) ] | first) // "") as $dir | [ { label: "Latest version", labelKey: "app.marketplace.detail.about-latest", value: (.version // "") }, { label: "Manages", labelKey: "app.marketplace.operator.about-manages", value: ((.opManagesText // "")) }, { label: "Manages, not understood", labelKey: "app.marketplace.operator.about-manages-unknown", value: ((.opManagesUnknown // []) | join(", ")) }, { label: "Setup", labelKey: "app.marketplace.operator.about-setup", value: (.opSetup // ""), valueStyle: "text" }, { label: "App version", labelKey: "app.marketplace.detail.about-appversion", value: (.appVersion // "") }, { label: "Category", labelKey: "app.marketplace.detail.about-category", value: (.category // "") }, { label: "Where it runs", labelKey: "app.marketplace.detail.about-where", value: (.whereText // ""), valueKey: "app.marketplace.detail.where-value", valueParams: (.whereParams // {}) }, { label: "Maturity", labelKey: "app.marketplace.detail.about-maturity", value: (.maturity // "") }, { label: "Krateo supported", labelKey: "app.marketplace.detail.about-supported", value: (.krateoSupportedVersion // "") }, { label: "Home", labelKey: "app.marketplace.detail.about-home", value: (.home // ""), href: (.home // "") }, { label: "Source", labelKey: "app.marketplace.detail.about-source", value: $src, href: $src }, { label: "Directory", labelKey: "app.marketplace.detail.about-directory", value: (if $dir == "" then "" else ("…/" + ($src | sub("^https?://"; "") | split("/") | last) + ($dir | ltrimstr($src))) end), href: (if ($dir | startswith("http")) then $dir else "" end) }, { label: "Source repository", labelKey: "app.marketplace.detail.about-source-repo", value: (.sourceRepo // ""), href: (.sourceRepoUrl // "") }, { label: "Package", labelKey: "app.marketplace.detail.about-package", value: (.chartUrl // ""), href: ((.chartUrl // "") | if startswith("http") then . else "" end) }, { label: "Maintainers", labelKey: "app.marketplace.detail.about-maintainers", lines: (.maintainers // []) }, { label: "Keywords", labelKey: "app.marketplace.detail.about-keywords", value: (.keywordsText // "") }, { label: "Kubernetes", labelKey: "app.marketplace.detail.about-kubeversion", value: (.kubeVersion // "") }, { label: "Dependencies", labelKey: "app.marketplace.detail.about-dependencies", lines: (.dependencies // []) }, (if (.registryName // "") == "" then empty else { label: "Registry", labelKey: "app.marketplace.detail.label-registry", value: ((.registryName // "") + (if (.registryDate // "") != "" then ", index of " + (.registryDate[0:10]) else "" end)) } + (if (.registryDate // "") != "" then { valueKey: "app.marketplace.detail.registry-value", valueParams: { name: .registryName, date: ((.registryDate | fromdateiso8601) * 1000) } } else {} end) end), { label: "Digest", labelKey: "app.marketplace.detail.about-digest", value: (.digest // "") } ] | map(select((.value // "") != "" or ((.lines // []) | length) > 0)) | map(if (.href // "") == "" then del(.href) else . end) end }'
   resourcesRefs:
     items: []
 ---

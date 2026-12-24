@@ -1,0 +1,27 @@
+{{/* The Run apply runs of an incident are read as the CALLER, and they carry free text, so some people may not list them. Without a
+     word the "Review & apply" step reads "not applied yet" and the page looks as if no fix had ever been applied. This says which it
+     is: refused (403), or failed for another reason. Mounted only while the incident has a fix and the runs were not read
+     (incident-detail's sections.applyRunsUnseen); a missing CRD (404) is a cluster without Run apply and says nothing. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-apply-runs-unseen
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: incident-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Apply runs are not visible with your access
+    titleKey: app.incidents.apply-runs.title-denied
+    type: info
+    showIcon: true
+    description: ''
+  widgetDataTemplate:
+  - forPath: titleKey
+    expression: '${ if .applyRunsRead == "denied" then "app.incidents.apply-runs.title-denied" else "app.incidents.apply-runs.title-unread" end }'
+  resourcesRefs:
+    items: []

@@ -177,7 +177,7 @@ fetch() {
     return 0
   fi
   # Only what the catalog readers use, so a real registry fits one ConfigMap (1 MiB): the NEWEST version of a chart in full
-  # (krateo.io/* annotations only), every older version as its number alone (enough to offer and install it). Measured on a registry of
+  # (krateo.io/* annotations only; `deprecated` only when it is the boolean true, Helm's own mark for a chart that is no longer maintained), every older version as its number alone (enough to offer and install it). Measured on a registry of
   # 819 charts and 3698 versions: 4.0 MB as served, 0.6 MB trimmed this way. A registry that is still too big is refused below,
   # with the size in the message, not cut.
   # A hand-made or broken index must be a result, never the end of the script. Helm skips an entry it cannot use and loads the rest, and so
@@ -193,7 +193,7 @@ fetch() {
                   else [1, (if $m.pre == null then 1 else 0 end), ($m.a | tonumber), (($m.b // "0") | tonumber), (($m.c // "0") | tonumber),
                         (($m.pre // "") | split(".") | map(if test("^[0-9]+$") then [0, tonumber, ""] else [1, 0, .] end))] end;
            def usable: type == "object" and ((.name | type) == "string") and (.name != "") and ((.version | type) | IN("string", "number")) and ((.version | tostring) != "");
-           def newest: { name, version, appVersion, description, icon, keywords, sources, urls, created,
+           def newest: { name, version, appVersion, description, icon, keywords, sources, urls, created, deprecated: (if .deprecated == true then true else null end),
                        annotations: ((.annotations | if type == "object" then . else {} end) | with_entries(select(.key | startswith("krateo.io/")))) }
                      | with_entries(select(.value != null and .value != {}));
            def slim: { version };

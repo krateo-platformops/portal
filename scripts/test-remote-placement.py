@@ -520,8 +520,9 @@ def check_the_card_is_mounted_and_drawn(chart):
     declared = {r['id'] for r in chart.get('Flex', 'blueprint-detail-col-left')['spec']['resourcesRefs']['items']}
     expect(f, 'the column declares what it can mount', 'card-blueprint-detail-deployed-on' in declared, True)
     one, _ = resolve_blueprint(chart, cdobj('payments-api'), [cdobj('payments-api')], [], {})
-    expect(f, 'a lone local definition: the column is as before, with the Versions card at its end', [i['resourceRefId'] for i in tbi.jq(chart.expression('Flex', 'blueprint-detail-col-left', 'items'), one)],
-           ['card-blueprint-detail-compositions', 'card-blueprint-detail-info'])
+    expect(f, 'a lone local definition (the sparse case: evidence shown, no inputs, nothing running): the Conditions card stands on the left, directly above the Versions card, which ends the column', [i['resourceRefId'] for i in tbi.jq(chart.expression('Flex', 'blueprint-detail-col-left', 'items'), one)],
+           ['card-blueprint-detail-compositions', 'card-blueprint-detail-conditions', 'card-blueprint-detail-info'])
+    expect(f, 'and the right column does not list the Conditions card in that scene', 'card-blueprint-detail-conditions' in [i['resourceRefId'] for i in tbi.jq(chart.expression('Flex', 'blueprint-detail-col-right', 'items'), one)], False)
     card = chart.get('Card', 'card-blueprint-detail-deployed-on')['spec']['widgetData']
     expect(f, 'the card is titled Deployed on', card['title'], 'Deployed on')
     listy = tbi.resolved_widget(chart, 'Listy', 'blueprint-detail-deployed-on', out, {}, 'deployed on')['spec']['widgetData']

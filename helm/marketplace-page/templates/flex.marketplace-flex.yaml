@@ -27,15 +27,39 @@ spec:
       - paragraphs
       - rows
       - flexes
+      - segmenteds
     items:
       - resourceRefId: marketplace-page-header
+      - resourceRefId: marketplace-section
       - resourceRefId: marketplace-filters-row
       - resourceRefId: marketplace-count
       - resourceRefId: marketplace-registries
       - resourceRefId: marketplace-active-search
       - resourceRefId: marketplace-grid
+      - resourceRefId: marketplace-show-more
+      - resourceRefId: marketplace-uncovered-head
+      - resourceRefId: marketplace-uncovered-cells
+      - resourceRefId: marketplace-uncovered-actions
   resourcesRefs:
     items:
+      - id: marketplace-uncovered-head
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-uncovered-head
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+      - id: marketplace-uncovered-cells
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-uncovered-cells
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+      - id: marketplace-uncovered-actions
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-uncovered-actions
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
+        verb: GET
       - id: marketplace-page-header
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: marketplace-page-header
@@ -43,6 +67,12 @@ spec:
         resource: pageheaders
         verb: GET
       {{/* The search line: a Row (not a Flex) so the search width is deterministic (#86). */}}
+      - id: marketplace-section
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-section
+        namespace: {{ $.Values.namespace }}
+        resource: segmenteds
+        verb: GET
       - id: marketplace-filters-row
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: marketplace-filters-row
@@ -70,6 +100,12 @@ spec:
       - id: marketplace-grid
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: marketplace-grid
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+      - id: marketplace-show-more
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-show-more
         namespace: {{ $.Values.namespace }}
         resource: listies
         verb: GET

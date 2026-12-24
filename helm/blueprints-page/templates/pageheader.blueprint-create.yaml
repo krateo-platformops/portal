@@ -37,9 +37,12 @@ spec:
     title: Create composition
     titleKey: app.blueprints.create.title
     subtitle: Configure and provision a new resource from the selected blueprint
+    subtitleKey: app.blueprints.create.subtitle
   widgetDataTemplate:
-    {{/* Was paragraph.create-subtitle's `forPath: text`, unchanged apart from the field it targets. */}}
-    - forPath: subtitle
-      expression: '${ "Configure and provision a new resource from the " + (.name // "selected") + " blueprint" }'
+    {{/* Was paragraph.create-subtitle's `forPath: text`: the sentence names the blueprint when the page knows it, by one catalog key each. */}}
+    - forPath: subtitleKey
+      expression: '${ if (.name // "") != "" then "app.blueprints.create.subtitle-named" else "app.blueprints.create.subtitle" end }'
+    - forPath: subtitleParams
+      expression: '${ { name: (.name // "") } }'
   resourcesRefs:
     items: []

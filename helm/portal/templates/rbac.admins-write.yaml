@@ -10,7 +10,10 @@
      either is far wider than any action needs. The dashboard layout (krateo-user-layouts) is a per-person Role
      provisioned elsewhere. Secrets: `create` only, for the two actions that create one; RBAC cannot name a Secret that
      does not exist yet, so that rule has no resourceNames. Creating roles and rolebindings is subject to the apiserver's
-     escalation check: an admin can grant only what they hold themselves (no `escalate` or `bind` here). */}}
+     escalation check: an admin can grant only what they hold themselves (no `escalate` or `bind` here).
+     Namespaces: `create` only (no delete, no patch), for the Marketplace's Create namespace button: an operator that fixes its
+     installation namespace needs it to exist, and the button is greyed with "ask an administrator" for a person without the right.
+     The namespace it makes carries no tenant label, so it counts as the platform's (test-marketplace-operator-detail). */}}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -20,6 +23,7 @@ rules:
   - apiGroups:
     - ''
     resources:
+    - namespaces
     - secrets
     verbs:
     - create

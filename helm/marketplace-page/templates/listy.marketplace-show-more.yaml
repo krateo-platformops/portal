@@ -1,0 +1,28 @@
+{{/* "Show 12 more", under the Operators grid: twelve cards at a time, the count line says how many of how many. The RA emits the one chip only while
+     there are more than are shown. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-show-more
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [category, cloud, community, q, section, show, sort]
+  apiRef:
+    name: blueprints-catalog
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    hideWhenEmpty: true
+    itemTemplate:
+      rowVariant: chip
+      primaryText: '{label}'
+      primaryTextKeyField: labelKey
+      primaryTextParamsField: labelParams
+      navigateTo: '{route}'
+    dataSource: []
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ .showMore }'
+  resourcesRefs:
+    items: []

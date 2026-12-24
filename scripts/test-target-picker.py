@@ -128,12 +128,14 @@ def origin_cd():
     return {'metadata': {'name': 'payments-api', 'namespace': NS}, 'spec': copy.deepcopy(ORIGIN_SPEC)}
 
 
-def fleet(chart, targets, extras=None, cd=None, err=False):
+def fleet(chart, targets, extras=None, cd=None, err=False, may=None):
     extras = {'namespace': NS, 'name': 'payments-api'} if extras is None else extras
     resp = {}
     if extras.get('name'):
         resp['compdef'] = cd or origin_cd()
     resp['targets'] = 'ERROR' if err else {'items': targets}
+    if may is not None:
+        resp['mayTargets'] = [{'verb': 'list', 'group': 'core.krateo.io', 'resource': 'kubernetestargets', 'namespace': 'krateo-system', 'allowed': may}]
     out = tbi.resolve(chart, 'fleet-rollout-formdef', resp, extras)
     return out, extras
 
@@ -277,6 +279,25 @@ def check_a_failed_read_is_not_no_clusters(chart):
     expect(f, 'one warning that says the list could not be read', [n['title'] for n in notices_of(out)], ['The clusters could not be read'])
     out, _ = fleet(chart, [])
     expect(f, 'an empty registry is not a warning', notices_of(out), [])
+    return f
+
+
+def check_a_missing_right_is_not_no_clusters(chart):
+    """The list is filtered by the caller's right: without it the answer is an EMPTY list, no error. The access review tells
+    "not visible with your access" from "none registered": the first says so and does not tell the person to register one."""
+    f = []
+    out, ex = fleet(chart, [], may=False)
+    expect(f, 'only the hub', enum_of(out), [HUB])
+    expect(f, 'one warning, in the words of the access', [n['title'] for n in notices_of(out)], ['Clusters are not visible with your access'])
+    desc = out["schemaSpec"]["properties"]["clusters"]["description"]
+    expect(f, 'the field does not say to register a cluster', 'Register a cluster' in desc, False)
+    expect(f, 'its key says none: no', out['schemaSpec']['properties']['clusters']['descriptionParams']['none'], 'no')
+    out, _ = fleet(chart, [], may=None)
+    expect(f, 'no answer from the access stage says nothing (as the list says)', (notices_of(out), 'Register a cluster' in out['schemaSpec']['properties']['clusters']['description']), ([], True))
+    out, _ = fleet(chart, [], may=True)
+    expect(f, 'allowed and empty is the plain "none registered"', (notices_of(out), 'Register a cluster' in out['schemaSpec']['properties']['clusters']['description']), ([], True))
+    out, _ = fleet(chart, [target('prod-eu', 'Healthy', 'v1.36.2')], may=True)
+    expect(f, 'allowed with a cluster: no warning', notices_of(out), [])
     return f
 
 
@@ -515,7 +536,7 @@ def check_the_forms_declare_the_notices(chart):
 
 
 FLEET_CHECKS = [check_fleet_offers_only_what_can_take_a_deployment, check_an_older_core_provider_with_no_reason, check_credentials_not_explicit,
-                check_many_exclusions_are_capped, check_a_failed_read_is_not_no_clusters, check_fleet_carries_the_origin_spec,
+                check_many_exclusions_are_capped, check_a_failed_read_is_not_no_clusters, check_a_missing_right_is_not_no_clusters, check_fleet_carries_the_origin_spec,
                 check_fleet_lands_on_the_blueprint, check_a_private_chart_offers_the_usual_list, check_a_target_that_is_the_hub_is_left_out, check_a_local_origin_does_not_offer_the_hub, check_the_button_says_deploy_to_clusters]
 INSTALL_CHECKS = [check_install_offers_the_same_list, check_install_credentials_not_explicit, check_install_posts_no_deploy_for_the_hub,
                   check_install_with_no_registered_cluster_is_unchanged, check_install_no_longer_warns_about_private_charts, check_install_leaves_out_a_target_that_is_the_hub, check_the_forms_declare_the_notices]

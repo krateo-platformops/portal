@@ -174,13 +174,28 @@ def check_required_crds_are_checked_as_the_caller(chart):
     out = formdef(chart, 'bp', bp, [est('a.example.io', True), est('b.example.io', False)])
     pr = out['prereq']
     expect(f, 'a CRD that is missing is the sentence, counted', (pr['state'], pr['count'], pr['tone']), ('notfound', 1, 'warning'))
-    expect(f, 'a row per CRD', [(r['name'], r['state'], r['tone']) for r in pr['rows']], [('CRD a.example.io', 'crdfound', 'green'), ('CRD b.example.io', 'notfound', 'orange')])
+    expect(f, 'one row of resource kinds (no operator declares them: no source), partial because one is there, saying how many are missing',
+           [(r['title'], r['titleKey'], r['state'], r['tone'], r['missing'], r['count'], r['sub'], r['defsVisible']) for r in pr['rows']],
+           [('2 resource kinds', 'app.marketplace.detail.row-crds', 'partial', 'orange', 1, 2, 'a, b (example.io)', 'false')])
     ok = formdef(chart, 'bp', bp, [est('a.example.io', True), est('b.example.io', True)])
     expect(f, 'all found is the quiet line', (ok['prereq']['state'], ok['prereq']['tone']), ('allmet', 'success'))
     it = chart.get('RESTAction', 'blueprint-install-formdef')['spec']['api']
     cit = [x for x in it if x['name'] == 'crds'][0]['dependsOn']['iterator']
     cat = {'entries': {'bp': [entry('bp', {'krateo.io/requires-crd': 'a.example.io, Bad Name;x'})]}}
     expect(f, 'iterator keeps valid names', tbi.jq(cit, {'name': 'bp', 'catalog': cat}), [{'crd': 'a.example.io'}])
+    # ONE ROW PER SOURCE: kinds grouped by the operator that declares them, with the chart and one button to its install page when the catalog holds it.
+    ack = {'name': 'ack', 'version': '1.0.0', 'urls': ['https://x/operators/ack-1.0.0.tgz'], 'annotations': {'krateo.io/kind': 'operator', 'krateo.io/definitions-chart': 'ack-crds', 'krateo.io/requires-crd': 'a.example.io, b.example.io'}}
+    defs = {'name': 'ack-crds', 'version': '1.0.0', 'urls': ['https://x/operators/ack-crds-1.0.0.tgz'], 'annotations': {'krateo.io/kind': 'definitions'}}
+    def src(ops, crds):
+        resp = merged(); resp['catalog'] = tbi.snapshot_catalog(bp, ops); resp['operators'] = resp['catalog']; resp['crds'] = crds
+        return tbi.resolve(chart, 'blueprint-install-formdef', resp, {'name': 'bp'})['prereq']
+    key = lambda pr: [(r['title'], r['titleKey'], r['titleParams'], r['state'], r['sub'], r['defsVisible'], r['actionPath']) for r in pr['rows']]
+    pr = src({'ack': [ack], 'ack-crds': [defs]}, [])
+    expect(f, 'kinds from one source: one row with its chart, the names, and the button to that chart install page',
+           key(pr), [('2 resource kinds, from ack-crds', 'app.marketplace.detail.row-crds-from', {'count': 2, 'chart': 'ack-crds'}, 'notfound', 'a, b (example.io)', 'true', 'marketplace/ack-crds/install')])
+    expect(f, 'the sentence counts that one row', (pr['state'], pr['count']), ('notfound', 1))
+    expect(f, 'CONTROL: the catalog holds no such chart: the row names it, no button', [(r['defsVisible'], r['actionPath']) for r in src({'ack': [ack]}, [])['rows']], [('false', '')])
+    expect(f, 'CONTROL: all found: green, no button', [(r['state'], r['tone'], r['defsVisible']) for r in src({'ack': [ack], 'ack-crds': [defs]}, [est('a.example.io', True), est('b.example.io', True)])['rows']], [('crdfound', 'green', 'false')])
     return f
 
 

@@ -69,7 +69,7 @@ HEALTHY = [c('Ready', 'True', 'Available'), c('Synced', 'True', 'ReconcileSucces
 def cd(conds, version='1.3.0'):
     return {'apiVersion': 'core.krateo.io/v1alpha1', 'kind': 'CompositionDefinition',
             'metadata': {'name': 'shop', 'namespace': 'krateo-system', 'creationTimestamp': '2026-12-01T00:00:00Z'},
-            'spec': {'chart': {'repo': 'shop', 'version': version}},
+            'spec': {'chart': {'repo': 'shop', 'version': version, 'url': 'https://ex.example/charts'}},
             'status': {'apiVersion': 'composition.krateo.io/v1-3-0', 'kind': 'Shop', 'resource': 'shops', 'conditions': conds}}
 
 
@@ -92,7 +92,7 @@ def main():
 
     def run(conds, comps=(), versions=('1.3.0',), **extra):
         data = {'name': 'shop', 'namespace': 'krateo-system', 'compdef': cd(conds),
-                'catalog': {'entries': {'shop': [{'version': v} for v in versions]}}, 'comps': {'items': list(comps)}}
+                'catalog': {'entries': {'shop': [{'version': v, 'urls': ['https://ex.example/charts/shop-%s.tgz' % v]} for v in versions]}}, 'comps': {'items': list(comps)}}
         data.update(extra)
         return jq(ra, data)
 
@@ -246,8 +246,9 @@ def main():
           ['alert-blueprint-detail-definition-failed', 'card-blueprint-detail-verdict'])
     check('failed definition: all four facts, the Conditions one first ("1 failing")', [f['title'] for f in lost['facts']], ['Conditions', 'Controller', 'Compositions', 'Version'])
     lost_about = dict(lost, about={'show': True, 'rows': []})
-    check('failed definition: the Conditions card leads the right column, About ends it (no evidence card to balance the left)', (right_items(lost_about)[0], right_items(lost_about)[-1], 'card-blueprint-detail-about' in [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), lost_about)]), ('card-blueprint-detail-conditions', 'card-blueprint-detail-about', False))
+    check('failed definition: the right column holds About alone and ends with it; the Conditions card stands on the left, above Versions (no evidence card, no inputs: the sparse case)', (right_items(lost_about)[0], right_items(lost_about)[-1], 'card-blueprint-detail-about' in [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), lost_about)]), ('card-blueprint-detail-about', 'card-blueprint-detail-about', False))
     left_items = lambda o: [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), o)]
+    check('failed definition: the Conditions card stands on the left, directly above Versions, and not in the right column', (left_items(lost_about)[-2:], 'card-blueprint-detail-conditions' in right_items(lost_about)), (['card-blueprint-detail-conditions', 'card-blueprint-detail-info'], False))
     calm, attn = {'conditionsView': {'attentionCount': 0}}, {'conditionsView': {'attentionCount': 2}}
     check('the Versions card ends the wide left column and never stands in the right one (the two columns end together)', (left_items(calm)[-1], 'card-blueprint-detail-info' in right_items(calm), 'card-blueprint-detail-info' in right_items(attn)), ('card-blueprint-detail-info', False, False))
     check('failed definition: Create is drawn, disabled, and says the controller is not running', (lost['verdict']['createBlocked'], jq(reason, lost)), (True, 'app.blueprints.detail.create-blocked-controller'))

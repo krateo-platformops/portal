@@ -16,10 +16,18 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name, namespace]
+  keyExtras: [from, installNamespace, name, namespace, projects]
+  {{/* The formdef it is bound to reads `from` (where Cancel returns to) and the caller's username (the draft key): declared, so one person is never served another's stored answer. */}}
+  identityContext:
+    - username
+  {{/* Bound only to decide whether the definitions notice is mounted (an empty Alert would still take a gap): the formdef's `definitions`. Its `crd` step continues on error, so the page keeps its header and form. */}}
+  apiRef:
+    name: blueprint-formdef
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
       - pageheaders
+      - alerts
       - cards
       - steps
     vertical: true
@@ -32,8 +40,17 @@ spec:
       {{/* The Form is now wrapped in an outlined "Configuration" Card (create-form-card) */}}
       {{/* so it reads as a bounded panel under the stepper, not an edge-to-edge band. */}}
       - resourceRefId: create-form-card
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "blueprint-create-page-header" }, { resourceRefId: "create-wizard" } ] + (if (.definitions.lock // false) == true then [ { resourceRefId: "alert-blueprint-create-definitions" } ] else [] end) + [ { resourceRefId: "create-form-card" } ] }'
   resourcesRefs:
     items:
+      - id: alert-blueprint-create-definitions
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: alert-blueprint-create-definitions
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
       - id: blueprint-create-page-header
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: blueprint-create-page-header

@@ -1,0 +1,53 @@
+{{/* An operator is installed once per platform. When this one is already here, the install page says so and offers its page: no form to fill that cannot be submitted. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-install-operator-here
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: blueprint-install-origin
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: info
+    showIcon: true
+    title: "{title} is already installed here ({version}). An operator is installed once per platform."
+    titleKey: app.marketplace.install.operator-here
+  widgetDataTemplate:
+    - forPath: titleParams
+      expression: '${ { title: ((.operatorHere // {}).title // ""), version: ((.operatorHere // {}).version // "") } }'
+  resourcesRefs:
+    items: []
+---
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-install-operator-open
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: blueprint-install-origin
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Open
+    labelKey: app.marketplace.grid.action-open
+    icon: fa-arrow-up-right-from-square
+    type: primary
+    size: middle
+    clickActionId: act
+    actions:
+      navigate:
+        - id: act
+          type: navigate
+          path: /marketplace
+  widgetDataTemplate:
+    - forPath: actions.navigate[0].path
+      expression: '${ "/marketplace/" + (.name // "") }'
+  resourcesRefs:
+    items: []

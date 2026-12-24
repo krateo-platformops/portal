@@ -29,15 +29,15 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [category, community, q, sort]
+  keyExtras: [category, cloud, community, q, section, show, sort]
   apiRef:
     name: blueprints-catalog
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Marketplace
     titleKey: app.marketplace.header.title
-    subtitle: Blueprints that give you a working result from the form alone. Single-resource wrappers and operator installs are not listed here; authors use them as building blocks in the Blueprint Builder.
-    subtitleKey: app.marketplace.header.subtitle
+    subtitle: Ready-made blueprints, and the operators they need.
+    subtitleKey: app.marketplace.header.subtitle-with-operators
     {{/* "Ask Agentiko →" and "Open the Blueprint Builder": the page has no primary (canvas C1). */}}
     allowedResources:
     - buttons

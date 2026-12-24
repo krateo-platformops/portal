@@ -19,9 +19,16 @@ spec:
       - listies
     items:
       - resourceRefId: marketplace-category-chips
+      - resourceRefId: marketplace-cloud-chips
       - resourceRefId: marketplace-community-toggle
   resourcesRefs:
     items:
+      - id: marketplace-cloud-chips
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-cloud-chips
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
       - id: marketplace-category-chips
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: marketplace-category-chips
