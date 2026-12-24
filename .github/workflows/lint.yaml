@@ -845,6 +845,16 @@ jobs:
       - name: Alerts and incidents follow ?projects=
         run: python3 scripts/test-tenant-projects-scope.py
 
+      # A tenant is named the same everywhere (the annotation, else the owner's label, else the namespace): the scope lines of /alerts and /incidents
+      # say the name, "name (namespace)" when two namespaces read share a name, and "Platform" for the platform selection; then each rule broken
+      # one at a time, and the case that guards it must fail (--controls).
+      - name: A tenant is named the same everywhere
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-tenant-display-names.py
+          python3 scripts/test-tenant-display-names.py --controls
+
       # The dashboard inbox, a composition's incidents and the global search list every namespace the caller may read (a
       # userAccessFilter, no namespace written): a two-tenant fixture and an unfiltered control for each.
       - name: Incidents and alerts read every namespace the caller may read
@@ -2330,6 +2340,17 @@ jobs:
           python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
           python3 scripts/test-dashboard-tenants.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           python3 scripts/test-dashboard-tenants.py --controls
+
+      # Rename on the Tenants card (tenancy.rename.enabled, off by default): off draws nothing; the access check is one per tenant on the Namespace
+      # a rename writes to; the action is greyed out only on an explicit NO; the drawer reads that Namespace as the caller and says why it cannot offer
+      # the form; the write is one merge patch of the one annotation, null when empty; the form is exempt from the admins' write grant; the name pattern.
+      # Then each rule broken one at a time, and the case that guards it must fail (--controls).
+      - name: Tenant rename, evaluated, validated and controlled
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
+          python3 scripts/test-tenant-rename.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+          python3 scripts/test-tenant-rename.py --controls
 
       # /compositions (the dashboard: a ReconcilePaused composition is Paused, never Ready; the state
       # chips with Needs attention first; the figures, the cards, by state, by kind, needing attention

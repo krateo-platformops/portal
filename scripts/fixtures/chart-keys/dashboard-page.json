@@ -1210,6 +1210,12 @@
     "Paragraph/dashboard-since-title": {
       "text": "app.dashboard.since.title"
     },
+    "Paragraph/dashboard-tenants-note": {
+      "text": [
+        "app.dashboard.tenants.empty-unlabelled",
+        "app.dashboard.tenants.unreadable"
+      ]
+    },
     "PieChart/dashboard-needs-by-source": {
       "legendLabels[0].label": "app.dashboard.needs.section",
       "legendLabels[1].label": "app.dashboard.needs.section",

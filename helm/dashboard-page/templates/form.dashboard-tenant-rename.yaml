@@ -1,0 +1,73 @@
+{{- if (((.Values.tenancy).rename).enabled | default false) }}
+{{/* RENAME A TENANT (tenancy.rename.enabled): one field, one write. Submitting is ONE merge PATCH on the tenant's Namespace (`renameNs`, the row's nameTarget) with the signed-in person's own
+     credential and Content-Type application/merge-patch+json, and the body is ONLY the annotation krateo.io/display-name: the name typed, trimmed, or null (the annotation is removed) when
+     nothing is typed. Nothing else on the Namespace can be reached from this form; the Namespace itself keeps its name.
+     The rule on the name is the platform's own guard's: letters, digits, spaces and . , & ' ’ ( ) / -, 1 to 64 characters, starting with a letter or a digit and ending with a letter, a digit, . or ).
+     The browser checks it first (pattern, maxLength); the guard is what decides. The trim is done here; a Unicode normalisation is not (jq has none): the guard, or the browser, must do it.
+     NOT in the portal's admins-write ClusterRole, on purpose (the two annotations below): the right to patch a Namespace comes only from the platform's own Role together with its guard. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-tenant-rename-form
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/admin-write-exempt": "rename-namespace"
+    "krateo.io/admin-write-exempt-reason": "granted only by the platform's own Role together with the guard on krateo.io/display-name, never to every admin: it is a write on Namespaces"
+spec:
+  keyExtras: [renameNs]
+  apiRef:
+    name: dashboard-tenant-rename
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    submitActionId: rename
+    submitDisabledWhenPristine: true
+    schema:
+      type: object
+      properties:
+        name:
+          type: string
+          title: Name
+          titleKey: app.dashboard.tenants.rename-name
+          maxLength: 64
+          pattern: "^[\\p{L}\\p{N}]([\\p{L}\\p{N} .,&'’()/-]{0,62}[\\p{L}\\p{N}.)])?$"
+    validationMessages:
+      - name: name
+        patternMessage: Letters, digits, spaces and . , & ' ’ ( ) / -, up to 64 characters; it starts with a letter or a digit and ends with a letter, a digit, . or ).
+        patternMessageKey: app.dashboard.tenants.rename-name-pattern
+    fieldHelp:
+      - name: name
+        text: Leave empty to show the namespace’s name. This name appears in the menu, on the dashboard and in page headings. The namespace itself keeps its name.
+        textKey: app.dashboard.tenants.rename-name-help
+    buttonConfig:
+      primary:
+        label: Save
+        labelKey: app.dashboard.tenants.rename-save
+    actions:
+      rest:
+        - id: rename
+          type: rest
+          resourceRefId: rename-namespace
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          successMessage: Name saved
+          successMessageKey: app.dashboard.tenants.rename-saved
+          payloadToOverride:
+            - name: metadata.annotations
+              value: '${ { "krateo.io/display-name": ((.json.name // "") | tostring | gsub("^\\s+|\\s+$"; "") | if . == "" then null else . end) } }'
+  widgetDataTemplate:
+    - forPath: initialValues
+      expression: '${ { name: (.current // "") } }'
+    - forPath: actions.rest[0].payload
+      expression: '${ { apiVersion: "v1", kind: "Namespace", metadata: { name: .ns } } }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+    - template:
+        id: rename-namespace
+        apiVersion: v1
+        resource: namespaces
+        name: ${ .ns }
+        verb: PATCH
+{{- end }}

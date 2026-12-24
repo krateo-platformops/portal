@@ -489,7 +489,7 @@
         "app.incidents.scope.all",
         "app.incidents.scope.many",
         "app.incidents.scope.none",
-        "app.incidents.scope.one"
+        "app.incidents.scope.one-named"
       ]
     },
     "Segmented/incidents-range": {

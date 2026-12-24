@@ -53,7 +53,7 @@ resourcesRefsTemplate:
   errorKey: tenantNamespacesError
   filter: >
     [ .tenantNamespaces.items[]?
-      | { namespace: .metadata.name, user: ((.metadata.labels["krateo.io/tenant-user"] // "") | if type == "string" then . else "" end) } ]
+      | { namespace: .metadata.name, user: ((.metadata.labels["krateo.io/tenant-user"] // "") | if type == "string" then . else "" end), name: ({{ include "tenancy.nameOf" . }}) } ]
 - name: groups
   dependsOn:
     name: ""

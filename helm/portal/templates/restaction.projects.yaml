@@ -69,9 +69,7 @@ spec:
     {{- end }}
     {{- include "tenancy.platformDefs" . | nindent 4 }}
     ([ .namespaces.items[]? | select((.metadata.name // "") != "")
-       | (.metadata.labels // {}) as $l
-       | (.metadata.annotations // {}) as $a
-       | { ns: .metadata.name, name: ($a["krateo.io/display-name"] // $l["krateo.io/tenant-user"] // "") } ]) as $all
+       | { ns: .metadata.name, name: ({{ include "tenancy.nameOf" . }}) } ]) as $all
     | ([ $all[] | select(.ns | isPlatformNs(.) | not) ] | sort_by(((if .name != "" then .name else .ns end) | ascii_downcase), .ns)) as $tenants
     | ([ $all[] | select(.ns | isPlatformNs(.)) ]) as $platform
     | {
