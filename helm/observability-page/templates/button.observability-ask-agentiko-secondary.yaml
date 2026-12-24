@@ -1,4 +1,4 @@
-{{/* The same "Ask Agentiko" button, OUTLINED (`type: default`), for the row where another action is the main one (the SLOs state: Retry is filled). The header's button (button.observability-ask-agentiko) is alone there and stays filled. Same data, same href. */}}
+{{/* The same "Ask Agentiko" button, OUTLINED (`type: default`), for the row where another action is the main one (the SLOs state: Retry is filled). The header's button (button.observability-ask-agentiko) is alone there and stays filled. Same data, same href; its label is the short one, so it fits a box on a phone beside Retry. */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -13,8 +13,8 @@ spec:
     name: obs-error-log-digest
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: Ask Agentiko to review platform health
-    labelKey: app.observability.ask-agentiko.review-health
+    label: Ask Agentiko →
+    labelKey: app.observability.ask-agentiko.label
     intent: agentiko
     type: default
     size: middle
