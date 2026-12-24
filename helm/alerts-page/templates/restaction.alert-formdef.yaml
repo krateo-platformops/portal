@@ -95,7 +95,10 @@ spec:
              description: ([ (if $logs > 0 then ($logs | tostring) + (if $logs == 1 then " log line" else " log lines" end) else empty end),
                              (if $spans > 0 then ($spans | tostring) + (if $spans == 1 then " span" else " spans" end) else empty end) ]
                            | join(" · ") | . + " in the last hour"),
-             group: "Services with telemetry in the last hour" } ]) as $whereOptions
+             descriptionKey: "app.alerts.create.where-service-note",
+             descriptionParams: { shape: (if $logs > 0 and $spans > 0 then "both" elif $logs > 0 then "logs" elif $spans > 0 then "spans" else "none" end), logs: $logs, spans: $spans },
+             group: "Services with telemetry in the last hour",
+             groupKey: "app.alerts.create.where-services-group" } ]) as $whereOptions
     # THE FORM, in the order of the approved frame (name, where it is created, display name, what to watch, how often, the condition), as the raw JSON STRING
     # the Form reads in authoring order (stringSchema: gojq sorts the keys of an object, so each property is written one by one). Each
     # visible field has its own catalog title and one short help (`<field>Key` beside the English literal): the CRD's own technical

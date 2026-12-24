@@ -87,6 +87,8 @@
       "app.alerts.create.watch-help",
       "app.alerts.create.watch-title",
       "app.alerts.create.where-help",
+      "app.alerts.create.where-service-note",
+      "app.alerts.create.where-services-group",
       "app.alerts.create.where-title",
       "app.alerts.create.windows-help",
       "app.alerts.create.windows-title"
