@@ -52,7 +52,8 @@
           "app.observability.component.scale",
           "app.observability.component.scale-confirm-message",
           "app.observability.component.scale-confirm-title",
-          "app.observability.component.scaled"
+          "app.observability.component.scaled",
+          "app.observability.components.replicas"
         ],
         "Form/component-detail-scale schema": [
           "app.observability.component.scale-replicas",
@@ -391,7 +392,7 @@
           "label": "app.observability.ask-agentiko.review-health"
         },
         "Button/observability-ask-agentiko-secondary": {
-          "label": "app.observability.ask-agentiko.review-health"
+          "label": "app.observability.ask-agentiko.label"
         },
         "Button/trace-detail-ask-agentiko": {
           "label": "app.observability.ask-agentiko.explain-trace"
@@ -526,6 +527,7 @@
           "items[0].label": "app.observability.slo-diag.title"
         },
         "Form/component-detail-scale": {
+          "actions.rest[0].confirmation.changes[0].label": "app.observability.components.replicas",
           "actions.rest[0].confirmation.message": "app.observability.component.scale-confirm-message",
           "actions.rest[0].confirmation.okLabel": "app.observability.component.scale",
           "actions.rest[0].confirmation.title": "app.observability.component.scale-confirm-title",
@@ -920,7 +922,8 @@
           "app.observability.component.scale",
           "app.observability.component.scale-confirm-message",
           "app.observability.component.scale-confirm-title",
-          "app.observability.component.scaled"
+          "app.observability.component.scaled",
+          "app.observability.components.replicas"
         ],
         "Form/component-detail-scale schema": [
           "app.observability.component.scale-replicas",
@@ -1275,7 +1278,7 @@
           "label": "app.observability.ask-agentiko.review-health"
         },
         "Button/observability-ask-agentiko-secondary": {
-          "label": "app.observability.ask-agentiko.review-health"
+          "label": "app.observability.ask-agentiko.label"
         },
         "Button/trace-detail-ask-agentiko": {
           "label": "app.observability.ask-agentiko.explain-trace"
@@ -1493,6 +1496,7 @@
           "items[0].label": "app.observability.slo-diag.title"
         },
         "Form/component-detail-scale": {
+          "actions.rest[0].confirmation.changes[0].label": "app.observability.components.replicas",
           "actions.rest[0].confirmation.message": "app.observability.component.scale-confirm-message",
           "actions.rest[0].confirmation.okLabel": "app.observability.component.scale",
           "actions.rest[0].confirmation.title": "app.observability.component.scale-confirm-title",

@@ -24,6 +24,7 @@ spec:
     - resourceRefId: obs-state-retry-telemetry
     - resourceRefId: obs-state-incidents
     - resourceRefId: obs-state-components
+    - resourceRefId: observability-ask-agentiko-secondary
 {{- if .Values.telemetryDocsUrl }}
     - resourceRefId: obs-state-docs
 {{- end }}
@@ -33,7 +34,7 @@ spec:
       ${ { "denied": "app.observability.telemetry-state.denied", "unreachable": "app.observability.telemetry-state.unreachable", "unexpected": "app.observability.telemetry-state.unexpected" }[(if .emptyKind then (.emptyKind|sub("^failed-";"")) else "" end)] // "" }
   {{/* Refused: nothing to retry, so no buttons; the line says who can fix it. */}}
   - forPath: actions
-    expression: '${ if (if .emptyKind then (.emptyKind|sub("^failed-";"")) else "" end) == "denied" then [] else [ { resourceRefId: "obs-state-retry-telemetry" }, { resourceRefId: "obs-state-incidents" }, { resourceRefId: "obs-state-components" } {{- if .Values.telemetryDocsUrl }}, { resourceRefId: "obs-state-docs" }{{- end }} ] end }'
+    expression: '${ if (if .emptyKind then (.emptyKind|sub("^failed-";"")) else "" end) == "denied" then [] else [ { resourceRefId: "obs-state-retry-telemetry" }, { resourceRefId: "obs-state-incidents" }, { resourceRefId: "obs-state-components" }, { resourceRefId: "observability-ask-agentiko-secondary" } {{- if .Values.telemetryDocsUrl }}, { resourceRefId: "obs-state-docs" }{{- end }} ] end }'
   - forPath: rowItems
     expression: '${ if (if .emptyKind then (.emptyKind|sub("^failed-";"")) else "" end) == "denied" then [ { text: "Ask an administrator to grant access.", textKey: "app.observability.state.ask-admin" } ] else [] end }'
   resourcesRefs:
@@ -53,6 +54,12 @@ spec:
     - id: obs-state-components
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: obs-state-components
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: observability-ask-agentiko-secondary
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: observability-ask-agentiko-secondary
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET

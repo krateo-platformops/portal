@@ -237,8 +237,8 @@ def check_filter_keys(c, on):
     # that is merely empty has nothing to retry.
     ras = {'telemetry': 'obs-error-log-digest', 'reconciliation': 'obs-reconciliation', 'components': 'obs-components', 'traces': 'obs-traces'}
     for t, ra in ras.items():
-        want = [f'obs-state-retry-{t}', 'obs-state-incidents'] + ([] if t == 'components' else ['obs-state-components'])
-        # Retry and the pages that still work; the header already carries Ask Agentiko, so the box does not repeat it.
+        want = [f'obs-state-retry-{t}', 'obs-state-incidents'] + ([] if t == 'components' else ['obs-state-components']) + ['observability-ask-agentiko-secondary']
+        # Retry, the pages that still work and Ask Agentiko (as the approved frame draws it: its outlined twin, because Retry is the one filled button of the row; the frontend locks it when Agentiko is off).
         expect(f, f'failed actions on {t}', static_actions(c, t), want)
         rb = c.get('Button', f'obs-state-retry-{t}')['spec']
         expect(f, f'retry on {t} re-reads {ra}', (rb['apiRef']['name'], rb['resourcesRefs']['items'][0]['name'], rb['resourcesRefs']['items'][0]['verb']), (ra, ra, 'GET'))
@@ -1160,6 +1160,8 @@ def check_surface_states(c, docs):
     expect(f, 'trace: no span, not an id, a failed read', (none['state'], badid['state'], down['state']), ('missing', 'invalid', 'failed-unreachable'))
     expect(f, 'trace: the page shows the state instead of the grid', (items(c, 'Flex', 'page-trace-detail', none, {'traceId': tid}), items(c, 'Flex', 'page-trace-detail', badid, {'traceId': 'x'}), items(c, 'Flex', 'page-trace-detail', down, {'traceId': tid})), (['obs-trace-missing', 'obs-state-actions-trace'], ['obs-trace-invalid', 'obs-state-actions-trace'], ['obs-trace-unavailable', 'obs-state-actions-trace']))
     # the actions rows
+    sec = c.get('Button', 'observability-ask-agentiko-secondary')['spec']['widgetData']
+    expect(f, 'the outlined Ask Agentiko of a box carries the short label, so it fits beside Retry on a phone', (sec['label'], sec['labelKey'], sec['type']), ('Ask Agentiko →', 'app.observability.ask-agentiko.label', 'default'))
     expect(f, 'slos actions', static_items(c, 'Flex', 'obs-state-actions-slos'), ['obs-state-retry-slos', 'obs-state-incidents-slos', 'observability-ask-agentiko-secondary'])
     expect(f, 'component actions', static_items(c, 'Flex', 'obs-state-actions-component'), ['obs-state-retry-component', 'obs-state-incidents-component', 'component-detail-ask-agentiko'])
     expect(f, 'trace actions', static_items(c, 'Flex', 'obs-state-actions-trace'), ['obs-state-retry-trace', 'obs-state-incidents-trace', 'trace-detail-ask-agentiko'])
@@ -1275,6 +1277,7 @@ def check_row_menu_access(c):
             cf = fo['actions']['rest'][0]['confirmation']
             expect(f, 'detail: the Scale confirmation names the component and says what 0 does, by parameter', (cf['titleKey'], cf['titleParams'], cf['messageKey'], cf['messageParams'], 'stops until you scale it up again' in cf['message']),
                    ('app.observability.component.scale-confirm-title', {'name': 'snowplow'}, 'app.observability.component.scale-confirm-message', {'name': 'snowplow'}, True))
+            expect(f, 'detail: the Scale confirmation lists the replica count old to new, with the catalog\'s word', [(x['name'], x['labelKey']) for x in cf['changes']], [('replicas', 'app.observability.components.replicas')])
             expect(f, 'detail: the open Scale button is never drawn disabled (the denied button is the one that is)', so.get('disabled'), None)
         expect(f, f'detail: Restart disabled without access, the reason always carried ({allowed})', (b.get('disabled'), bool(b.get('disabledReason'))), (not allowed, True))
         act = b['actions']['rest'][0]
@@ -1646,7 +1649,7 @@ def check_failed_tab_shape(c, on):
         bad = gates.resolve(c.get('RESTAction', 'obs-components'), {}, {'deployments': resp})[2]
         a = wd(c, 'Alert', 'obs-components-unavailable', bad)
         expect(f, f'components {kind}: Retry only when it can help', [x['resourceRefId'] for x in a['actions']],
-               [] if denied else ['obs-state-retry-components', 'obs-state-incidents'])
+               [] if denied else ['obs-state-retry-components', 'obs-state-incidents', 'observability-ask-agentiko-secondary'])
         expect(f, f'components {kind}: the administrator line only when refused', [x['textKey'] for x in a['rowItems']], ['app.observability.state.ask-admin'] if denied else [])
         expect(f, f'components {kind}: no row of figures, the card has the whole row',
                ([x['resourceRefId'] for x in wd(c, 'Col', 'obs-tab-components', bad)['items']], [(x['resourceRefId'], x['size']) for x in wd(c, 'Row', 'obs-components-main', bad)['items']]),
