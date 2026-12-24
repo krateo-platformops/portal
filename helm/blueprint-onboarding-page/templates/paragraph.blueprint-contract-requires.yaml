@@ -1,0 +1,21 @@
+{{/* What opting in to the platform contract (v2) requires, under the Opt in button: the sandbox test has to prove, for this version, what the chart declares
+     for the platform before Approve is available. Shown only while the blueprint is not opted in and the viewer can opt it in. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-contract-requires
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: Opting in means the sandbox test has to prove, for this version, what the chart declares for the platform (identity, roles, usage, health, ticketing) before Approve is available.
+    textKey: app.blueprint-onboarding.contract.opt-in-requires
+    type: secondary
+  resourcesRefs:
+    items: []

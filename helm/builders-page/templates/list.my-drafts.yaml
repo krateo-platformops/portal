@@ -75,7 +75,7 @@ spec:
         default: gray
       rowActionsDisplay: buttons
       {{- if eq $state "open" }}
-      navigateTo: '{resumePath}'
+      {{/* No row-wide link: the row's only way in is Resume, so a click on the row and Resume are not the same target twice. */}}
       rowActions:
         - actionId: resume
           label: Resume

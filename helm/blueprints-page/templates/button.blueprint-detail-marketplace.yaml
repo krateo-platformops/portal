@@ -24,12 +24,17 @@ spec:
     size: middle
     icon: fa-store
     clickActionId: marketplace
+    disabledReason: Your account can’t open the Marketplace.
+    disabledReasonKey: app.blueprints.detail.view-marketplace-blocked
     actions:
       navigate:
         - id: marketplace
           type: navigate
           path: /marketplace
   widgetDataTemplate:
+    {{/* Greyed out, with its reason, when the caller may not open the Marketplace (an explicit no from the access check); otherwise live. */}}
+    - forPath: disabled
+      expression: '${ .may.marketplace == false }'
     - forPath: actions
       expression: '${ { navigate: [ { id: "marketplace", type: "navigate", path: (if (.marketplaceHref // "") != "" then .marketplaceHref else "/marketplace" end) } ] } }'
   resourcesRefs:

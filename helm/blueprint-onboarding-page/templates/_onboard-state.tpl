@@ -171,7 +171,7 @@
       continueOnError: true
       errorKey: sbxJobError
     {{/* The run's phase (installing, testing) and when it began: the runner records them as annotations of its own pod (blueprint-sandbox, "The phase"). The approver groups read pods of the sandbox
-         namespace by the blueprint-sandbox Role krateo-sandbox-requester; the list is narrowed to the run in jq (a ?labelSelector= is not relied on). A runner of an older platform records
+         namespace by the blueprint-sandbox Role krateo-sandbox-requester; the pod is read as a LIST with a labelSelector on the run id (the form snowplow watches, so a change of the pod reaches an open page by itself) and is narrowed to the run in jq again. A runner of an older platform records
          nothing, and the page then says "Running" with the elapsed time, never a phase nobody recorded. */}}
     - name: sbxPod
       dependsOn:
@@ -180,7 +180,7 @@
           [ . as $d | (($d.sbxRequest.metadata.uid // "") | tostring | gsub("-"; "")) as $u
             | select(($d.sbxRequest.kind // "") == "ConfigMap" and ($u | test("^[0-9a-f]{12,}$")))
             | { runId: ("r" + $u[0:12]) } ]
-      path: /api/v1/namespaces/{{ .Values.sandboxNamespace }}/pods
+      path: ${ "/api/v1/namespaces/{{ .Values.sandboxNamespace }}/pods?labelSelector=krateo.io%2Fsandbox-run-id%3D" + .runId }
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -744,7 +744,14 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
              who: $who,
              notAllowed: ($who == "other" and $phase == "none"),
              alert: (if $phase == "queued" then { type: "info", id: "queued", params: {}, text: "Run requested. It is waiting for a runner; the namespace is created when the runner starts. Nothing is running yet." }
-                     elif $phase == "running" then { type: "info", id: "running", params: { id: $runId }, text: ("Running in namespace bp-sbx-" + $runId + ". This page updates when the result is written.") }
+                     elif $phase == "running" then (
+                              (if $rphase == null then (($job.status.startTime // "") | str) else $rphase.at end) as $since
+                              | (if $rphase == null then "running" else $rphase.name end) as $stage
+                              | (($job.spec.activeDeadlineSeconds // null) | if type == "number" and . > 0 then floor else null end) as $own
+                              | (if $own == null then "" else (try ((($job.status.startTime // "") | str) | fromdateiso8601 | . + $own | todateiso8601) catch "") end) as $until
+                              | if $since == "" or $until == "" then { type: "info", id: "running", params: { id: $runId }, text: ("Running in namespace bp-sbx-" + $runId + ". This page updates when the result is written.") }
+                                else { type: "info", id: "running-since", params: { stage: $stage, since: ("{age:" + $since + "}"), until: ("{moment:" + $until + "}") },
+                                       text: ((if $stage == "installing" then "Installing" elif $stage == "testing" then "Testing" else "Running" end) + " for {age:" + $since + "}. It stops by {moment:" + $until + "} at the latest.") } end)
                                           elif $phase == "done" and $kind == "passed" and $unproven then { type: "warning", id: "unproven", params: { what: $what }, text: ($what + " passed its sandbox test. Contract v2 not proven by the last test; run the test again.") }
                                           elif $phase == "done" and $kind == "installOnly" then { type: "warning", id: "install-only", params: { what: $what }, text: ($what + " passed as install only. This blueprint is metered by the host, so the run checked that it installs and becomes healthy. It did not check usage reporting, because there is none to check in the sandbox.") }
                      elif $failed then { type: "error", id: (if $late then "failed-late" else "failed" end), params: { what: $what, minutes: (($deadline / 60) | floor | tostring), seconds: ($deadline | tostring) }, text: ($what + " failed its sandbox test. " + (if $late then "The run did not finish within its " + (($deadline / 60) | floor | tostring) + " min (" + ($deadline | tostring) + " s) deadline. " else "" end) + "The sandbox namespace was deleted when the result was written.") }
@@ -757,10 +764,10 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
              gloss: (if $failed then sbxGloss($reason) else "" end),
              glossId: (if $failed then sbxGlossId($reason) else "" end),
              facts: (if $phase == "queued" then { title: "Run", items: [ { label: "Status", labelKey: "app.blueprint-onboarding.label.status", value: "Queued", valueKey: "app.blueprint-onboarding.sandbox.value-queued", valueStyle: "text" }, { label: "Run", labelKey: "app.blueprint-onboarding.label.run", value: $runId }, { label: "Requested by", labelKey: "app.blueprint-onboarding.label.requested-by", value: (($req.metadata.annotations["krateo.io/requested-by"] // "") | str) } ] }
-                     elif $phase == "running" then { title: "Run", items: ([ { label: "Status", labelKey: "app.blueprint-onboarding.label.status", value: (if $rphase == null then "Running" elif $rphase.name == "installing" then "Installing" else "Testing" end), valueStyle: "text", valueKey: (if $rphase == null then "app.blueprint-onboarding.sandbox.status-running" elif $rphase.name == "installing" then "app.blueprint-onboarding.sandbox.status-installing" else "app.blueprint-onboarding.sandbox.status-testing" end) }, { label: "Run", labelKey: "app.blueprint-onboarding.label.run", value: $runId } ]
+                     elif $phase == "running" then { title: "Run", items: (if (if $rphase == null then (($job.status.startTime // "") | str) else $rphase.at end) != "" and (($job.spec.activeDeadlineSeconds // null) | type == "number" and . > 0) then [ { label: "Run", labelKey: "app.blueprint-onboarding.label.run", value: $runId } ] else ([ { label: "Status", labelKey: "app.blueprint-onboarding.label.status", value: (if $rphase == null then "Running" elif $rphase.name == "installing" then "Installing" else "Testing" end), valueStyle: "text", valueKey: (if $rphase == null then "app.blueprint-onboarding.sandbox.status-running" elif $rphase.name == "installing" then "app.blueprint-onboarding.sandbox.status-installing" else "app.blueprint-onboarding.sandbox.status-testing" end) }, { label: "Run", labelKey: "app.blueprint-onboarding.label.run", value: $runId } ]
                                                       + (if (($job.status.startTime // "") | str) != "" then [ { label: "Elapsed", labelKey: "app.blueprint-onboarding.label.elapsed", value: (($job.status.startTime // "") | str), format: "age" } ] else [] end)
                                                       + (if $rphase != null then [ { label: "In this phase", labelKey: "app.blueprint-onboarding.sandbox.in-phase", value: $rphase.at, format: "age" } ] else [] end)
-                                                      + [ { label: "Deadline", labelKey: "app.blueprint-onboarding.label.deadline", value: ((($deadline / 60) | floor | tostring) + " min (" + ($deadline | tostring) + " s) after the Job starts"), valueKey: "app.blueprint-onboarding.sandbox.value-deadline", valueParams: { minutes: (($deadline / 60) | floor | tostring), seconds: ($deadline | tostring) }, valueStyle: "text" } ]) }
+                                                      + [ { label: "Deadline", labelKey: "app.blueprint-onboarding.label.deadline", value: ((($deadline / 60) | floor | tostring) + " min (" + ($deadline | tostring) + " s) after the Job starts"), valueKey: "app.blueprint-onboarding.sandbox.value-deadline", valueParams: { minutes: (($deadline / 60) | floor | tostring), seconds: ($deadline | tostring) }, valueStyle: "text" } ]) end) }
                      elif $phase == "done" then { title: "Result", items: ([ { label: "Result", labelKey: "app.blueprint-onboarding.label.result", value: (if $kind == "passed" then "Passed" elif $kind == "installOnly" then "Passed (install only)" else "Failed" end), valueKey: (if $kind == "passed" then "app.blueprint-onboarding.sandbox.value-passed" elif $kind == "installOnly" then "app.blueprint-onboarding.sandbox.value-passed-install-only" else "app.blueprint-onboarding.sandbox.value-failed" end), valueStyle: "text" }, { label: "Run", labelKey: "app.blueprint-onboarding.label.run", value: $ltRun } ]
                                                       + (if $ltAt != "" then [ { label: "Finished at", labelKey: "app.blueprint-onboarding.label.finished-at", value: $ltAt, format: "moment" } ] else [] end)
                                                       + (if $req != null and $ltAt != "" then [ { label: "Cleaning up for", labelKey: "app.blueprint-onboarding.sandbox.cleaning-up-for", value: $ltAt, format: "age" } ] else [] end)
@@ -801,8 +808,8 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
              note: (if $who == "approver" then "" elif $who == "other" then "Only approvers can change this. You are signed in as " + ((.username // "") | str) + "." else "Only approvers can change this." end),
              noteKey: (if $who == "approver" then "" elif $who == "other" then "app.blueprint-onboarding.contract.note-other" else "app.blueprint-onboarding.contract.note-generic" end),
              noteParams: { user: ((.username // "") | str) },
-             label: (if $cv0 == "v2" then "Switch off" else "Opt in to v2" end),
-             labelKey: (if $cv0 == "v2" then "app.blueprint-onboarding.contract.switch-off" else "app.blueprint-onboarding.contract.opt-in" end),
+             label: (if $cv0 == "v2" then "Switch off" else "Opt in to the platform contract (v2)" end),
+             labelKey: (if $cv0 == "v2" then "app.blueprint-onboarding.contract.switch-off" else "app.blueprint-onboarding.contract.opt-in-words" end),
              optInPatch: { data: { "contract.version": "v2" } },
              offPatch: { data: { "contract.version": null } } }) end) as $contract
     {{/* The start state's rows (ONB-2): installed blueprints with no onboarding record. A row is offered Onboard only when its chart is an OCI

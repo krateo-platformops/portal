@@ -13,8 +13,8 @@ spec:
     name: blueprint-onboard-state
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: Opt in to v2
-    labelKey: app.blueprint-onboarding.contract.opt-in
+    label: Opt in to the platform contract (v2)
+    labelKey: app.blueprint-onboarding.contract.opt-in-words
     type: link
     clickActionId: optin
     actions:

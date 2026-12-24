@@ -60,7 +60,7 @@ def job(started=True, active=1, deadline=2700):
         status['startTime'] = STARTED
     if active:
         status['active'] = active
-    return {'apiVersion': 'batch/v1', 'kind': 'Job', 'metadata': {'name': f'sandbox-runner-{RUN}', 'namespace': SANDBOX}, 'spec': {'activeDeadlineSeconds': deadline}, 'status': status}
+    return {'apiVersion': 'batch/v1', 'kind': 'Job', 'metadata': {'name': f'sandbox-runner-{RUN}', 'namespace': SANDBOX}, 'spec': ({'activeDeadlineSeconds': deadline} if deadline is not None else {}), 'status': status}
 
 
 def result(word='Passed', run=RUN, reason=None, digest=D1, at=FINISHED):
@@ -203,10 +203,10 @@ def main():
     check('QUEUED: the sentence and the facts, who asked', (al(s['alert']), s['facts']['title'], [(i['label'], i['value']) for i in s['facts']['items']]),
           ({'type': 'info', 'text': 'Run requested. It is waiting for a runner; the namespace is created when the runner starts. Nothing is running yet.'}, 'Run', [('Status', 'Queued'), ('Run', RUN), ('Requested by', ADMIN)]))
     s = sb(sstate(req=request(), jb=job()))
-    check('RUNNING: the namespace, elapsed as an age the browser computes, the Job\'s deadline', (al(s['alert']), nokey(s['facts']['items'])),
-          ({'type': 'info', 'text': f'Running in namespace bp-sbx-{RUN}. This page updates when the result is written.'},
-           [{'label': 'Status', 'labelKey': 'app.blueprint-onboarding.label.status', 'value': 'Running'}, {'label': 'Run', 'labelKey': 'app.blueprint-onboarding.label.run', 'value': RUN}, {'label': 'Elapsed', 'labelKey': 'app.blueprint-onboarding.label.elapsed', 'value': STARTED, 'format': 'age'}, {'label': 'Deadline', 'labelKey': 'app.blueprint-onboarding.label.deadline', 'value': '45 min (2700 s) after the Job starts'}]))
-    check('RUNNING: the deadline is the Job\'s own when it has one', [i['value'] for i in sb(sstate(req=request(), jb=job(deadline=600)))['facts']['items'] if i['label'] == 'Deadline'], ['10 min (600 s) after the Job starts'])
+    check('RUNNING: the sentence carries the stage, the age and the latest stop; the facts keep the run id alone, not the same things again', (al(s['alert']), nokey(s['facts']['items'])),
+          ({'type': 'info', 'text': f'Running for {{age:{STARTED}}}. It stops by {{moment:2026-12-09T15:26:00Z}} at the latest.'},
+           [{'label': 'Run', 'labelKey': 'app.blueprint-onboarding.label.run', 'value': RUN}]))
+    check('RUNNING: a Job with no start time keeps the status, the elapsed time and the deadline as facts', [i['label'] for i in sb(sstate(req=request(), jb=job(started=False, active=1)))['facts']['items']], ['Status', 'Run', 'Deadline'])
     s = sb(sstate(run=RUN, rollout=result(run=OTHER_RUN)))
     check('EXPIRED: plainly nothing was recorded', (al(s['alert']), [(i['label'], i['value']) for i in s['facts']['items']]),
           ({'type': 'warning', 'text': "No result was recorded for this run. The request has expired (the 2 h limit removed it) and the blueprint's last-test does not name it. Nothing is known about whether it passed. Run again to get a result."},
@@ -233,13 +233,37 @@ def main():
         return sstate_pods(pl, **kw)
 
     st = lambda x: (sb(x)['stage'], [(i['label'], i['value'], i.get('valueKey'), i.get('format')) for i in sb(x)['facts']['items'] if i['label'] in ('Status', 'In this phase')])  # noqa: E731
-    check('PHASE: installing, recorded: the status and since when it began', st(with_pods(pods(pod(phase='installing')), req=request(), jb=job())),
-          ({'name': 'installing', 'at': PHASE_AT, 'since': PHASE_AT}, [('Status', 'Installing', 'app.blueprint-onboarding.sandbox.status-installing', None), ('In this phase', PHASE_AT, None, 'age')]))
+    check('PHASE: installing, recorded: the stage and since when it began are the sentence\'s, not facts again', st(with_pods(pods(pod(phase='installing')), req=request(), jb=job())),
+          ({'name': 'installing', 'at': PHASE_AT, 'since': PHASE_AT}, []))
     check('PHASE: the API server\'s own list name is read too', st(with_pods(pods(pod(phase='installing'), kind='PodList'), req=request(), jb=job()))[0]['name'], 'installing')
     check('PHASE: a list that is neither is not read', st(with_pods(pods(pod(phase='installing'), kind='List'), req=request(), jb=job()))[0]['name'], 'running')
+    # ONE sentence says the stage, since when and the latest the run can end. The latest end is the Job's own start plus ITS deadline; a Job with no
+    # deadline of its own gives the plain running sentence, never a figure taken from a chart value; a Job with no start time gives the plain running sentence.
+    al_full = lambda x: (sb(x)['alert']['id'], sb(x)['alert']['params'], sb(x)['alert']['text'])  # noqa: E731
+    check('SENTENCE: installing, recorded: the stage, the phase time as an age token, the latest stop as a moment token',
+          al_full(with_pods(pods(pod(phase='installing')), req=request(), jb=job())),
+          ('running-since', {'stage': 'installing', 'since': f'{{age:{PHASE_AT}}}', 'until': '{moment:2026-12-09T15:26:00Z}'},
+           f'Installing for {{age:{PHASE_AT}}}. It stops by {{moment:2026-12-09T15:26:00Z}} at the latest.'))
+    check('SENTENCE: testing, recorded', al_full(with_pods(pods(pod(phase='testing')), req=request(), jb=job()))[1]['stage'], 'testing')
+    check('SENTENCE: nothing recorded: Running, counted from the Job start, still with the latest stop', al_full(with_pods(pods(pod()), req=request(), jb=job())),
+          ('running-since', {'stage': 'running', 'since': f'{{age:{STARTED}}}', 'until': '{moment:2026-12-09T15:26:00Z}'},
+           f'Running for {{age:{STARTED}}}. It stops by {{moment:2026-12-09T15:26:00Z}} at the latest.'))
+    check('SENTENCE: the Job\'s own deadline is the latest stop', al_full(sstate(req=request(), jb=job(deadline=600)))[1]['until'], '{moment:2026-12-09T14:51:00Z}')
+    check('SENTENCE: no deadline on the Job: the plain running sentence, no figure taken from the chart value', al_full(sstate(req=request(), jb=job(deadline=None)))[0], 'running')
+    check('SENTENCE: no deadline, installing: still the plain running sentence', al_full(with_pods(pods(pod(phase='installing')), req=request(), jb=job(deadline=None)))[0], 'running')
+    check('SENTENCE: a deadline of 0 or a text is not a deadline', [al_full(sstate(req=request(), jb=job(deadline=d)))[0] for d in (0, '2700')], ['running', 'running'])
+    check('FACTS: no deadline on the Job: the sentence does not carry the time, so the facts keep their elapsed time and the existing Deadline row', [i['label'] for i in sb(sstate(req=request(), jb=job(deadline=None)))['facts']['items']], ['Status', 'Run', 'Elapsed', 'Deadline'])
+    check('SENTENCE: no Job start time: the plain running sentence, no made-up time', sb(sstate(req=request(), jb={'kind': 'Job', 'metadata': {'name': 'x'}, 'status': {'active': 1}}))['alert']['id'], 'running')
+    # LIVE REFRESH (snowplow's rules): the pod is a LIST with a labelSelector; the request, the Job and the result are read by name and may be missing;
+    # nothing in this RESTAction reads a Secret, limits a list or calls outside the cluster.
+    pod_path = STAGES['sbxPod']['path']
+    check('LIVE: the pod is a list with a labelSelector on the run id', ('/pods?labelSelector=' in pod_path, 'krateo.io%2Fsandbox-run-id%3D' in pod_path, '/pods/' in pod_path), (True, True, False))
+    check('LIVE: the request, the Job and the result are read by name and a missing one is data', [(n, bool(STAGES[n].get('continueOnError')), bool(STAGES[n].get('errorKey'))) for n in ('sbxRequest', 'sbxJob', 'rollout')],
+          [('sbxRequest', True, True), ('sbxJob', True, True), ('rollout', True, True)])
+    check('LIVE: no Secret, no limit, no outside call in the state RESTAction', [n for n, st in STAGES.items() if 'secrets' in str(st.get('path', '')) or 'limit=' in str(st.get('path', '')) or 'endpointRef' in st], [])
     check('PHASE: testing, recorded', st(with_pods(pods(pod(phase='testing')), req=request(), jb=job()))[0]['name'], 'testing')
-    check('PHASE: nothing recorded (an older runner): Running with the elapsed time, no phase and no "In this phase" row', st(with_pods(pods(pod()), req=request(), jb=job())),
-          ({'name': 'running', 'since': STARTED}, [('Status', 'Running', 'app.blueprint-onboarding.sandbox.status-running', None)]))
+    check('PHASE: nothing recorded (an older runner): Running, counted from the Job start, no phase shown', st(with_pods(pods(pod()), req=request(), jb=job())),
+          ({'name': 'running', 'since': STARTED}, []))
     check('PHASE: no pod listed yet: Running', st(with_pods(pods(), req=request(), jb=job()))[0]['name'], 'running')
     check('PHASE: the pod of ANOTHER run is not this run\'s', st(with_pods(pods(pod(run=OTHER_RUN, phase='testing')), req=request(), jb=job()))[0]['name'], 'running')
     check('PHASE: a word the runner does not write is never shown', st(with_pods(pods(pod(phase='cleaning-up')), req=request(), jb=job()))[0]['name'], 'running')

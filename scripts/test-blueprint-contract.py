@@ -135,8 +135,11 @@ def main():
     ids = lambda s: [i['resourceRefId'] for i in tpl(box, s, 'items')]  # noqa: E731
     check('on an approved blueprint the control is offered, enabled', (sa['contract']['can'], ids(sa)), (True, ['blueprint-contract-off']))
     check('opted out, approved: Opt in is offered, and the request carries no approved.* key', (ids(cstate(approved=ok)), [k for k in tpl(optin, cstate(approved=ok), 'actions.rest[0].payload')['data'] if k.startswith('approved')], [k for k in obody['data'] if k.startswith('approved')]),
-          (['blueprint-contract-optin'], [], []))
-    check('opted out: Opt in; opted in: Switch off', (ids(cstate()), ids(cstate('v2'))), (['blueprint-contract-optin'], ['blueprint-contract-off']))
+          (['blueprint-contract-optin', 'blueprint-contract-requires'], [], []))
+    req = DOCS[('Paragraph', 'blueprint-contract-requires')]['spec']['widgetData']
+    check('91: the opt-in says in words what it requires, keyed; the disabled one keeps it out (its note is the reason)', (req['textKey'], 'sandbox test' in req['text'] and 'Approve' in req['text'], ids(cstate(groups=('developers',), username=DEV))), ('app.blueprint-onboarding.contract.opt-in-requires', True, ['blueprint-contract-disabled', 'blueprint-contract-note']))
+    check('91: the label is words, never the internal term alone', (optin['spec']['widgetData']['label'], optin['spec']['widgetData']['labelKey']), ('Opt in to the platform contract (v2)', 'app.blueprint-onboarding.contract.opt-in-words'))
+    check('opted out: Opt in; opted in: Switch off', (ids(cstate()), ids(cstate('v2'))), (['blueprint-contract-optin', 'blueprint-contract-requires'], ['blueprint-contract-off']))
 
     # --- R6: not an approver
     dev = dict(groups=('developers',), username=DEV)
@@ -146,7 +149,7 @@ def main():
           (False, ['blueprint-contract-disabled-off', 'blueprint-contract-note'], NOT_ALLOWED, True, True))
     check('R6: the reason is a message with the viewer as its value, and a literal for when the key is missing', (tpl(note, sd, 'textKey'), tpl(note, sd, 'textParams'), note['spec']['widgetData']['text'], tpl(note, cstate('v2', settings={}), 'textKey')),
           ('app.blueprint-onboarding.contract.note-other', {'user': DEV}, 'Only approvers can change this.', 'app.blueprint-onboarding.contract.note-generic'))
-    check('R6: the disabled button is the live one\'s label, keyed', (DOCS[('Button', 'blueprint-contract-disabled-off')]['spec']['widgetData']['label'], DOCS[('Button', 'blueprint-contract-disabled')]['spec']['widgetData']['label'], ids(cstate(**dev))), ('Switch off', 'Opt in to v2', ['blueprint-contract-disabled', 'blueprint-contract-note']))
+    check('R6: the disabled button is the live one\'s label, keyed', (DOCS[('Button', 'blueprint-contract-disabled-off')]['spec']['widgetData']['label'], DOCS[('Button', 'blueprint-contract-disabled')]['spec']['widgetData']['label'], ids(cstate(**dev))), ('Switch off', 'Opt in to the platform contract (v2)', ['blueprint-contract-disabled', 'blueprint-contract-note']))
     s403 = cstate('v2', groups=('developers',), settings=None, username=DEV)
     check('a 403 on the approver settings is "not an approver" (only approvers may read them)', (s403['contract']['can'], s403['contract']['note']), (False, NOT_ALLOWED))
     sx = cstate('v2', settings={})

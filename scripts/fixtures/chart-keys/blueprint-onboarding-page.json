@@ -94,7 +94,7 @@
       "app.blueprint-onboarding.approve.check-validated-reason",
       "app.blueprint-onboarding.contract.note-generic",
       "app.blueprint-onboarding.contract.note-other",
-      "app.blueprint-onboarding.contract.opt-in",
+      "app.blueprint-onboarding.contract.opt-in-words",
       "app.blueprint-onboarding.contract.state-none",
       "app.blueprint-onboarding.contract.state-other",
       "app.blueprint-onboarding.contract.state-v2",
@@ -168,7 +168,7 @@
       "app.blueprint-onboarding.approve.check-validated-reason",
       "app.blueprint-onboarding.contract.note-generic",
       "app.blueprint-onboarding.contract.note-other",
-      "app.blueprint-onboarding.contract.opt-in",
+      "app.blueprint-onboarding.contract.opt-in-words",
       "app.blueprint-onboarding.contract.state-none",
       "app.blueprint-onboarding.contract.state-other",
       "app.blueprint-onboarding.contract.state-v2",
@@ -346,6 +346,7 @@
         "app.blueprint-onboarding.sandbox.alert-install-only",
         "app.blueprint-onboarding.sandbox.alert-queued",
         "app.blueprint-onboarding.sandbox.alert-running",
+        "app.blueprint-onboarding.sandbox.alert-running-since",
         "app.blueprint-onboarding.sandbox.alert-unavailable",
         "app.blueprint-onboarding.sandbox.alert-unproven",
         "app.blueprint-onboarding.sandbox.alert-unread"
@@ -387,6 +388,7 @@
         "app.blueprint-onboarding.sandbox.alert-install-only",
         "app.blueprint-onboarding.sandbox.alert-queued",
         "app.blueprint-onboarding.sandbox.alert-running",
+        "app.blueprint-onboarding.sandbox.alert-running-since",
         "app.blueprint-onboarding.sandbox.alert-unavailable",
         "app.blueprint-onboarding.sandbox.alert-unproven",
         "app.blueprint-onboarding.sandbox.alert-unread"
@@ -445,7 +447,7 @@
       "label": "app.blueprint-onboarding.approve.go-sandbox"
     },
     "Button/blueprint-contract-disabled": {
-      "label": "app.blueprint-onboarding.contract.opt-in"
+      "label": "app.blueprint-onboarding.contract.opt-in-words"
     },
     "Button/blueprint-contract-disabled-off": {
       "label": "app.blueprint-onboarding.contract.switch-off"
@@ -457,7 +459,7 @@
     },
     "Button/blueprint-contract-optin": {
       "actions.rest[0].confirmation.okLabel": "app.blueprint-onboarding.contract.opt-in-ok",
-      "label": "app.blueprint-onboarding.contract.opt-in"
+      "label": "app.blueprint-onboarding.contract.opt-in-words"
     },
     "Button/blueprint-contract-rerun": {
       "label": "app.blueprint-onboarding.contract.rerun"
@@ -608,7 +610,7 @@
       "schema.properties.reason.title": "app.blueprint-onboarding.reject.reason-title"
     },
     "Form/blueprint-resolve-form": {
-      "buttonConfig.primary.label": "app.blueprint-onboarding.register.submit",
+      "buttonConfig.primary.label": "app.blueprint-onboarding.resolve.submit",
       "stringSchema.properties.url.description": "app.blueprint-onboarding.resolve-fields.url-description",
       "stringSchema.properties.url.title": "app.blueprint-onboarding.resolve-fields.url-title",
       "stringSchema.properties.version.description": "app.blueprint-onboarding.resolve-fields.version-description",
@@ -645,6 +647,9 @@
         "app.blueprint-onboarding.contract.note-generic",
         "app.blueprint-onboarding.contract.note-other"
       ]
+    },
+    "Paragraph/blueprint-contract-requires": {
+      "text": "app.blueprint-onboarding.contract.opt-in-requires"
     },
     "Paragraph/blueprint-expose-stage-2-current": {
       "text": []

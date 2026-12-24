@@ -452,6 +452,7 @@
       "label": "app.blueprints.detail.deploy"
     },
     "Button/blueprint-detail-marketplace": {
+      "disabledReason": "app.blueprints.detail.view-marketplace-blocked",
       "label": "app.blueprints.detail.view-marketplace"
     },
     "Button/blueprint-detail-onboard": {
