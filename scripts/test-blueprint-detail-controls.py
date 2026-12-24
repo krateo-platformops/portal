@@ -200,15 +200,15 @@ def main():
             if got_m != want_m:
                 f.append(f'menu, may={out["may"]}: {got_m} != {want_m}')
         got_r = [i['resourceRefId'] for i in jq(right, out)]
-        # BPD-1: the right column is the conditions and the Versions card for EVERY reader; the update flow follows `may`.
-        want_r = ['card-blueprint-detail-info'] + [] + ['card-blueprint-detail-conditions']
+        # BPD-1: the right column holds the conditions for EVERY reader (the Versions card, with the update flow, ends the left one); the update flow follows `may`.
+        want_r = ['card-blueprint-detail-conditions']
         if got_r != want_r:
             f.append(f'right column, may={out["may"]}: {got_r} != {want_r}')
     for label, out in [('no may', dict(base)), ('may with nulls', dict(base, may={'fleet': None, 'uninstall': None, 'update': None}))]:
         if menu is not None and [i['resourceRefId'] for i in jq(menu, out)] != ['blueprint-detail-marketplace', 'blueprint-detail-fleet', 'blueprint-detail-delete']:
             f.append(f'menu, {label}: {jq(menu, out)} — every control must stay')
-        if [i['resourceRefId'] for i in jq(right, out)] != ['card-blueprint-detail-info', 'card-blueprint-detail-conditions']:
-            f.append(f'right column, {label}: {jq(right, out)} — the conditions, Versions, then the update flow, must stay')
+        if [i['resourceRefId'] for i in jq(right, out)] != ['card-blueprint-detail-conditions']:
+            f.append(f'right column, {label}: {jq(right, out)} — the conditions must stay')
 
     f.extend(confirmation_failures(docs, ra))
     subtitle = get(docs, 'PageHeader', 'blueprints-page-header')['spec']['widgetData']['subtitle']

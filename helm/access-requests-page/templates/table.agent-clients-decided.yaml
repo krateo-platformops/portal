@@ -1,5 +1,5 @@
 {{- if include "accessrequests.agentClients" $ }}
-{{/* The decided agent clients, newest decision first. The one row action is Revoke, on a row whose computed Status is Enabled only (the `revocable` cell, "true" exactly
+{{/* The decided agent clients, newest decision first. Two row actions: Copy client ID (every row, the same one the waiting table has) and Revoke, on a row whose computed Status is Enabled only (the `revocable` cell, "true" exactly
      then; `visibleWhenKey` hides the button on every other row, so there is none to click, not a disabled one). The Status is computed in the RESTAction
      (accessrequests.agentClientFilter): Approved and not yet Enabled reads "Enabling…" (blue), Enabled green, Revoking… blue (phase Enabled, Ready False with reason
      Revoking), Rejected and Revoked gray, ClientGone orange with a hover line.
@@ -30,12 +30,19 @@ spec:
     size: middle
     rowActionsDisplay: buttons
     rowActions:
+    - actionId: copyClientId
+      label: Copy client ID
+      labelKey: app.access-requests.clients.copy-client-id
+      type: default
     - actionId: revoke
       label: Revoke
       labelKey: app.access-requests.clients.revoke
       danger: true
       type: default
       visibleWhenKey: revocable
+      disabledWhenKey: cannotDecide
+      disabledReason: You need permission to decide agent clients to revoke one. Ask an admin for access.
+      disabledReasonKey: app.access-requests.clients.revoke-denied
     columns:
     - valueKey: clientId
       title: Client ID
@@ -44,29 +51,46 @@ spec:
       title: Name (as sent)
       titleKey: app.access-requests.clients.column-name
       width: 200
+      stackBelow: 640
     - valueKey: decision
       title: Decision
       titleKey: app.access-requests.table.column-decision
+      minWidth: 110
+      stackBelow: 640
     - valueKey: status
       title: Status
       titleKey: app.access-requests.table.column-status
+      stackBelow: 640
     - valueKey: decidedBy
       title: Decided by
       titleKey: app.access-requests.table.column-decided-by
+      minWidth: 130
+      stackBelow: 640
     - valueKey: decided
       title: Decided
       titleKey: app.access-requests.table.column-decided
+      minWidth: 120
+      stackBelow: 640
     - valueKey: revokedBy
       title: Revoked by
       titleKey: app.access-requests.clients.column-revoked-by
+      minWidth: 140
+      stackBelow: 640
     - valueKey: revoked
       title: Revoked
       titleKey: app.access-requests.clients.column-revoked
+      minWidth: 120
+      stackBelow: 640
     - valueKey: note
       title: Note
       titleKey: app.access-requests.clients.column-note
+      stackBelow: 640
     dataSource: []
     actions:
+      copy:
+      - id: copyClientId
+        type: copy
+        text: ${clientId}
       rest:
       - id: revoke
         type: rest
@@ -94,15 +118,31 @@ spec:
         loading:
           display: true
   widgetDataTemplate:
+  {{/* THE COLUMNS, computed: Revoked by and Revoked exist only when some decided row was revoked (a column of empty cells on every row takes the width the date and the name need).
+       A list that is not a list (no answer to read) keeps them, like the static `columns` above, the full set and the fallback. */}}
+  - forPath: columns
+    expression: >
+      ${ .decided as $d
+         | ((($d | type) != "array") or ($d | any((.revokedAt // "") != "" or (.revokedBy // "") != ""))) as $revoked
+         | [ {valueKey:"clientId",title:"Client ID",titleKey:"app.access-requests.clients.column-client-id"},
+             {valueKey:"name",title:"Name (as sent)",titleKey:"app.access-requests.clients.column-name",width:200,stackBelow:640},
+             {valueKey:"decision",title:"Decision",titleKey:"app.access-requests.table.column-decision",minWidth:110,stackBelow:640},
+             {valueKey:"status",title:"Status",titleKey:"app.access-requests.table.column-status",stackBelow:640},
+             {valueKey:"decidedBy",title:"Decided by",titleKey:"app.access-requests.table.column-decided-by",minWidth:130,stackBelow:640},
+             {valueKey:"decided",title:"Decided",titleKey:"app.access-requests.table.column-decided",minWidth:120,stackBelow:640},
+             (if $revoked then {valueKey:"revokedBy",title:"Revoked by",titleKey:"app.access-requests.clients.column-revoked-by",minWidth:140,stackBelow:640} else empty end),
+             (if $revoked then {valueKey:"revoked",title:"Revoked",titleKey:"app.access-requests.clients.column-revoked",minWidth:120,stackBelow:640} else empty end),
+             {valueKey:"note",title:"Note",titleKey:"app.access-requests.clients.column-note",stackBelow:640} ] }
   - forPath: dataSource
     expression: >
-      ${ def cell(k; v): { valueKey: k, kind: "jsonSchemaType", type: "string", stringValue: v };
+      ${ (.decideDenied // false) as $deny
+         | def cell(k; v): { valueKey: k, kind: "jsonSchemaType", type: "string", stringValue: v };
          def dash: if . == "" then "—" else . end;
          def note: if .neverEnabled then { valueKey: "note", kind: "tag", stringValue: "Never enabled", stringValueKey: "app.access-requests.clients.never-enabled", color: "gray", tooltipKey: "app.access-requests.clients.never-enabled-tooltip", tooltip: "Older than identity-lifecycle's cleanup threshold and never enabled. A label only: nothing on this page deletes a client." } else cell("note"; "") end;
          [ (.decided // [])[] | [
             cell("clientId"; .clientId),
             (cell("name"; .name | dash) + { tooltip: .name }),
-            (cell("decision"; if .decision == "Pending" then "—" else .decision end) + (if .decision == "Approved" then { stringValueKey: "app.access-requests.decided.decision-approved" } elif .decision == "Rejected" then { stringValueKey: "app.access-requests.decided.decision-rejected" } else {} end)),
+            (cell("decision"; if .decision == "Pending" then "—" else .decision end) + (if .decision == "Approved" then { stringValueKey: "app.access-requests.decided.decision-approved" } elif .decision == "Rejected" then { stringValueKey: "app.access-requests.decided.decision-rejected" } elif .decision == "Revoked" then { stringValueKey: "app.access-requests.clients.decision-revoked" } else {} end)),
             ({ valueKey: "status", kind: "tag", stringValue: .status, color: .statusColor } + (if .statusKey != "" then { stringValueKey: .statusKey } else {} end) + (if .statusTooltip != "" then { tooltip: .statusTooltip } + (if .statusTooltipKey != "" then { tooltipKey: .statusTooltipKey } else {} end) else {} end)),
             cell("decidedBy"; .decidedBy | dash),
             (if .decidedAt == "" then cell("decided"; "—") else (cell("decided"; .decidedAt) + { format: "moment" }) end),
@@ -110,7 +150,8 @@ spec:
             (if .revokedAt == "" then cell("revoked"; "") else (cell("revoked"; .revokedAt) + { format: "moment" }) end),
             note,
             cell("requestName"; .requestName),
-            cell("revocable"; if .revocable then "true" else "false" end)
+            cell("revocable"; if .revocable then "true" else "false" end),
+            cell("cannotDecide"; if $deny then "true" else "false" end)
          ] ] }
   resourcesRefs:
     items:

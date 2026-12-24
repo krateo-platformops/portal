@@ -1,0 +1,21 @@
+{{/* The page's one search, above the tabs, written to ?q= on Enter and removed when cleared. Each tab applies it to its own fields, case-insensitive: People to a
+     person's name, username, email or company (restaction.access-requests), Agent clients to the start of a client ID (restaction.agent-client-requests).
+     Needs the deciders Role to read `inputs` (identity-lifecycle#90: today it grants them only with agent clients on). */}}
+kind: Input
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-search
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
+  widgetData:
+    name: q
+    queryParam: q
+    placeholder: "Find a person (name, email, company) or an agent client (start of its ID) · press Enter"
+    placeholderKey: app.access-requests.toolbar.search-placeholder
+    allowClear: true
+    size: middle
+  resourcesRefs:
+    items: []

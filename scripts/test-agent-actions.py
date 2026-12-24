@@ -186,7 +186,12 @@ check('header: the actions wrap, or a phone cuts the first button', head['spec']
 check('header: actions only for an agent that resolved',
       ([i['resourceRefId'] for i in jq(template(head, 'items'), {'sections': {'found': True}})], [i['resourceRefId'] for i in jq(template(head, 'items'), {'sections': {'found': False}})]),
       (['agent-detail-ask-agentiko', 'agent-detail-duplicate', 'agent-detail-edit', 'agent-detail-more'], ['agent-detail-ask-agentiko']))
-check('the menu holds Delete and nothing else yet', [i['resourceRefId'] for i in named(docs, 'Dropdown', 'agent-detail-more')['spec']['widgetData']['items']], ['agent-detail-delete'])
+check('the menu holds Copy manifest, then Delete', [i['resourceRefId'] for i in named(docs, 'Dropdown', 'agent-detail-more')['spec']['widgetData']['items']], ['agent-detail-copy-manifest', 'agent-detail-delete'])
+cm = named(docs, 'Button', 'agent-detail-copy-manifest')
+check('Copy manifest copies the manifest the viewer shows, and is off when there is none',
+      (jq(template(cm, 'actions.copy[0].text'), {'manifestJson': '{"kind":"Agent"}'}), jq(template(cm, 'disabled'), {'manifestJson': '{"kind":"Agent"}'}), jq(template(cm, 'disabled'), {'manifestJson': ''})),
+      ('{"kind":"Agent"}', False, True))
+check('the Manifest card carries the same button above the viewer', [i['resourceRefId'] for i in named(docs, 'Card', 'card-agent-detail-manifest')['spec']['widgetData']['items']], ['agent-detail-copy-manifest', 'agent-detail-manifest'])
 
 # --- the form's three modes ------------------------------------------------------------------------------
 fd = named(docs, 'RESTAction', 'agent-formdef')['spec']['filter']

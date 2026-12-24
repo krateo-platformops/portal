@@ -1,0 +1,34 @@
+{{/* "Copy manifest": the Agent object, as the Manifest card shows it, onto the clipboard. The text is the same JSON string the viewer
+     converts (agent-detail `.manifestJson`: managedFields and the kubectl last-applied annotation stripped), which is valid YAML, so it
+     applies as it is. Off while the read degraded and there is nothing to copy. In the ⋯ menu and on the Manifest card. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agent-detail-copy-manifest
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* The manifest differs per agent, so the extras partition this widget's cache cell. */}}
+  keyExtras: [name, namespace]
+  apiRef:
+    name: agent-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Copy manifest
+    labelKey: app.agents.action.copy-manifest
+    type: default
+    size: middle
+    clickActionId: copy
+    actions:
+      copy:
+        - id: copy
+          type: copy
+          text: ""
+  widgetDataTemplate:
+    - forPath: actions.copy[0].text
+      expression: '${ .manifestJson // "" }'
+    - forPath: disabled
+      expression: '${ ((.manifestJson // "") == "") }'
+  resourcesRefs:
+    items: []

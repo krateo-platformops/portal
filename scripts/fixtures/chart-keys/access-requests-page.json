@@ -92,6 +92,9 @@
           "actions.copy[0].successMessage": "app.access-requests.request-address.copied",
           "label": "app.access-requests.request-address.copy"
         },
+        "Button/access-requests-search-chip": {
+          "label": "app.access-requests.toolbar.search-chip"
+        },
         "Card/access-requests-decided-card": {
           "headerLeft": "app.access-requests.people.decided-help",
           "title": "app.access-requests.people.decided-title"
@@ -112,8 +115,8 @@
           "schema.properties.reason.description": "app.access-requests.review.reject-reason-description",
           "schema.properties.reason.title": "app.access-requests.review.reject-reason-title"
         },
-        "Input/access-requests-people-search": {
-          "placeholder": "app.access-requests.people.search-placeholder"
+        "Input/access-requests-search": {
+          "placeholder": "app.access-requests.toolbar.search-placeholder"
         },
         "PageHeader/access-requests-page-header": {
           "subtitle": "app.access-requests.header.subtitle",
@@ -262,7 +265,19 @@
           "app.access-requests.prior-trial.resolution-new-trial",
           "app.access-requests.prior-trial.resolution-standard"
         ],
+        "Table/agent-clients-decided columns": [
+          "app.access-requests.clients.column-client-id",
+          "app.access-requests.clients.column-name",
+          "app.access-requests.clients.column-note",
+          "app.access-requests.clients.column-revoked",
+          "app.access-requests.clients.column-revoked-by",
+          "app.access-requests.table.column-decided",
+          "app.access-requests.table.column-decided-by",
+          "app.access-requests.table.column-decision",
+          "app.access-requests.table.column-status"
+        ],
         "Table/agent-clients-decided dataSource": [
+          "app.access-requests.clients.decision-revoked",
           "app.access-requests.clients.never-enabled",
           "app.access-requests.clients.never-enabled-tooltip",
           "app.access-requests.decided.decision-approved",
@@ -295,6 +310,9 @@
           "actions.copy[0].successMessage": "app.access-requests.request-address.copied",
           "label": "app.access-requests.request-address.copy"
         },
+        "Button/access-requests-search-chip": {
+          "label": "app.access-requests.toolbar.search-chip"
+        },
         "Card/access-requests-decided-card": {
           "headerLeft": "app.access-requests.people.decided-help",
           "title": "app.access-requests.people.decided-title"
@@ -323,11 +341,8 @@
           "schema.properties.reason.description": "app.access-requests.review.reject-reason-description",
           "schema.properties.reason.title": "app.access-requests.review.reject-reason-title"
         },
-        "Input/access-requests-people-search": {
-          "placeholder": "app.access-requests.people.search-placeholder"
-        },
-        "Input/agent-clients-search": {
-          "placeholder": "app.access-requests.clients.search-placeholder"
+        "Input/access-requests-search": {
+          "placeholder": "app.access-requests.toolbar.search-placeholder"
         },
         "PageHeader/access-requests-page-header": {
           "subtitle": "app.access-requests.header.subtitle",
@@ -358,6 +373,13 @@
           "ariaLabel": "app.access-requests.decided.filter-aria",
           "options[0].label": "app.access-requests.decided.filter-all",
           "options[1].label": "app.access-requests.decided.filter-approved",
+          "options[2].label": "app.access-requests.decided.filter-rejected",
+          "options[3].label": "app.access-requests.decided.filter-attention"
+        },
+        "Segmented/agent-clients-decided-filter": {
+          "ariaLabel": "app.access-requests.decided.filter-aria",
+          "options[0].label": "app.access-requests.decided.filter-all",
+          "options[1].label": "app.access-requests.clients.filter-enabled-count",
           "options[2].label": "app.access-requests.decided.filter-rejected",
           "options[3].label": "app.access-requests.decided.filter-attention"
         },
@@ -403,7 +425,9 @@
           "columns[6].title": "app.access-requests.clients.column-revoked-by",
           "columns[7].title": "app.access-requests.clients.column-revoked",
           "columns[8].title": "app.access-requests.clients.column-note",
-          "rowActions[0].label": "app.access-requests.clients.revoke"
+          "rowActions[0].label": "app.access-requests.clients.copy-client-id",
+          "rowActions[1].disabledReason": "app.access-requests.clients.revoke-denied",
+          "rowActions[1].label": "app.access-requests.clients.revoke"
         },
         "Table/agent-clients-waiting": {
           "actions.rest[0].confirmation.message": "app.access-requests.clients.approve-named-message",
@@ -425,8 +449,14 @@
           "rowActions[2].label": "app.access-requests.actions.reject"
         },
         "Tabs/access-requests-tabs": {
-          "items[0].label": "app.access-requests.tabs.people-count",
-          "items[1].label": "app.access-requests.tabs.agent-clients-count"
+          "items[0].label": [
+            "app.access-requests.tabs.people",
+            "app.access-requests.tabs.people-count"
+          ],
+          "items[1].label": [
+            "app.access-requests.tabs.agent-clients",
+            "app.access-requests.tabs.agent-clients-count"
+          ]
         }
       },
       "name": "agent-clients",

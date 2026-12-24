@@ -67,7 +67,8 @@ spec:
                                              annotations: (($c.jobTemplate.metadata.annotations // {}) + { "cronjob.kubernetes.io/instantiate": "manual" }),
                                              ownerReferences: [ { apiVersion: "batch/v1", kind: "CronJob", name: ($c.name // ""), uid: ($c.uid // ""), controller: true } ] },
                                  spec: ($c.jobTemplate.spec // {}) },
-                      successMessage: "${ \"Started \" + (.response.metadata.name // \"the review\") + \". Its run appears under Recent runs once it starts.\" }",
+                      successMessage: "The review was started. Its run appears under Recent runs once it starts.",
+                      successMessageKey: "app.reviews.run-now.success",
                       errorMessage: "The review could not be started. Starting it needs permission to create Jobs in this namespace.",
                       loading: { display: true } } ] } }
   resourcesRefs:

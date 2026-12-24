@@ -95,6 +95,8 @@ spec:
       ns: $ns,
       groups: ((.userinfo.groups) // []),
       strategy: ((.userinfo.strategy) // "unknown"),
+      {{/* The local-account list could not be read: the kind of account is then not known, not "single sign-on". */}}
+      userinfoUnread: ((.userinfoError // null) != null),
       available: ((.sar_viewCompositions.evaluated) // false),
       rows: [
         {{- range $i, $c := $caps }}

@@ -247,6 +247,9 @@ def main():
     check('failed definition: all four facts, the Conditions one first ("1 failing")', [f['title'] for f in lost['facts']], ['Conditions', 'Controller', 'Compositions', 'Version'])
     lost_about = dict(lost, about={'show': True, 'rows': []})
     check('failed definition: the Conditions card leads the right column, About ends it (no evidence card to balance the left)', (right_items(lost_about)[0], right_items(lost_about)[-1], 'card-blueprint-detail-about' in [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), lost_about)]), ('card-blueprint-detail-conditions', 'card-blueprint-detail-about', False))
+    left_items = lambda o: [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), o)]
+    calm, attn = {'conditionsView': {'attentionCount': 0}}, {'conditionsView': {'attentionCount': 2}}
+    check('the Versions card ends the wide left column and never stands in the right one (the two columns end together)', (left_items(calm)[-1], 'card-blueprint-detail-info' in right_items(calm), 'card-blueprint-detail-info' in right_items(attn)), ('card-blueprint-detail-info', False, False))
     check('failed definition: Create is drawn, disabled, and says the controller is not running', (lost['verdict']['createBlocked'], jq(reason, lost)), (True, 'app.blueprints.detail.create-blocked-controller'))
     check('the Status card under the notice holds the facts only (the notice already says the sentence)', [i['resourceRefId'] for i in jq(expr(docs[('Card', 'card-blueprint-detail-verdict')], 'items'), lost)], ['listy-blueprint-detail-facts'])
     check('Create carries a literal reason beside the key', bool(create['spec']['widgetData'].get('disabledReason')), True)

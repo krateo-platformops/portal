@@ -1,0 +1,17 @@
+{{- if not (include "settings.identityProvider" $) }}
+{{/* The "Account" heading above Username on Add user (local accounts), as the drawing has it. The form itself has no section headings. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-user-create-account-heading
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: Account
+    textKey: app.settings.user-create.section-account
+    level: 2
+  resourcesRefs:
+    items: []
+{{- end }}

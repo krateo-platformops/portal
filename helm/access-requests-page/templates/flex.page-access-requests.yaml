@@ -25,22 +25,34 @@ spec:
   widgetData:
     allowedResources:
     - pageheaders
+    - inputs
+    - buttons
 {{- if include "accessrequests.agentClients" $ }}
     - tabs
 {{- else }}
-    - inputs
     - cards
 {{- end }}
     vertical: true
     gap: middle
     items:
     - resourceRefId: access-requests-page-header
+    - resourceRefId: access-requests-search
 {{- if include "accessrequests.agentClients" $ }}
     - resourceRefId: access-requests-tabs
 {{- else }}
-    - resourceRefId: access-requests-people-search
     - resourceRefId: access-requests-waiting-card
     - resourceRefId: access-requests-decided-card
+{{- end }}
+  widgetDataTemplate:
+  - forPath: items
+    {{/* The chip stands under the search, only while there is a search. */}}
+    expression: >-
+      ${ . as $in | [ { resourceRefId: "access-requests-page-header" }, { resourceRefId: "access-requests-search" } ]
+      + (if ((($in.q // "") | tostring | gsub("^\\s+|\\s+$"; "")) != "") then [ { resourceRefId: "access-requests-search-chip" } ] else [] end)
+{{- if include "accessrequests.agentClients" $ }}
+      + [ { resourceRefId: "access-requests-tabs" } ] }
+{{- else }}
+      + [ { resourceRefId: "access-requests-waiting-card" }, { resourceRefId: "access-requests-decided-card" } ] }
 {{- end }}
   resourcesRefs:
     items:
@@ -50,6 +62,18 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: pageheaders
       verb: GET
+    - id: access-requests-search-chip
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-search-chip
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: access-requests-search
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-search
+      namespace: {{ $.Values.namespace }}
+      resource: inputs
+      verb: GET
 {{- if include "accessrequests.agentClients" $ }}
     - id: access-requests-tabs
       apiVersion: widgets.templates.krateo.io/v1beta1
@@ -58,12 +82,6 @@ spec:
       resource: tabs
       verb: GET
 {{- else }}
-    - id: access-requests-people-search
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: access-requests-people-search
-      namespace: {{ $.Values.namespace }}
-      resource: inputs
-      verb: GET
     - id: access-requests-waiting-card
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-requests-waiting-card

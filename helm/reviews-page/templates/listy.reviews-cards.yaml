@@ -1,4 +1,4 @@
-{{/* One card per proposal in the picked state (the first 24), grouped by finding and newest first:
+{{/* One card per proposal in the picked state (the first 24), grouped by finding, oldest first while they wait and newest first once decided:
      the title, the phase as a coloured tag (the colours of the table's Status tag, rv_phase_color),
      the kind, the target repo (the model's claim, plain text), and the finding, the day it was
      proposed and what it replaces. "Decide" (an open one) or "Open proposal" opens its page, where

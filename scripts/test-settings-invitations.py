@@ -313,7 +313,7 @@ def check_table_lists_invitations():
     expect(f, 'the question says the account is deleted because nobody signed in, that it cannot be undone and that the person can be invited again',
            (withdraw['confirmation']['message'], withdraw['confirmation']['messageKey']),
            ('The account will be deleted, because nobody has signed in to it yet. This can’t be undone. You can invite the person again.', 'app.settings.invite.withdraw-confirm-message-delete'))
-    cannot = [tbi.jq(ra_filter('settings-users'), {'basicUsers': [], 'grantBindings': [], 'invitations': inv[:1], 'mayPatchInvitation': m})['deniedResend'] for m in ({'allowed': False, 'evaluated': True}, {'allowed': True, 'evaluated': True}, {})]
+    cannot = [tbi.jq(ra_filter('settings-users'), {'basicUsers': [], 'grantBindings': [], 'invitations': inv[:1], 'mayPatchInvitation': m})['deniedResend'] for m in ([{'allowed': False}], [{'allowed': True}], [])]
     expect(f, 'the row action is disabled only on an explicit NO from the access review', cannot, [True, False, False])
     expect(f, 'the column is called State', [c['title'] for c in tbl['columns'] if c['valueKey'] == 'signin'], ['State'])
     _, none = table_rows({'invitationsError': {'code': 403}})
@@ -363,7 +363,7 @@ def check_every_filter_answers_every_input():
             cases['settings-user-invite'].append((f'replace {tag}, groups {sorted(groups) or "unread"}', {'replace': 'ada', 'replaced': st, **groups}))
         for may in ({}, {'mayResend': [{'allowed': True}]}, {'mayResend': [{'allowed': False}]}, {'mayResend': []}):
             cases['settings-user-invitation'].append((f'{tag}, mayResend {may or "absent"}', {'username': 'ada', 'invitation': st, **may}))
-    for may in ({}, {'allowed': True, 'evaluated': True}, {'allowed': False, 'evaluated': True}):
+    for may in ([], [{'allowed': True}], [{'allowed': False}]):
         cases['settings-users'].append((f'one invitation, mayPatchInvitation {may or "absent"}', {'basicUsers': [], 'grantBindings': [], 'invitations': [{'name': 'ada', 'who': 'Ada', 'phase': 'MailSent', 'reason': ''}], 'mayPatchInvitation': may}))
         cases['settings-users'].append((f'invitation missing fields, mayPatchInvitation {may or "absent"}', {'basicUsers': [], 'grantBindings': [], 'invitations': [{'name': 'x'}], 'mayPatchInvitation': may}))
     total = 0
@@ -586,18 +586,25 @@ def check_users_table_withdrawing_row():
 
 
 def check_add_user_is_offered_only_while_the_kind_is_served():
-    """Add user on an invitation platform: no kind served -> the Users tab is the tab of a platform without invitations; kind but no right -> greyed out with the reason; both -> offered."""
+    """Add user on an invitation platform: the card always draws it; the button greys itself out with its reason (kind not served, then no right) and stays usable when nothing says no."""
     f = []
     # 1. the card that holds the button
-    for service, want in (('missing', ''), ('ready', 'settings-user-create-cta'), ('denied', 'settings-user-create-cta'), ('failed', 'settings-user-create-cta')):
+    for service in ('missing', 'ready', 'denied', 'failed'):
         card = widget('Card', 'settings-users-card', {'invitationService': service, 'mayCreate': None}, {}, f'users card, service {service}')
-        expect(f, f'service {service}: the card\'s action is {want or "nothing"}', card['extraRefId'], want)
+        expect(f, f'service {service}: the card always draws Add user (the button greys itself out with its reason)', card['extraRefId'], 'settings-user-create-cta')
     # 2. the button itself
     for label, may, want in (('an explicit NO', False, True), ('yes', True, False), ('unanswered', None, False)):
         btn = widget('Button', 'settings-user-create-cta', {'invitationService': 'ready', 'mayCreate': may}, {}, f'add user, {label}')
         expect(f, f'create right {label}: greyed out is {want}', btn['disabled'], want)
-    expect(f, 'the reason is the page\'s own sentence, keyed', (btn['disabledReason'], btn['disabledReasonKey']),
+    expect(f, 'the reason is the page\'s own sentence, keyed', (btn['disabledReason'], widget('Button', 'settings-user-create-cta', {'invitationService': 'ready', 'mayCreate': False}, {}, 'add user, denied')['disabledReasonKey']),
            ('Your account may not create invitations on this platform. Ask an administrator for access.', 'app.settings.invite.denied-description'))
+    # 2b. ONE place decides why it is greyed out: the kind is not served first, then no right; an answer that says neither leaves it usable
+    MISSING, DENIED = 'app.settings.invite.unavailable-missing-description', 'app.settings.invite.denied-description'
+    for service, may, want_disabled, want_key in (('missing', None, True, MISSING), ('missing', True, True, MISSING), ('missing', False, True, MISSING),
+                                                  ('ready', False, True, DENIED), ('ready', True, False, None), ('ready', None, False, None),
+                                                  ('denied', None, False, None), ('failed', None, False, None), ('denied', False, True, DENIED)):
+        b = widget('Button', 'settings-user-create-cta', {'invitationService': service, 'mayCreate': may}, {}, f'add user, {service} / {may}')
+        expect(f, f'kind {service}, create right {may}: greyed out, and which reason', (b['disabled'], b['disabledReasonKey'] if b['disabled'] else None), (want_disabled, want_key))
     ra = IDP.get('RESTAction', 'settings-user-invite')
     stage = [st for st in ra['spec']['api'] if st['name'] == 'mayCreate'][0]['access']
     expect(f, 'the access stage asks for create on accountinvitations in the invitation namespace', (stage['verb'], stage['group'], stage['resource']), ('create', 'identity.krateo.io', 'accountinvitations'))
@@ -605,7 +612,7 @@ def check_add_user_is_offered_only_while_the_kind_is_served():
     got = [tbi.jq(flt, {'invitations': {'items': []}, 'mayCreate': m})['mayCreate'] for m in ([{'allowed': False}], [{'allowed': True}], [], None)]
     expect(f, 'the filter hands on only an explicit answer', got, [False, True, None, None])
     # 3. kind missing: the Users tab is that of a platform without invitations
-    data = {'basicUsers': [{'name': 'admin', 'groups': ['admins']}], 'grantBindings': [], 'mayPatchUser': {'allowed': True, 'evaluated': True}}
+    data = {'basicUsers': [{'name': 'admin', 'groups': ['admins']}], 'grantBindings': [], 'mayPatchUser': [{'allowed': True}]}
     local = tbi.jq(LOCAL.get('RESTAction', 'settings-users')['spec']['filter'], data)
     idp = tbi.jq(ra_filter('settings-users'), dict(data, invitationsError={'code': 404, 'message': 'the server could not find the requested resource'}))
     for out in (local, idp):

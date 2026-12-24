@@ -32,4 +32,4 @@ spec:
     | { state: $state,
         titleKey: ({ bound: "app.settings.user-create.admin-confirm-title" }[$state] // "app.settings.user-create.admin-confirm-title-platform"),
         dialogKey: ({ bound: "app.settings.user-create.admin-confirm-body", notBound: "app.settings.user-create.admin-confirm-body-scoped" }[$state] // "app.settings.user-create.admin-confirm-body-unknown"),
-        cardKey: ({ bound: "app.settings.user-fields.group-option-admins-description", notBound: "app.settings.user-fields.group-option-admins-description-scoped" }[$state] // "app.settings.user-fields.group-option-admins-description-unknown") }
+        cardKey: ({ bound: "app.settings.user-fields.group-card-admins-description", notBound: "app.settings.user-fields.group-option-admins-description-scoped" }[$state] // "app.settings.user-fields.group-option-admins-description-unknown") }

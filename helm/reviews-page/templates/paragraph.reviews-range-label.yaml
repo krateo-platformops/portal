@@ -8,8 +8,8 @@ metadata:
 spec:
   keyExtras: [projects, kind, repo, today, q, view, state, range]
   widgetData:
-    text: 'Time range'
-    textKey: app.reviews.range.label
+    text: 'Decided in the last'
+    textKey: app.reviews.range.decided-label
     variant: eyebrow
   resourcesRefs:
     items: []

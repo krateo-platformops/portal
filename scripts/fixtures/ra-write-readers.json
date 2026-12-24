@@ -30,18 +30,11 @@
   },
   "krateo-settings/access-preview": {
     "readers": [
+      "Paragraph/krateo-settings/access-account-kind",
       "Paragraph/krateo-settings/access-checked-as",
       "Paragraph/krateo-settings/access-detail-title",
       "Table/krateo-settings/access-preview"
     ],
     "reason": "Its content IS the result of POSTs: a SubjectAccessReview about ANOTHER subject (the chosen user and groups), the apiserver authorizer's own answer. An `access` stage answers only for the caller's own RBAC, so it cannot express it."
-  },
-  "krateo-settings/settings-users": {
-    "readers": [
-      "Flex/krateo-settings/settings-users-unread-slot",
-      "Paragraph/krateo-settings/settings-users-unread",
-      "Table/krateo-settings/settings-users"
-    ],
-    "reason": "Released access-review stage(s) (SelfSubjectAccessReview POST) that make this RESTAction uncacheable: not stored, not pushed, so the widgets that read it are not refreshed in place. Not yet converted to `access` stages (snowplow 1.12.92); remove this entry when it is."
   }
 }

@@ -8,21 +8,27 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-{{- if include "settings.identityProvider" $ }}
   apiRef:
+{{- if include "settings.identityProvider" $ }}
     name: settings-user-invite
-    namespace: {{ $.Values.namespace }}
+{{- else }}
+    name: settings-user-local-rights
 {{- end }}
+    namespace: {{ $.Values.namespace }}
   widgetData:
     label: Add user
     labelKey: app.settings.users.add
     type: primary
     icon: fa-plus
-{{- if include "settings.identityProvider" $ }}
     disabled: false
-    {{/* Shown only while the button is greyed out (an explicit NO to creating invitations). */}}
+{{- if include "settings.identityProvider" $ }}
+    {{/* Shown only while the button is greyed out. The English literal is the sentence for an explicit NO to creating invitations; its key is computed below,
+         because the other reason (the kind is not served here) has its own sentence. */}}
     disabledReason: Your account may not create invitations on this platform. Ask an administrator for access.
-    disabledReasonKey: app.settings.invite.denied-description
+{{- else }}
+    {{/* Shown only while the button is greyed out (an explicit NO to creating users or their password Secret). */}}
+    disabledReason: Your account may not create users on this platform. Ask an administrator for access.
+    disabledReasonKey: app.settings.user-create.denied-description
 {{- end }}
     clickActionId: settings-user-create-nav
     actions:
@@ -30,11 +36,19 @@ spec:
         - id: settings-user-create-nav
           path: /settings/users/new
           type: navigate
-{{- if include "settings.identityProvider" $ }}
   widgetDataTemplate:
-  {{/* Greyed out, with its reason, only on an explicit NO to creating invitations; the same sentence the page itself says. */}}
+  {{/* Greyed out, with its reason, only on an explicit NO (to creating invitations, or to creating a user and its password Secret). */}}
+{{- if include "settings.identityProvider" $ }}
+  {{/* ONE place decides why the button is greyed out, in this order: the invitations kind is not served on this installation (a real 404), then no right to create
+       invitations (an explicit NO). No answer from either leaves it usable. */}}
+  - forPath: disabled
+    expression: '${ ((.invitationService == "missing") or (.mayCreate == false)) }'
+  - forPath: disabledReasonKey
+    expression: '${ if .invitationService == "missing" then "app.settings.invite.unavailable-missing-description" else "app.settings.invite.denied-description" end }'
+{{- else }}
   - forPath: disabled
     expression: '${ (.mayCreate == false) }'
 {{- end }}
+
   resourcesRefs:
     items: []

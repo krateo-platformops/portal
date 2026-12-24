@@ -97,41 +97,32 @@ spec:
          still refuses a write the caller may not make. The probes are collection-wide in the release
          namespace, where the User CRs and their password Secrets live. */}}
     - name: mayPatchUser
-      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
-      verb: POST
-      headers:
-        - 'Content-Type: application/json'
-        - 'Accept: application/json'
+      access:
+        verb: patch
+        group: "basic.authn.krateo.io"
+        resource: users
+        namespace: {{ .Release.Namespace | quote }}
       continueOnError: true
       errorKey: mayPatchUserError
-      payload: '{"apiVersion":"authorization.k8s.io/v1","kind":"SelfSubjectAccessReview","spec":{"resourceAttributes":{"group":"basic.authn.krateo.io","resource":"users","verb":"patch","namespace":"{{ .Release.Namespace }}"}}}'
-      filter: >
-        {allowed: (.mayPatchUser.status.allowed == true), evaluated: ((.mayPatchUser.status // null) != null)}
 {{- if include "settings.identityProvider" $ }}
     {{/* May the caller send an invitation again? (patch on accountinvitations, the one annotation): the row action is drawn disabled with its reason on an explicit NO. */}}
     - name: mayPatchInvitation
-      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
-      verb: POST
-      headers:
-        - 'Content-Type: application/json'
-        - 'Accept: application/json'
+      access:
+        verb: patch
+        group: "identity.krateo.io"
+        resource: accountinvitations
+        namespace: {{ $.Values.users.invitationNamespace | quote }}
       continueOnError: true
       errorKey: mayPatchInvitationError
-      payload: '{"apiVersion":"authorization.k8s.io/v1","kind":"SelfSubjectAccessReview","spec":{"resourceAttributes":{"group":"identity.krateo.io","resource":"accountinvitations","verb":"patch","namespace":"{{ $.Values.users.invitationNamespace }}"}}}'
-      filter: >
-        {allowed: (.mayPatchInvitation.status.allowed == true), evaluated: ((.mayPatchInvitation.status // null) != null)}
 {{- end }}
     - name: mayDeleteUser
-      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
-      verb: POST
-      headers:
-        - 'Content-Type: application/json'
-        - 'Accept: application/json'
+      access:
+        verb: delete
+        group: "basic.authn.krateo.io"
+        resource: users
+        namespace: {{ .Release.Namespace | quote }}
       continueOnError: true
       errorKey: mayDeleteUserError
-      payload: '{"apiVersion":"authorization.k8s.io/v1","kind":"SelfSubjectAccessReview","spec":{"resourceAttributes":{"group":"basic.authn.krateo.io","resource":"users","verb":"delete","namespace":"{{ .Release.Namespace }}"}}}'
-      filter: >
-        {allowed: (.mayDeleteUser.status.allowed == true), evaluated: ((.mayDeleteUser.status // null) != null)}
     {{/* The same question for the access grants a deletion removes with the person: the delete right on RoleBindings and on Roles in each namespace
          that holds a grant (an `access` stage, one answer per namespace; RBAC only, no POST, so this RESTAction stays stored and pushed). A control is
          greyed only on an explicit NO for a namespace the deletion touches; no answer (a stage that failed, no grants) says nothing. */}}
@@ -158,16 +149,13 @@ spec:
         resource: roles
         namespace: ${ .namespace }
     - name: maySetPassword
-      path: /apis/authorization.k8s.io/v1/selfsubjectaccessreviews
-      verb: POST
-      headers:
-        - 'Content-Type: application/json'
-        - 'Accept: application/json'
+      access:
+        verb: patch
+        group: ""
+        resource: secrets
+        namespace: {{ .Release.Namespace | quote }}
       continueOnError: true
       errorKey: maySetPasswordError
-      payload: '{"apiVersion":"authorization.k8s.io/v1","kind":"SelfSubjectAccessReview","spec":{"resourceAttributes":{"group":"","resource":"secrets","verb":"patch","namespace":"{{ .Release.Namespace }}"}}}'
-      filter: >
-        {allowed: (.maySetPassword.status.allowed == true), evaluated: ((.maySetPassword.status // null) != null)}
 {{- if include "settings.identityProvider" $ }}
     {{/* Invitations (Add user on a platform that invites people): a person invited and not yet signed in has no User and no grant, so this is the only place they
          exist. Read as the caller; a refusal leaves the list without them and the page says the list may be incomplete (unreadUsers). */}}
@@ -242,11 +230,11 @@ spec:
           grantsKept: listText([ $kept[] | (.name + " · " + ([ .subjects[] | select((.kind == "User" and .name == $u) | not) | .kind + " " + .name ] | join(", "))) ]; "; "),
           deleteBlocked: (if $grantsUnread then "app.settings.users.delete-blocked-unread"
                           elif (noIn($mayB; [ $sole[] | .namespace ]) or noIn($mayR; [ $roles[] | split("/")[0] ])) then "app.settings.users.delete-blocked-denied" else "" end) };
-    (def denied($p): (($p.evaluated // false) and (($p.allowed // false) | not)); {
-      deniedPatchUser: denied(.mayPatchUser // {}),
-      deniedDeleteUser: denied(.mayDeleteUser // {}),
-      deniedSetPassword: denied(.maySetPassword // {}){{ if include "settings.identityProvider" $ }},
-      deniedResend: denied(.mayPatchInvitation // {}){{ end }}
+    (def denied($p): (((($p // [])[0] // {}) | .allowed) == false); {
+      deniedPatchUser: denied(.mayPatchUser),
+      deniedDeleteUser: denied(.mayDeleteUser),
+      deniedSetPassword: denied(.maySetPassword){{ if include "settings.identityProvider" $ }},
+      deniedResend: denied(.mayPatchInvitation){{ end }}
     }) as $may
     | {
       unreadUsers: ({{ if include "settings.identityProvider" $ }}((.basicUsersError // null) != null) or (((.invitationsError // null) != null) and (((.invitationsError | if type == "object" then ((.code // 0) | tonumber? // 0) else 0 end)) != 404)){{ else }}(.basicUsersError // null) != null{{ end }}),
@@ -274,5 +262,9 @@ spec:
                   source: ([ (if any($crNames[]; . == $u) then "User CR" else empty end),
                              (if any($grantNames[]; . == $u) then "Grant" else empty end) ]
                            | join(" · ")) } + (if any($crNames[]; . == $u) then deletion($u) else {} end))
+        {{/* The people who need attention come first (a local account with no group and no grant, drawn "Can only sign in"), each
+             half alphabetical: the list is for acting on, and these are the ones to act on. A disabled account is a decision, not a gap. */}}
+        | map(. + { needsAttention: (((.source // "") | contains("User CR")) and ((.groups // []) | length) == 0 and ((.grants // 0) == 0) and ((.disabled // false) | not)) })
+        | sort_by([ (if .needsAttention then 0 else 1 end), .username ])
       )
     }

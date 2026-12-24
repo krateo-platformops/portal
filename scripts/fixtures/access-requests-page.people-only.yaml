@@ -8,7 +8,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [reviewName, pq, status]
+  keyExtras: [reviewName, q, status]
   apiRef:
     name: access-request-review
     namespace: krateo-access-requests
@@ -34,7 +34,7 @@ metadata:
     "krateo.io/admin-write-exempt": "decide-access-request"
     "krateo.io/admin-write-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role, never to every admin"
 spec:
-  keyExtras: [reviewName, pq, status]
+  keyExtras: [reviewName, q, status]
   apiRef:
     name: access-request-review
     namespace: krateo-access-requests
@@ -85,7 +85,7 @@ metadata:
     "krateo.io/admin-write-exempt": "decide-access-request"
     "krateo.io/admin-write-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role, never to every admin"
 spec:
-  keyExtras: [reviewName, pq, status]
+  keyExtras: [reviewName, q, status]
   apiRef:
     name: access-request-review
     namespace: krateo-access-requests
@@ -137,7 +137,7 @@ metadata:
     "krateo.io/admin-write-exempt": "decide-access-request"
     "krateo.io/admin-write-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role, never to every admin"
 spec:
-  keyExtras: [reviewName, pq, status]
+  keyExtras: [reviewName, q, status]
   apiRef:
     name: access-request-review
     namespace: krateo-access-requests
@@ -187,7 +187,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [pq, status]
+  keyExtras: [q, status]
   apiRef:
     name: access-requests
     namespace: krateo-access-requests
@@ -217,7 +217,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [pq, status]
+  keyExtras: [q, status]
   widgetData:
     label: Copy address
     labelKey: app.access-requests.request-address.copy
@@ -234,6 +234,37 @@ spec:
   resourcesRefs:
     items: []
 ---
+# Source: access-requests-page/templates/button.access-requests-search-chip.yaml
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-search-chip
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q, status, tab]
+  widgetData:
+    label: "Search: {q}"
+    labelKey: app.access-requests.toolbar.search-chip
+    icon: fa-xmark
+    type: default
+    size: small
+    shape: round
+    clickActionId: remove-search
+    actions:
+      navigate:
+        - id: remove-search
+          type: navigate
+          path: /access-requests
+  widgetDataTemplate:
+  - forPath: labelParams
+    expression: '${ . as $in | (($in.q // "") | tostring | gsub("^\\s+|\\s+$"; "")) as $q | { q: (if ($q | length) > 40 then $q[0:39] + "…" else $q end) } }'
+  - forPath: actions.navigate[0].path
+    expression: '${ . as $in | ([ ["status", "tab"][] as $k | (($in[$k] // "") | tostring) as $v | select($v != "") | $k + "=" + ($v | @uri) ] | join("&")) as $rest | if $rest == "" then "/access-requests" else "/access-requests?" + $rest end }'
+  resourcesRefs:
+    items: []
+---
 # Source: access-requests-page/templates/card.access-request-review.yaml
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -243,7 +274,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [reviewName, pq, status]
+  keyExtras: [reviewName, q, status]
   apiRef:
     name: access-request-review
     namespace: krateo-access-requests
@@ -336,7 +367,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [pq, status]
+  keyExtras: [q, status]
   apiRef:
     name: access-requests
     namespace: krateo-access-requests
@@ -401,7 +432,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [pq, status]
+  keyExtras: [q, status]
   apiRef:
     name: access-requests
     namespace: krateo-access-requests
@@ -464,7 +495,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [reviewName, pq, status]
+  keyExtras: [reviewName, q, status]
   apiRef:
     name: access-request-review
     namespace: krateo-access-requests
@@ -494,7 +525,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [reviewName, pq, status]
+  keyExtras: [reviewName, q, status]
   widgetData:
     allowedResources:
     - buttons
@@ -523,7 +554,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [reviewName, pq, status]
+  keyExtras: [reviewName, q, status]
   widgetData:
     allowedResources:
     - buttons
@@ -567,22 +598,30 @@ metadata:
     "krateo.io/scope-ignored": "true"
     
     "krateo.io/nav-badge-ref": "krateo-access-requests/access-requests-badge"
-    "krateo.io/filter-keys": "pq,status"
+    "krateo.io/filter-keys": "q,status"
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [pq, status]
+  keyExtras: [q, status]
   widgetData:
     allowedResources:
     - pageheaders
     - inputs
+    - buttons
     - cards
     vertical: true
     gap: middle
     items:
     - resourceRefId: access-requests-page-header
-    - resourceRefId: access-requests-people-search
+    - resourceRefId: access-requests-search
     - resourceRefId: access-requests-waiting-card
     - resourceRefId: access-requests-decided-card
+  widgetDataTemplate:
+  - forPath: items
+    
+    expression: >-
+      ${ . as $in | [ { resourceRefId: "access-requests-page-header" }, { resourceRefId: "access-requests-search" } ]
+      + (if ((($in.q // "") | tostring | gsub("^\\s+|\\s+$"; "")) != "") then [ { resourceRefId: "access-requests-search-chip" } ] else [] end)
+      + [ { resourceRefId: "access-requests-waiting-card" }, { resourceRefId: "access-requests-decided-card" } ] }
   resourcesRefs:
     items:
     - id: access-requests-page-header
@@ -591,9 +630,15 @@ spec:
       namespace: krateo-access-requests
       resource: pageheaders
       verb: GET
-    - id: access-requests-people-search
+    - id: access-requests-search-chip
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: access-requests-people-search
+      name: access-requests-search-chip
+      namespace: krateo-access-requests
+      resource: buttons
+      verb: GET
+    - id: access-requests-search
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-search
       namespace: krateo-access-requests
       resource: inputs
       verb: GET
@@ -621,7 +666,7 @@ metadata:
     "krateo.io/admin-write-exempt": "decide-access-request"
     "krateo.io/admin-write-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role, never to every admin"
 spec:
-  keyExtras: [reviewName, pq, status]
+  keyExtras: [reviewName, q, status]
   apiRef:
     name: access-request-review
     namespace: krateo-access-requests
@@ -682,21 +727,21 @@ spec:
       namespace: krateo-access-requests
       verb: PATCH
 ---
-# Source: access-requests-page/templates/input.access-requests-people-search.yaml
+# Source: access-requests-page/templates/input.access-requests-search.yaml
 kind: Input
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
-  name: access-requests-people-search
+  name: access-requests-search
   namespace: krateo-access-requests
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [pq, status]
+  keyExtras: [q, status]
   widgetData:
-    name: pq
-    queryParam: pq
-    placeholder: "Find a person: name, email or company · press Enter"
-    placeholderKey: app.access-requests.people.search-placeholder
+    name: q
+    queryParam: q
+    placeholder: "Find a person (name, email, company) or an agent client (start of its ID) · press Enter"
+    placeholderKey: app.access-requests.toolbar.search-placeholder
     allowClear: true
     size: middle
   resourcesRefs:
@@ -711,7 +756,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [pq, status]
+  keyExtras: [q, status]
   widgetData:
     title: Account requests
     titleKey: app.access-requests.header.title-account
@@ -739,7 +784,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [reviewName, pq, status]
+  keyExtras: [reviewName, q, status]
   apiRef:
     name: access-request-review
     namespace: krateo-access-requests
@@ -761,7 +806,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [pq, status]
+  keyExtras: [q, status]
   widgetData:
     text: This request is no longer waiting for a decision. It was decided or removed since the list loaded.
     textKey: app.access-requests.review.gone
@@ -778,7 +823,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [reviewName, pq, status]
+  keyExtras: [reviewName, q, status]
   apiRef:
     name: access-request-review
     namespace: krateo-access-requests
@@ -801,7 +846,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [pq, status]
+  keyExtras: [q, status]
   widgetData:
     text: Use case
     textKey: app.access-requests.review.use-case-title
@@ -818,7 +863,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [reviewName, pq, status]
+  keyExtras: [reviewName, q, status]
   apiRef:
     name: access-request-review
     namespace: krateo-access-requests
@@ -839,7 +884,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [pq, status]
+  keyExtras: [q, status]
   apiRef:
     name: access-requests
     namespace: krateo-access-requests
@@ -859,7 +904,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [pq, status]
+  keyExtras: [q, status]
   apiRef:
     name: access-requests
     namespace: krateo-access-requests
@@ -879,7 +924,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [pq, status]
+  keyExtras: [q, status]
   apiRef:
     name: access-requests
     namespace: krateo-access-requests
@@ -899,7 +944,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [pq, status]
+  keyExtras: [q, status]
   apiRef:
     name: access-requests
     namespace: krateo-access-requests
@@ -919,7 +964,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [pq, status]
+  keyExtras: [q, status]
   widgetData:
     text: "Nothing is waiting for a decision. People ask for an account at this address:"
     textKey: app.access-requests.empty.next-step-account
@@ -936,7 +981,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [pq, status]
+  keyExtras: [q, status]
   widgetData:
     text: "/request-access"
     code: true
@@ -1124,7 +1169,7 @@ spec:
           conflictExhausted: ((.status.conflict.exhaustedAt | s) != "") };
     def needle: [ .display, .username, .email, .company ] | map(ascii_downcase) | join(" ");
     def inConflict: .phase == "Conflict";
-    ((.pq // "") | s | sub("^\\s+"; "") | sub("\\s+$"; "")) as $pqRaw
+    ((.q // "") | s | sub("^\\s+"; "") | sub("\\s+$"; "")) as $pqRaw
     | ($pqRaw | ascii_downcase) as $pq
     | ((.status // "") | s | if . == "approved" or . == "rejected" or . == "attention" then . else "all" end) as $status
     | [ (.requests.items // [])[] | row ] as $every
@@ -1151,7 +1196,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [pq, status]
+  keyExtras: [q, status]
   apiRef:
     name: access-requests
     namespace: krateo-access-requests
@@ -1197,7 +1242,7 @@ metadata:
     "krateo.io/admin-write-exempt": "reopen-access-request"
     "krateo.io/admin-write-exempt-reason": "deciders only; granted by identity-lifecycle's identity-lifecycle-deciders Role (delete on accessrequests), never to every admin"
 spec:
-  keyExtras: [pq, status]
+  keyExtras: [q, status]
   apiRef:
     name: access-requests
     namespace: krateo-access-requests
@@ -1229,37 +1274,50 @@ spec:
     - valueKey: username
       title: Username
       titleKey: app.access-requests.table.column-username
+      minWidth: 110
     - valueKey: person
       title: Name
       titleKey: app.access-requests.table.column-name
+      stackBelow: 640
     - valueKey: email
       title: Email
       titleKey: app.access-requests.table.column-email
+      stackBelow: 640
     - valueKey: source
       title: From
       titleKey: app.access-requests.table.column-from
+      stackBelow: 640
     - valueKey: decision
       title: Decision
       titleKey: app.access-requests.table.column-decision
+      minWidth: 120
+      stackBelow: 640
     - valueKey: status
       title: Status
       titleKey: app.access-requests.table.column-status
+      stackBelow: 640
     - valueKey: priorTrial
       title: Previous trial
       titleKey: app.access-requests.table.column-prior-trial
+      stackBelow: 640
     - valueKey: retry
       title: Retry
       titleKey: app.access-requests.table.column-retry
+      stackBelow: 640
     - valueKey: reason
       title: Reason
       titleKey: app.access-requests.table.column-reason
       minWidth: 160
+      stackBelow: 640
     - valueKey: decidedBy
       title: Decided by
       titleKey: app.access-requests.table.column-decided-by
+      minWidth: 130
+      stackBelow: 640
     - valueKey: decided
       title: Decided
       titleKey: app.access-requests.table.column-decided
+      stackBelow: 640
     dataSource: []
     actions:
       navigate:
@@ -1302,17 +1360,17 @@ spec:
   - forPath: columns
     expression: >
       ${ (.decided // []) as $d
-         | [ {valueKey:"username",title:"Username",titleKey:"app.access-requests.table.column-username"},
-             {valueKey:"person",title:"Name",titleKey:"app.access-requests.table.column-name"},
-             {valueKey:"email",title:"Email",titleKey:"app.access-requests.table.column-email"},
-             {valueKey:"source",title:"From",titleKey:"app.access-requests.table.column-from"},
-             {valueKey:"decision",title:"Decision",titleKey:"app.access-requests.table.column-decision"},
-             {valueKey:"status",title:"Status",titleKey:"app.access-requests.table.column-status"},
-             (if ($d | any(.priorResolution == "newTrial" or .priorResolution == "standard")) then {valueKey:"priorTrial",title:"Previous trial",titleKey:"app.access-requests.table.column-prior-trial"} else empty end),
-             (if ($d | any(.phase == "Conflict" and ((.conflictMax // 0) > 0 or (.conflictExhausted // false)))) then {valueKey:"retry",title:"Retry",titleKey:"app.access-requests.table.column-retry"} else empty end),
-             (if ($d | any((.rejectReason // "") != "")) then {valueKey:"reason",title:"Reason",titleKey:"app.access-requests.table.column-reason",minWidth:160} else empty end),
-             {valueKey:"decidedBy",title:"Decided by",titleKey:"app.access-requests.table.column-decided-by"},
-             {valueKey:"decided",title:"Decided",titleKey:"app.access-requests.table.column-decided"} ] }
+         | [ {valueKey:"username",title:"Username",titleKey:"app.access-requests.table.column-username",minWidth:110},
+             {valueKey:"person",title:"Name",titleKey:"app.access-requests.table.column-name",stackBelow:640},
+             {valueKey:"email",title:"Email",titleKey:"app.access-requests.table.column-email",stackBelow:640},
+             {valueKey:"source",title:"From",titleKey:"app.access-requests.table.column-from",stackBelow:640},
+             {valueKey:"decision",title:"Decision",titleKey:"app.access-requests.table.column-decision",minWidth:120,stackBelow:640},
+             {valueKey:"status",title:"Status",titleKey:"app.access-requests.table.column-status",stackBelow:640},
+             (if ($d | any(.priorResolution == "newTrial" or .priorResolution == "standard")) then {valueKey:"priorTrial",title:"Previous trial",titleKey:"app.access-requests.table.column-prior-trial",stackBelow:640} else empty end),
+             (if ($d | any(.phase == "Conflict" and ((.conflictMax // 0) > 0 or (.conflictExhausted // false)))) then {valueKey:"retry",title:"Retry",titleKey:"app.access-requests.table.column-retry",stackBelow:640} else empty end),
+             (if ($d | any((.rejectReason // "") != "")) then {valueKey:"reason",title:"Reason",titleKey:"app.access-requests.table.column-reason",minWidth:160,stackBelow:640} else empty end),
+             {valueKey:"decidedBy",title:"Decided by",titleKey:"app.access-requests.table.column-decided-by",minWidth:130,stackBelow:640},
+             {valueKey:"decided",title:"Decided",titleKey:"app.access-requests.table.column-decided",stackBelow:640} ] }
   - forPath: dataSource
     expression: >
       ${ def cell(k; v): { valueKey: k, kind: "jsonSchemaType", type: "string", stringValue: v };
@@ -1361,7 +1419,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [pq, status]
+  keyExtras: [q, status]
   apiRef:
     name: access-requests
     namespace: krateo-access-requests
@@ -1386,12 +1444,15 @@ spec:
       title: Email
       titleKey: app.access-requests.table.column-email
       minWidth: 190
+      stackBelow: 640
     - valueKey: company
       title: Company
       titleKey: app.access-requests.table.column-company
+      stackBelow: 640
     - valueKey: asked
       title: Asked
       titleKey: app.access-requests.table.column-asked
+      stackBelow: 640
     dataSource: []
     actions:
       openDrawer:

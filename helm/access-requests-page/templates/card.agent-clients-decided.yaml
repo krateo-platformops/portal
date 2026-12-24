@@ -19,17 +19,26 @@ spec:
     headerLeftKey: app.access-requests.clients.decided-help
     variant: outlined
     allowedResources:
+    - segmenteds
     - tables
     - paragraphs
     items:
+    - resourceRefId: agent-clients-decided-filter
     - resourceRefId: agent-clients-decided
   widgetDataTemplate:
   - forPath: titleParams
     expression: '${ { count: (.decidedCount // 0) } }'
   - forPath: items
-    expression: '${ [ (if (.decidedCount // 0) == 0 then { resourceRefId: "agent-clients-none-decided" } else { resourceRefId: "agent-clients-decided" } end) ] }'
+    {{/* The filter stays while some decided client exists, so it can be changed back; a filter that leaves none says so under it. */}}
+    expression: '${ if (.decidedCount // 0) > 0 then [ { resourceRefId: "agent-clients-decided-filter" }, { resourceRefId: "agent-clients-decided" } ] elif (.statusCounts.all // 0) > 0 then [ { resourceRefId: "agent-clients-decided-filter" }, { resourceRefId: "agent-clients-none-decided" } ] else [ { resourceRefId: "agent-clients-none-decided" } ] end }'
   resourcesRefs:
     items:
+    - id: agent-clients-decided-filter
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agent-clients-decided-filter
+      namespace: {{ $.Values.namespace }}
+      resource: segmenteds
+      verb: GET
     - id: agent-clients-decided
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: agent-clients-decided

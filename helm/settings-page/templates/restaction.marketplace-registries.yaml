@@ -135,6 +135,7 @@ spec:
         fetchingNoteKey: (if $live then "app.settings.registries.fetching-on" else "app.settings.registries.fetching-off" end),
         credentialsEnabled: (((($p.registries // {}).credentialsNamespace) // "") != ""),
         regsUnread: ((.regsError // null) != null),
+        countKey: (if ((.regsError // null) != null) then "app.settings.registries.count-unread" else "app.settings.registries.count" end),
         rows: (
           [ { name: "{{ $m.builtinRegistry.name }}", builtin: true, url: "{{ $m.builtinRegistry.url }}",
               listed: $b.listed, total: $b.total, generated: $b.generated,

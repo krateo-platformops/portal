@@ -12,8 +12,8 @@ spec:
     name: review-status-actions
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: Read the documentation
-    labelKey: app.reviews.docs-link.label
+    label: How to install it
+    labelKey: app.reviews.docs-link.install
     icon: fa-book
     type: link
     size: middle

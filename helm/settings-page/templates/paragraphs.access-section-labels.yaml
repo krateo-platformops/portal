@@ -33,6 +33,36 @@ spec:
   resourcesRefs:
     items: []
 ---
+{{/* The kind of account, under the name: a local account (a User of this platform, with the groups it carries) or a person who signs in
+     through the sign-in provider (whose groups this page does not read). Not read at all when the list of local accounts could not be. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-account-kind
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [username, ns]
+  apiRef:
+    name: access-preview
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: "Single sign-on"
+    textKey: app.settings.access.kind-sso
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: >
+        ${ if .userinfoUnread then "app.settings.access.kind-unread"
+           elif .strategy == "basic" and ((.groups // []) | length) > 0 then "app.settings.access.kind-local-groups"
+           elif .strategy == "basic" then "app.settings.access.kind-local"
+           else "app.settings.access.kind-sso" end }
+    - forPath: textParams
+      expression: '${ { groups: ((.groups // []) | join(", ")) } }'
+  resourcesRefs:
+    items: []
+---
 {{/* The honesty line: exactly which identity+groups the preview checked, and how. */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1

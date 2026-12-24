@@ -13,6 +13,7 @@
     "PageHeader/settings-user-created-header subtitle",
     "PageHeader/settings-user-created-header title",
     "Paragraph/registry-test-listed text",
+    "Paragraph/settings-marketplace-count text",
     "Paragraph/settings-marketplace-fetching-note text"
   ],
   "emitted": {
@@ -86,6 +87,8 @@
       "app.settings.preview.cap-view-secrets"
     ],
     "RESTAction/marketplace-registries": [
+      "app.settings.registries.count",
+      "app.settings.registries.count-unread",
       "app.settings.registries.fetching-off",
       "app.settings.registries.fetching-on"
     ],
@@ -152,7 +155,7 @@
       "app.settings.user-create.admin-confirm-body-unknown",
       "app.settings.user-create.admin-confirm-title",
       "app.settings.user-create.admin-confirm-title-platform",
-      "app.settings.user-fields.group-option-admins-description",
+      "app.settings.user-fields.group-card-admins-description",
       "app.settings.user-fields.group-option-admins-description-scoped",
       "app.settings.user-fields.group-option-admins-description-unknown"
     ],
@@ -249,7 +252,7 @@
     "RESTAction/settings-user-account": [
       "app.settings.user-create.admin-confirm-title",
       "app.settings.user-create.admin-confirm-title-platform",
-      "app.settings.user-fields.group-option-admins-description",
+      "app.settings.user-fields.group-card-admins-description",
       "app.settings.user-fields.group-option-admins-description-scoped",
       "app.settings.user-fields.group-option-admins-description-unknown",
       "app.settings.user-group.admin-confirm-message",
@@ -262,9 +265,9 @@
       "app.settings.user-created.give-access-denied",
       "app.settings.user-created.give-access-unchecked",
       "app.settings.user-created.missing",
-      "app.settings.user-created.next",
+      "app.settings.user-created.next-added",
       "app.settings.user-created.next-no-rights",
-      "app.settings.user-created.title",
+      "app.settings.user-created.title-added",
       "app.settings.user-created.title-forbidden",
       "app.settings.user-created.title-missing",
       "app.settings.user-created.title-unread",
@@ -389,14 +392,15 @@
       "label": "app.settings.theme-failed.retry"
     },
     "Button/settings-user-create-cta": {
+      "disabledReason": "app.settings.user-create.denied-description",
       "label": "app.settings.users.add"
     },
     "Button/settings-user-created-add-another": {
-      "label": "app.settings.user-created.add-another"
+      "label": "app.settings.user-created.add-another-short"
     },
     "Button/settings-user-created-give-access": {
       "disabledReason": [],
-      "label": "app.settings.user-created.give-access"
+      "label": "app.settings.user-created.give-them-access"
     },
     "Card/access-grant-card": {
       "title": "app.settings.access-grant.title"
@@ -626,20 +630,30 @@
     },
     "Form/settings-user-create": {
       "actions.rest[0].errorMessage": "app.settings.user-create.error",
+      "actions.rest[0].ops[0].errorMessageCases[0].key": "app.settings.user-create.error-taken",
+      "actions.rest[0].ops[0].errorMessageCases[1].key": "app.settings.user-create.error-denied",
+      "actions.rest[0].ops[1].errorMessageCases[0].key": "app.settings.user-create.error-user-taken",
+      "actions.rest[0].ops[1].errorMessageCases[1].key": "app.settings.user-create.error-user-denied",
+      "actions.rest[0].ops[1].errorMessageCases[2].key": "app.settings.user-create.error-stored",
       "actions.rest[0].successMessage": "app.settings.user-create.success",
       "actions.rest[1].confirmation.message": [],
       "actions.rest[1].confirmation.okLabel": "app.settings.user-create.admin-confirm-ok",
       "actions.rest[1].confirmation.title": [],
       "actions.rest[1].errorMessage": "app.settings.user-create.error",
+      "actions.rest[1].ops[0].errorMessageCases[0].key": "app.settings.user-create.error-taken",
+      "actions.rest[1].ops[0].errorMessageCases[1].key": "app.settings.user-create.error-denied",
+      "actions.rest[1].ops[1].errorMessageCases[0].key": "app.settings.user-create.error-user-taken",
+      "actions.rest[1].ops[1].errorMessageCases[1].key": "app.settings.user-create.error-user-denied",
+      "actions.rest[1].ops[1].errorMessageCases[2].key": "app.settings.user-create.error-stored",
       "actions.rest[1].successMessage": "app.settings.user-create.success",
       "buttonConfig.primary.label": "app.settings.user-create.submit",
       "buttonConfig.secondary.label": "app.settings.user-create.cancel",
-      "optionLabels[0].options[0].description": "app.settings.user-fields.group-option-none-description",
-      "optionLabels[0].options[0].label": "app.settings.user-fields.group-option-none",
-      "optionLabels[0].options[1].description": "app.settings.user-fields.group-option-devs-description",
-      "optionLabels[0].options[1].label": "app.settings.user-fields.group-option-devs",
+      "optionLabels[0].options[0].description": "app.settings.user-fields.group-card-none-description",
+      "optionLabels[0].options[0].label": "app.settings.user-fields.group-card-none-label",
+      "optionLabels[0].options[1].description": "app.settings.user-fields.group-card-devs-description",
+      "optionLabels[0].options[1].label": "app.settings.user-fields.group-card-devs-label",
       "optionLabels[0].options[2].description": [],
-      "optionLabels[0].options[2].label": "app.settings.user-fields.group-option-admins",
+      "optionLabels[0].options[2].label": "app.settings.user-fields.group-card-admins-label",
       "schema.properties.avatarURL.description": "app.settings.user-fields.avatar-description",
       "schema.properties.avatarURL.title": "app.settings.user-fields.avatar-title",
       "schema.properties.displayName.description": "app.settings.user-fields.display-name-description",
@@ -664,12 +678,12 @@
       "actions.rest[1].successMessage": "app.settings.user-group.success",
       "buttonConfig.primary.label": "app.settings.user-group.submit",
       "buttonConfig.secondary.label": "app.settings.user-create.cancel",
-      "optionLabels[0].options[0].description": "app.settings.user-fields.group-option-none-description",
-      "optionLabels[0].options[0].label": "app.settings.user-fields.group-option-none",
-      "optionLabels[0].options[1].description": "app.settings.user-fields.group-option-devs-description",
-      "optionLabels[0].options[1].label": "app.settings.user-fields.group-option-devs",
+      "optionLabels[0].options[0].description": "app.settings.user-fields.group-card-none-description",
+      "optionLabels[0].options[0].label": "app.settings.user-fields.group-card-none-label",
+      "optionLabels[0].options[1].description": "app.settings.user-fields.group-card-devs-description",
+      "optionLabels[0].options[1].label": "app.settings.user-fields.group-card-devs-label",
       "optionLabels[0].options[2].description": [],
-      "optionLabels[0].options[2].label": "app.settings.user-fields.group-option-admins",
+      "optionLabels[0].options[2].label": "app.settings.user-fields.group-card-admins-label",
       "schema.properties.group.description": "app.settings.user-fields.group-description",
       "schema.properties.group.title": "app.settings.user-fields.group-title"
     },
@@ -759,6 +773,14 @@
       "subtitle": "app.settings.user-password.subtitle",
       "title": "app.settings.user-password.title"
     },
+    "Paragraph/access-account-kind": {
+      "text": [
+        "app.settings.access.kind-local",
+        "app.settings.access.kind-local-groups",
+        "app.settings.access.kind-sso",
+        "app.settings.access.kind-unread"
+      ]
+    },
     "Paragraph/access-checked-as": {
       "text": [
         "app.settings.access.checked-as-groups",
@@ -786,6 +808,12 @@
         "app.settings.language.intro-shared"
       ]
     },
+    "Paragraph/settings-marketplace-columns-note": {
+      "text": "app.settings.registries.columns-note"
+    },
+    "Paragraph/settings-marketplace-count": {
+      "text": []
+    },
     "Paragraph/settings-marketplace-fetching-note": {
       "text": []
     },
@@ -809,6 +837,9 @@
     },
     "Paragraph/settings-theme-reset-note": {
       "text": "app.settings.theme-reset.note"
+    },
+    "Paragraph/settings-user-create-account-heading": {
+      "text": "app.settings.user-create.section-account"
     },
     "Paragraph/settings-users-note": {
       "text": "app.settings.users.note"

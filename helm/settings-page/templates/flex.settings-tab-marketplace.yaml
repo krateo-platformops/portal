@@ -18,7 +18,9 @@ spec:
     gap: middle
     items:
     - resourceRefId: settings-marketplace-intro-row
+    - resourceRefId: settings-marketplace-count
     - resourceRefId: marketplace-registries
+    - resourceRefId: settings-marketplace-columns-note
     - resourceRefId: settings-marketplace-outcomes-note
     - resourceRefId: settings-marketplace-fetching-note
   resourcesRefs:
@@ -28,6 +30,18 @@ spec:
       name: settings-marketplace-intro-row
       namespace: {{ $.Values.namespace }}
       resource: flexes
+      verb: GET
+    - id: settings-marketplace-count
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-marketplace-count
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: settings-marketplace-columns-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: settings-marketplace-columns-note
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
       verb: GET
     - id: marketplace-registries
       apiVersion: widgets.templates.krateo.io/v1beta1
@@ -114,6 +128,47 @@ spec:
         - id: settings-registry-add-nav
           path: /settings/marketplace/registries/new
           type: navigate
+  resourcesRefs:
+    items: []
+---
+{{/* How many registries the table lists (the built-in one and the ones added here). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-marketplace-count
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: marketplace-registries
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: Registries
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ ((.rows // []) | length) as $n | if (.regsUnread // false) then "The registries added here could not be read." elif $n == 1 then "1 registry" else ($n | tostring) + " registries" end }'
+  - forPath: textKey
+    expression: '${ .countKey }'
+  - forPath: textParams
+    expression: '${ { count: ((.rows // []) | length) } }'
+  resourcesRefs:
+    items: []
+---
+{{/* What the two figures of the table mean, said once under it. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-marketplace-columns-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: "Listed is the number of entries the Marketplace shows out of the entries in the registry’s index; the others are hidden by Outcomes only. Index dated is the date the index says it was generated, which is not when it was fetched."
+    textKey: app.settings.registries.columns-note
+    type: secondary
   resourcesRefs:
     items: []
 ---

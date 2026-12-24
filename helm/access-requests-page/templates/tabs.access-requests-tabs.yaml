@@ -20,12 +20,15 @@ spec:
     - flexes
     items:
     - label: People
-      labelKey: app.access-requests.tabs.people-count
       resourceRefId: access-requests-tab-people
     - label: Agent clients
-      labelKey: app.access-requests.tabs.agent-clients-count
       resourceRefId: access-requests-tab-agent-clients
   widgetDataTemplate:
+  {{/* A count is shown only when something waits: "People" and "Agent clients", not "People (0)". */}}
+  - forPath: items[0].labelKey
+    expression: '${ if (.peopleWaiting // 0) > 0 then "app.access-requests.tabs.people-count" else "app.access-requests.tabs.people" end }'
+  - forPath: items[1].labelKey
+    expression: '${ if (.clientsWaiting // 0) > 0 then "app.access-requests.tabs.agent-clients-count" else "app.access-requests.tabs.agent-clients" end }'
   - forPath: items[0].labelParams
     expression: '${ { count: (.peopleWaiting // 0) } }'
   - forPath: items[1].labelParams
