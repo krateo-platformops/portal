@@ -59,6 +59,8 @@
       "app.compositions.built-from.marketplace",
       "app.compositions.built-from.version",
       "app.compositions.built-from.versions-behind",
+      "app.compositions.cluster.named-placement",
+      "app.compositions.cluster.named-state",
       "app.compositions.cluster.this-platform",
       "app.compositions.pill.not-readable"
     ],
@@ -69,6 +71,21 @@
       "app.compositions.details.kind",
       "app.compositions.details.managed-by",
       "app.compositions.details.uid"
+    ],
+    "Descriptions/descriptions-composition-detail-status-remote-copy items": [
+      "app.compositions.pill.not-found",
+      "app.compositions.pill.not-readable",
+      "app.compositions.status.remote-copied",
+      "app.compositions.status.remote-message",
+      "app.shared.composition-state.creating",
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.deleting",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown"
     ],
     "Listy/compositions-scope-chips dataSource": [
       "app.compositions.scope.chip-all",
@@ -663,6 +680,24 @@
         "app.compositions.access-message.workloads"
       ]
     },
+    "Alert/composition-detail-cluster-down": {
+      "description": [
+        "app.compositions.placement.cluster-down-text",
+        "app.compositions.placement.text-mirror-failing",
+        "app.compositions.placement.text-not-found",
+        "app.compositions.placement.text-not-seeded",
+        "app.compositions.placement.text-state",
+        "app.compositions.placement.text-unreachable"
+      ],
+      "title": [
+        "app.compositions.placement.cluster-down-title",
+        "app.compositions.placement.title-mirror-failing",
+        "app.compositions.placement.title-not-found",
+        "app.compositions.placement.title-not-seeded",
+        "app.compositions.placement.title-state",
+        "app.compositions.placement.title-unreachable"
+      ]
+    },
     "Alert/composition-detail-deleting": {
       "description": [
         "app.compositions.deleting.description",
@@ -1052,6 +1087,21 @@
     "Paragraph/composition-detail-status-no-signal": {
       "text": [
         "app.compositions.status.no-signal"
+      ]
+    },
+    "Paragraph/composition-detail-status-remote": {
+      "text": [
+        "app.compositions.pill.not-found",
+        "app.compositions.pill.not-readable",
+        "app.shared.composition-state.creating",
+        "app.shared.composition-state.degraded",
+        "app.shared.composition-state.deleting",
+        "app.shared.composition-state.drift",
+        "app.shared.composition-state.failed",
+        "app.shared.composition-state.healthy",
+        "app.shared.composition-state.paused",
+        "app.shared.composition-state.pending",
+        "app.shared.composition-state.unknown"
       ]
     },
     "Paragraph/composition-detail-status-verdict": {

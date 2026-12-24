@@ -167,7 +167,7 @@ def main():
     local = dict(comp(ready('False', 'InstallFailing', SCHEMA)), cluster={'name': ''})
     remote = dict(comp(ready('False', 'InstallFailing', SCHEMA)), cluster={'name': 'prod-eu', 'hub': False})
     check('a failed local composition lists the reason under the verdict', listed(local)[:3], ['composition-detail-status-verdict', 'composition-detail-install-error-label', 'composition-detail-ready-failure'])
-    check('a failed remote composition lists it too: its status is all this platform keeps', listed(remote)[:2], ['composition-detail-install-error-label', 'composition-detail-ready-failure'])
+    check('a failed remote composition lists it too: its status is all this platform keeps (after the state paragraph, which a remote card always has)', listed(remote)[:3], ['composition-detail-status-remote', 'composition-detail-install-error-label', 'composition-detail-ready-failure'])
     check('a Ready composition lists no reason', 'composition-detail-ready-failure' in listed(dict(comp(ready('True', 'Available')), cluster={'name': ''})), False)
     # Audit #73/#74: nothing in the Status card says "all is well" in words or twice.
     main = [i['resourceRefId'] for i in next(d for d in docs if d.get('kind') == 'Flex' and d['metadata']['name'] == 'composition-detail-main')['spec']['widgetData']['items']]

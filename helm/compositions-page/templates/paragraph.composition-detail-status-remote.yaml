@@ -1,0 +1,22 @@
+{{/* THE STATE OF A COMPOSITION THAT RUNS ON ANOTHER CLUSTER, in the Status card. Its rollout, its counts and its problems are not drawn (they would be statements about resources that are
+     not where they look), and the card used to be empty. It says the state, with the word the header pill prints (pillWord, the same defs): Ready, or Unknown while the status is not a current reading. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-status-remote
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    strong: true
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ {{ include "portal.readyReasonDefs" . }} {{ include "portal.compositionStateDefs" . }} {{ include "compositions.pillKeyDefs" . }} (pillKeys[pillWord] // "") }'
+  resourcesRefs:
+    items: []

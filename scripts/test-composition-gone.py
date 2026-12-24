@@ -244,7 +244,7 @@ def main():
     check('cluster: the warning is declared by the page', 'composition-detail-cluster-down' in declared, True)
     alert = named(docs, 'Alert', 'composition-detail-cluster-down')
     check('cluster: the Alert is a warning with frame 11\'s words, no time',
-          (alert['spec']['widgetData']['type'], jq(template(alert, 'title'), down), alert['spec']['widgetData']['description']),
+          (alert['spec']['widgetData']['type'], down['placement']['title'], down['placement']['text']),
           ('warning', 'prod-us is unreachable', 'This status was copied from the cluster before it went down and may be out of date.'))
     check('cluster: the warning shows no number', any(ch.isdigit() for ch in alert['spec']['widgetData']['description']), False)
     meta = template(named(docs, 'Descriptions', 'descriptions-composition-detail-built-from'), 'items')
@@ -254,7 +254,7 @@ def main():
           [['This platform'], ['prod-eu · Healthy'], ['prod-us · Down'], []])
     # The Cluster value is catalog text on the hub ("This platform" read English in Italian); a remote cluster's own name is data and carries no key.
     cvk = lambda out: [i.get('valueKey', '') for i in jq(meta, out) if i['label'] == 'Cluster']
-    check('cluster: only the hub\'s "This platform" has a catalog key', [cvk(o) for o in (hub, healthy, down, nocd)], [['app.compositions.cluster.this-platform'], [''], [''], []])
+    check('cluster: the hub\'s "This platform" and a named cluster\'s "<name> · <state>" have a catalog key (the state through a parameter, test-composition-remote-status pins the parameters); none without a cluster', [cvk(o) for o in (hub, healthy, down, nocd)], [['app.compositions.cluster.this-platform'], ['app.compositions.cluster.named-state'], ['app.compositions.cluster.named-state'], []])
     # Events: the two empty sentences are catalog text, not English in every language.
     evp = template(named(docs, 'Listy', 'list-composition-detail-events'), 'dataSource')
     ev = lambda cid: jq(evp, {'list': [], 'compositionId': cid})[0]

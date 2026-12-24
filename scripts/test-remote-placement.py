@@ -243,7 +243,7 @@ def surface(chart, out):
     page = [i['resourceRefId'] for i in tbi.jq(chart.expression('Flex', 'page-composition-detail', 'items'), out)]
     alert = None
     if 'composition-detail-cluster-down' in page:
-        alert = tuple(tbi.jq(chart.expression('Alert', 'composition-detail-cluster-down', p), out) for p in ('title', 'description', 'type'))
+        alert = (out['placement']['title'], out['placement']['text'], tbi.jq(chart.expression('Alert', 'composition-detail-cluster-down', 'type'), out))   # the sentence the RESTAction says; the Alert shows it through catalog keys (test-composition-remote-status)
     meta = [i['value'] for i in tbi.jq(chart.expression('Descriptions', 'descriptions-composition-detail-built-from', 'items'), out) if i['label'] == 'Cluster']
     return pill[0]['label'], 'composition-detail-cluster-down' in page, alert, meta
 
