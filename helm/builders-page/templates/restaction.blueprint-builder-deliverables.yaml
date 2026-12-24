@@ -117,9 +117,9 @@
 {{/* The krateo-blueprints blueprints helm index — the marketplace catalog. Mirrors */}}
 {{/* restaction.blueprints-catalog's blueprints step (same endpointRef + path). The index's */}}
 {{/* `entries` map is keyed by chart NAME, so the marketplace-availability join is a simple */}}
-{{/* membership test (does the index list this chart?) — projected to just the chart names here. */}}
+{{/* membership test (does the index list this chart?) — projected to the chart names, each with whether the index entry says certified (the fact the catalog itself shows). */}}
 {{/* #302: projection via postFilter, not a second `filter:` key (last-wins dropped fromjson). */}}
-{{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints" "postFilter" "[ (((.catalog // {}).entries) // {}) | keys[] ]") | nindent 0 }}
+{{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints" "postFilter" "[ (((.catalog // {}).entries) // {}) | to_entries[] | { name: .key, certified: (((((.value[0] // {}).certified) // \"\") | tostring) == \"true\") } ]") | nindent 0 }}
 {{- end }}
 {{- define "builders.blueprintDeliverablesFilter" -}}
 # ending($pr): "merged" | "closed?" | "closed" | "" — see portal.builderPrEnding (_builder.tpl),
@@ -136,7 +136,8 @@
 | def registerable($cd; $end; $hasReg): $cdsRead and $hasReg and $cd == null and ($end == "merged" or $end == "closed?");
 (.cds // []) as $cds
 | (.prs // []) as $prs
-| ((.catalog // []) | map({key: ., value: true}) | from_entries) as $inCatalog
+| ((.catalog // []) | map({key: .name, value: true}) | from_entries) as $inCatalog
+| ((.catalog // []) | map(select(.certified == true) | {key: .name, value: true}) | from_entries) as $certifiedIn
 | ([ $prs[]
      # Before claims, a blueprint went to a blueprints repository: the test builder-overview uses
      # to give the rest to the Portal Builder, so each such change request is on exactly one page.
@@ -173,6 +174,7 @@
          # (exception-only: the calm default is "not yet in the marketplace", no noise).
          marketLabel: (if $published then "Available" else "" end),
          marketColor: (if $published then "green" else "" end),
+         certified: ($certifiedIn[$pr.chart] // false),
          ns: "{{ $.Release.Namespace }}",
          # Per-row destination, resolved server-side (the Table takes it whole, verbatim).
          # Registered → the blueprint's own page; merged (or closed with no merge signal),
@@ -230,6 +232,7 @@
          next: (if registerable($cd; $end; $hasReg) then (if $end == "merged" then "Install" else "Install if merged" end) else "" end),
          marketLabel: (if $published then "Available" else "" end),
          marketColor: (if $published then "green" else "" end),
+         certified: ($certifiedIn[$chart] // false),
          ns: "{{ $.Release.Namespace }}",
          rowHref: (if $cd != null then ("/blueprints/{{ $.Release.Namespace }}/" + $chart)
                    elif registerable($cd; $end; $hasReg) then ("/marketplace/" + $chart + "/install")
