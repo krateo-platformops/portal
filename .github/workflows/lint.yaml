@@ -519,7 +519,7 @@ jobs:
       # answered whatever the caller may read, so what it is asked, and whether, is the only limit. Every such stage must
       # wait for a stage asked AS THE CALLER and read it in its iterator; no answer means no call. Exceptions are a short
       # list in the script, each with its reason, and only for administrators-only charts or data that is the same for everyone.
-      - name: The seven rendering lints, side by side
+      - name: The eight rendering lints, side by side
         run: |
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
@@ -531,7 +531,8 @@ jobs:
             "No rendered chart repeats a mapping key" "python3 scripts/lint-duplicate-keys.py" \
             "Every ClickHouse stage reads as the read-only user" "python3 scripts/lint-clickhouse-reader.py" \
             "Every platform-credential read is gated by the caller's own rights" "python3 scripts/lint-credential-gate.py" \
-            "Every RESTAction's steps run in an order that loses none and waits for what they read" "python3 scripts/lint-restaction-step-order.py"
+            "Every RESTAction's steps run in an order that loses none and waits for what they read" "python3 scripts/lint-restaction-step-order.py" \
+            "No navigate path is entirely a bare \${word}" "python3 scripts/lint-action-paths.py"
 
       # A Table that reads a RESTAction with a POST step does not offer its export: snowplow sends no POST step in an export, so the file
       # held only "Preview unavailable" or only the header row (Settings > Access preview, a blueprint's upgrade impact).

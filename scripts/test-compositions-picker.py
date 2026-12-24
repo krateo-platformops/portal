@@ -84,8 +84,8 @@ def main():
     br = next(d for d in docs if d.get('kind') == 'Button' and d['metadata']['name'] == 'compositions-picker-browse')['spec']['widgetData']
     check('browse all: the full blueprints grid', (br['label'], br['actions']['navigate'][0]['path']), ('Browse all blueprints →', '/blueprints'))
     lst = next(d for d in docs if d.get('kind') == 'Listy' and d['metadata']['name'] == 'compositions-picker-list')['spec']['widgetData']
-    check('a row: a tile, Kind · version, one Create button that opens the form', (lst['itemTemplate']['iconVariant'], lst['itemTemplate']['secondaryText'], [a['actionId'] for a in lst['itemTemplate']['rowActions']], lst['actions']['navigate'][0]['path']),
-          ('tile', '{kindVersion}', ['create'], '${createHref}'))
+    check('a row: a tile, Kind · version, one Create button that opens the form', (lst['itemTemplate']['iconVariant'], lst['itemTemplate']['secondaryText'], [a['actionId'] for a in lst['itemTemplate']['rowActions']], lst['actions']['navigate'][0]['pathValueKey']),
+          ('tile', '{kindVersion}', ['create'], 'createHref'))
     sr = next(d for d in docs if d.get('kind') == 'Input' and d['metadata']['name'] == 'compositions-picker-search')['spec']['widgetData']
     check('search: its own param (not the list\'s ?q=), as you type', (sr['queryParam'], sr['commitWhileTyping']), ('pick', True))
     ra = next(d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'createable-blueprints')['spec']['filter']

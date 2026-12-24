@@ -33,7 +33,7 @@ spec:
       navigate:
       - id: open-row
         type: navigate
-        path: ${route}
+        pathValueKey: route
     pagination:
       defaultPageSize: 15
     columns:

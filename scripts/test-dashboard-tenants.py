@@ -649,7 +649,7 @@ def _():
           {'acme': '/dashboard?projects=tenant-a1%2Ctenant-a2', 'globex': '/dashboard?projects=tenant-g'})
     check('click: the Table marks the selected row by its `selected` cell', table['rowSelectedKey'], 'selected')
     check('click: each row also carries a visible link (an inline row action) to the same route', ([(r['actionId'], r.get('inline')) for r in table['rowActions']], table['actions']['navigate']),
-          ([('open-tenant', True)], [{'id': 'open-tenant', 'type': 'navigate', 'path': '${route}'}]))
+          ([('open-tenant', True)], [{'id': 'open-tenant', 'type': 'navigate', 'pathValueKey': 'route'}]))
     check('click: a column in which every tenant has 0 is not drawn (Tenant, Ready, Not ready, Drifting and Paused stay), and with no quota anywhere neither are CPU and Memory', [c['valueKey'] for c in table['columns']], ['tenant', 'ready', 'notReady', 'drifting', 'paused'])
     check('click: every count column that is drawn leaves the table on a phone (stackBelow), so the tenant\'s name is not cut', [c.get('stackBelow') for c in table['columns'] if c['valueKey'] not in ('tenant', 'cpu', 'memory')], [520] * len([c for c in table['columns'] if c['valueKey'] not in ('tenant', 'cpu', 'memory')]))
     check('click: every count column that is drawn has a minimum width, so its title is not cut', [c.get('minWidth') for c in table['columns'] if c['valueKey'] not in ('tenant', 'cpu', 'memory')], [84] * len([c for c in table['columns'] if c['valueKey'] not in ('tenant', 'cpu', 'memory')]))
