@@ -146,6 +146,33 @@ raw, out = jq(scene({'type': 'object', 'properties': {'port': {'type': 'integer'
 check('no free text: no notice', [n.get('titleKey') for n in out['notices'] if n.get('titleKey')], [])
 check('no free text: values as they are', out['values'], {'port': 1, 'flavour': 'a'})
 
+# THE OPEN CASE: the composition was read, but neither the ConfigMap nor the OpenAPI document gave a schema. Save is off, with the reason.
+def keys_of(o):
+    return [n.get('titleKey') for n in o['notices']]
+
+
+for label, edit in (('both refused (no ConfigMap, empty OpenAPI)', lambda d: d.update(openapi={})),
+                    ('both timed out (error strings)', lambda d: d.update(openapi='ERROR', jsonschema='ERROR')),
+                    ('ConfigMap malformed, OpenAPI empty', lambda d: d.update(openapi={}, jsonschema={'data': {'values.schema.json': 'not json'}}))):
+    d = scene(SPEC, VALUES)
+    edit(d)
+    raw, o = jq(d)
+    check(label + ': Save is off', o['submitDisabled'], True)
+    check(label + ': the notice says why, keyed', (keys_of(o), [p.get('textKey') for p in o['notices'][0].get('paragraphs', [])]),
+          (['app.compositions.edit.schema-unread-title'], ['app.compositions.edit.schema-unread']))
+    check(label + ': no field to draw (and, with no schema read at all, no value either)', (o['schemaSpec'], o['values'] if 'malformed' not in label else {}), ({}, {}))
+    check(label + ': no text value in the answer', any(t in raw for t in ('TXT-name', 'TXT-user', 'TXT-pw', 'TXT-host', 'TXT-stray')), False)
+raw, o = jq(scene(SPEC, VALUES))
+check('only the OpenAPI answered: Save stays on, the text-hidden notice, not the open case', (o['submitDisabled'], 'app.compositions.edit.schema-unread-title' in keys_of(o), 'app.compositions.edit.text-hidden' in keys_of(o)), (False, False, True))
+d = scene(SPEC, VALUES, SPEC)
+d['openapi'] = {}
+raw, o = jq(d)
+check('only the ConfigMap answered: Save stays on, no notice about a missing schema', (o['submitDisabled'], 'app.compositions.edit.schema-unread-title' in keys_of(o)), (False, False))
+d = scene(SPEC, VALUES)
+d.update(openapi={}, foundShared=[], found=[])
+raw, o = jq(d)
+check('a composition that was not found is not the open case (as before)', (o['submitDisabled'], 'app.compositions.edit.schema-unread-title' in keys_of(o)), (False, False))
+
 if failures:
     print('FAIL: composition edit hidden text')
     for f in failures:

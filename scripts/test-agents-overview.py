@@ -88,7 +88,7 @@ def policy(*hosts):
 AGENTS = [agent('agentiko', delegates=9), agent('frontend-agent', delegates=1), agent('k8s-agent'), agent('helm-agent', bench=True),
           agent('nightly-review-agent', owner='nightly-review'), agent('broken-agent', ready=False)]
 REGISTERED = [f'{a["metadata"]["name"]}.{NS}' for a in AGENTS if a['metadata']['name'] != 'nightly-review-agent']
-SERVERS = [server('docs'), server('clickhouse', tools=10), server('cujbench-evidence', accepted=False, tools=13, owner='—x')]
+SERVERS = [server('docs'), server('clickhouse', tools=10), server('docs-search', accepted=False, tools=13, owner='—x')]
 MODELS = {'items': [{'metadata': {'name': 'default-model-config'}, 'spec': {'model': 'gemini'}}]}
 
 
@@ -286,12 +286,12 @@ def check_chips_and_cards():
     chips = [(c['label'], c['count'], c['active'], c['route']) for c in w('Listy', 'agents-group-chips', out)['dataSource']]
     expect(f, 'the group chips, Needs attention by default', chips, [
         ('Needs attention', 2, True, '/agents'), ('Awaiting registration', 1, False, '/agents?group=awaiting'), ('Ready and reachable', 4, False, '/agents?group=ready'),
-        ('Orchestrators', 2, False, '/agents?group=orchestrators'),
-        ('Specialists', 2, False, '/agents?group=specialists'), ('All', 9, False, '/agents?group=all')])
+        ('Healthy orchestrators', 2, False, '/agents?group=orchestrators'),
+        ('Healthy specialists', 2, False, '/agents?group=specialists'), ('Agents and tool servers', 9, False, '/agents?group=all')])
     cards = w('Listy', 'agents-cards', out)['dataSource']
     expect(f, 'Needs attention: the agents (by name), then the tool servers', [(c['title'], c['tag'], c['tone'], c['href']) for c in cards],
            [('broken-agent', 'Not ready', 'bad', f'/agents/{NS}/broken-agent'),
-            ('cujbench-evidence', 'Not accepted', 'bad', '')])
+            ('docs-search', 'Not accepted', 'bad', '')])
     expect(f, 'the tags are catalog messages (a state is words, not a CamelCase code): the key beside the English', [c['tagKey'] for c in cards], ['app.agents.status.not-ready', 'app.agents.card.tag-not-accepted'])
     waiting = resolve({'group': 'awaiting'})['cards']
     # The gateway holds nothing for it (no route, no Allow rule): it is waiting for registration, not faulty (AGT-1): its own group.
@@ -313,14 +313,14 @@ def check_chips_and_cards():
     ex = {'group': 'all'}
     out = resolve(ex)
     expect(f, 'All: triage order, every agent and tool server in view', [c['title'] for c in w('Listy', 'agents-cards', out, ex)['dataSource']],
-           ['broken-agent', 'cujbench-evidence', 'nightly-review-agent', 'agentiko', 'frontend-agent', 'helm-agent', 'k8s-agent', 'docs', 'clickhouse'])
+           ['broken-agent', 'docs-search', 'nightly-review-agent', 'agentiko', 'frontend-agent', 'helm-agent', 'k8s-agent', 'docs', 'clickhouse'])
     expect(f, 'All: the chip routes keep it, the default is left out', [c['route'] for c in out['groupChips']][0], '/agents')
     calm = [a for a in AGENTS if a['metadata']['name'] not in ('broken-agent', 'nightly-review-agent')]
     out = resolve({}, agents=calm, servers=SERVERS[:2])
     expect(f, 'nothing needs attention: All is the default', [(c['label'], c['active'], c['route']) for c in out['groupChips']],
            [('Needs attention', False, '/agents?group=attention'), ('Awaiting registration', False, '/agents?group=awaiting'), ('Ready and reachable', False, '/agents?group=ready'),
-            ('Orchestrators', False, '/agents?group=orchestrators'),
-            ('Specialists', False, '/agents?group=specialists'), ('All', True, '/agents')])
+            ('Healthy orchestrators', False, '/agents?group=orchestrators'),
+            ('Healthy specialists', False, '/agents?group=specialists'), ('Agents and tool servers', True, '/agents')])
     ex = {'group': 'healthy'}
     expect(f, "another tab's group falls back to the default", resolve(ex)['group'], 'attention')
     many = AGENTS + [agent(f'cold-{i:02}', ready=False) for i in range(30)]
@@ -445,6 +445,15 @@ def check_side():
     expect(f, 'the donut wears the cards\' colours', pie['colorMap'], {'Healthy': CARD_MAP['ok'], 'Awaiting registration': 'gray', 'Needs attention': CARD_MAP['bad']})
     expect(f, 'pattern: orchestrators, specialists, bench, against every agent', [(p['name'], p['label'], p['percent'], p['tone']) for p in out['byPattern']],
            [('Orchestrators', '2', 33, 'orchestrator'), ('Specialists', '4', 67, 'specialist'), ('Bench (no composition)', '1', 17, 'bench')])
+    # EVERY CHART HAS THE TOTAL OF THE TILE, OR NAMES WHAT IT ADDS. The pattern bars are the agents (orchestrators + specialists = the Agents tile); the bench bar is a
+    # part of them, said so; the health donut counts the tool servers too, said so in its title.
+    tile = {t['title']: t for t in w('Listy', 'agents-stats', out)['dataSource']}
+    bars = {p['name']: p for p in out['byPattern']}
+    expect(f, 'pattern: orchestrators and specialists add up to the Agents tile', (int(bars['Orchestrators']['label']) + int(bars['Specialists']['label']), tile['Agents']['value']), (6, '6'))
+    expect(f, 'pattern: the bench bar says it is a part of them', (bars['Bench (no composition)']['title'], bars['Bench (no composition)']['titleKey']), ('Of which bench (no composition)', 'app.agents.pattern.bench-of'))
+    expect(f, 'health: the donut adds up to the agents and the tool servers in view, and its title says so',
+           (sum(h['count'] for h in out['byHealth']), static('Card', 'agents-health-card')['title']), (9, 'Agent and server health'))
+    expect(f, 'model: the models add up to the Agents tile', (sum(m['count'] for m in out['byModel']), tile['Agents']['value']), (6, '6'))
     models = [agent('a', model='m1'), agent('b', model='m1'), agent('c', model='m2')]
     mc = {'items': [{'metadata': {'name': 'm1'}, 'spec': {'model': 'gemini'}}, {'metadata': {'name': 'm2'}, 'spec': {'model': 'claude'}}]}
     r = {'agents': {'items': models}, 'models': mc, 'servers': {'items': []}, 'routes': {'items': []}, 'policies': {'items': []}}
@@ -475,7 +484,7 @@ def check_page_and_table():
     expect(f, 'Ask keeps every filter', [k for k in params], ['status', 'view', 'ask'])
     expect(f, 'Ask names the view and what is wrong in it', params['ask'][0].startswith(
         'Review the part of my agent control plane on screen (Status: Awaiting registration, Not accepted): 1 agent and 1 tool server. '
-        '1. nightly-review-agent cannot be reached through the gateway (not routed · no Allow rule) 2. cujbench-evidence is not Accepted (ReconcileFailed).'), True)
+        '1. nightly-review-agent cannot be reached through the gateway (not routed · no Allow rule) 2. docs-search is not Accepted (ReconcileFailed).'), True)
     expect(f, 'unfiltered Ask is unchanged', parse_qs(resolve({})['askHref'].partition('?')[2])['ask'][0].startswith('Review my agent control plane: 6 agents, 2 orchestrators.'), True)
     return f
 
@@ -496,7 +505,7 @@ def check_full_list_shows_all():
     out = resolve(ex)
     nAgents = len([r for r in out['tableRows']])
     expect(f, 'Full list with no ?group shows every agent (the All group)', (out['group'], nAgents, len(out['agentsInView'])), ('all', len(out['agentsInView']), len(out['agentsInView'])))
-    expect(f, 'Full list with no ?group: All is the active chip', chips(out, ex), ['All'])
+    expect(f, 'Full list with no ?group: All is the active chip', chips(out, ex), ['Agents and tool servers'])
     expect(f, 'Full list with no ?group -> Summary drops the implicit all; Summary -> Full list adds none', vc(out),
            [('Summary', False, '/agents'), ('Full list', True, '/agents?view=table')])
     out = resolve({})
@@ -505,7 +514,7 @@ def check_full_list_shows_all():
            [('Summary', True, '/agents'), ('Full list', False, '/agents?view=table')])
     ex = {'view': 'table', 'group': 'orchestrators'}
     out = resolve(ex)
-    expect(f, 'Full list with ?group=orchestrators: the picked group applies and is active', (out['group'], chips(out, ex)), ('orchestrators', ['Orchestrators']))
+    expect(f, 'Full list with ?group=orchestrators: the picked group applies and is active', (out['group'], chips(out, ex)), ('orchestrators', ['Healthy orchestrators']))
     expect(f, 'an explicit group is kept across the switch, both ways', vc(out),
            [('Summary', False, '/agents?group=orchestrators'), ('Full list', True, '/agents?view=table&group=orchestrators')])
     return f
@@ -537,7 +546,7 @@ def check_servers_tab():
             ('NotAccepted', 1, False, '/agents?group=notaccepted'), ('Advisories', 1, False, '/agents?group=advisory'), ('All', 4, False, '/agents?group=all')])
     cards = w('Listy', 'agents-servers-cards', out)['dataSource']
     expect(f, 'Needs attention: NotAccepted, then the advisories', [(c['title'], c['tag'], c['tone']) for c in cards],
-           [('cujbench-evidence', 'NotAccepted', 'bad'), ('flux-schema', 'external endpoint', 'warn')])
+           [('docs-search', 'NotAccepted', 'bad'), ('flux-schema', 'external endpoint', 'warn')])
     expect(f, 'a card says what it serves and who binds it', cards[0]['text'], '13 tools discovered · no agent binds it')
     expect(f, 'the main row: 16/8', [(i['resourceRefId'], i['size'], i['xs']) for i in w('Row', 'agents-servers-main', out)['items']],
            [('agents-servers-list-card', 16, 24), ('agents-servers-side', 8, 24)])
@@ -554,7 +563,7 @@ def check_servers_tab():
     expect(f, 'the charts', items('Flex', 'agents-servers-side', out), ['agents-servers-by-state-card', 'agents-servers-tools-card', 'agents-servers-consumers-card'])
     expect(f, 'by state', out['byState'], [{'state': 'Healthy', 'count': 2}, {'state': 'Advisory', 'count': 1}, {'state': 'NotAccepted', 'count': 1}])
     expect(f, 'tools per server, most first', [(t['name'], t['label'], t['percent']) for t in w('Listy', 'agents-servers-tools', out)['dataSource']],
-           [('cujbench-evidence', '13', 100), ('clickhouse', '10', 77), ('docs', '3', 23), ('flux-schema', '2', 15)])
+           [('docs-search', '13', 100), ('clickhouse', '10', 77), ('docs', '3', 23), ('flux-schema', '2', 15)])
     w('Listy', 'agents-servers-consumers', out)
     w('PieChart', 'agents-servers-by-state', out)
     failed = servers_out({}, servers_error=True)
@@ -734,8 +743,11 @@ def series_row(t, inp=1000, out=100, cached=400):
 
 def check_token_usage_tab():
     f = []
-    expect(f, 'the tab: the notice, the toolbar, the figures, the main row', (items('Col', 'agents-tab-usage', {}), items('Flex', 'agents-cost', {})),
+    expect(f, 'the tab with access to the gateway: the notice, the toolbar, the search, the figures, the main row', (items('Col', 'agents-tab-usage', {}), items('Flex', 'agents-cost', {'access': 'gateway'})),
            (['agents-cost'], ['agents-cost-notice', 'agents-cost-toolbar', 'agents-cost-active-search', 'agents-cost-stats', 'agents-cost-main']))
+    # With no access (the RESTAction says access "none", or has not answered) there are no tables and nothing to filter: the notice says why and the figures stay.
+    expect(f, 'CONTROL: the tab with no access holds only the notice and the figures, never the toolbar, the search or the tables', (items('Flex', 'agents-cost', {'access': 'none'}), items('Flex', 'agents-cost', {})),
+           (['agents-cost-notice', 'agents-cost-stats'], ['agents-cost-notice', 'agents-cost-stats']))
     expect(f, 'the toolbar: the range 18, the search 6', [(i['resourceRefId'], i['size'], i['xs']) for i in static('Row', 'agents-cost-toolbar')['items']],
            [('agents-cost-range', 18, 24), ('agents-cost-search-wrap', 6, 24)])
     search = static('Input', 'agents-cost-search')
@@ -762,6 +774,11 @@ def check_token_usage_tab():
     expect(f, '7d: 28 six-hour points, a day axis; nothing ran: said', (len([p for p in out7['totals'] if p['series'] == 'cached']), out7['unit'],
            w('LineChart', 'agents-token-totals', out7, ex)['xTimeUnit'], items('Card', 'agents-token-trend-card', out7, ex), out7['emptyText']),
            (28, 'day', 'day', ['agents-token-none'], 'No LLM call went through the gateway in the last 7 days.'))
+    c7 = w('Card', 'agents-token-trend-card', out7, ex)
+    expect(f, 'the card names its range by key, with the range as the argument (7d here; the literal is the 24 hours fallback)', (c7['extraKey'], c7['extraParams']), ('app.agents.token.range', {'range': '7d'}))
+    lc = w('LineChart', 'agents-token-totals', out)
+    expect(f, 'the series are named by key beside the raw values', [(l['value'], l['labelKey']) for l in lc['legendLabels']],
+           [('input', 'app.agents.token.series-input'), ('cached', 'app.agents.token.series-cached'), ('output', 'app.agents.token.series-output')])
     expect(f, 'a range only the Token usage tab offers: the card says 24 hours', [tbi.resolve(CH, 'agents-token-timeseries', {'series': {'data': []}}, {'range': r})['rangeLabel'] for r in ('12h', '3d', 'custom')],
            ['last 24 hours'] * 3)
     # CHART-1: the bucket that holds now is still filling, so it is marked partial ("so far"), and only it.
@@ -816,7 +833,36 @@ def check_filter_keys():
     return f
 
 
-CHECKS = [check_facets, check_figures, check_figure_routes, check_chips_and_cards, check_layout, check_search, check_side, check_page_and_table,
+def check_a_chip_counts_what_it_lists_and_a_word_keeps_its_number():
+    """One word, one number: the tile and the pattern bar count EVERY orchestrator and specialist (the unhealthy ones too), so a chip that lists only the healthy
+    ones is named so; and each chip counts exactly the cards it shows."""
+    f = []
+    # A fixture where two specialists are not healthy (the default one has them): chips and tile must not use one word for two numbers.
+    out = resolve({})
+    pattern = {p['name']: int(p['label']) for p in out['byPattern']}
+    chips = {c['label']: c for c in w('Listy', 'agents-group-chips', out)['dataSource']}
+    for bare in ('Orchestrators', 'Specialists'):
+        if bare in chips:
+            expect(f, f'a chip named {bare} counts what the pattern bar counts', chips[bare]['count'], pattern[bare])
+    expect(f, 'the chips that list only the healthy agents say so, and add up to the Ready tile',
+           (chips.get('Healthy orchestrators', {}).get('count', 0) + chips.get('Healthy specialists', {}).get('count', 0), chips['Ready and reachable']['count']), (4, 4))
+    expect(f, 'the pattern bar and the tile count every agent: 2 orchestrators, 4 specialists (more than the healthy chips)',
+           (pattern['Orchestrators'], pattern['Specialists'], chips.get('Healthy specialists', {}).get('count', 99) < pattern['Specialists']), (2, 4, True))
+    n = lambda label: chips[label]['count'] if label in chips else 0
+    accepted = len([x for x in SERVERS if any(c['type'] == 'Accepted' and c['status'] == 'True' for c in x['status']['conditions'])])
+    expect(f, 'the chips add up: ready + awaiting + needs attention + the ready tool servers = Agents and tool servers',
+           (n('Ready and reachable') + n('Awaiting registration') + n('Needs attention') + accepted, n('Agents and tool servers')), (9, 9))
+    expect(f, 'the two healthy chips are what the Ready chip is made of', (n('Healthy orchestrators') + n('Healthy specialists'), n('Ready and reachable')), (4, 4))
+    expect(f, 'every agent is in exactly one chip but All: the chips and the unhealthy ones add up to the Agents tile',
+           (n('Ready and reachable') + n('Awaiting registration') + len([a for a in AGENTS if (a['status']['conditions'][0]['status'] != 'True')]), pattern['Orchestrators'] + pattern['Specialists']), (6, 6))
+    for label, c in chips.items():
+        key = c['route'].split('group=')[1] if 'group=' in c['route'] else ('all' if label == 'Agents and tool servers' else 'attention')
+        shown = resolve({'group': key})['cards']
+        expect(f, f'the {label} chip counts exactly the cards it shows', (c['count'], len(shown)), (c['count'], c['count']))
+    return f
+
+
+CHECKS = [check_facets, check_figures, check_figure_routes, check_chips_and_cards, check_a_chip_counts_what_it_lists_and_a_word_keeps_its_number, check_layout, check_search, check_side, check_page_and_table,
           check_servers_tab, check_servers_figure_routes, check_full_list_shows_all, check_servers_full_list_shows_all, check_policies_tab, check_token_usage_tab, check_filter_keys]
 
 

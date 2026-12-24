@@ -19,7 +19,8 @@ spec:
     titleKey: app.agents.usage.token-title
     titleVariant: eyebrow
     variant: outlined
-    extra: ""
+    extra: last 24 hours
+    extraKey: app.agents.token.range
     allowedResources:
     - linecharts
     - paragraphs
@@ -28,8 +29,8 @@ spec:
   widgetDataTemplate:
   - forPath: items
     expression: '${ if .failed or (.buckets // 0) == 0 then [ { resourceRefId: "agents-token-none" } ] else [ { resourceRefId: "agents-token-totals" } ] end }'
-  - forPath: extra
-    expression: '${ .rangeLabel // "" }'
+  - forPath: extraParams
+    expression: '${ { range: (.range // "24h") } }'
   resourcesRefs:
     items:
     - id: agents-token-totals

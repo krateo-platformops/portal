@@ -335,6 +335,9 @@ spec:
         # Every incident of this alert, open or ended: Delete removes the alert and the incidents stay, so the
         # confirmation says how many (not only the five the Incidents tab lists).
         incidentCount: ($incs | length),
+        # The incidents were NOT read (the read failed, or left nothing): the count above is then 0 for a list never seen, and the Delete
+        # confirmation must not say "This alert has no incidents". It says it could not check.
+        incidentsUnread: (((.incidentsError // null) | (. != null and . != [] and . != "")) or ((.incidents | type) != "object")),
         # When the state last changed, as a UTC ISO time for the browser to write ("" when absent).
         stateSince: $since,
         # State tag — same map as the /alerts table, but OK→green (palette: green=health only,

@@ -18,6 +18,7 @@
     ],
     "Descriptions/descriptions-blueprint-detail-info items": [
       "app.blueprints.detail.inputs-title",
+      "app.blueprints.detail.inputs-unread",
       "app.blueprints.detail.versions-digest",
       "app.blueprints.detail.versions-held",
       "app.blueprints.detail.versions-installed",
@@ -34,8 +35,20 @@
       "app.blueprints.cert.approved",
       "app.blueprints.cert.certified",
       "app.blueprints.cert.community",
+      "app.blueprints.origin.platform",
       "app.blueprints.tile.creates-more",
-      "app.blueprints.tile.creates-one"
+      "app.blueprints.tile.creates-one",
+      "app.blueprints.wizard.provisions"
+    ],
+    "PageHeader/blueprint-detail-page-header tags": [
+      "app.blueprints.notready.label",
+      "app.blueprints.pill.not-synced",
+      "app.blueprints.pill.unknown",
+      "app.blueprints.ready.label",
+      "app.shared.composition-state.creating",
+      "app.shared.composition-state.deleting",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending"
     ],
     "RESTAction/blueprint-detail": [
       "app.blueprints.detail.about-appversion",
@@ -53,7 +66,7 @@
       "app.blueprints.detail.about-source",
       "app.blueprints.detail.about-source-none",
       "app.blueprints.detail.conditions-fold-all",
-      "app.blueprints.detail.conditions-fold-rest",
+      "app.blueprints.detail.conditions-fold-others",
       "app.blueprints.detail.conditions-summary-attention",
       "app.blueprints.detail.conditions-summary-failing",
       "app.blueprints.detail.evidence-admins-only",
@@ -61,10 +74,14 @@
       "app.blueprints.detail.evidence-contract",
       "app.blueprints.detail.evidence-contract-not-followed",
       "app.blueprints.detail.evidence-contract-not-followed-detail",
+      "app.blueprints.detail.evidence-contract-unread",
+      "app.blueprints.detail.evidence-contract-unread-detail",
       "app.blueprints.detail.evidence-contract-v2",
       "app.blueprints.detail.evidence-contract-v2-detail",
       "app.blueprints.detail.evidence-head-approved",
       "app.blueprints.detail.evidence-head-approved-not",
+      "app.blueprints.detail.evidence-head-approved-not-known",
+      "app.blueprints.detail.evidence-head-approved-unread",
       "app.blueprints.detail.evidence-head-krateo",
       "app.blueprints.detail.evidence-head-krateo-not",
       "app.blueprints.detail.evidence-install-test",
@@ -72,23 +89,26 @@
       "app.blueprints.detail.evidence-krateo-detail",
       "app.blueprints.detail.evidence-level-approved",
       "app.blueprints.detail.evidence-level-community",
-      "app.blueprints.detail.evidence-level-hidden",
       "app.blueprints.detail.evidence-met",
       "app.blueprints.detail.evidence-none",
       "app.blueprints.detail.evidence-norecord",
       "app.blueprints.detail.evidence-not-met",
+      "app.blueprints.detail.evidence-record-unread",
       "app.blueprints.detail.evidence-sandbox",
       "app.blueprints.detail.evidence-sandbox-admins",
       "app.blueprints.detail.evidence-sandbox-met",
       "app.blueprints.detail.evidence-sandbox-moved",
       "app.blueprints.detail.evidence-sandbox-none",
       "app.blueprints.detail.evidence-sandbox-not",
+      "app.blueprints.detail.evidence-sandbox-unread",
       "app.blueprints.detail.evidence-second",
       "app.blueprints.detail.evidence-second-approved",
       "app.blueprints.detail.evidence-second-met",
       "app.blueprints.detail.evidence-second-moved",
       "app.blueprints.detail.evidence-second-none",
       "app.blueprints.detail.evidence-second-not",
+      "app.blueprints.detail.evidence-second-rejected",
+      "app.blueprints.detail.evidence-unread",
       "app.blueprints.detail.evidence-validated",
       "app.blueprints.detail.evidence-validated-met",
       "app.blueprints.detail.evidence-validated-moved",
@@ -101,16 +121,18 @@
       "app.blueprints.detail.fact-conditions",
       "app.blueprints.detail.fact-conditions-attention",
       "app.blueprints.detail.fact-conditions-failing",
-      "app.blueprints.detail.fact-conditions-healthy",
       "app.blueprints.detail.fact-conditions-none",
       "app.blueprints.detail.fact-conditions-ok",
+      "app.blueprints.detail.fact-conditions-ok-informational",
       "app.blueprints.detail.fact-conditions-rest",
       "app.blueprints.detail.fact-conditions-three",
+      "app.blueprints.detail.fact-conditions-verdict",
       "app.blueprints.detail.fact-controller",
       "app.blueprints.detail.fact-controller-down",
       "app.blueprints.detail.fact-controller-idle",
       "app.blueprints.detail.fact-controller-idle-detail",
       "app.blueprints.detail.fact-controller-pods",
+      "app.blueprints.detail.fact-controller-pods-hub",
       "app.blueprints.detail.fact-controller-pool-pods",
       "app.blueprints.detail.fact-controller-remote",
       "app.blueprints.detail.fact-controller-starting",
@@ -120,6 +142,7 @@
       "app.blueprints.detail.fact-controller-up",
       "app.blueprints.detail.fact-version",
       "app.blueprints.detail.fact-version-current",
+      "app.blueprints.detail.fact-version-current-unchecked",
       "app.blueprints.detail.fact-version-update-link",
       "app.blueprints.detail.latest-catalog-unread",
       "app.blueprints.detail.latest-not-in-catalog",
@@ -369,7 +392,8 @@
       "app.shared.target-health.why-hub",
       "app.shared.target-health.why-notready",
       "app.shared.target-health.why-notready-reason",
-      "app.shared.target-health.why-unprobed"
+      "app.shared.target-health.why-unprobed",
+      "app.shared.target.hub-label"
     ],
     "RESTAction/blueprint-detail api[targets]": [
       "app.shared.target-health.notice-excluded-title",
@@ -403,6 +427,12 @@
       "app.blueprints.create.ns-fixed",
       "app.blueprints.create.ns-fixed-denied",
       "app.blueprints.create.ns-fixed-denied-title",
+      "app.blueprints.create.registering",
+      "app.blueprints.create.registering-title",
+      "app.blueprints.create.registering-why",
+      "app.blueprints.create.unread-denied",
+      "app.blueprints.create.unread-failed",
+      "app.blueprints.create.unread-title",
       "app.portal.namespaces.platform",
       "app.portal.namespaces.tenants-heading"
     ],
@@ -474,7 +504,15 @@
     },
     "Alert/blueprints-onboard-alert": {
       "description": "app.blueprints.onboard.banner-detail",
-      "title": "app.blueprints.onboard.banner"
+      "title": "app.blueprints.onboard.banner-added"
+    },
+    "Alert/blueprints-rollout-unread-denied": {
+      "description": "app.blueprints.rollout-unread.body-denied",
+      "title": "app.blueprints.rollout-unread.title"
+    },
+    "Alert/blueprints-rollout-unread-failed": {
+      "description": "app.blueprints.rollout-unread.body-failed",
+      "title": "app.blueprints.rollout-unread.title"
     },
     "Button/blueprint-detail-ask-agentiko": {
       "label": "app.blueprints.detail.ask-agentiko"
@@ -542,6 +580,9 @@
     },
     "Button/blueprints-refused-reload": {
       "label": "app.blueprints.refused.reload"
+    },
+    "Button/blueprints-search-clear": {
+      "label": "app.blueprints.search.empty-clear"
     },
     "Card/card-blueprint-detail-about": {
       "title": "app.blueprints.detail.about-title"
@@ -743,6 +784,9 @@
         "app.blueprints.refused.unreachable"
       ],
       "title": "app.blueprints.refused.title"
+    },
+    "Result/blueprints-search-empty": {
+      "title": "app.blueprints.search.empty-title"
     },
     "Steps/create-wizard": {
       "items[0].description": "app.blueprints.wizard.blueprint-selected",

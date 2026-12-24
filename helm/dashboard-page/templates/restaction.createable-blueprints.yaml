@@ -112,6 +112,10 @@ spec:
   filter: |
     def arr: if type == "array" then . else [] end;
     def answers($s): [ ($s // empty) | [ . ] | flatten | .[] | objects ];
+    {{/* AN ACCESS READ THAT FAILED IS NOT "NO ACCESS". A stage of kind `access` answers allowed true or false per check and FAILS (an errorKey entry, no answer) when it could not evaluate:
+         with no answer the blueprint has no namespace to create in, and the page used to say "you can create in no namespace" (or "nothing is creatable") over a read that never answered.
+         The namespaces list is the same: a failed read leaves no namespace to check. Any entry of the three errorKeys is a failed read here (a missing object is not a case of these stages). */}}
+    def failedAny($e): [ [$e] | flatten[] | select(. != null and . != "" and . != []) ] | length > 0;
     ((.compdefs // []) | arr | sort_by(.name)) as $cds
     | ((.namespaces // []) | arr) as $nss
     | (answers(.clusterAccess) | [ .[] | select(.allowed == true) | .resource ]) as $anywhere
@@ -132,14 +136,15 @@ spec:
            + (if $desc != "" then {description: $desc} else {} end) ]
        | sort_by(.name)) as $out
     | ([ $cds[] | select(.resource != "") ] | length) as $ready
+    | failedAny([ (.clusterAccessError // null), (.nsAccessError // null), (.namespacesError // null) ]) as $accessFailed
     | ((.layoutCm // null) | if type == "object" and ((.metadata.name // "") != "") then ((.data // {})["layout.json"] // "") else "" end
        | if type == "string" and . != "" then (try fromjson catch null) else null end | if type == "object" then . else {} end) as $ld
     | ([ ($ld.sections // [])[]? | select(type == "object" and .id == "guide") ] | first // {}) as $g
     | {
         blueprints: $out,
         guideHidden: ($g.visible == false),
-        readFailed: (((.compdefsError // null) != null) and ($cds | length) == 0),
+        readFailed: ((((.compdefsError // null) != null) and ($cds | length) == 0) or ($accessFailed and ($out | length) == 0)),
         none: (((.compdefsError // null) == null) and ($cds | length) == 0),
-        noNamespace: (($ready > 0) and ($out | length) == 0),
+        noNamespace: (($ready > 0) and ($out | length) == 0 and ($accessFailed | not)),
         pending: ([ $cds[] | select(.resource == "") ] | length)
       }

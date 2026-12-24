@@ -1,0 +1,36 @@
+{{/* "Try again", under the Result that says the object could not be read (state unread). A read-only action on the resource-detail RESTAction: a rest action is followed by the engine refetching every widget, so the page re-reads and shows the object, or this Result again. A GET changes nothing, so it asks for no confirmation. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: resource-detail-retry
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [namespace, group, version, plural, name]
+  apiRef:
+    name: resource-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Try again
+    labelKey: app.resources.state.retry
+    type: default
+    icon: fa-rotate-right
+    size: middle
+    clickActionId: retry
+    actions:
+      rest:
+        - id: retry
+          type: rest
+          resourceRefId: resource-detail-read
+          headers: []
+          loading:
+            display: true
+  resourcesRefs:
+    items:
+      - id: resource-detail-read
+        apiVersion: templates.krateo.io/v1
+        name: resource-detail
+        namespace: {{ $.Values.namespace }}
+        resource: restactions
+        verb: GET

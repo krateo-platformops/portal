@@ -60,7 +60,7 @@ spec:
       filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [(.found // {} | if type == \"object\" then .items else null end) // [] | .[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false)) | . as $it | (try ($it | del(.metadata.managedFields, .metadata.annotations[\"kubectl.kubernetes.io/last-applied-configuration\"])) catch $it)]"
     - name: foundShared
       dependsOn:
-        name: namedkind
+        name: found
         iterator: 'if (.namespace // "") == "" or (.name // "") == "" then [] else [ ((.crds | arrays | .[] | objects), (.namedkind | arrays | .[] | objects)) ] | unique_by([.version, .plural]) end'
       path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural }
       verb: GET
@@ -96,9 +96,12 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: jsonschemaError
+    {{- include "compositions.openapiStage" . | nindent 4 }}
   filter: |
     {{- include "compositions.pickItem" . | nindent 4 }}
     {{- include "portal.secretMask" . | nindent 4 }}
+    {{- include "compositions.hideTextDefs" . | nindent 4 }}
+    {{- include "compositions.schemaRouteDefs" . | nindent 4 }}
     .name as $n
     | .namespace as $ns
     | (pickItem([ {{ include "compositions.foundRows" . }}[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false))
@@ -107,8 +110,13 @@ spec:
                 (.apiVersion // ""); (.kind // "")) | map(.v)[0] // {}) as $d
     | (((.jsonschema // {}) | if type == "object" then .data else {} end) // {}) as $data
     | ((if ($data | type) == "object" then $data["values.schema.json"] else null end) // null) as $raw
-    | (if $raw == null then {} else (try ($raw | fromjson | walk(if type == "number" then . + 0 else . end)) catch {}) end) as $parsed
-    | (if ($parsed | type) == "object" then $parsed else {} end) as $schema
+    | routeSchema($raw; .openapi; ($d.apiVersion // ""); ($d.kind // "")) as $route
+    | (if ($route.parsed | type) == "object" then $route.parsed else {} end) as $parsed
+    {{/* NO ConfigMap, the cluster's own copy of the schema: it marks no secret, so the SAME rule as the edit form applies (compositions.hideTextDefs, `sanitize`): a free text counts as secret (marked
+         writeOnly, so it shows masked), a list or a map that holds text is left out. Only a schema read from the ConfigMap is used as it is. */}}
+    | ($route.fromOa and ($parsed | length) > 0) as $viaOa
+    | (if $viaOa then ($parsed | sanitize(($d.spec // null); [])) else { schema: $parsed, left: [], hidden: 0 } end) as $san
+    | $san.schema as $schema
     | ["compositionApiVersion", "compositionGroup", "compositionId", "compositionInstalledVersion",
        "compositionKind", "compositionName", "compositionNamespace", "compositionResource",
        "gracefullyPaused", "krateoNamespace"] as $injected
@@ -160,5 +168,5 @@ spec:
          tells nothing about which setting is secret, so then EVERY non-empty scalar of the spec is masked (no guessing by name), and the Values card says why. */}}
     | (($schema | length) > 0) as $known
     | ($d | if type == "object" then del(.metadata.managedFields, .metadata.annotations["kubectl.kubernetes.io/last-applied-configuration"]) else {} end
-          | if has("spec") then .spec |= (if $known then maskBy($schema) else maskAll end) else . end) as $manifest
-    | { manifest: $manifest, schemaRead: $known, masked: ((($d.spec // null) != ($manifest.spec // null))), rows: $rows, total: ($rows | length), changed: (if ($d | length) == 0 then null else ($rows | map(select(.changed)) | length) end), comparable: ($rows | map(select(.hasDefault)) | length), set: (if ($d | length) == 0 then null else ($rows | map(select(.set)) | length) end), configMap: (((.jsonschema // {}) | if type == "object" then (.metadata.name // "") else "" end) | tostring) }
+          | if has("spec") then .spec |= (if $known then ((if $viaOa then onlyKnown($schema) else . end) | maskBy($schema)) else maskAll end) else . end) as $manifest
+    | { manifest: $manifest, schemaRead: $known, viaOpenapi: $viaOa, textHidden: ($viaOa and $san.hidden > 0), masked: ((($d.spec // null) != ($manifest.spec // null))), rows: $rows, total: ($rows | length), changed: (if ($d | length) == 0 then null else ($rows | map(select(.changed)) | length) end), comparable: ($rows | map(select(.hasDefault)) | length), set: (if ($d | length) == 0 then null else ($rows | map(select(.set)) | length) end), configMap: (((.jsonschema // {}) | if type == "object" then (.metadata.name // "") else "" end) | tostring) }

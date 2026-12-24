@@ -259,7 +259,7 @@ spec:
       filter: >
         [.allCompositions.items[]?
          | {{ include "dashboard.inboxCompositionRow" . }}]
-    {{- include "portal.sharedKindsStages" (dict "ctx" $ "gate" (dict "name" "gateClusters" "iterator" (include "dashboard.gateSharedIterator" $))) | nindent 4 }}
+    {{- include "portal.sharedKindsStages" (dict "ctx" $ "after" "allCompositions" "gate" (dict "name" "gateClusters" "iterator" (include "dashboard.gateSharedIterator" $))) | nindent 4 }}
     {{- include "portal.sharedCompositionsStage" (dict "ctx" $ "row" "dashboard.inboxCompositionRow") | nindent 4 }}
     {{/* Registered clusters (KubernetesTargets), for the remote-deploy items: a cluster that is Down or not
          Ready, and the compositions placed on one. A plain LIST narrowed per item to the caller's grant (the
@@ -630,6 +630,8 @@ spec:
          + " Tell me what to look at first and why, grounded in the evidence on those pages."
        end) as $prompt
     | {
+        {{/* THE PLATFORM'S NAMESPACES COULD NOT BE READ while ~platform is chosen: the entries of the unlabelled platform namespaces may be missing (the page says so). */}}
+        platformUnread: {{ if eq (include "tenancy.tenantsBy" .) "label" }}(((.projects // "") | tostring | split(",") | index("~platform")) != null and ([ .platformCrdsError, .platformNsError ] | map(select(. != null and . != [] and . != "")) | length) > 0){{ else }}false{{ end }},
         {{/* A STAT TILE FILTERS IN PLACE: each source says where its tile goes, this same page with ?source= set to it (the others' picks dropped), or cleared when
              it is already the only one picked, so the tile is its own toggle. The Source select this replaces is gone; the active-filter chip still says what is filtered and clears it. */}}
         sources: [ $src[] | . as $s | . + { active: (($flt.source // []) == [$s.key]), filterHref: fx_href("/dashboard"; fx_set($params; "source"; (if (($flt.source // []) == [$s.key]) then "" else $s.key end))) } ],

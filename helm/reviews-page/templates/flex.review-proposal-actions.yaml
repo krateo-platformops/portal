@@ -29,7 +29,7 @@ spec:
       expression: >-
         ${ [ { resourceRefId: "review-proposal-ask" } ]
         + (if (.canReject // false) then [ { resourceRefId: "review-proposal-reject" } ] else [] end)
-        + (if (.canOpen // false) then [ { resourceRefId: "review-proposal-open-pr" } ] else [] end)
+        + (if ((.canOpen // false) or (.openUnread // false)) then [ { resourceRefId: "review-proposal-open-pr" } ] else [] end)
         + (if (.runPath // "") != "" or (.supersededByPath // "") != "" or (.canRecord // false) then [ { resourceRefId: "review-proposal-more" } ] else [] end) }
   resourcesRefs:
     items:

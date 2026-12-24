@@ -84,15 +84,15 @@ def check_who_is_listed():
     out = tbi.resolve(CHART, RA, {'basicUsers': USERS, 'grantBindings': GRANTS}, {})
     out['personas'] = [{k: v for k, v in p.items() if k not in DELETION_KEYS} for p in out['personas']]
     expect(f, 'personas', out['personas'], [
-        {'username': 's6-harness', 'groups': [], 'displayName': 's6-harness', 'secret': 's6-harness-password', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': '', 'grants': 0, 'source': 'User CR', 'needsAttention': True},
-        {'username': 'Jane.Doe@example.com', 'groups': [], 'displayName': '', 'secret': '', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': '', 'grants': 1, 'source': 'Grant', 'needsAttention': False},
-        {'username': 'admin', 'groups': ['admins'], 'displayName': 'admin', 'secret': 'admin-password', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': '', 'grants': 0, 'source': 'User CR', 'needsAttention': False},
-        {'username': 'cyberjoker', 'groups': ['devs'], 'displayName': 'cyberjoker', 'secret': 'cyberjoker-password', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': '', 'grants': 2, 'source': 'User CR · Grant', 'needsAttention': False}])
+        {'username': 's6-harness', 'groups': [], 'displayName': 's6-harness', 'secret': 's6-harness-password', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': 'unknown', 'grants': 0, 'source': 'User CR', 'needsAttention': True},
+        {'username': 'Jane.Doe@example.com', 'groups': [], 'displayName': '', 'secret': '', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': 'unknown', 'grants': 1, 'source': 'Grant', 'needsAttention': False},
+        {'username': 'admin', 'groups': ['admins'], 'displayName': 'admin', 'secret': 'admin-password', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': 'unknown', 'grants': 0, 'source': 'User CR', 'needsAttention': False},
+        {'username': 'cyberjoker', 'groups': ['devs'], 'displayName': 'cyberjoker', 'secret': 'cyberjoker-password', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': 'unknown', 'grants': 2, 'source': 'User CR · Grant', 'needsAttention': False}])
     shown = ('user', 'person', 'grants', 'signin')
     rows = [{k: r[k] for k in shown} | {'groups': r['groups']} for r in table(out, 'both read')]
     expect(f, 'table rows', rows, [
         {'user': 's6-harness', 'person': 's6-harness', 'grants': '0', 'signin': 'Can only sign in', 'groups': '—'},
-        {'user': 'Jane.Doe@example.com', 'person': 'Jane.Doe@example.com', 'grants': '1', 'signin': 'External identity', 'groups': '—'},
+        {'user': 'Jane.Doe@example.com', 'person': 'Jane.Doe@example.com', 'grants': '1', 'signin': 'Not known', 'groups': '—'},
         {'user': 'admin', 'person': 'admin', 'grants': '0', 'signin': 'Local account', 'groups': '[{"type":"admins","status":"True","color":"default"}]'},
         {'user': 'cyberjoker', 'person': 'cyberjoker', 'grants': '2', 'signin': 'Local account', 'groups': '[{"type":"devs","status":"True","color":"default"}]'}])
     return f
@@ -229,7 +229,7 @@ def check_user_row_actions():
 
 def check_disable_and_gates():
     """Disable / Enable sign-in patch `spec.disabled` and say that open sessions run until they expire; a control the caller's
-    access review refuses is drawn disabled with a reason, and only on an explicit no (a probe that could not be evaluated
+    access answer refuses is drawn disabled with a reason, and only on an explicit no (a stage that gave no answer
     leaves it enabled)."""
     f = []
     wd = CHART.get('Table', RA)['spec']['widgetData']
@@ -490,14 +490,15 @@ def check_last_signin():
     for action, want in (('authn.login.ldap', 'LDAP'), ('authn.login.oidc', 'Single sign-on'), ('authn.login.oauth', 'Single sign-on'), ('authn.login.other', 'External identity')):
         r = {'data': [{'username': 'Jane.Doe@example.com', 'ts_ms': ms('2026-11-02T09:30:00Z'), 'action': action}]}
         expect(f, f'a person with only a Grant is labelled from the latest record ({action})', signin({'admin': admin, 'lastSignin': r})['Jane.Doe@example.com'], want)
-    expect(f, 'no record, or no read: External identity, never a guess', (signin({'admin': admin, 'lastSignin': {'data': []}})['Jane.Doe@example.com'], signin({})['Jane.Doe@example.com']),
-           ('External identity', 'External identity'))
+    expect(f, 'no record: External identity; no read (not an admin, a failed or a missing read): Not known, never a guess', (signin({'admin': admin, 'lastSignin': {'data': []}})['Jane.Doe@example.com'], signin({})['Jane.Doe@example.com']),
+           ('External identity', 'Not known'))
     expect(f, 'the query asks for the latest record\'s action', "argMax(LogAttributes['krateo.action'], Timestamp) AS action" in sql, True)
     twice = {'data': rows['data'] + [{'username': 'admin', 'ts_ms': ms('2026-12-12T08:00:00Z')}]}
     expect(f, 'the latest of several rows', cells({'admin': admin, 'lastSignin': twice})['admin']['stringValue'], '2026-12-12T08:00:00Z')
     for label, resp in (('not an admin', {'admin': [{'allowed': False}], 'lastSignin': rows}),
                         ('no admin answer', {'lastSignin': rows}),
                         ('read failed', {'admin': admin, 'lastSignin': 'ERROR'}),
+                        ('the stage ran and left NO key and NO error key (snowplow 1.12.98 on an endpoint Secret that is not there)', {'admin': admin}),
                         ('no object came back (pipeline off)', {'admin': admin, 'lastSignin': 'not an object'})):
         cs = cells(resp)
         expect(f, f'{label}: every cell is empty', sorted({c.get('stringValue') for c in cs.values()}), [''])
@@ -511,13 +512,31 @@ def check_user_account_and_forms():
     admins to its own confirmation, and the password form writes the Secret the CR points at."""
     f = []
     out = tbi.resolve(CHART, 'settings-user-account', {'basicUsers': USERS}, {'username': 'cyberjoker'})
-    expect(f, 'account', {k: v for k, v in out.items() if k not in ('state', 'titleKey', 'dialogKey', 'cardKey')}, {'username': 'cyberjoker', 'found': True, 'displayName': 'cyberjoker', 'group': 'devs', 'otherGroups': [],
+    expect(f, 'account', {k: v for k, v in out.items() if k not in ('state', 'titleKey', 'dialogKey', 'cardKey', 'accountState', 'submitDisabled', 'notices')}, {'username': 'cyberjoker', 'found': True, 'displayName': 'cyberjoker', 'group': 'devs', 'otherGroups': [],
                                'secretName': 'cyberjoker-password', 'secretKey': 'password'})
     many = {'items': [user('multi', ['tenants', 'devs'])]}
     out = tbi.resolve(CHART, 'settings-user-account', {'basicUsers': many}, {'username': 'multi'})
     expect(f, 'a group the form does not offer is carried, not dropped', (out['group'], out['otherGroups']), ('devs', ['tenants']))
     out = tbi.resolve(CHART, 'settings-user-account', {'basicUsers': USERS}, {'username': 'nobody'})
     expect(f, 'an unknown person is not found', out['found'], False)
+    # THE ACCOUNT NOT READ IS NOT "NO GROUP": the forms open with Save off and nothing preselected, and say why. Saving the group
+    # writes the groups array whole, so "none" with no other groups would drop the person's real groups.
+    ok = tbi.resolve(CHART, 'settings-user-account', {'basicUsers': USERS}, {'username': 'cyberjoker'})
+    read = lambda acct, form: tbi.resolved_widget(CHART, 'Form', form, acct, {'username': 'cyberjoker'}, form)['spec']['widgetData']
+    for form in ('settings-user-group', 'settings-user-password'):
+        w = read(ok, form)
+        expect(f, f'CONTROL {form}: the account is read, so Save is not switched off and there is no notice', (ok['accountState'], w.get('submitDisabled'), w.get('notices')), ('ok', False, []))
+    expect(f, 'CONTROL: the account is read, the group is preselected', read(ok, 'settings-user-group')['initialValues'], {'username': 'cyberjoker', 'otherGroups': [], 'group': 'devs'})
+    for label, ins, state, key in (('the Users read was refused', {'basicUsers': 'ERROR'}, 'unread', 'app.shared.edit.values-unread'),
+                                   ('the Users read timed out', {'basicUsers': 'ERROR:context deadline exceeded'}, 'unread', 'app.shared.edit.values-unread'),
+                                   ('the stage left nothing', {}, 'unread', 'app.shared.edit.values-unread'),
+                                   ('the Users were read and the person is not in them', {'basicUsers': {'items': [user('someone-else', ['devs'])]}}, 'missing', 'app.settings.user-created.missing')):
+        acct = tbi.resolve(CHART, 'settings-user-account', ins, {'username': 'cyberjoker'})
+        expect(f, f'{label}: the state', acct['accountState'], state)
+        for form in ('settings-user-group', 'settings-user-password'):
+            w = read(acct, form)
+            expect(f, f'{label}, {form}: Save is off and the notice names its reason by key', (w['submitDisabled'], [n['titleKey'] for n in w['notices']]), (True, [key]))
+        expect(f, f'{label}: no group is preselected and no group is claimed', ('group' in read(acct, 'settings-user-group')['initialValues'], acct['otherGroups']), (False, []))
     create = CHART.get('Form', 'settings-user-create')['spec']['widgetData']
     group = CHART.get('Form', 'settings-user-group')['spec']['widgetData']
     expect(f, 'group options are the add-user form\'s', group['schema']['properties']['group']['enum'], create['schema']['properties']['group']['enum'])
@@ -594,11 +613,11 @@ def check_revoke_names_who_where_and_what():
     conf = widget_doc('Button', 'access-revoke', out, {'username': 'x', 'ns': 'team-a'})['spec']['widgetData']['actions']['rest'][0].get('confirmation') or {}
     expect(f, 'the dialog is keyed, title, message and the OK label',
            (conf.get('titleKey'), conf.get('messageKey'), conf.get('okLabelKey')),
-           ('app.settings.access-revoke.confirm-title', 'app.settings.access-revoke.confirm-message', 'app.settings.access-revoke.confirm-ok'))
+           ('app.settings.access-revoke.confirm-title', 'app.settings.access-revoke.confirm-message-rules', 'app.settings.access-revoke.confirm-ok'))
     expect(f, 'the title names the person and the namespace', conf.get('titleParams'), {'user': 'x', 'namespace': 'team-a'})
-    expect(f, 'the message names them and what the grant allowed', conf.get('messageParams'),
-           {'user': 'x', 'namespace': 'team-a', 'permissions': 'get/list on * (composition.krateo.io)'})
-    expect(f, 'the English beside the keys says the same', (conf.get('title'), conf.get('okLabel')), ('Revoke x’s access in team-a?', 'Revoke access'))
+    expect(f, 'the message names them and what the grant allowed, as the rule\'s verbs and resources (the word between them is the message\'s, in the person\'s language)', conf.get('messageParams'),
+           {'user': 'x', 'namespace': 'team-a', 'count': 1, 'v1': 'get/list', 'r1': '* (composition.krateo.io)', 'v2': '', 'r2': '', 'v3': '', 'r3': '', 'rest': -2})
+    expect(f, 'the English beside the keys says the same', (conf.get('title'), conf.get('okLabel')), ('Revoke x’s grant in team-a?', 'Revoke grant'))
     expect(f, 'it says the GRANT is removed, and that a group or another grant may still give the right',
            conf.get('message'), 'This removes the grant that lets x do this in team-a: get/list on * (composition.krateo.io). They keep what they have through a group or another grant.')
     for label, rules in (('no rules', []), ('empty verbs and resources', [{'apiGroups': [], 'resources': [], 'verbs': []}])):

@@ -10,9 +10,16 @@
   that test.
 
   Each emits ONE list item at column 0; the includer indents it (nindent) to its own `api:` list.
+  portal.crdsStage takes the root context, or a dict {ctx, after}: `after` names a stage `crds` waits for (by name only), for a page whose own steps
+  read both that stage and `crds` (the Dashboard's tenants read `admin` and `crds`).
 */}}
 {{- define "portal.crdsStage" -}}
+{{- $after := "" -}}{{- if hasKey . "ctx" -}}{{- $after = (.after | default "") -}}{{- end -}}
 - name: crds
+{{- if $after }}
+  dependsOn:
+    name: {{ $after }}
+{{- end }}
   path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
   verb: GET
   userAccessFilter:
@@ -88,15 +95,21 @@
        row      portal.sharedCompositionsStage: the define that writes the row projection, default portal.compositionRow
        listed   portal.compositionRows: the name of the stage the `list` rows are read from, default allCompositions
        gate     portal.sharedKindsStages: {name, iterator} of a gate stage the discovery stages depend on, for a page that reads nothing
-                until its gate says the caller has the page (dashboard-inbox). */}}
+                until its gate says the caller has the page (dashboard-inbox).
+       after    portal.sharedKindsStages: the name of the stage that lists the compositions (and so reads `crds`): the discovery waits for it, so that
+                `.crds` and that stage's rows are there when the shared read and whatever waits for it run. The order is stated, not left to the queue.
+                With a gate the discovery keeps the gate's iterator and waits for `after` (which itself comes after the gate). */}}
 {{- define "portal.sharedKindsStages" -}}
-{{- $ctx := . -}}{{- $gate := dict -}}
-{{- if hasKey . "ctx" -}}{{- $ctx = .ctx -}}{{- $gate = (.gate | default dict) -}}{{- end -}}
+{{- $ctx := . -}}{{- $gate := dict -}}{{- $after := "" -}}
+{{- if hasKey . "ctx" -}}{{- $ctx = .ctx -}}{{- $gate = (.gate | default dict) -}}{{- $after = (.after | default "") -}}{{- end -}}
+{{- $dep := ($after | default $gate.name) -}}
 - name: sharedVersions
-  {{- if $gate.name }}
+  {{- if $dep }}
   dependsOn:
-    name: {{ $gate.name }}
+    name: {{ $dep }}
+    {{- if $gate.iterator }}
     iterator: {{ $gate.iterator | quote }}
+    {{- end }}
   {{- end }}
   path: /apis/composition.krateo.io
   verb: GET

@@ -69,10 +69,12 @@ def registryProbeView:
       chartsFound: ($s.chartsFound // 0),
       chartsSkipped: ($s.chartsSkipped // 0),
       indexGenerated: ($s.indexGenerated // ""),
+      fetchMilliseconds: ($s.fetchMilliseconds | if type == "number" and . > 0 then (. | floor) else null end),
       listedCount: ($s.listedCount // 0),
       notListedCount: ($s.notListedCount // 0),
       clashes: ($s.clashes // []),
       listed: ($s.listed // []) }
+  | . + { fetchedKey: (if .state == "succeeded" and .fetchMilliseconds != null then "app.settings.registries.test-fetched" else "" end) }
   | . + { listedKey: (if .state != "succeeded" or (.listed | length) == 0 then "" elif (.listedCount - (.listed | length)) > 0 then "app.settings.registries.test-listed-names-more" else "app.settings.registries.test-listed-names" end) }
   | . + { messageKey: (if .state == "failed"
                        then ({ Unauthorized: "app.settings.registries.fail-refused", Forbidden: "app.settings.registries.fail-refused",

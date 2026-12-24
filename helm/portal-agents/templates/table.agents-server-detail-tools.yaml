@@ -9,7 +9,7 @@ metadata:
 spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group, rowServer, rowNamespace]
   apiRef:
-    name: agents-servers
+    name: agents-server-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources: []

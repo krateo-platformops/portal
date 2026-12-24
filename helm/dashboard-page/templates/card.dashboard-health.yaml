@@ -23,17 +23,21 @@ spec:
     extra: ""
     allowedResources:
     - listies
+    - paragraphs
     items:
     - resourceRefId: dashboard-health-tiles
   widgetDataTemplate:
   - forPath: hidden
     expression: '${ (.health != null and any((.sources // [])[]; .inView and .key == "compositions")) | not }'
+  {{/* WHAT WAS NOT READ IS NEVER SHOWN AS 0: while the platform's namespaces could not be read (platformUnread, said once under the page header) the card holds its title and one sentence in its body, and NO list at all (no empty state, no "0 in total"). Read, it holds the tiles, with its own summary beside the title. */}}
+  - forPath: items
+    expression: '${ if (.platformUnread // false) then [ { resourceRefId: "dashboard-health-unread" } ] else [ { resourceRefId: "dashboard-health-tiles" } ] end }'
   - forPath: extra
-    expression: '${ .health.summary // "" }'
+    expression: '${ if (.platformUnread // false) then "" else (.health.summary // "") end }'
   - forPath: extraKey
-    expression: '${ .health.summaryKey // "" }'
+    expression: '${ if (.platformUnread // false) then "" else (.health.summaryKey // "") end }'
   - forPath: extraParams
-    expression: '${ .health.summaryParams // {} }'
+    expression: '${ if (.platformUnread // false) then {} else (.health.summaryParams // {}) end }'
   resourcesRefs:
     items:
     - id: dashboard-health-tiles
@@ -42,6 +46,28 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: listies
       verb: GET
+    - id: dashboard-health-unread
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-health-unread
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-health-unread
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  widgetData:
+    text: The health of your compositions could not be read.
+    textKey: app.dashboard.health.unread
+    size: small
+  resourcesRefs:
+    items: []
 ---
 kind: Listy
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -66,6 +92,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ .health.tiles // [] }'
+    expression: '${ if (.platformUnread // false) then [] else (.health.tiles // []) end }'
   resourcesRefs:
     items: []

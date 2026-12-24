@@ -15,6 +15,7 @@ spec:
   widgetData:
     label: Delete
     labelKey: app.compositions.detail.delete
+    disabledReason: You don’t have permission to change this composition.
     icon: fa-trash
     type: default
     danger: true
@@ -33,6 +34,12 @@ spec:
           onSuccessNavigateTo: /dashboard
           loading:
             display: true
+  widgetDataTemplate:
+    {{/* Greyed out, with the reason beside it, only when the caller's own access review (dashboard-guide, `first.may.delete`) answers an explicit no; no answer leaves it usable and the apiserver decides. */}}
+    - forPath: disabled
+      expression: '${ .first.may.delete == false }'
+    - forPath: disabledReasonKey
+      expression: '${ if .first.may.delete == false then "app.compositions.edit.denied" else "" end }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:

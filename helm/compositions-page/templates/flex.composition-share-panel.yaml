@@ -1,0 +1,69 @@
+{{/* THE SHARE DRAWER: the one form (composition-share, the Access page's definition with the composition fixed by the page), then who already has access, then the link to
+     manage it. Who has access is drawn only where the person may read the roles of the namespace (restaction composition-share-who, `readable`); otherwise one sentence, never
+     "nobody". */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-share-panel
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-share-who
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    vertical: true
+    gap: large
+    allowedResources:
+      - forms
+      - tables
+      - paragraphs
+      - flexes
+    items:
+      - resourceRefId: share-intro
+      - resourceRefId: share-form
+      - resourceRefId: share-who-unreadable
+      - resourceRefId: share-manage-row
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "share-intro" }, { resourceRefId: "share-form" }, (if (.readable // false) then ({ resourceRefId: "share-who-title" }, { resourceRefId: "share-who" }) else { resourceRefId: "share-who-unreadable" } end), { resourceRefId: "share-manage-row" } ] }'
+  resourcesRefs:
+    items:
+      - id: share-intro
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-share-intro
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: share-who-title
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-share-who-title
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: share-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-share
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET
+      - id: share-who
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-share-who
+        namespace: {{ $.Values.namespace }}
+        resource: tables
+        verb: GET
+      - id: share-who-unreadable
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-share-who-unreadable
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: share-manage-row
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-share-manage-row
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
+        verb: GET

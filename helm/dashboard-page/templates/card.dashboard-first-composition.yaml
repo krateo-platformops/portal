@@ -38,8 +38,6 @@ spec:
     expression: '${ if .first.card == "failed" then "app.dashboard.fc.badge-not-ready" elif .first.card == "ready" then "app.dashboard.fc.badge-ready" else "app.dashboard.fc.badge-creating" end }'
   - forPath: extraStatus
     expression: '${ if .first.card == "failed" then "error" elif .first.card == "ready" then "success" else "processing" end }'
-  - forPath: extraRefId
-    expression: '${ if (.first.card // "") == "ready" and (.first.ro.address.url // "") == "" then "dashboard-fc-actions" else "" end }'
   - forPath: items
     expression: '${ (.first.card // "") as $c | [ { resourceRefId: "dashboard-fc-meta" } ] + (if $c == "creating" then [ { resourceRefId: "dashboard-fc-stages" } ] + [ { resourceRefId: "dashboard-fc-lagging-slot" } ] elif $c == "failed" then [ { resourceRefId: (if (.first.failure.sentence // "") != "" then "dashboard-fc-failure" else "dashboard-fc-failure-fallback" end) } ] + (if ((.first.failure.fields // []) | length) > 0 then [ { resourceRefId: "dashboard-fc-refused" } ] else [] end) + (if ((.first.failure.message // "") != "" or (.first.failure.lastError // "") != "") then [ { resourceRefId: "dashboard-fc-said-title" }, { resourceRefId: "dashboard-fc-said" } ] else [] end) else [] end) + (if $c == "creating" or $c == "failed" then [ { resourceRefId: "dashboard-fc-creates-slot" } ] else [] end) + (if $c == "ready" and (.first.ro.address.url // "") == "" then [] else [ { resourceRefId: "dashboard-fc-foot" } ] end) }'
   resourcesRefs:

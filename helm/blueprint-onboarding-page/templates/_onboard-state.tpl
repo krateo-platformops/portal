@@ -59,13 +59,13 @@
      Only the LATEST result is shown. A result for another digest is not this chart's result: it is `none` here, and the Approve gate (below) says so. The approver groups
      are read as Approve reads them (blueprint-rollout-settings): a 403 on that ConfigMap is how the platform says "not an approver" (its Role names the approver groups only).
      STEP 4, APPROVE (?step=approve, with a record): ONE UPDATE of the record writes approved.by/at/version/digest/metering together. What the page
-     says about it is `approval`, computed here from the record, the rollout ConfigMap and the approver-groups settings, and mirroring acmp's record
+     says about it is `approval`, computed here from the record, the rollout ConfigMap and the approver-groups settings, and mirroring the record
      guard (docs/blueprint-rollout.md, The record and its guard, rules 14 to 18) so a person is not given a button the guard would refuse. The guard stays
      the authority: a refusal is shown from its prefix on.
        reads    rollout           krateo-system/blueprint-rollout, as the caller: `<name>.last-test` and `<name>.tested-digest` (written by the platform only)
                 approverSettings  the read-only ConfigMap blueprint-rollout-settings in `settingsNamespace` (default krateo-system; blueprint-rollout >= 0.2.94 publishes it
                                   there, 0.2.91 to 0.2.93 in the records namespace), key `approverGroups`, a JSON array of group
-                                  names (acmp publishes it from the groups its guard uses, so the page never hard-codes one)
+                                  names (the blueprint-rollout chart publishes it from the groups its guard uses, so the page never hard-codes one)
        identity the caller's username AND groups come from snowplow, never from the browser: a widget that declares `identityContext: [username, groups]`
                 has both folded into this RESTAction's dict from the authenticated JWT (snowplow resolvers/widgets/resolve.go, widgets.go IdentityExtras).
                 `username` is the same value Register stamps as chart.by.
@@ -229,7 +229,7 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
 {{- define "blueprint-onboarding.onboardRenderStages" }}
     {{/* The chart is looked at only when it was typed, is an OCI reference and no record exists. */}}
     {{/* A HELM-REPO CHART is resolved by the render service like an OCI one, and pinned by the sha256 of its .tgz archive the service answers as
-         `archiveDigest` (the same pin core-provider enforces as spec.chart.archiveDigest, and acmp's guard and the sandbox take): the record carries the
+         `archiveDigest` (the same pin core-provider enforces as spec.chart.archiveDigest, and the rollout guard and the sandbox take): the record carries the
          repository URL, the chart name, the version and chart.archiveDigest. */}}
     - name: resolve
       dependsOn:
@@ -635,6 +635,7 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
              rejectBase: { "rejected.by": $me, "rejected.version": $cv, "rejected.digest": $cd },
              approved: $approved,
              name: $name,
+             url: (($d["chart.url"] // "") | str),
              contract: (proofText($proof) // contractText(($d["contract.version"] // "") | str)),
              contractKey: (if proofText($proof) == null then contractKey(($d["contract.version"] // "" | str); false)[0] else "" end),
              contractParams: (if proofText($proof) == null then contractKey(($d["contract.version"] // "" | str); false)[1] else {} end),
@@ -875,6 +876,8 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
                       tested: { by: "", at: (if $hd != "" and $htd == $hd and ($hlt[0] // "" | startswith("Passed")) then (($hlt[2] // "") | if test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$") then . else "" end) else "" end) },
                       approved: { by: (if ($h["approved.digest"] // "") != "" and ($h["approved.digest"] // "") == $hd then who("approved") else "" end), at: (if ($h["approved.digest"] // "") != "" and ($h["approved.digest"] // "") == $hd then when("approved") else "" end) } }),
         update: $update,
+        {{/* "Ask Agentiko →" in the header: this page again with an ?ask seed the rail consumes on mount, the person's own first message, built here so the click is a plain navigate. */}}
+        askHref: ("/blueprints/onboard?" + (if $name != "" then "name=" + ($name | @uri) + "&" else "" end) + "ask=" + ((if $name != "" then "Where is " + $name + " in onboarding, and what does it still need before I can expose it?" else "Which installed blueprints still need onboarding, and what does each one need?" end) | @uri)),
         approval: $approval,
         rejection: $rejection,
         {{/* THE OTHER PERSON WAS FASTER: after a refused Approve or Reject (the record guard, or a 409) the Form sets the page extra lostRace (reject | approve) and every widget reads again. When the record now

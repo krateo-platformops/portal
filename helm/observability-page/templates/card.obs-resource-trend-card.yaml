@@ -23,6 +23,12 @@ spec:
     items:
     - resourceRefId: obs-resource-usage-cpu
     - resourceRefId: obs-resource-usage-mem
+  widgetDataTemplate:
+  - forPath: extraKey
+    expression: '${ .extraKey // "app.observability.resource-trend.extra" }'
+  apiRef:
+    name: obs-resource-usage-series
+    namespace: {{ $.Values.namespace }}
   resourcesRefs:
     items:
     - id: obs-resource-usage-cpu

@@ -14,7 +14,7 @@ the Namespace the dashboard opens on. The layout belongs to the person and follo
 
 ## What a cluster provides
 
-The chart makes none of this: whatever provisions a person (acmp's Kyverno policy) creates
+The chart makes none of this: whatever provisions a person (the platform's Kyverno policy) creates
 `ConfigMap <layout.namespace>/dashboard-<h>` with no `data` at all, and a Role that lets that person
 `get`, `update` and `patch` exactly that name, bound to them. `h` is the first 16 hex characters of the
 SHA-256 of the person's username (the JWT's), lowercase.

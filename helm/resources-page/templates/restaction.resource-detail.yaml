@@ -231,6 +231,7 @@ spec:
   filter: >
     {{- include "portal.fetchableDefs" . | nindent 4 }}
     {{- include "portal.secretMask" . | nindent 4 }}
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     (.object // {}) as $o
     | (.group // "") as $g
     | (.plural // "") as $pl
@@ -260,12 +261,15 @@ spec:
         found: (($o.metadata.name // "") != ""),
         kindName: ($kind + " · " + ($o.metadata.name // (.name // ""))),
         eyebrow: ($o.apiVersion // (if $g == "" then (.version // "") else ($g + "/" + (.version // "")) end)),
-        # WHY NOTHING IS SHOWN (RES-2): found, forbidden (a 403: the code decides, never the reason), notread (the portal
+        # WHY NOTHING IS SHOWN (RES-2): found, forbidden (a 403: the code decides, never the reason), unread (the discovery or the object read failed, not a 404), notread (the portal
         # does not read this kind: fetchablePath refuses it, Secrets first) or notfound. Each is a Result with its own
         # cause and way out; the header then has no subtitle of its own to say it.
         state: (if (($o.metadata.name // "") != "") then "found"
                 elif ([ .objectError ] | flatten | map(select(type == "object") | .code // 0) | any(. == 403)) then "forbidden"
                 elif (((if ($g == "" or $g == "core") then "/api/" else "/apis/" + $g + "/" end) + (.version // "v1") + "/" + $pl) | fetchablePath | not) then "notread"
+                # A READ THAT FAILED IS NOT "NOT FOUND": a failed or refused discovery (the kind's scope is then unknown: a cluster-scoped kind was
+                # read under a namespace) or an object read that failed for a reason other than "not there" says it could not be read.
+                elif (([ .discoError, .objectError ] | map(select(. != null and . != []))) as $errs | any([ $errs[] | [.] | flatten[] | select(. != null and . != "" and . != []) ][]; ([.] | readCauseKind) != "notfound")) then "unread"
                 else "notfound" end),
         stateParams: { kind: $kind, name: (.name // ""), namespace: (.namespace // ""), plural: $pl },
         namespaceHref: (if $nsd and (($o.metadata.namespace // (.namespace // "")) != "") then ("/compositions?namespace=" + (($o.metadata.namespace // (.namespace // "")) | @uri)) else "" end),

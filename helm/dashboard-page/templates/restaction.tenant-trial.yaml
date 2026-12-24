@@ -87,4 +87,20 @@ spec:
            suspendedUntil: (if $e.reason == "monthly_limit" then ($e.suspendedUntil | instant) else null end)
          }
        end) as $credit
-    | {trial: $trial} + (if $credit == null then {} else {credit: $credit} end) + (if $credit == null and $creditNote != null then {creditNote: $creditNote} else {} end) + (if isAdmin then {admin: true} else {} end)
+    # THE AI BUDGET NOTICE (the Alert on /dashboard). `state` ALONE decides "used up" (level 100); `notice` ("", "80", "100") only adds the 80 % warning, and a
+    # notice of "100" with a state that is not suspended says nothing. `usedUsd` is for display only and is never read for a decision. Missing or empty keys,
+    # a missing ConfigMap and an unreadable one give no `budget` key at all (no banner, no error): the read right of the caller decides what is seen.
+    | (if $e == null then null
+       elif ($e.state // "") == "suspended" then "100"
+       elif ($e.notice // "") == "80" and ($e.metered // "") != "false" then "80"
+       else null end) as $level
+    | (if $level == null then null
+       else
+         ($e.allowanceUsd | usd) as $lim
+         | ($e.usedUsd | usd) as $used
+         | (if $level == "100" then (if ($e.reason // "") == "monthly_limit" then ($e.suspendedUntil | instant) else null end) else ($e.windowEnd | instant) end) as $end
+         | { level: $level,
+             reason: (if $level == "100" then ($e.reason // "") else "" end),
+             limit: $lim, used: $used, end: $end }
+       end) as $budget
+    | {trial: $trial} + (if $budget == null then {} else {budget: $budget} end) + (if $credit == null then {} else {credit: $credit} end) + (if $credit == null and $creditNote != null then {creditNote: $creditNote} else {} end) + (if isAdmin then {admin: true} else {} end)

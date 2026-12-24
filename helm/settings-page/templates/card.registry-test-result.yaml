@@ -18,11 +18,13 @@ spec:
       - paragraphs
     items:
       - resourceRefId: registry-test-alert
+      - resourceRefId: registry-test-fetched
       - resourceRefId: registry-test-facts
       - resourceRefId: registry-test-listed
   resourcesRefs:
     items:
       - { id: registry-test-alert, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-test-alert, namespace: {{ $.Values.namespace }}, resource: alerts, verb: GET }
+      - { id: registry-test-fetched, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-test-fetched, namespace: {{ $.Values.namespace }}, resource: paragraphs, verb: GET }
       - { id: registry-test-facts, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-test-facts, namespace: {{ $.Values.namespace }}, resource: descriptions, verb: GET }
       - { id: registry-test-listed, apiVersion: widgets.templates.krateo.io/v1beta1, name: registry-test-listed, namespace: {{ $.Values.namespace }}, resource: paragraphs, verb: GET }
 ---
@@ -60,6 +62,39 @@ spec:
     expression: '${ { url: .url } }'
   - forPath: rows
     expression: '${ if .detail and .message != "" then [ .message ] else [] end }'
+  resourcesRefs:
+    items: []
+---
+{{/* How long the fetch took: "Fetched index.yaml in 0.8 s", from the time curl measured in the fetcher (status.fetchMilliseconds). Only for a test that
+     succeeded and carries the time: an older or unmeasured one draws nothing, never "0 s". The time is given as whole seconds and tenths, and the
+     catalog message writes the separator of its language (0.8 / 0,8), because a decimal point cannot be chosen here; a fetch under 50 ms reads 0.1 s, never 0.0. The file is the one the fetcher
+     reads: Helm registries are fetched as index.yaml (the OCI type is not offered yet, so there is no other file to name). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: registry-test-fetched
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, probeName]
+  apiRef:
+    name: registry-probe
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: >
+      ${ if .fetchedKey == "" then ""
+         else (([ ((.fetchMilliseconds / 100) | round), 1 ] | max) as $t | "Fetched index.yaml in \(($t / 10) | floor).\($t % 10) s") end }
+  - forPath: textKey
+    expression: '${ .fetchedKey }'
+  - forPath: textParams
+    expression: >
+      ${ if .fetchedKey == "" then {}
+         else (([ ((.fetchMilliseconds / 100) | round), 1 ] | max) as $t | { file: "index.yaml", whole: (($t / 10) | floor), tenth: ($t % 10) }) end }
   resourcesRefs:
     items: []
 ---

@@ -2,7 +2,7 @@
      the trial banner. The card shows while the guide could be built and the caller is not a platform admin (approved frame 6c:
      `isAdmin`, from dashboard-guide's shared admin access stage); otherwise it is `hidden` (frontend 1.8.2xx: nothing drawn, nothing asked for). A Flex used to
      decide that and hold the card, a round of the page for a decision the card's own answer already has.
-     ONE GUIDE PER PERSON. When the platform team configures acmp's `cmp-onboarding-guide` and it has something to check, ITS steps
+     ONE GUIDE PER PERSON. When the platform team configures the platform's `cmp-onboarding-guide` and it has something to check, ITS steps
      are the guide (source `acmp`). Otherwise the DEFAULT FOUR (source `default`, portal.guideSteps, P3) are: a person with no such
      ConfigMap used to get no guide at all. The default four need the compositions the caller may see; where that read failed they
      draw nothing rather than say "no composition yet" over a failed read.

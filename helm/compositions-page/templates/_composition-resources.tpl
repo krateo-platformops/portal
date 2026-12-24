@@ -32,7 +32,8 @@
 {{- with $ }}
 - name: {{ $stage }}
   dependsOn:
-    name: {{ .after }}
+    {{/* foundShared waits for found, so the steps that wait for foundShared (foundLast) find both: the order is stated, not left to the queue. */}}
+    name: {{ if eq $stage "foundShared" }}found{{ else }}{{ .after }}{{ end }}
 {{- if .focusRoot }}
     {{/* BY NAME: the focus is a stage result, which a step's own filter cannot see, so it comes in through the iterator (the only place that reads the dict). */}}
     iterator: '({{ .focusRoot }}) as $f | if ($f | type) != "object" or ($f.plural // "") == "" or ($f.version // "") == "" or ($f.name // "") == "" or ($f.namespace // "") == "" then [] else [ $f ] end'

@@ -94,7 +94,7 @@ credentials_match() {
 # IndexTooLarge is set by record_registry).
 fetch() {
   url=$1 cred=$2
-  FETCH_OK=false FETCH_MSG="" FETCH_REASON=""
+  FETCH_OK=false FETCH_MSG="" FETCH_REASON="" FETCH_MS=""
   : > "$WORK/curl.cfg"
   rm -f "$WORK/ca.pem"
   # curl is given the address REBUILT from its parsed parts, never the typed text.
@@ -149,7 +149,7 @@ fetch() {
     # Secret is for. The fetch fails and says where it points, so the person can correct the address.
     proto='=https' redir='=https' follow=
   fi
-  set -- -sS -g $follow --max-redirs 5 --proto "$proto" --proto-redir "$redir" --max-time 60 --max-filesize 50000000 -o "$WORK/index.yaml" -w '%{http_code} %{redirect_url}' -K "$WORK/curl.cfg"
+  set -- -sS -g $follow --max-redirs 5 --proto "$proto" --proto-redir "$redir" --max-time 60 --max-filesize 50000000 -o "$WORK/index.yaml" -w '%{http_code} %{time_total} %{redirect_url}' -K "$WORK/curl.cfg"
   [ -f "$WORK/ca.pem" ] && set -- "$@" --cacert "$WORK/ca.pem"
   if ! out=$(curl "$@" "$clean/index.yaml" 2> "$WORK/err"); then
     FETCH_REASON=Unreachable
@@ -157,7 +157,11 @@ fetch() {
     return 0
   fi
   code=${out%% *}
-  where=$(printf '%s' "${out#* }" | tr -d '[:cntrl:]' | head -c 300)
+  rest=${out#* }
+  # curl's own time for the index file, whole request (every redirect followed included), as whole milliseconds. Left empty when curl wrote
+  # no usable number: no value is better than a wrong one.
+  secs=${rest%% *}
+  where=$(printf '%s' "${rest#* }" | tr -d '[:cntrl:]' | head -c 300)
   case "$code" in
     2??) ;;
     3??) FETCH_REASON=Redirected; FETCH_MSG="$(reason "$code") to ${where:-another address}"; return 0 ;;
@@ -211,6 +215,7 @@ fetch() {
   fi
   jq -c '.index' "$WORK/trim.json" > "$WORK/index.json"
   SKIPPED=$(jq -r '.skipped' "$WORK/trim.json")
+  FETCH_MS=$(jq -n --arg t "$secs" '$t | tonumber | . * 1000 | round | select(. > 0)' 2> /dev/null || true)
   FETCH_OK=true FETCH_MSG=OK
 }
 
@@ -310,17 +315,19 @@ do_probe() {
     kubectl get configmap "$INDEX_CONFIGMAP" -n "$NAMESPACE" -o json 2> /dev/null \
       | jq -r '[.data // {} | to_entries[] | select(.key != "_registries.json") | .value | fromjson | .entries // {} | keys[]] | .[]' >> "$WORK/others" 2> /dev/null || true
     listed_names "$WORK/index.json" > "$WORK/listed"
-    jq -n --arg t "$(now)" --argjson gen "$gen" --argjson sk "${SKIPPED:-0}" \
+    jq -n --arg t "$(now)" --argjson gen "$gen" --argjson sk "${SKIPPED:-0}" --arg ms "${FETCH_MS:-}" \
       --rawfile listed "$WORK/listed" --rawfile others "$WORK/others" \
       --slurpfile idx "$WORK/index.json" '
       ($idx[0].entries | keys) as $names
       | ($listed | split("\n") | map(select(. != ""))) as $l
       | ($others | split("\n") | map(select(. != "")) | unique) as $o
-      | {status: {phase: "Succeeded", message: "OK", observedGeneration: $gen, observedAt: $t,
+      | {status: ({phase: "Succeeded", message: "OK", observedGeneration: $gen, observedAt: $t,
           chartsFound: ($names | length), chartsSkipped: $sk, indexGenerated: ($idx[0].generated // ""),
           listedCount: ($l | length), notListedCount: (($names | length) - ($l | length)),
           clashes: ([$names[] | select(. as $n | $o | index($n))]),
-          listed: ($l[:20])}}' > "$WORK/status.json"
+          listed: ($l[:20])}
+        # The time of the fetch, only when it was measured: an older or unmeasured test has no value, never 0.
+        + (if $ms == "" then {} else {fetchMilliseconds: ($ms | tonumber)} end))}' > "$WORK/status.json"
   else
     jq -n --arg t "$(now)" --arg m "$FETCH_MSG" --arg why "${FETCH_REASON:-HTTPError}" --argjson gen "$gen" \
       '{status: {phase: "Failed", reason: ($why | if test("^[A-Za-z]{1,40}$") then . else "FetchFailed" end), message: $m, observedGeneration: $gen, observedAt: $t}}' > "$WORK/status.json"

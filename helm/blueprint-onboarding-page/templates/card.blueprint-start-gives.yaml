@@ -24,6 +24,7 @@ spec:
     - resourceRefId: blueprint-start-verdict
     - resourceRefId: blueprint-start-criteria
     - resourceRefId: blueprint-start-gives-note
+    - resourceRefId: blueprint-start-gives-evidence
   resourcesRefs:
     items:
     - id: blueprint-start-verdict
@@ -37,6 +38,12 @@ spec:
       name: blueprint-start-criteria
       namespace: {{ $.Values.namespace }}
       resource: listies
+      verb: GET
+    - id: blueprint-start-gives-evidence
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-start-gives-evidence
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
       verb: GET
     - id: blueprint-start-gives-note
       apiVersion: widgets.templates.krateo.io/v1beta1

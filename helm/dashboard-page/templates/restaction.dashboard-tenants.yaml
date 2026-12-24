@@ -46,13 +46,13 @@ metadata:
 spec:
   api:
     {{- include "portal.adminAccessStage" . | nindent 4 }}
-    {{- include "dashboard.compositionStages" . | nindent 4 }}
+    {{- include "dashboard.compositionStages" (dict "ctx" . "crdsAfter" "admin") | nindent 4 }}
     {{/* The tenants' namespaces, under the same userAccessFilter the namespace picker uses (where the caller
          may list a composition kind), and read ONLY for an admin: the iterator yields one element for an admin
          and none otherwise, so no request is made for anyone else (lint-ra-paths). */}}
     - name: namespaces
       dependsOn:
-        name: ""
+        name: allCompositions
         iterator: '[ {{ include "portal.adminAccessGate" . }} | {admin: true} ]'
       path: /api/v1/namespaces
       verb: GET
@@ -68,7 +68,7 @@ spec:
          the namespaces; admin only. */}}
     - name: quotas
       dependsOn:
-        name: ""
+        name: allCompositions
         iterator: '[ {{ include "portal.adminAccessGate" . }} | {admin: true} ]'
       path: /api/v1/resourcequotas
       verb: GET

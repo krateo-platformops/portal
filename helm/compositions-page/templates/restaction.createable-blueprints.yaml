@@ -109,6 +109,10 @@ spec:
   filter: |
     def arr: if type == "array" then . else [] end;
     def answers($s): [ ($s // empty) | [ . ] | flatten | .[] | objects ];
+    {{/* AN ACCESS READ THAT FAILED IS NOT "NO ACCESS" (the same rule, and the same lines, as the dashboard's copy). A stage of kind `access` answers allowed true or false per check and FAILS
+         (an errorKey entry, no answer) when it could not evaluate: with no answer the blueprint has no namespace to create in, and the picker said "you can create in no namespace" over a read
+         that never answered. The namespaces list is the same: a failed read leaves no namespace to check. Any entry of the three errorKeys is a failed read here. */}}
+    def failedAny($e): [ [$e] | flatten[] | select(. != null and . != "" and . != []) ] | length > 0;
     ((.compdefs // []) | arr | sort_by(.name)) as $cds
     | ((.namespaces // []) | arr) as $nss
     | (answers(.clusterAccess) | [ .[] | select(.allowed == true) | .resource ]) as $anywhere
@@ -129,6 +133,7 @@ spec:
            + (if $desc != "" then {description: $desc} else {} end) ]
        | sort_by(.name)) as $out
     | ([ $cds[] | select(.resource != "") ] | length) as $ready
+    | failedAny([ (.clusterAccessError // null), (.nsAccessError // null), (.namespacesError // null) ]) as $accessFailed
     | ((.pick // "") | tostring | ascii_downcase | gsub("^\\s+|\\s+$"; "")) as $pick
     | ($out | map(select($pick == "" or (((.name + " " + (.description // "")) | ascii_downcase) | contains($pick))))) as $shown
     | {
@@ -136,8 +141,8 @@ spec:
         total: ($out | length),
         blueprints: $shown,
         noMatch: ($pick != "" and ($out | length) > 0 and ($shown | length) == 0),
-        readFailed: (((.compdefsError // null) != null) and ($cds | length) == 0),
+        readFailed: ((((.compdefsError // null) != null) and ($cds | length) == 0) or ($accessFailed and ($out | length) == 0)),
         none: (((.compdefsError // null) == null) and ($cds | length) == 0),
-        noNamespace: (($ready > 0) and ($out | length) == 0),
+        noNamespace: (($ready > 0) and ($out | length) == 0 and ($accessFailed | not)),
         pending: ([ $cds[] | select(.resource == "") ] | length)
       }

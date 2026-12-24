@@ -1,5 +1,6 @@
 {
   "dataKeys": [
+    "Card/obs-resource-card extra",
     "Card/obs-slo-avail-card title",
     "Card/obs-slo-avail-card tooltip",
     "PageHeader/component-detail-page-header subtitle",
@@ -13,7 +14,9 @@
     "Paragraph/obs-slo-maintenance-not-applied text",
     "Paragraph/obs-slo-note text",
     "Paragraph/obs-slo-trend-head text",
-    "Paragraph/obs-slo-window text"
+    "Paragraph/obs-slo-window text",
+    "Table/obs-log-stream emptyText",
+    "Table/obs-reconcile-by-composition emptyText"
   ],
   "keyPrefix": "app.observability.",
   "renders": [
@@ -57,7 +60,7 @@
         ],
         "Form/component-detail-scale schema": [
           "app.observability.component.scale-replicas",
-          "app.observability.component.scale-replicas-help"
+          "app.observability.component.scale-replicas-help-2"
         ],
         "Listy/obs-components-pins dataSource": [
           "app.observability.columns.custom-values"
@@ -140,6 +143,12 @@
           "app.observability.tel-tile.window-note",
           "app.observability.tel-tile.window-range"
         ],
+        "RESTAction/obs-log-stream": [
+          "app.observability.table.unread"
+        ],
+        "RESTAction/obs-reconcile-by-composition": [
+          "app.observability.table.unread"
+        ],
         "RESTAction/obs-reconciliation": [
           "app.observability.health.compositions-detail",
           "app.observability.health.compositions-detail-here",
@@ -207,6 +216,13 @@
           "app.shared.composition-state.pending",
           "app.shared.composition-state.unknown"
         ],
+        "RESTAction/obs-resource-usage": [
+          "app.observability.health.unread"
+        ],
+        "RESTAction/obs-resource-usage-series": [
+          "app.observability.health.unread",
+          "app.observability.resource-trend.extra"
+        ],
         "RESTAction/obs-slo": [
           "app.observability.health.availability-detail",
           "app.observability.health.availability-none",
@@ -221,7 +237,9 @@
           "app.observability.slo-detail.none-30d",
           "app.observability.slo-detail.none-range",
           "app.observability.slo-line.30d",
+          "app.observability.slo-line.30d-unread",
           "app.observability.slo-line.range",
+          "app.observability.slo-line.range-unread",
           "app.observability.slo-maintenance.burn",
           "app.observability.slo-maintenance.excluded",
           "app.observability.slo-maintenance.no-calls-30d",
@@ -461,13 +479,16 @@
           "title": "app.observability.compositions.title"
         },
         "Card/obs-resource-card": {
+          "extra": [],
           "title": "app.observability.top-pods.title"
         },
         "Card/obs-resource-none-card": {
           "title": "app.observability.resource-none.title"
         },
         "Card/obs-resource-trend-card": {
-          "extra": "app.observability.resource-trend.extra",
+          "extra": [
+            "app.observability.resource-trend.extra"
+          ],
           "title": "app.observability.resource-trend.title"
         },
         "Card/obs-slo-abandoned-card": {
@@ -663,7 +684,10 @@
           ]
         },
         "Paragraph/obs-resource-none": {
-          "text": "app.observability.resource-none.text"
+          "text": [
+            "app.observability.resource-none.text",
+            "app.observability.resource-none.unread"
+          ]
         },
         "Paragraph/obs-sec-components-desc": {
           "text": "app.observability.components.description"
@@ -859,7 +883,8 @@
           "columns[0].title": "app.observability.columns.time",
           "columns[1].title": "app.observability.columns.service",
           "columns[2].title": "app.observability.columns.level",
-          "columns[3].title": "app.observability.columns.message"
+          "columns[3].title": "app.observability.columns.message",
+          "emptyText": []
         },
         "Table/obs-recon-table": {
           "columns[0].title": "app.observability.columns.composition",
@@ -933,7 +958,7 @@
         ],
         "Form/component-detail-scale schema": [
           "app.observability.component.scale-replicas",
-          "app.observability.component.scale-replicas-help"
+          "app.observability.component.scale-replicas-help-2"
         ],
         "Listy/obs-components-pins dataSource": [
           "app.observability.columns.custom-values"
@@ -1026,6 +1051,12 @@
           "app.observability.tel-tile.window-note",
           "app.observability.tel-tile.window-range"
         ],
+        "RESTAction/obs-log-stream": [
+          "app.observability.table.unread"
+        ],
+        "RESTAction/obs-reconcile-by-composition": [
+          "app.observability.table.unread"
+        ],
         "RESTAction/obs-reconciliation": [
           "app.observability.health.compositions-detail",
           "app.observability.health.compositions-detail-here",
@@ -1093,6 +1124,13 @@
           "app.shared.composition-state.pending",
           "app.shared.composition-state.unknown"
         ],
+        "RESTAction/obs-resource-usage": [
+          "app.observability.health.unread"
+        ],
+        "RESTAction/obs-resource-usage-series": [
+          "app.observability.health.unread",
+          "app.observability.resource-trend.extra"
+        ],
         "RESTAction/obs-slo": [
           "app.observability.health.availability-detail",
           "app.observability.health.availability-none",
@@ -1107,7 +1145,9 @@
           "app.observability.slo-detail.none-30d",
           "app.observability.slo-detail.none-range",
           "app.observability.slo-line.30d",
+          "app.observability.slo-line.30d-unread",
           "app.observability.slo-line.range",
+          "app.observability.slo-line.range-unread",
           "app.observability.slo-maintenance.burn",
           "app.observability.slo-maintenance.excluded",
           "app.observability.slo-maintenance.no-calls-30d",
@@ -1358,6 +1398,7 @@
         },
         "Card/obs-phases-card": {
           "extra": [
+            "app.observability.health.unread",
             "app.observability.phases-extra.avg"
           ],
           "title": "app.observability.phases.title"
@@ -1369,13 +1410,16 @@
           "title": "app.observability.compositions.title"
         },
         "Card/obs-resource-card": {
+          "extra": [],
           "title": "app.observability.top-pods.title"
         },
         "Card/obs-resource-none-card": {
           "title": "app.observability.resource-none.title"
         },
         "Card/obs-resource-trend-card": {
-          "extra": "app.observability.resource-trend.extra",
+          "extra": [
+            "app.observability.resource-trend.extra"
+          ],
           "title": "app.observability.resource-trend.title"
         },
         "Card/obs-slo-abandoned-card": {
@@ -1427,6 +1471,7 @@
         },
         "Card/obs-throughput-card": {
           "extra": [
+            "app.observability.health.unread",
             "app.observability.throughput-extra.none",
             "app.observability.throughput-extra.rate"
           ],
@@ -1693,7 +1738,10 @@
           ]
         },
         "Paragraph/obs-resource-none": {
-          "text": "app.observability.resource-none.text"
+          "text": [
+            "app.observability.resource-none.text",
+            "app.observability.resource-none.unread"
+          ]
         },
         "Paragraph/obs-sec-components-desc": {
           "text": "app.observability.components.description"
@@ -1936,7 +1984,8 @@
           "columns[0].title": "app.observability.columns.time",
           "columns[1].title": "app.observability.columns.service",
           "columns[2].title": "app.observability.columns.level",
-          "columns[3].title": "app.observability.columns.message"
+          "columns[3].title": "app.observability.columns.message",
+          "emptyText": []
         },
         "Table/obs-recon-table": {
           "columns[0].title": "app.observability.columns.composition",
@@ -1949,6 +1998,7 @@
           "columns[2].title": "app.observability.columns.reconciles",
           "columns[3].title": "app.observability.columns.p95",
           "columns[4].title": "app.observability.columns.avg",
+          "emptyText": [],
           "rowActions[0].label": "app.observability.open.composition-row"
         },
         "Table/obs-reconcile-by-controller": {

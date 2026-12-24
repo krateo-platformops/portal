@@ -1,4 +1,4 @@
-{{/* The card's actions, by phase: the composition's page; and Agentiko's question while it is being created or has stopped. */}}
+{{/* The card's actions, by phase (a failed one: Edit values first and filled, then Agentiko's question, the composition's page, and Delete last): the composition's page (not when Ready: step 4 of the guide, directly above, already carries "Open composition"); and Agentiko's question while it is being created or has stopped. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -21,7 +21,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (.first.card // "") as $c | [ { resourceRefId: "dashboard-fc-open" } ] + (if $c == "creating" then [ { resourceRefId: "dashboard-fc-ask-creating" }, { resourceRefId: "dashboard-fc-create-another" } ] elif $c == "failed" then (if (.first.plural // "") != "" then [ { resourceRefId: "dashboard-fc-delete" } ] else [] end) + [ { resourceRefId: "dashboard-fc-ask-failed" } ] else [] end) }'
+    expression: '${ (.first.card // "") as $c | if $c == "ready" then [] elif $c == "creating" then [ { resourceRefId: "dashboard-fc-open" }, { resourceRefId: "dashboard-fc-ask-creating" }, { resourceRefId: "dashboard-fc-create-another" } ] elif $c == "failed" then [ { resourceRefId: "dashboard-fc-edit" }, { resourceRefId: "dashboard-fc-ask-failed" }, { resourceRefId: "dashboard-fc-open" } ] + (if (.first.plural // "") != "" then [ { resourceRefId: "dashboard-fc-delete" } ] else [] end) else [ { resourceRefId: "dashboard-fc-open" } ] end }'
   resourcesRefs:
     items:
     - id: dashboard-fc-open
@@ -45,6 +45,12 @@ spec:
     - id: dashboard-fc-create-another
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: dashboard-fc-create-another
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: dashboard-fc-edit
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-fc-edit
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET

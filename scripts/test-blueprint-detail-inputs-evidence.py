@@ -112,6 +112,22 @@ def main():
     def row(out, key):
         return next(r for r in out['evidence']['rows'] if r['titleKey'].endswith(key))
 
+    # a REJECTED version: the second-person row says "Not met" with the date, only while rejected.digest is the digest of the entry shown (all five keys present);
+    # a version submitted again (the keys removed) and a rejection of another digest say nothing; no name and no reason are in the row
+    E2 = dict(ENTRY, digest='sha256:bbb')
+    rj = {'rejected.by': 'cy', 'rejected.at': '2026-12-07T09:00:00Z', 'rejected.version': '1.3.0', 'rejected.digest': 'sha256:bbb', 'rejected.reason': 'secret reason text'}
+    def second(extra, drop=()):
+        d = {k: v for k, v in REC['data'].items() if not k.startswith('approved.')}
+        d.update({'chart.digest': 'sha256:bbb', 'validated.digest': 'sha256:bbb'}); d.update(extra)
+        for k in drop: d.pop(k, None)
+        r = row(run(entry=E2, record=dict(REC, data=d), rollout={'shop.last-test': 'Passed;x', 'shop.tested-digest': 'sha256:bbb'}), 'evidence-second')
+        return r
+    r = second(rj)
+    check('rejected at this digest: Not met, the detail key and the date', (r['label'], r['detailKey'], r['detailParams']), ('Not met', 'app.blueprints.detail.evidence-second-rejected', {'date': '{date:2026-12-07T09:00:00Z}'}))
+    check('rejected: neither the name nor the reason is in the row', [w for w in ('cy', 'secret') if w in json.dumps(r)], [])
+    check('rejected at ANOTHER digest: nothing about a rejection', second(dict(rj, **{'rejected.digest': 'sha256:other'}))['detailKey'], 'app.blueprints.detail.evidence-second-none')
+    check('rejected, then submitted again (the keys removed): nothing about a rejection', second({}, drop=())['detailKey'], 'app.blueprints.detail.evidence-second-none')
+    check('a partial set (no reason) is not a rejection', second(rj, drop=('rejected.reason',))['detailKey'], 'app.blueprints.detail.evidence-second-none')
     # inputs
     out = run()
     check('inputs: four rows, one required', (out['inputsView']['count'], out['inputsView']['required']), (4, 1))
@@ -284,14 +300,16 @@ def main():
     ob = docs[('Button', 'blueprint-detail-onboard')]
     evc = docs[('Card', 'card-blueprint-detail-evidence')]
     evc = docs[('Card', 'card-blueprint-detail-evidence')]
-    G = {'evidence': {'groups': {'krateo': {'rows': [1]}, 'approved': {'rows': [1]}}}}
+    G = {'evidence': {'groups': {'krateo': {'rows': [1]}, 'approved': {'rows': [1]}, 'contract': {'labelKey': 'k'}}}}
     ids = lambda d: [i['resourceRefId'].replace('blueprint-detail-evidence-', '') for i in jq(expr(evc, 'items'), d)]
     check('evidence card: grouped (heads and criteria), the contract apart, the rule, Open onboarding only while offered',
           (ids(dict(G, onboard={'show': True})), ids(dict(G, onboard={'show': False}))),
           (['paragraph-head-krateo', 'listy-krateo', 'paragraph-head-approved', 'listy-approved', 'paragraph-contract-head', 'listy-contract', 'paragraph-rule', 'blueprint-detail-onboard'],
            ['paragraph-head-krateo', 'listy-krateo', 'paragraph-head-approved', 'listy-approved', 'paragraph-contract-head', 'listy-contract', 'paragraph-rule']))
     check('evidence card: not certified draws the head alone; records unreadable draw no Approved group',
-          ids({'evidence': {'groups': {'krateo': {'rows': []}, 'approved': None}}}), ['paragraph-head-krateo', 'paragraph-contract-head', 'listy-contract', 'paragraph-rule'])
+          ids({'evidence': {'groups': {'krateo': {'rows': []}, 'approved': None, 'contract': {'labelKey': 'k'}}}}), ['paragraph-head-krateo', 'paragraph-contract-head', 'listy-contract', 'paragraph-rule'])
+    check('evidence card: an Approved group with no rows (the record could not be read) draws its sentence and no empty list',
+          ids({'evidence': {'groups': {'krateo': {'rows': []}, 'approved': {'head': {'titleKey': 'k'}, 'rows': []}, 'contract': {'labelKey': 'k'}}}}), ['paragraph-head-krateo', 'paragraph-head-approved', 'paragraph-contract-head', 'listy-contract', 'paragraph-rule'])
     cert_open = run(entry=dict(ENTRY, certified='true'))['evidence']['groups']
     check('the heads: Krateo certified 1 of 1 (the install test), Approved here 3 of 3', (cert_open['krateo']['head']['params'], cert_open['approved']['head']['params']), ({'met': 1, 'total': 1}, {'met': 3, 'total': 3}))
     check('onboard: the button says Open onboarding', (ob_label := docs[('Button', 'blueprint-detail-onboard')]['spec']['widgetData']['labelKey']), 'app.blueprints.detail.open-onboarding')
@@ -310,14 +328,14 @@ def main():
     check('required follows the parent object list; a deeper object is one row', (rws['db.size']['required'], rws['db.name']['required'], rws['l1.l2.l3.l4']['type']), ('\u2713', '', 'object'))
 
     # --- served versions (item 5) ---
-    def with_versions(served, held=(), pending=()):
+    def with_versions(served, held=(), pending=(), **extra):
         d = cd(HEALTHY)
         d['status']['servedVersionsHeld'] = [{'version': v, 'reason': 'instances=3'} for v in held]
         d['status']['servedVersionsPendingPrune'] = [{'version': v, 'eligibleSince': '2026-12-01T00:00:00Z'} for v in pending]
         # the group serves every kind's versions; only the lists that carry THIS kind's plural count
         others = [{'groupVersion': 'composition.krateo.io/v9-9-9', 'resources': [{'name': 'otherthings'}]}]
         return jq(ra, {'name': 'shop', 'namespace': 'krateo-system', 'compdef': d, 'servedRes': [{'groupVersion': f'composition.krateo.io/{v}', 'resources': [{'name': 'shops'}]} for v in served] + others,
-                       'catalog': {'entries': {}}, 'comps': {'items': []}})
+                       'catalog': {'entries': {}}, 'comps': {'items': []}, **extra})
     sv = with_versions(['v1-3-0', 'v1-2-1', 'v1-1-0'], held=['v1-2-1', '*'], pending=['v1-1-0'])['servedVersions']
     check('served versions from API discovery: current (the definition\u0027s), the others, held, pending', (sv['current'], sv['others'], sv['held'], sv['pending']), ('v1-3-0', 'v1-1-0, v1-2-1', 'v1-2-1', 'v1-1-0'))
     check('a version another kind serves is not this kind\u0027s; nothing read: only the current version', (with_versions([])['servedVersions']['others'], with_versions(['v1-3-0'])['servedVersions']['others']), ('', ''))
@@ -337,6 +355,13 @@ def main():
           (['Installed', 'Digest', 'Latest in registry', 'Served versions', 'Upgrade policy'], 'sha256:7d1c\u2026e41a', {'stored': 'v1-3-0', 'served': 'v1-2-1'}, 'Manual'))
     only = {r['label']: r for r in jq(expr(infod, 'items'), dict(with_versions(['v1-3-0']), chart='shop', currentVersion='1.3.0'))}
     check('Versions: a version served alone is stored and served', (only['Served versions']['valueKey'], only['Served versions']['valueParams']), ('app.blueprints.detail.versions-served-only', {'stored': 'v1-3-0'}))
+    # A FAILED READ OF THE GROUP OR OF ITS VERSIONS IS NOT "STORED AND SERVED": the row says it could not be read; read, it is as before.
+    refused = [{'code': 403, 'reason': 'Forbidden', 'message': 'forbidden'}]
+    for label, extra in (('discovery refused', {'discoveryError': refused}), ('a version list failed', {'servedResError': [{'code': 503, 'reason': 'ServiceUnavailable', 'message': 'unavailable'}]})):
+        un = with_versions(['v1-3-0'], **extra)
+        srow = {r['label']: r for r in jq(expr(infod, 'items'), dict(un, chart='shop', currentVersion='1.3.0'))}['Served versions']
+        check(f'Versions, {label}: unread, never "stored and served"', (un['servedVersions']['unread'], srow['valueKey'], srow['value']), (True, 'app.blueprints.detail.inputs-unread', 'Could not be read right now'))
+    check('Versions, read: not unread', with_versions(['v1-3-0'])['servedVersions']['unread'], False)
     infc = docs[('Card', 'card-blueprint-detail-info')]
     check('Versions card: nothing newer says there is no update action; a newer one the actions; a failed definition neither', ([i['resourceRefId'] for i in jq(expr(infc, 'items'), {'currentVersion': '1.3.0', 'latestVersion': '1.3.0'})], [i['resourceRefId'] for i in jq(expr(infc, 'items'), {'currentVersion': '1.3.0', 'latestVersion': '1.4.0', 'updateAvailable': True})],
           [i['resourceRefId'] for i in jq(expr(infc, 'items'), {'currentVersion': '1.3.0', 'latestVersion': '1.3.0', 'definitionAlert': {'title': 'x'}})]),
@@ -380,11 +405,69 @@ def main():
     nr = run(entry=cert_entry, record=None, recordError=[{'code': 403}], rollout={})['evidence']
     check('records unreadable but certified: the catalog\u0027s claim still shows, without guessed criteria', (nr['show'], [r['titleKey'].rsplit('.', 1)[1] for r in nr['rows']]), (True, ['evidence-install-test', 'evidence-contract']))
 
+    check('records refused (403): the permission boundary, not a failure: no Approved group, no sentence', nr['groups']['approved'], None)
+    nr1 = run(entry=cert_entry, record=None, recordError=[{'code': 500}], rollout={})['evidence']
+    # --- the card says only what it read: rollout ok/failed/denied x record ok/failed x approval for the shown digest yes/no, the exact keys of
+    #     the headline, the sandbox row and the contract row (the entry carries its digest, as the real catalogue does) ---
+    DG = 'sha256:' + 'a' * 64
+    E_D = dict(ENTRY, digest=DG)
+    rec_ok = {'kind': 'ConfigMap', 'metadata': {'name': 'blueprint-record-shop'}, 'data': {'chart.digest': DG, 'chart.by': 'ann', 'validated.digest': DG, 'validated.by': 'ann', 'validated.at': '2026-12-05T10:00:00Z',
+              'approved.by': 'bob', 'approved.at': '2026-12-06T10:00:00Z', 'approved.digest': DG}}
+    rec_na = {'kind': 'ConfigMap', 'metadata': {'name': 'blueprint-record-shop'}, 'data': {k: v for k, v in rec_ok['data'].items() if not k.startswith('approved.')}}
+    ro_ok = {'shop.last-test': 'Passed;x', 'shop.tested-digest': DG, 'shop.tested-contract': 'v2'}
+    K = 'app.blueprints.detail.'
+    table = {}
+    def case(ro, rc, appr):
+        kw = {'entry': E_D}
+        if ro == 'ok': kw.update(rollout=ro_ok)
+        elif ro == 'failed': kw.update(rollout={}, rolloutError=[{'code': 500, 'message': 'boom'}])
+        else: kw.update(rollout={}, rolloutError=[{'code': 403, 'message': 'forbidden'}])
+        if rc == 'ok': kw.update(record=rec_ok if appr else rec_na)
+        else: kw.update(record=None, recordError=[{'code': 500, 'message': 'boom'}])
+        ev = run(**kw)['evidence']
+        sb = [r['labelKey'].rsplit('.', 1)[1] for r in ev['rows'] if r['titleKey'].endswith('evidence-sandbox')]
+        ct = ev['groups']['contract']
+        return (ev['groups']['approved']['head']['titleKey'].rsplit('.', 1)[1], sb[0] if sb else '-', ct['labelKey'].rsplit('.', 1)[1] if ct else '-')
+    want = {
+        ('ok', 'ok', True): ('evidence-head-approved', 'evidence-met', 'evidence-contract-v2'),
+        ('ok', 'ok', False): ('evidence-head-approved-not', 'evidence-met', 'evidence-contract-v2'),
+        ('failed', 'ok', True): ('evidence-head-approved', 'evidence-met', 'evidence-contract-unread'),
+        ('failed', 'ok', False): ('evidence-head-approved-unread', 'evidence-unread', 'evidence-contract-unread'),
+        ('denied', 'ok', True): ('evidence-head-approved', 'evidence-met', '-'),
+        ('denied', 'ok', False): ('evidence-head-approved-not-known', 'evidence-admins-only', '-'),
+        ('ok', 'failed', True): ('evidence-record-unread', '-', 'evidence-contract-v2'),
+        ('ok', 'failed', False): ('evidence-record-unread', '-', 'evidence-contract-v2'),
+        ('failed', 'failed', True): ('evidence-record-unread', '-', 'evidence-contract-unread'),
+        ('failed', 'failed', False): ('evidence-record-unread', '-', 'evidence-contract-unread'),
+        ('denied', 'failed', True): ('evidence-record-unread', '-', '-'),
+        ('denied', 'failed', False): ('evidence-record-unread', '-', '-')}
+    got = {k: case(*k) for k in want}
+    for k in want:
+        check('evidence table, rollout %s / record %s / approved for this digest %s: headline, sandbox row, contract row' % k, got[k], want[k])
+    c_no = run(entry=E_D, rollout={k: v for k, v in ro_ok.items() if not k.endswith('tested-contract')})['evidence']['groups']['contract']
+    check('rollout read, no v2: does not follow (neutral)', c_no['labelKey'], K + 'evidence-contract-not-followed')
+    c_mv = run(entry=E_D, rollout=dict(ro_ok, **{'shop.tested-digest': 'sha256:' + 'c' * 64}))['evidence']['groups']['contract']
+    check('rollout read, v2 recorded at another digest: does not follow', c_mv['labelKey'], K + 'evidence-contract-not-followed')
+    c_nd = run(entry=dict(ENTRY), record=None, recordError=[{'code': 500}], rollout=ro_ok)['evidence']['groups']['contract']
+    check('v2 recorded, but neither the record nor the entry has a digest to compare: unread, not "does not follow"', (c_nd['labelKey'], c_nd['detail']),
+          (K + 'evidence-contract-unread', 'The contract could not be checked right now: a record it needs could not be read.'))
+    c_den = run(entry=E_D, rollout={}, rolloutError=[{'code': 403, 'message': 'forbidden'}])['evidence']
+    check('rollout refused (403): no contract row in the rows either', [r['titleKey'] for r in c_den['rows'] if r['titleKey'].endswith('evidence-contract')], [])
+    check('the sandbox unread row has its own detail key', [r['detailKey'] for r in run(entry=E_D, record=rec_na, rollout={}, rolloutError=[{'code': 500}])['evidence']['rows'] if r['titleKey'].endswith('evidence-sandbox')], [K + 'evidence-sandbox-unread'])
+    check('records failed to read: the Approved group says so in one sentence, with no rows', (nr1['groups']['approved']['head']['titleKey'], nr1['groups']['approved']['rows']), ('app.blueprints.detail.evidence-record-unread', []))
+    nr2 = run(entry=ENTRY, record=None, recordError=[{'code': 500}], rollout={})['evidence']
+    check('records failed to read and not certified: the card is still drawn, to say so', (nr2['show'], nr2['groups']['approved']['head']['titleKey']), (True, 'app.blueprints.detail.evidence-record-unread'))
+
     # --- the sandbox criterion for a reader who cannot read the rollout ConfigMap: visible to platform admins, never a failure ---
     hid = run(rollout={}, rolloutError=[{'code': 403, 'message': 'forbidden'}])['evidence']
     sb = next(r for r in hid['rows'] if r['titleKey'].endswith('evidence-sandbox'))
     check('rollout not readable: the sandbox row says admins only', (sb['label'], sb['detailKey'], sb['color']), ('Admins only', 'app.blueprints.detail.evidence-sandbox-admins', 'gray'))
-    check('and the level is not claimed as Community', hid['groups']['approved']['head']['titleKey'], 'app.blueprints.detail.evidence-level-hidden')
+    check('and the head says what IS known (not approved here yet), with no count: the sandbox criterion is unknown', (hid['groups']['approved']['head']['titleKey'], hid['groups']['approved']['head']['params']), ('app.blueprints.detail.evidence-head-approved-not-known', {}))
+    check('the record is readable: the validation row still says Met although the rollout is not', next(r['label'] for r in hid['rows'] if r['titleKey'].endswith('evidence-validated')), 'Met')
+    # CONTROL: approved at the entry's digest and the rollout not readable: the approval itself says the test passed, so the head says Approved here (3 of 3), never "not shown"
+    ha = run(entry=dict(ENTRY, digest='sha256:aaa'), rollout={}, rolloutError=[{'code': 403}])['evidence']
+    check('CONTROL approved here with the rollout not readable: Approved here, the sandbox row checked before the approval', (ha['groups']['approved']['head']['titleKey'], ha['groups']['approved']['head']['params'],
+          next(r['label'] for r in ha['rows'] if r['titleKey'].endswith('evidence-sandbox'))), ('app.blueprints.detail.evidence-head-approved', {'met': 3, 'total': 3}, 'Met'))
     check('a 404 on the rollout is "no test yet", not hidden', next(r['label'] for r in run(rollout={}, rolloutError=[{'code': 404}])['evidence']['rows'] if r['titleKey'].endswith('evidence-sandbox')), 'Met' if False else 'No evidence')
     # --- the running compositions' state words carry their catalog keys (a key looked up under the wrong spelling left "Not ready" English) ---
     def comp(name, ready):

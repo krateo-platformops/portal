@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The blueprint page shows a caller only the controls they may use.
 
-acmp, on demo (2026-11-16): a tenant opening a blueprint saw Uninstall, Update version and Deploy to
+on demo (2026-11-16): a tenant opening a blueprint saw Uninstall, Update version and Deploy to
 fleet. The apiserver refused each write, but the page offered them. Decision: hide them.
 blueprint-detail asks the authorizer (SelfSubjectAccessReview) about each control's own request, and
 the two Flexes that hold the controls mount them from its `may`.

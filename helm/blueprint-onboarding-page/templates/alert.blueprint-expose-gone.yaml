@@ -1,4 +1,4 @@
-{{/* Tenants on the Stage 2 list whose namespace no longer exists (the trial reaper deleted it). They stay on the list, and in what the form writes back: taking one off is a withdraw, which is not supported yet and which acmp's guard refuses. */}}
+{{/* Tenants on the Stage 2 list whose namespace no longer exists (the trial reaper deleted it). They stay on the list, and in what the form writes back: taking one off is a withdraw, which is not supported yet and which the rollout guard refuses. */}}
 kind: Alert
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:

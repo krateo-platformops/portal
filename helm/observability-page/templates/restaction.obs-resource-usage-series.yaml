@@ -40,4 +40,6 @@ spec:
   {{/* usage => {data:[{ts,cpu_cores,mem_gib}]}. Two LineCharts, CPU and Memory, one series each. */}}
   filter: >
     { series: ((.usage.data) // []),
+      failed: ((.usageError // null) != null),
+      extraKey: (if ((.usageError // null) != null) then "app.observability.health.unread" else "app.observability.resource-trend.extra" end),
       current: (({ "1h": 120, "6h": 900, "24h": 3600, "7d": 21600 }[(.range // "24h") | tostring] // 3600) as $bk | ((now / $bk | floor) * $bk)) }

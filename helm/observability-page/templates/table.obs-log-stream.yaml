@@ -42,6 +42,10 @@ spec:
       titleKey: app.observability.columns.message
     dataSource: []
   widgetDataTemplate:
+  - forPath: emptyTextKey
+    expression: '${ .emptyTextKey // "" }'
+  - forPath: emptyText
+    expression: '${ .emptyText // "" }'
   - forPath: dataSource
     expression: '${ [ (.rows // [])[] | [ {valueKey:"ts",kind:"jsonSchemaType",type:"string",stringValue:.ts,format:"relative"}, {valueKey:"svc",kind:"jsonSchemaType",type:"string",stringValue:.svc,color:"gray"}, {valueKey:"lvl",kind:"jsonSchemaType",type:"string",stringValue:.lvl,color:(if .lvl=="ERROR" then "red" else "orange" end)}, {valueKey:"msg",kind:"jsonSchemaType",type:"string",stringValue:.msg} ] ] }'
   apiRef:

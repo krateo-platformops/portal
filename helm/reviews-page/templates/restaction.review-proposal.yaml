@@ -81,6 +81,7 @@ spec:
       errorKey: prsError
   filter: |
     {{- include "portal.reviewDefs" . | nindent 4 }}
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     rv_served_gvs as $served
     | rv_kinds_by_gv as $kinds
     | (.name // "") as $name
@@ -94,6 +95,12 @@ spec:
     | (if $p == null then null else ($p.status.supersededBy // "") end) as $by
     | ([ $all[] | select(.metadata.name == $by) ][0] // null) as $byP
     | (if (.claim.kind // "") != "" and (.claim.metadata.name // "") != "" then .claim else null end) as $claim
+    {{/* A read that FAILED is not "no change request": the claim is read by name, so a 404 is the claim not being there (the normal case before
+         "Open change request"), and anything else, a refusal or a server error, leaves it unknown. The same for the pull request list: a kind the
+         platform does not serve (every entry a 404) has no pull request, any other failure leaves it unknown. */}}
+    | def readFailed($e): ($e != null and $e != [] and $e != "") and (notServed($e) or ($e | tostring | test("404|not found|could not find"; "i")) | not);
+      (readFailed(.claimError // null)) as $claimFailed
+    | (readFailed(.prsError // null)) as $prsFailed
     | (if $p == null then "" else ($p.spec.decision.claim // ($p | rv_claim)) end) as $claimRef
     | ([ ((.prs.items) // [])[] | select(((.metadata.labels["krateo.io/publish"]) // "") == $claimRef) ][0] // null) as $pr
     | if $p == null then
@@ -178,7 +185,10 @@ spec:
                                hasBy: (if $d.by != "" then "yes" else "no" end), by: $d.by,
                                hasAt: (if $d.at != "" then "yes" else "no" end), at: (if $d.at != "" then "{moment:" + $d.at + "}" else "" end),
                                hasReason: (if $d.reason != "" then "yes" else "no" end), reason: $d.reason, claim: ($claimName // "") } }
-            ] + (if $claim != null then [
+            ] + (if $claimFailed or ($claim != null and $pr == null and $prsFailed) then [
+              { label: "Change request", labelKey: "app.reviews.fact-change-request.label",
+                value: "could not be read", valueKey: "app.reviews.change-request.unread", valueParams: {} } ]
+                 elif $claim != null then [
               {{/* The change request is a link (href: the pull request's page, opened in a new tab) and says in words where it is. */}}
               { label: "Change request", labelKey: "app.reviews.fact-change-request.label",
                 value: (if $pr == null then ($claimName + " · branch " + ($claim.spec.branch // $branch) + " · not opened yet")
@@ -200,6 +210,14 @@ spec:
                              else ($fence + (if $fmt == "diff" then "diff" else "yaml" end) + "\n" + $content + "\n" + $fence) end),
             {{/* An invalid target (not an owner/name repository) blocks "Open change request"; an unverified one only warns. */}}
             targetBlocked: ($tc.state == "invalid"),
+            {{/* The action is not hidden when the claim could not be read: it is greyed with its reason, because opening one now could collide with a change request that is already there. */}}
+            openUnread: (($ph == "Proposed") and $claim == null and $claimFailed and ((.bpError // null) == null)),
+            openReason: (if $tc.state == "invalid" then "The proposed target is not an owner/name repository, so a change request cannot be opened from this proposal. Reject it."
+                         elif ($ph == "Proposed") and $claim == null and $claimFailed and ((.bpError // null) == null) then "Whether a change request is already open could not be read, so a new one is not offered now."
+                         else "" end),
+            openReasonKey: (if $tc.state == "invalid" then "app.reviews.open-pr.blocked-target"
+                            elif ($ph == "Proposed") and $claim == null and $claimFailed and ((.bpError // null) == null) then "app.reviews.open-pr.blocked-unread"
+                            else "" end),
             kindCheck: $kc,
             kindAlert: (if $kc.state == "notServed" then
                           ("The change is a " + $kc.gv + " " + $kc.kind + ". This cluster serves no such kind, so applying the file here would fail. The change request can still be opened for a reviewer to rework.")
@@ -220,7 +238,7 @@ spec:
             earlierRows: [ $earlier[] | { name: .metadata.name, title: (.spec.title // .metadata.name), run: (.spec.producedBy.runRef // "—"),
                                           created: (.metadata.creationTimestamp // ""), target: (.spec.target.repo // "—") } ],
             {{/* Open change request: offered only while undecided and before a claim exists. */}}
-            canOpen: (($ph == "Proposed") and $claim == null and ((.bpError // null) == null)),
+            canOpen: (($ph == "Proposed") and $claim == null and ($claimFailed | not) and ((.bpError // null) == null)),
             {{/* By effective phase (nightly-review 0.1.23 allows only PrOpen -> Rejected; Rejected is */}}
             {{/* final): Proposed offers Open change request and Reject, PrOpen offers Reject only. */}}
             canReject: ($ph == "Proposed" or $ph == "PrOpen"),

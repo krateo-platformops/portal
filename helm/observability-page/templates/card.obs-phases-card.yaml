@@ -37,7 +37,7 @@ spec:
     - resourceRefId: obs-reconcile-phases
   widgetDataTemplate:
   - forPath: extraKey
-    expression: '${ "app.observability.phases-extra.avg" }'
+    expression: '${ if (.failed // false) then "app.observability.health.unread" else "app.observability.phases-extra.avg" end }'
   - forPath: extraParams
     expression: '${ {{ include "duration.label" . }} { avg: ((.avg // 0) | durationLabel), count: (.n // 0) } }'
   apiRef:

@@ -112,7 +112,12 @@ spec:
       filter: >
         { liveIndex: (.portal.spec.marketplace.liveIndex), registries: (.portal.spec.marketplace.registries // {}) }
   filter: >
-    ((.builtin | objects) // { total: 0, generated: "", listed: 0 }) as $b
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
+    {{/* A count of a read that failed is not 0: the built-in totals and the registries' index say "not read" then. A missing index ConfigMap (404) */}}
+    {{/* is the live index being off, which is a real "nothing fetched"; a missing built-in snapshot is not, its totals are unknown. */}}
+    (((.builtinError // null) | errCause) != "") as $builtinUnread
+    | ((((.indexError // null) | errCause) != "") and (((.indexError // null) | readCauseKind) != "notfound")) as $indexUnread
+    | ((.builtin | objects) // { total: 0, generated: "", listed: 0 }) as $b
     | ((.index | objects | .data) // {}) as $idx
     | ([ (.portal | if type == "array" then .[0] else . end) | objects ] | first // {}) as $p
     | (if $p.liveIndex == false then false else true end) as $live
@@ -121,13 +126,16 @@ spec:
     | ((.compsError // null) != null) as $compsUnread
     | ([ (.comps // []) | (if type == "array" then . else [.] end)[] | objects | (.items // [])[]? ]) as $compItems
     | def affected($url):
-        if $cdsUnread then { state: "unread", blueprints: 0, compositions: 0, names: "" }
+        if $cdsUnread then { state: "unread", blueprints: 0, compositions: 0, items: [] }
         else ([ $cds[] | select($url != "" and (.url == $url or (.url | startswith($url + "/"))))
                 | . as $d | { name: $d.name, n: ([ $compItems[] | select(.apiVersion == $d.apiVersion and .kind == $d.kind) ] | length) } ]) as $a
-             | if ($a | length) == 0 then { state: "none", blueprints: 0, compositions: 0, names: "" }
-               else { state: (if $compsUnread then "nocount" else "ok" end), blueprints: ($a | length),
-                      compositions: ($a | map(.n) | add),
-                      names: ($a | map(if $compsUnread then .name else (.name + " (" + (.n | tostring) + ")") end) | join(", ")) } end end;
+             | if ($a | length) == 0 then { state: "none", blueprints: 0, compositions: 0, items: [] }
+               else ($a | sort_by(-.n, .name)) as $sorted
+                 | { state: (if $compsUnread then "nocount" else "ok" end), blueprints: ($a | length),
+                     compositions: ($a | map(.n) | add),
+                     {{/* One line per blueprint, the biggest first. The WHOLE list goes to the dialog, which shows the first eight and counts the */}}
+                     {{/* rest ("and N more") itself. An unreadable count carries no number at all (n null), never 0. */}}
+                     items: ($sorted | map({ name: .name, n: (if $compsUnread then null else .n end) })) } end end;
       def stats($key): ((($idx[$key] // "") | fromjson? // {}) | (.entries // {}) as $e
         | { listed: ([ $e | to_entries[] | select(((.value[0].annotations // {})["{{ $m.listedAnnotation }}"] // "") == "{{ $m.listedValue }}") ] | length) });
       {
@@ -139,11 +147,12 @@ spec:
         rows: (
           [ { name: "{{ $m.builtinRegistry.name }}", builtin: true, url: "{{ $m.builtinRegistry.url }}",
               listed: $b.listed, total: $b.total, generated: $b.generated,
-              result: "", lastFetch: "", enabled: true, addedBy: "", credentials: "", fetched: true, affected: { state: "none", blueprints: 0, compositions: 0, names: "" } } ]
+              unread: $builtinUnread, result: "", lastFetch: "", enabled: true, addedBy: "", credentials: "", fetched: true, affected: { state: "none", blueprints: 0, compositions: 0, items: [] } } ]
           + [ ((.regs | objects | .items) // [])[]
               | (.metadata.name) as $n
               | (stats($n + ".json")) as $s
               | { name: $n, builtin: false, url: (.spec.url // ""),
+                  unread: $indexUnread,
                   listed: $s.listed,
                   total: (.status.entriesTotal // 0),
                   generated: (.status.indexGenerated // ""),

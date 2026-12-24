@@ -24,4 +24,8 @@ spec:
       errorKey: bycError
   {{/* ClickHouse FORMAT JSON => {meta, data:[{kind,name,reconciles,p95_ms,avg_ms}], rows}. */}}
   filter: >
-    { rows: ((.byc.data) // []) }
+    ((.bycError // null) != null) as $failed
+    | { rows: ((.byc.data) // []),
+        failed: $failed,
+        emptyText: (if $failed then "These rows could not be read." else "" end),
+        emptyTextKey: (if $failed then "app.observability.table.unread" else "" end) }

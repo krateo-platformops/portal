@@ -1,6 +1,6 @@
 {{/* THE TREND CHARTS' WIDGETS (see _slo-series.tpl): per chart a Card (title, the caption under it), a LineChart
      and the Alert that stands in for the chart when there is nothing to draw: "No samples in this window"
-     with what to look at, or "Couldn’t read this from ClickHouse." for that chart alone. The Card chooses
+     with what to look at, or "Couldn’t read this from the log and trace store." for that chart alone. The Card chooses
      which, from the RESTAction's `state`; a LineChart given no data would only say "No data". */}}
 {{- range $c := (include "obs-slo-series.charts" . | fromYamlArray) }}
 ---
@@ -139,7 +139,7 @@ spec:
   - forPath: type
     expression: '${ if (.charts.{{ $c.key }}.state // "") == "error" then "warning" else "info" end }'
   - forPath: title
-    expression: '${ if (.charts.{{ $c.key }}.state // "") == "error" then "Couldn’t read this from ClickHouse." else "No samples in this window" end }'
+    expression: '${ if (.charts.{{ $c.key }}.state // "") == "error" then "Couldn’t read this from the log and trace store." else "No samples in this window" end }'
   - forPath: description
     expression: '${ if (.charts.{{ $c.key }}.state // "") == "error" then "This chart only; the others are unaffected." else {{ $c.empty | quote }} end }'
   apiRef:

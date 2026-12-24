@@ -1,0 +1,17 @@
+{{/* The line that stands where the service names would be when the telemetry store could not be read (alerts-services `failed`): a read that
+     failed is never drawn as "no services". */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alerts-empty-services-unread
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, status, range, view, q]
+  widgetData:
+    text: The services with telemetry in the last hour can’t be read right now.
+    textKey: app.alerts.empty.services-unread
+    type: secondary
+  resourcesRefs:
+    items: []

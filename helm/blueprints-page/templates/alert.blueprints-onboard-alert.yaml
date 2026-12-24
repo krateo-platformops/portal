@@ -14,8 +14,8 @@ spec:
   widgetData:
     type: info
     showIcon: true
-    title: Some installed blueprints are not onboarded.
-    titleKey: app.blueprints.onboard.banner
+    title: Some blueprints added by your team are not onboarded.
+    titleKey: app.blueprints.onboard.banner-added
     titleParams: {}
     description: {{ include "portal.tenancyText" (list $ "Onboard them to earn Approved here and offer them to tenants." "Onboard them to earn Approved here and offer them to organizations.") | quote }}
     descriptionKey: {{ include "portal.tenancyKey" (list $ "app.blueprints.onboard.banner-detail") }}

@@ -24,9 +24,9 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: columns
-    expression: '${ [ {valueKey:"name",title:"Group"}, {valueKey:"members",title:"Users"}, {valueKey:"calls",title:"Calls"}, {valueKey:"spend",title:"Spend ($)"}, {valueKey:"share",title:"Share (%)"} ] }'
+    expression: '${ [ {valueKey:"name",title:"Group",titleKey:"app.agents.cost.column-group",wrap:true,minWidth:120}, {valueKey:"members",title:"Users",titleKey:"app.agents.cost.column-members",minWidth:88,stackBelow:1400}, {valueKey:"calls",title:"Calls",titleKey:"app.agents.cost.column-calls",minWidth:112,stackBelow:520}, {valueKey:"spend",title:"Spend ($)",titleKey:"app.agents.cost.column-spend",minWidth:80}, {valueKey:"share",title:"Share (%)",titleKey:"app.agents.cost.column-share",minWidth:80,stackBelow:1400} ] }'
   - forPath: dataSource
-    expression: '${ [ (.groups // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")}, {valueKey:"members",kind:"jsonSchemaType",type:"string",stringValue:(.members // "")}, {valueKey:"calls",kind:"jsonSchemaType",type:"string",stringValue:(.calls // "")}, (if ((.spend // "") | test("^[0-9]+(\\.[0-9]+)?$")) then {valueKey:"spend",kind:"jsonSchemaType",type:"string",stringValue:.spend} else {valueKey:"spend",kind:"jsonSchemaType",type:"number"} end), (if ((.share // "") | test("^[0-9]+(\\.[0-9]+)?$")) then {valueKey:"share",kind:"jsonSchemaType",type:"string",stringValue:.share} else {valueKey:"share",kind:"jsonSchemaType",type:"number"} end) ] ] }'
+    expression: '${ def dec($k; $v): if (($v // "") | test("^[0-9]+(\\.[0-9]+)?$")) then {valueKey: $k, kind: "jsonSchemaType", type: "decimal", decimalValue: $v} else {valueKey: $k, kind: "jsonSchemaType", type: "decimal"} end; [ (.groups // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")} + (if .row == "nogroup" then {stringValueKey:"app.agents.cost.row-no-group"} else {} end), {valueKey:"members",kind:"jsonSchemaType",type:"string",stringValue:(.members // "")}, dec("calls"; .calls), dec("spend"; .spend), dec("share"; .share) ] ] }'
   apiRef:
     name: agents-cost
     namespace: {{ $.Values.namespace }}

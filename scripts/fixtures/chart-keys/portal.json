@@ -12,7 +12,8 @@
       "app.blueprints.stage.admins-line",
       "app.blueprints.stage.all-line",
       "app.blueprints.stage.none-line",
-      "app.blueprints.stage.selected-line"
+      "app.blueprints.stage.selected-line",
+      "app.blueprints.stage.unread-line"
     ],
     "RESTAction/compositions-list": [
       "app.compositions.by-kind.summary",
@@ -262,7 +263,8 @@
       "app.portal.namespaces.platform",
       "app.portal.namespaces.platform-hint",
       "app.portal.namespaces.tenants-heading",
-      "app.portal.namespaces.tenants-note"
+      "app.portal.namespaces.tenants-note",
+      "app.portal.namespaces.tenants-note-several"
     ]
   },
   "emittedPrefixes": [

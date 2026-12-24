@@ -22,6 +22,7 @@ spec:
     - paragraphs
     - markdowns
     - listies
+    - descriptions
     {{/* COMPOSITION DETAIL REDESIGN, step 1 (approved): the one place that answers "is it OK, and if
          not, what": the verdict, the desired-vs-actual bar, only the resources that need attention,
          and this composition's incidents. The counts moved to the Resources and Reconcile panels beside it (card.composition-detail-summaries.yaml) (decision: incidents INSIDE the Status card, not
@@ -37,7 +38,7 @@ spec:
        derived from that read (N of M missing, % match, the rail, the counts, the problems) would be a statement about
        resources that are not where it looks. So none of them is drawn: the Resources section says where they are. */}}
   - forPath: items
-    expression: '${ {{ include "portal.installRecoveryDefs" . }} {{ include "portal.readyFailureDefs" . }} {{ include "portal.failedFieldsDefs" . }} (.detail // {}) as $d | ((.cluster.name // "") != "" and ((.cluster.hub // false) | not)) as $remote | (.rollout.phase // "") as $ph | ((.failure.message // "") | tostring) as $sm | (.rollout.headlineKey // "") as $hk | (if ($sm | length) > 0 and ($sm | length) <= 160 and (($sm | contains("\n")) | not) and (.rollout.phase // "") == "failed" and ($hk == "app.compositions.rollout.failed-install" or $hk == "app.compositions.rollout.failed-upgrade") then $sm else "" end) as $stop | ((["submitted", "accepted", "installing", "converging", "failed", "ready"] | any(. == $ph)) and ($remote | not)) as $rollout | [ (if $rollout then "composition-detail-rollout" else empty end), (if $rollout and ($ph == "failed" or ((.rollout.stages // []) | any(.state != "done"))) then "composition-detail-rollout-stages" else empty end), (if $remote or $rollout then empty else "composition-detail-status-verdict" end), (if (($d | readyFailureLine) != "" and ($stop == "") and (([ "submitted", "accepted", "installing", "converging" ] | any(. == $ph)) | not)) then (if ($d | installErrorLine) == "" then "composition-detail-install-error-label" else empty end), "composition-detail-ready-failure" else empty end), (if ($d | failedFields | length) > 0 then "composition-detail-failed-fields" else empty end), (if ($d | installErrorLine) != "" then "composition-detail-install-error-label", "composition-detail-install-error" else empty end), (if ($d | installRetryLine) != "" then "composition-detail-install-retry" else empty end), (if (($ph == "failed" or (.failure.condition.type // "") == "Synced") and (.failure.sentence // "") != "") then "composition-detail-failure-label", "composition-detail-failure" else empty end), (if $ph == "failed" then "composition-detail-creates" else empty end), (if $remote then empty else "list-composition-detail-problems" end), "composition-incidents" ] | map({resourceRefId: .}) }'
+    expression: '${ {{ include "portal.installRecoveryDefs" . }} {{ include "portal.readyFailureDefs" . }} {{ include "portal.failedFieldsDefs" . }} (.detail // {}) as $d | ((.cluster.name // "") != "" and ((.cluster.hub // false) | not)) as $remote | (.rollout.phase // "") as $ph | ((.failure.message // "") | tostring) as $sm | (.rollout.headlineKey // "") as $hk | (if ($sm | length) > 0 and ($sm | length) <= 160 and (($sm | contains("\n")) | not) and (.rollout.phase // "") == "failed" and ($hk == "app.compositions.rollout.failed-install" or $hk == "app.compositions.rollout.failed-upgrade") then $sm else "" end) as $stop | ((["submitted", "accepted", "installing", "converging", "failed", "ready"] | any(. == $ph)) and ($remote | not)) as $rollout | [ (if $rollout then "composition-detail-rollout" else empty end), (if $rollout and ($ph == "failed" or ((.rollout.stages // []) | any(.state != "done"))) then "composition-detail-rollout-stages" else empty end), (if $remote then "composition-detail-status-remote", (if ((.placement.untrusted // false) or ((.placement.params.hasMessage // "") == "yes") or ((.placement.mirroredAt // "") != "")) then "composition-detail-status-remote-copy" else empty end) elif $rollout then empty else "composition-detail-status-verdict" end), (if (($d | readyFailureLine) != "" and ($stop == "") and (([ "submitted", "accepted", "installing", "converging" ] | any(. == $ph)) | not)) then (if ($d | installErrorLine) == "" then "composition-detail-install-error-label" else empty end), "composition-detail-ready-failure" else empty end), (if ($d | failedFields | length) > 0 then "composition-detail-failed-fields" else empty end), (if ($d | installErrorLine) != "" then "composition-detail-install-error-label", "composition-detail-install-error" else empty end), (if ($d | installRetryLine) != "" then "composition-detail-install-retry" else empty end), (if (($ph == "failed" or (.failure.condition.type // "") == "Synced") and (.failure.sentence // "") != "") then "composition-detail-failure-label", "composition-detail-failure" else empty end), (if $ph == "failed" then "composition-detail-creates" else empty end), (if $remote then empty else "list-composition-detail-problems" end), "composition-incidents" ] | map({resourceRefId: .}) }'
   apiRef: { name: composition-detail, namespace: {{ $.Values.namespace }} }
   resourcesRefs:
     items:
@@ -76,6 +77,18 @@ spec:
       name: composition-detail-failure
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
+      verb: GET
+    - id: composition-detail-status-remote
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-detail-status-remote
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: composition-detail-status-remote-copy
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: descriptions-composition-detail-status-remote-copy
+      namespace: {{ $.Values.namespace }}
+      resource: descriptions
       verb: GET
     - id: composition-detail-status-verdict
       apiVersion: widgets.templates.krateo.io/v1beta1

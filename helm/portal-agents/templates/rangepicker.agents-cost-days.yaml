@@ -14,9 +14,7 @@ spec:
   widgetData:
     allowClear: true
     size: small
+    {{/* No placeholder: antd then writes its own, in the language the app sets it to (it_IT / en_US), so no English literal is left. */}}
     format: MMM D
-    placeholder:
-    - From day
-    - To day
   resourcesRefs:
     items: []

@@ -34,29 +34,36 @@ spec:
     - valueKey: version
       title: Version
       titleKey: app.builders.column.version
+      stackBelow: 600
     - valueKey: status
       title: Status
       titleKey: app.builders.column.status
+      stackBelow: 600
     - valueKey: next
       title: Next step
       titleKey: app.builders.column.next-step
+      stackBelow: 600
     - valueKey: gvk
       title: Generated kinds
       titleKey: app.builders.column.generated-kinds
+      stackBelow: 600
     - valueKey: pr
       title: Ref
       titleKey: app.builders.column.ref
+      stackBelow: 600
     - valueKey: age
       title: Published
       titleKey: app.builders.column.published
+      stackBelow: 600
     {{/* When the change request merged (merged_at, github-provider-kog >= 0.3.2); "-" otherwise. */}}
     - valueKey: merged
       title: Merged
       titleKey: app.builders.column.merged
+      stackBelow: 600
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.rows // [])[] | [ {valueKey:"chart",kind:"jsonSchemaType",type:"string",stringValue:(.chart // "")}, {valueKey:"title",kind:"jsonSchemaType",type:"string",stringValue:(.title // "")}, {valueKey:"version",kind:"jsonSchemaType",type:"string",stringValue:(.version // "—"),color:"gray"}, {valueKey:"status",kind:"tag",stringValue:(.status // "Publishing"),color:(.statusColor // "orange")}, {valueKey:"next",kind:"jsonSchemaType",type:"string",stringValue:([ (.next // ""), (.nextNote // "") ] | map(select(. != "")) | join(" · "))}, {valueKey:"gvk",kind:"jsonSchemaType",type:"string",stringValue:(.gvk // "—")}, {valueKey:"pr",kind:"jsonSchemaType",type:"string",stringValue:(.pr // ""),color:"gray"}, {valueKey:"age",kind:"jsonSchemaType",type:"string",stringValue:(.age // ""),format:"relative"}, {valueKey:"merged",kind:"jsonSchemaType",type:"string",stringValue:(.mergedAt // ""),format:"relative"}, {valueKey:"ns",kind:"jsonSchemaType",type:"string",stringValue:(.ns // "")}, {valueKey:"url",kind:"jsonSchemaType",type:"string",stringValue:(.url // "")}, {valueKey:"rowHref",kind:"jsonSchemaType",type:"string",stringValue:(.rowHref // "")} ] ] }'
+    expression: '${ [ (.rows // [])[] | [ {valueKey:"chart",kind:"jsonSchemaType",type:"string",stringValue:(.chart // "")}, {valueKey:"title",kind:"jsonSchemaType",type:"string",stringValue:(.title // "")}, {valueKey:"version",kind:"jsonSchemaType",type:"string",stringValue:(.version // "—"),color:"gray"}, ({valueKey:"status",kind:"tag",stringValue:(.status // "Publishing"),color:(.statusColor // "orange")} + (if (.statusKey // "") != "" then {stringValueKey:.statusKey} else {} end)), {valueKey:"next",kind:"jsonSchemaType",type:"string",stringValue:([ (.next // ""), (.nextNote // "") ] | map(select(. != "")) | join(" · "))}, {valueKey:"gvk",kind:"jsonSchemaType",type:"string",stringValue:(.gvk // "—")}, {valueKey:"pr",kind:"jsonSchemaType",type:"string",stringValue:(.pr // ""),color:"gray"}, {valueKey:"age",kind:"jsonSchemaType",type:"string",stringValue:(.age // ""),format:"relative"}, {valueKey:"merged",kind:"jsonSchemaType",type:"string",stringValue:(.mergedAt // ""),format:"relative"}, {valueKey:"ns",kind:"jsonSchemaType",type:"string",stringValue:(.ns // "")}, {valueKey:"url",kind:"jsonSchemaType",type:"string",stringValue:(.url // "")}, {valueKey:"rowHref",kind:"jsonSchemaType",type:"string",stringValue:(.rowHref // "")} ] ] }'
   apiRef:
     name: controller-builder-deliverables
     namespace: {{ $.Values.namespace }}

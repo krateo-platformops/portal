@@ -1,7 +1,7 @@
 {{/* THE TENANTS A STAGE 2 LIST CAN HOLD, as options of the step-4 form's closed pick-list: `[{ label, value, description }]`.
      A tenant is a namespace labelled krateo.io/tenant=true that holds at least one SelfserviceKrateo (a blueprint reaches a tenant
      through its child platform: see blueprint.tenantStages); `value` is what blueprint-rollout stores, the namespace's
-     krateo.io/tenant-user label (the owner), never the namespace name; `label` what the namespace menu calls it (tenancy.nameOf: the annotation krateo.io/display-name, else the owner label, else the namespace), `description` the namespace when that differs. Read as the caller (an admin: the
+     krateo.io/tenant-user label (the owner), never the namespace name; `label` what the namespace menu calls it (tenancy.ownerNamesDef: the explicit name of the tenant's first Namespace by name that has one, else the owner label, else the namespace), `description` the namespace when that differs. Read as the caller (an admin: the
      page is admin-only by RBAC). At most 1000, by name. Takes no input. */}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction

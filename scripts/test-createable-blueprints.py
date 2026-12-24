@@ -24,6 +24,8 @@ WHAT IT PINS, because each is a way the grid could lie:
 
 WHAT THIS CANNOT TEST: that snowplow evaluates the access stage and the userAccessFilter as the table says (that is
 snowplow's contract: access_stage.go, refilter.go), and what the apiserver's RBAC holds for a real person.
+The same checks run over the picker's copy (chart compositions-page, which also narrows by ?pick=) with CREATEABLE_CHART=compositions-page: the
+dashboard-only parts (the layout stage, guideHidden, the `?from=` href) are skipped there.
 Usage: test-createable-blueprints.py. Exit code = failed checks.
 """
 if __name__ == '__main__':
@@ -42,6 +44,8 @@ import yaml
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 JQ = os.environ.get('JQ', 'jq')
+CHART = os.environ.get('CREATEABLE_CHART', 'dashboard-page')
+DASH = CHART == 'dashboard-page'
 failures = []
 
 
@@ -52,12 +56,12 @@ def check(label, got, want):
 
 def render():
     with tempfile.TemporaryDirectory() as tmp:
-        dst = os.path.join(tmp, 'dashboard-page')
-        shutil.copytree(os.path.join(REPO, 'helm', 'dashboard-page'), dst)
+        dst = os.path.join(tmp, CHART)
+        shutil.copytree(os.path.join(REPO, 'helm', CHART), dst)
         chart = os.path.join(dst, 'Chart.yaml')
         text = open(chart).read().replace('CHART_VERSION', '0.0.1')
         open(chart, 'w').write(text)
-        done = subprocess.run(['helm', 'template', 'dashboard-page', dst, '-s',
+        done = subprocess.run(['helm', 'template', CHART, dst, '-s',
                                'templates/restaction.createable-blueprints.yaml'], capture_output=True, text=True)
         if done.returncode != 0:
             return None, done.stderr.strip()[:500]
@@ -78,7 +82,7 @@ if not DOCS:
 RA = next(d for d in DOCS if d['kind'] == 'RESTAction' and d['metadata']['name'] == 'createable-blueprints')
 STAGES = {s['name']: s for s in RA['spec']['api']}
 ORDER = [s['name'] for s in RA['spec']['api']]
-check('stage order', ORDER, ['catalog', 'layoutCm', 'compdefs', 'namespaces', 'clusterAccess', 'nsAccess'])
+check('stage order', ORDER, (['catalog', 'layoutCm'] if DASH else ['catalog']) + ['compdefs', 'namespaces', 'clusterAccess', 'nsAccess'])
 for n in ('clusterAccess', 'nsAccess'):
     a = STAGES[n]['access']
     check(f'{n} asks create on composition.krateo.io', [a['verb'], a['group']], ['create', 'composition.krateo.io'])
@@ -95,7 +99,7 @@ def cd(name, resource='', ns='blueprints', repo=None, url='https://charts.exampl
             'spec': {'chart': {'repo': name if repo is None else repo, 'url': url, 'version': version}}, 'status': status}
 
 
-def run(cds, namespaces, grants, catalog=None, compdefs_error=False, catalog_error=False, layout=None):
+def run(cds, namespaces, grants, catalog=None, compdefs_error=False, catalog_error=False, layout=None, access_error=None):
     """Plays the stages in order. grants: set of (resource, namespace); namespace '' is cluster scope."""
     asked = []
     dict_ = {}
@@ -125,10 +129,21 @@ def run(cds, namespaces, grants, catalog=None, compdefs_error=False, catalog_err
                         'name': '', 'allowed': (r['resource'], ns) in grants if ns == '' else ((r['resource'], ns) in grants or (r['resource'], '') in grants)})
         return out
 
+    err = {'message': 'rbac evaluation failed'}
+    if access_error == 'namespaces':
+        dict_['namespacesError'] = [err]
+        dict_['namespaces'] = []
+    # access_error: 'cluster' / 'ns' / 'both' / 'namespaces': that stage FAILED (an errorKey entry and no answer: snowplow's access stage never answers "no" with an error)
     it = jq(STAGES['clusterAccess']['dependsOn']['iterator'], dict_)[0]
-    dict_['clusterAccess'] = answer('clusterAccess', it)
+    if access_error in ('cluster', 'both'):
+        dict_['clusterAccessError'] = [err]
+    else:
+        dict_['clusterAccess'] = answer('clusterAccess', it)
     it = jq(STAGES['nsAccess']['dependsOn']['iterator'], dict_)[0]
-    dict_['nsAccess'] = answer('nsAccess', it)
+    if access_error in ('ns', 'both'):
+        dict_['nsAccessError'] = [err]
+    else:
+        dict_['nsAccess'] = answer('nsAccess', it)
     return jq(RA['spec']['filter'], dict_)[0], asked
 
 
@@ -147,7 +162,7 @@ check('admin is answered at cluster scope only', sorted({a[0] for a in asked}), 
 check('admin: own namespace preferred', {b['name']: b['createNs'] for b in res['blueprints']}, {'db': 'blueprints', 'nodesc': 'blueprints', 'queue': 'blueprints', 'web': 'blueprints'})
 check('admin: pending counts the kindless one', res['pending'], 1)
 check('admin flags', [res['none'], res['noNamespace'], res['readFailed']], [False, False, False])
-check('admin: href is the create route', res['blueprints'][3]['createHref'], '/blueprints/blueprints/web/new?from=%2Fdashboard')
+check('admin: href is the create route', res['blueprints'][3]['createHref'], '/blueprints/blueprints/web/new' + ('?from=%2Fdashboard' if DASH else ''))
 check('admin: shape', sorted(res['blueprints'][3]), ['createHref', 'createNs', 'description', 'kind', 'name', 'ns', 'version'])
 
 # basic user: may create webs in team-a and dbs in team-b; sees queue but may not create it
@@ -175,6 +190,21 @@ check('none: flags', [res['none'], res['noNamespace'], res['readFailed'], res['b
 # a failed read is not "none"
 res, _ = run([], NSS, set(), CATALOG, compdefs_error=True)
 check('failed read: flags', [res['none'], res['noNamespace'], res['readFailed']], [False, False, True])
+
+# AN ACCESS READ THAT FAILED IS NOT "NO ACCESS" (errorKey list, items 7 and 8): the page said "you can create in no namespace" over an answer that never came.
+# Each failed case has its really-empty control above (noNamespace: the checks answered "no" -> noNamespace true, readFailed false).
+res, _ = run(CDS, NSS, {(k, '') for k in ALL_KINDS}, CATALOG, access_error='both')
+check('failed clusterAccess and nsAccess (an admin): nothing is offered, and the page says it could not read, not "nowhere to create"', (res['blueprints'], res['readFailed'], res['noNamespace'], res['none']), ([], True, False, False))
+res, _ = run(CDS, NSS, {('webs', 'team-a')}, CATALOG, access_error='ns')
+check('failed nsAccess (a namespace user): same', (res['blueprints'], res['readFailed'], res['noNamespace'], res['none']), ([], True, False, False))
+res, _ = run(CDS, NSS, {('webs', 'team-a')}, CATALOG, access_error='namespaces')
+check('failed namespaces list: same', (res['blueprints'], res['readFailed'], res['noNamespace'], res['none']), ([], True, False, False))
+res, _ = run(CDS, NSS, {('webs', 'team-a')}, CATALOG)
+check('control: the same user with every read answered is offered the blueprint and nothing is failed', ([b['name'] for b in res['blueprints']], res['readFailed'], res['noNamespace']), (['web'], False, False))
+res, _ = run(CDS, NSS, {(k, '') for k in ALL_KINDS}, CATALOG, access_error='cluster')
+check('control: a clusterAccess failure alone is covered by the per-namespace checks: the list is still offered and nothing is claimed', ([b['name'] for b in res['blueprints']], res['readFailed'], res['noNamespace']), (['db', 'nodesc', 'queue', 'web'], False, False))
+res, _ = run(CDS, NSS, {(k, '') for k in ALL_KINDS}, CATALOG, access_error='ns')
+check('a nsAccess failure that did not matter (an admin is answered at cluster scope) hides nothing: the list is still offered', ([b['name'] for b in res['blueprints']], res['readFailed']), (['db', 'nodesc', 'queue', 'web'], False))
 
 # only kindless blueprints: nothing to offer, and not "nowhere to create"
 res, _ = run([cd('fresh', '')], NSS, set(), CATALOG)
@@ -209,12 +239,12 @@ def lay(sections=None, raw=None, name='dashboard-x'):
     doc = raw if raw is not None else json.dumps({'version': 1, 'sections': sections})
     return {'metadata': {'name': name}, 'data': {'layout.json': doc}}
 ADMIN = {(k, '') for k in ALL_KINDS}
-for label, kw, want in (('no layout read: not hidden', {}, False),
+for label, kw, want in (() if not DASH else (('no layout read: not hidden', {}, False),
                         ('a layout with the guide hidden: hidden', {'layout': lay([{'id': 'guide', 'visible': False}])}, True),
                         ('a layout with the guide visible: not hidden', {'layout': lay([{'id': 'guide', 'visible': True}])}, False),
                         ('a layout that says nothing of the guide: not hidden', {'layout': lay([{'id': 'stats', 'visible': False}])}, False),
                         ('an unreadable layout document: not hidden', {'layout': lay(raw='{not json')}, False),
-                        ('a layout object without a name (not a real read): not hidden', {'layout': lay([{'id': 'guide', 'visible': False}], name='')}, False)):
+                        ('a layout object without a name (not a real read): not hidden', {'layout': lay([{'id': 'guide', 'visible': False}], name='')}, False))):
     res, _ = run(CDS, NSS, ADMIN, CATALOG, **kw)
     check(f'guideHidden: {label}', res['guideHidden'], want)
 

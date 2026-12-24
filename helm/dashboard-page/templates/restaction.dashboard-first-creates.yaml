@@ -23,7 +23,8 @@ spec:
       continueOnError: true
       errorKey: cdsError
     {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints") | nindent 4 }}
-    {{- include "portal.catalogLiveStep" $ | nindent 4 }}
+    {{/* The live index is read from the blueprints endpoint: where that Secret is missing the run ends at this stage, so it waits for the composition reads and loses nothing. */}}
+    {{- include "portal.catalogLiveStep" (dict "ctx" $ "after" "sharedCompositions") | nindent 4 }}
   filter: >
     {{- include "portal.catalogLiveDefs" . | nindent 4 }}
     ({{ include "portal.compositionRows" . }} | if type == "array" then . else [] end) as $all

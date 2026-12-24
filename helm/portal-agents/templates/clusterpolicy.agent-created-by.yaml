@@ -1,28 +1,47 @@
 {{- if .Values.creatorStamp.enabled }}
-{{/* Who created an Agent. The Agent CR records no creator, so the agent page could not say "by <person>". This mutate policy
-     stamps the annotation `krateo.io/created-by` from the request's own userInfo.username on every Agent CREATE (it never
-     rewrites an annotation already there, and never runs on update, so an edit does not change the creator). Rendered only
-     when `creatorStamp.enabled`: a cluster without Kyverno's CRDs would refuse the kind. Agents made before it was enabled
-     carry no creator, and the page then says nothing about one (never a guess). */}}
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+{{/* Who created an Agent. The Agent CR records no creator, so the agent page could not say "by <person>". This Kyverno
+     MutatingPolicy (policies.kyverno.io/v1, Kyverno 1.19.2 or later; the legacy kyverno.io/v1 ClusterPolicy it replaces cannot be
+     created or changed on Kyverno 1.20, and the Kyverno chart refuses to upgrade to 1.20 while one exists) stamps the annotation `krateo.io/created-by` from the request's own userInfo.username on every
+     Agent CREATE (it never rewrites an annotation already there, and never runs on update, so an edit does not change the
+     creator). Rendered only when `creatorStamp.enabled`: a cluster without Kyverno's CRDs would refuse the kind. Agents made
+     before it was enabled carry no creator, and the page then says nothing about one (never a guess).
+     NO ROLE, NO ORDER: the policy is admission only (`evaluation.background.enabled: false` below). The stamp is the request's own userInfo.username, which a background
+     scan has no value for, and Kyverno's own CRD text says such a policy must switch background off. With it off Kyverno does not check that its reports controller may read
+     agents (tried on Kyverno 1.19.2 and 1.20.0: ready within seconds without any ClusterRole, and stamps), so the policy needs no role, grants no right, and may be created
+     before or after anything else. With background left on and no role the policy reads not Ready (the reports controller may not read agents), yet it stamps all the same:
+     "not Ready" there does not mean that creates go unstamped.
+     failurePolicy Ignore, on purpose: the stamp is information ("by <person>"), not protection. With Fail no Agent could be created while Kyverno is down or not ready yet, which
+     includes an installation that brings its own agents; without a stamp the page says nothing about a creator, never a guess. (The earlier rule set no failurePolicy, so it was Fail.) */}}
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
 metadata:
   name: krateo-agent-created-by
   annotations:
-    "krateo.io/verbose": "true"
+    policies.kyverno.io/title: Stamp who created an Agent
+    policies.kyverno.io/description: >-
+      Sets the annotation krateo.io/created-by on a new Agent to the authenticated user of the request, unless the Agent already carries it.
 spec:
-  rules:
-    - name: stamp-created-by
-      match:
-        any:
-          - resources:
-              kinds:
-                - kagent.dev/v1alpha2/Agent
-              operations:
-                - CREATE
-      mutate:
-        patchStrategicMerge:
-          metadata:
-            annotations:
-              +(krateo.io/created-by): "{{ "{{" }} request.userInfo.username {{ "}}" }}"
+  evaluation:
+    background:
+      enabled: false
+  failurePolicy: Ignore
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [kagent.dev]
+        apiVersions: [v1alpha2]
+        operations: [CREATE]
+        resources: [agents]
+  matchConditions:
+    - name: not-already-stamped
+      expression: >-
+        !(has(object.metadata.annotations) && "krateo.io/created-by" in object.metadata.annotations)
+  mutations:
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        expression: >-
+          Object{
+            metadata: Object.metadata{
+              annotations: {"krateo.io/created-by": request.userInfo.username}
+            }
+          }
 {{- end }}

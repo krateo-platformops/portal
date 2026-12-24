@@ -119,18 +119,24 @@ def main():
 
     # --- the checklist ---
     check('healthy: the False informational condition is not a problem', (out['conditionsView']['attentionCount'], out['conditionsView']['restCount']), (0, 4))
-    check('healthy: tile reads 4 of 4 healthy', (tile(out, 'Conditions')['textKey'], tile(out, 'Conditions')['textParams'], tile(out, 'Conditions')['color']), ('app.blueprints.detail.fact-conditions-healthy', {'healthy': 4, 'total': 4}, 'green'))
-    check('healthy, three conditions not all reported: the plain sentence', tile(out, 'Conditions')['detailKey'], 'app.blueprints.detail.fact-conditions-ok')
-    three = run(HEALTHY + [c('ValuesSchemaAuthored', 'True', 'Authored')])
+    check('healthy: tile reads 3 of 3 healthy, the informational condition has no verdict', (tile(out, 'Conditions')['textKey'], tile(out, 'Conditions')['textParams'], tile(out, 'Conditions')['color']), ('app.blueprints.detail.fact-conditions-verdict', {'healthy': 3, 'total': 3}, 'green'))
+    check('healthy with an informational condition: the tile says only how many (the names are in the card)', (tile(out, 'Conditions')['detailKey'], tile(out, 'Conditions')['detailParams']), ('app.blueprints.detail.fact-conditions-ok-informational', {'count': 1}))
+    many = run(HEALTHY + [c('AuthnMappingApplied', 'False', 'AuthnNotInstalled'), c('ApiRefRBACComplete', 'False', 'Missing')])
+    check('three informational conditions: one key, the count of them', (tile(many, 'Conditions')['detailKey'], tile(many, 'Conditions')['detailParams'], tile(many, 'Conditions')['textParams']), ('app.blueprints.detail.fact-conditions-ok-informational', {'count': 3}, {'healthy': 3, 'total': 3}))
+    cvm = many['conditionsView']
+    check('the figures add up: healthy + failing + informational = all conditions, and the link counts the rows behind it', (tile(many, 'Conditions')['textParams']['healthy'] + cvm['attentionCount'] + tile(many, 'Conditions')['detailParams']['count'], cvm['restCount'] + cvm['attentionCount'] + cvm['hintCount'], len(cvm['rest'])), (6, 6, cvm['restCount']))
+    plain = run([x for x in HEALTHY if x['type'] != 'SchemaFullyEnforced'])
+    check('healthy, nothing informational, three conditions not all reported: the plain sentence', (tile(plain, 'Conditions')['detailKey'], tile(plain, 'Conditions')['textParams']), ('app.blueprints.detail.fact-conditions-ok', {'healthy': 3, 'total': 3}))
+    three = run([x for x in HEALTHY if x['type'] != 'SchemaFullyEnforced'] + [c('SchemaFullyEnforced', 'True', 'Enforced'), c('ValuesSchemaAuthored', 'True', 'Authored')])
     check('healthy: schema, controller and values schema, as reported', (tile(three, 'Conditions')['detail'], tile(three, 'Conditions')['detailParams']),
-          ('Schema not enforced, controller active, values schema authored.', {'schema': 'no', 'controller': 'yes', 'authored': 'yes'}))
+          ('Schema enforced, controller active, values schema authored.', {'schema': 'yes', 'controller': 'yes', 'authored': 'yes'}))
     two = run(HEALTHY + [c('PodsScheduled', 'False', 'Unschedulable'), c('ReplicasAvailable', 'False', 'Unavailable')])
     check('failing conditions: "2 failing" and how many are healthy', (tile(two, 'Conditions')['text'], tile(two, 'Conditions')['textKey'], tile(two, 'Conditions')['detailKey'], tile(two, 'Conditions')['detailParams']),
-          ('2 failing', 'app.blueprints.detail.fact-conditions-failing', 'app.blueprints.detail.fact-conditions-rest', {'healthy': 4, 'total': 6}))
+          ('2 failing', 'app.blueprints.detail.fact-conditions-failing', 'app.blueprints.detail.fact-conditions-rest', {'healthy': 3, 'total': 5}))
     cv = down['conditionsView']
     check('controller down: the failing conditions lead, each with a message', [(a['type'], a['tone']) for a in cv['attention']], [('Ready', 'failed'), ('ControllerActive', 'failed')])
     check('the platform message and the generated next step are both there', 'the controller has 0 of 1 replicas' in cv['attention'][1]['desc'], True)
-    check('fold label says how many are folded', (cv['foldKey'], cv['restCount']), ('app.blueprints.detail.conditions-fold-rest', 0))
+    check('fold label says how many are folded', (cv['foldKey'], cv['restCount']), ('app.blueprints.detail.conditions-fold-others', 0))
     conv = run([c('Ready', 'False', 'Creating'), c('Synced', 'True', 'ReconcileSuccess')])
     check('a converging Ready is orange, not red', (conv['conditionsView']['attention'][0]['tone'], tile(conv, 'Conditions')['color']), ('converging', 'orange'))
 
@@ -166,6 +172,12 @@ def main():
     check('newer version: says so', (tile(upd, 'Version')['text'], tile(upd, 'Version')['detailKey'], tile(upd, 'Version')['detailParams'], tile(upd, 'Version')['color']),
           ('1.3.0', 'app.blueprints.detail.fact-version-update-link', {'latest': '1.4.0', 'changes': '{changes}'}, 'orange'))
     check('newest version: up to date', tile(out, 'Version')['detailKey'], 'app.blueprints.detail.fact-version-current')
+    # The live registry could not be read: the catalog alone is the whole index, so "up to date" is not said in green. A 404 (not served) and a
+    # read that worked are the controls.
+    live_err = run(HEALTHY, catalogLiveError=[{'code': 503, 'reason': 'ServiceUnavailable', 'message': 'unavailable'}])
+    check('live registry unread: the version is gray and says so', (tile(live_err, 'Version')['color'], tile(live_err, 'Version')['detailKey']), ('gray', 'app.blueprints.detail.fact-version-current-unchecked'))
+    check('live registry not served (404): as if there were none', (tile(run(HEALTHY, catalogLiveError=[{'code': 404, 'reason': 'NotFound', 'message': 'x'}]), 'Version')['color'],), ('green',))
+    check('live registry unread, a newer version in the catalog: still says it is available', tile(run(HEALTHY, versions=('1.3.0', '1.4.0'), catalogLiveError=[{'code': 503, 'reason': 'ServiceUnavailable', 'message': 'unavailable'}]), 'Version')['detailKey'], 'app.blueprints.detail.fact-version-update-link')
     check('no catalog entry: the version alone', (tile(run(HEALTHY, versions=()), 'Version')['text'], 'detailKey' in tile(run(HEALTHY, versions=()), 'Version')), ('1.3.0', False))
 
     # --- the widgets that read it ---
@@ -180,10 +192,10 @@ def main():
     check('conditions card: the headline and the fold when all is well', [i['resourceRefId'] for i in jq(expr(conds_card, 'items'), out)], ['listy-blueprint-detail-conditions-summary', 'collapse-blueprint-detail-conditions-rest'])
     summ = docs[('Listy', 'blueprint-detail-conditions-summary')]
     row1 = lambda o: jq(expr(summ, 'dataSource'), o)[0]
-    check('conditions headline: a check before "4 of 4 healthy", green', (row1(out)['titleKey'], row1(out)['titleParams'], row1(out)['icon'], row1(out)['tone']), ('app.blueprints.detail.fact-conditions-healthy', {'healthy': 4, 'total': 4}, 'fa-check', 'success'))
+    check('conditions headline: a check before "4 of 4 healthy", green', (row1(out)['titleKey'], row1(out)['titleParams'], row1(out)['icon'], row1(out)['tone']), ('app.blueprints.detail.fact-conditions-verdict', {'healthy': 3, 'total': 3}, 'fa-check', 'success'))
     sick2 = run(HEALTHY + [c('PodsScheduled', 'False', 'Unschedulable')])
     check('conditions headline: a cross and the failing and healthy counts, red; a converging one is a warning', (row1(sick2)['titleKey'], row1(sick2)['titleParams'], row1(sick2)['icon'], row1(sick2)['tone'], row1(conv)['tone']),
-          ('app.blueprints.detail.conditions-summary-failing', {'count': 1, 'healthy': 4}, 'fa-xmark', 'danger', 'warning'))
+          ('app.blueprints.detail.conditions-summary-failing', {'count': 1, 'healthy': 3}, 'fa-xmark', 'danger', 'warning'))
     check('the conditions that need attention carry a cross, a clock or a question mark', (sick2['conditionsView']['attention'][0]['icon'], conv['conditionsView']['attention'][0]['icon']), ('fa-xmark', 'fa-clock'))
     check('conditions card: the failing list and the fold when both', [i['resourceRefId'] for i in jq(expr(conds_card, 'items'), run(HEALTHY + [c('ChartImagesRecorded', 'False', 'TooManyImages')]))],
           ['listy-blueprint-detail-conditions-summary', 'listy-blueprint-detail-conditions-attention', 'collapse-blueprint-detail-conditions-rest'])
@@ -232,7 +244,7 @@ def main():
     dep = lambda n: {'kind': 'Deployment', 'spec': {'replicas': 1}, 'status': {'readyReplicas': n}}
     up = run(HEALTHY, ctrlDeploy=dep(1))
     check('a running controller says how many pods are ready, on which cluster (the tile is never bare)', (tile(up, 'Controller')['text'], tile(up, 'Controller')['detail'], tile(up, 'Controller')['detailKey'], tile(up, 'Controller')['detailParams']),
-          ('Running', '1 of 1 pods ready on This platform (hub).', 'app.blueprints.detail.fact-controller-pods', {'ready': 1, 'desired': 1, 'cluster': 'This platform (hub)'}))
+          ('Running', '1 of 1 pods ready on This platform (hub).', 'app.blueprints.detail.fact-controller-pods-hub', {'ready': 1, 'desired': 1}))
     lost_pods = run([c('Ready', 'False', 'ControllerNotRunning', 'ImagePullBackOff'), c('Synced', 'True', 'ReconcileSuccess'), c('ControllerActive', 'True', 'Running')], ctrlDeploy=dep(0))
     check('a lost controller shows the pods too, not the condition message', (tile(lost_pods, 'Controller')['text'], tile(lost_pods, 'Controller')['detail']), ('Not running', '0 of 1 pods ready on This platform (hub).'))
     check('a controller that is rolling out is "Starting", not "Running"', (tile(creating, 'Controller')['text'], tile(creating, 'Controller')['color']), ('Starting', 'orange'))

@@ -22,6 +22,11 @@ spec:
       primaryText: '{title}'
       secondaryText: '{value}'
       subPrimaryText: '{caption}'
+      primaryTextKeyField: titleKey
+      secondaryTextKeyField: valueKey
+      secondaryTextParamsField: valueParams
+      subPrimaryTextKeyField: captionKey
+      subPrimaryTextParamsField: captionParams
       color:
         value: '{color}'
       highlight: '{highlight}'

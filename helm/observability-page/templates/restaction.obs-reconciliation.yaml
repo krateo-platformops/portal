@@ -44,7 +44,7 @@
          is dated or counted overdue; the Overdue figure says why and the note explains it.
 
      OUTPUT.
-       tracing, telemetry (off | ok | unavailable | empty), failed, listError, readError;
+       tracing, telemetry (off | ok | notInstalled | unavailable | empty), failed, listError, readError;
        q, status, view; live (in scope), total (after the search), matched (in the picked state),
        more (beyond the 24 cards);
        counts    per state + attention, overdue, all, over the searched set;
@@ -105,9 +105,13 @@ spec:
     filter: "[.comps.items[]? | {name: .metadata.name, ns: .metadata.namespace, ts: (.metadata.creationTimestamp // \"\"), kind: .kind, av: (.apiVersion // \"\"), conditions: (.status.conditions // []), wh: .status.workloadHealthy, whMsg: (.status.healthMessage // \"\"), evaluated: .status.healthEvaluatedChildren, managed: .status.managedChildrenCount}]"
     continueOnError: true
     errorKey: compsError
-  {{- include "portal.sharedKindsStages" $ | nindent 2 }}
+  {{- include "portal.sharedKindsStages" (dict "ctx" $ "after" "comps") | nindent 2 }}
   {{- include "portal.sharedCompositionsStage" $ | nindent 2 }}
   {{- if (.Values.observability | default dict).reconcileTracing }}
+  {{/* RUNNING ORDER (see _telemetry-store.tpl and scripts/_step_order.py): snowplow runs first every stage without a dependency, then the dependent ones;
+       a ClickHouse stage whose endpoint Secret is missing stops the resolution and every stage after it is lost. This one is therefore the LAST: it waits for
+       the stages that ask whether the telemetry store's Service is there, which wait for the last Kubernetes stage (sharedCompositions, the end of the longest chain). */}}
+  {{- include "portal.telemetryStoreStages" (dict "ctx" . "after" "sharedCompositions" "gate" "select(true)") | nindent 2 }}
   {{/* Decoded: SELECT SpanAttributes['k8s.object.kind'] AS kind, SpanAttributes['k8s.object.namespace'] AS ns,
        SpanAttributes['k8s.object.name'] AS name, toUnixTimestamp(max(Timestamp)) AS last,
        toUnixTimestamp(min(Timestamp)) AS first, toUnixTimestamp(now()) AS now,
@@ -119,6 +123,10 @@ spec:
        bound prunes its toDate partitions: over 7 days on the demo cluster (~87 reconcile spans/min, 114 compositions) the
        dating alone read 155k rows / 8.5 MiB in 32 ms; the p95 adds the Duration column. */}}
   - name: last
+    dependsOn:
+      name: telemetryStore
+      {{/* The path reads the range of the request: the iterator element carries it. Skipped only where the telemetry store is known to be absent. */}}
+      iterator: '{{ include "portal.telemetryStoreDefs" . }} [ select(telemetryStoreAbsent | not) | {range: (.range // "24h")} ]'
     endpointRef:
       name: clickhouse-portal-endpoint
       namespace: {{ .Release.Namespace }}
@@ -133,6 +141,9 @@ spec:
        servers, hence tonumber. Times are UTC. */}}
   filter: |
     {{- include "tenancy.platformDefs" . | nindent 4 }}
+    {{- if (.Values.observability | default dict).reconcileTracing }}
+    {{- include "portal.telemetryStoreDefs" . | nindent 4 }}
+    {{- end }}
     {{ include "portal.tileDefs" . }}
     {{ include "obs.href" . }}
     {{ include "obs.search" . }}
@@ -191,15 +202,18 @@ spec:
     | false as $read
     {{- end }}
     | [ (($ch // {}).data // [])[] | select(type == "object" and (.name // "") != "") ] as $spans
-    | (if ($tracing | not) then "off" elif ($read | not) then "unavailable" elif ($spans | length) == 0 then "empty" else "ok" end) as $telemetry
+    | (if ($tracing | not) then "off" {{ if (.Values.observability | default dict).reconcileTracing }}elif telemetryStoreAbsent then "notInstalled" {{ end }}elif ($read | not) then "unavailable" elif ($spans | length) == 0 then "empty" else "ok" end) as $telemetry
     | ($spans | map({ key: ((.kind // "") + "|" + (.ns // "") + "|" + (.name // "")),
                       value: { last: (.last | tonumber? // null), p95: (.p95_ms | tonumber? // null), n: (.n | tonumber? // 0) } }) | from_entries) as $byKey
     | (if $telemetry == "ok" then ($spans[0].now | tonumber? // null) else null end) as $chNow
     | ($chNow // now) as $now
     | (if $telemetry == "ok" then ([ $spans[] | .first | tonumber? // empty ] | min) else null end) as $since
     # THE LIST. A failed read with nothing listed is not a platform with no compositions.
-    | ([ .crdsError, .compsError ] | map(select(. != null and . != [] and . != "")) | (first // null) | errCause) as $readError
-    | ([ .crdsError, .compsError ] | map(select(. != null and . != [] and . != "")) | readCause) as $cause
+    # ~PLATFORM NEEDS THE PLATFORM'S NAMESPACES (tenancy.platformStage): when the read that tells them failed, the selection is not known, so it is a failed
+    # read, not a quiet list. Only when ~platform is chosen; read and really empty is as before.
+    | ([ .crdsError, .compsError ] + {{ if eq (include "tenancy.tenantsBy" .) "label" }}(if (($projects | index("~platform")) != null) then [ .platformCrdsError, .platformNsError ] else [] end){{ else }}[]{{ end }} | map(select(. != null and . != [] and . != ""))) as $listErrs
+    | ($listErrs | (first // null) | errCause) as $readError
+    | ($listErrs | readCause) as $cause
     | ($readError != "") as $listError
     | [ {{ include "portal.compositionRows" (dict "ctx" $ "listed" "comps") }}[] | select(type == "object" and (.name // "") != "")
         | select(($projects | length) == 0 or inProjects($projects; (.ns // ""))) ] as $live
@@ -274,7 +288,8 @@ spec:
                      noteParams: { attention: .attention, paused: .paused },
                      percent: (.count * 100 / $max | floor), tone: (if .attention > 0 then "bad" else "ok" end),
                      route: ($in | obsHref({ q: $r.name, status: "", view: (if $tableView then "table" else "" end) }; "Reconciliation")) } ];
-      (if $telemetry == "unavailable" then "The reconcile traces could not be read, so last-reconcile times can't be shown right now. The compositions themselves are not affected."
+      (if $telemetry == "notInstalled" then "The telemetry store is not installed on this platform, so last-reconcile times can't be shown. The compositions themselves are not affected."
+       elif $telemetry == "unavailable" then "The reconcile traces could not be read, so last-reconcile times can't be shown right now. The compositions themselves are not affected."
        elif $telemetry == "empty" then "No reconcile traces from the last " + $window + " were found, so last-reconcile times can't be shown right now. Reconcile tracing may be off on this cluster. The compositions themselves are not affected."
        else "" end) as $traceNote
     | {

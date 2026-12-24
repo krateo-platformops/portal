@@ -57,4 +57,5 @@ spec:
       p99: (((.pctl.data) // [])[0].p99_ms // 0),
       avg: (((.pctl.data) // [])[0].avg_ms // 0),
       n:   (((.pctl.data) // [])[0].n // 0),
-      phases: ((.phases.data) // []) }
+      phases: ((.phases.data) // []),
+      failed: (((.pctlError // null) != null) or ((.phasesError // null) != null)) }

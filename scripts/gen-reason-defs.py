@@ -157,7 +157,7 @@ PILL_LABELS = {
 # is titled CD_FAILED_TITLE_GENERIC, with no action.
 CD_FAILED_TITLE_GENERIC = "This blueprint can’t be offered"
 CD_FAILED_TITLES = {
-    'Unavailable': "This blueprint can’t be offered: its chart or its controller is temporarily not available",
+    'Unavailable': "This blueprint can’t be offered: its chart or its controller is temporarily unavailable",
     'RemoteChartUnreachable': "This blueprint can’t be offered: the remote cluster can’t reach its chart",
     'SchemaDefaultContradiction': "This blueprint can’t be offered: a default in its chart’s values schema is not valid",
     'ValuesSchemaMissing': "This blueprint can’t be offered: its chart has no values schema",

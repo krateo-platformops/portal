@@ -26,7 +26,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (.since // null) as $s | if (.state == "refused" or .state == "unreadable") then [ { resourceRefId: "dashboard-since-note" } ] elif $s == null then [] elif (($s.incidents.new // 0) + ($s.incidents.cleared // 0) + ($s.proposals.new // 0) + ($s.proposals.decided // 0)) == 0 then [] else [ { resourceRefId: "dashboard-since-title" }, { resourceRefId: "dashboard-since-list" } ] end }'
+    expression: '${ (.since // null) as $s | if (.state == "refused" or .state == "unreadable") then [ { resourceRefId: "dashboard-since-note" } ] elif $s == null then [] elif (($s.incidents.new // 0) + ($s.incidents.cleared // 0) + ($s.proposals.new // 0) + ($s.proposals.decided // 0) + ($s.clusters.down // 0) + ($s.compositions.ready // 0)) == 0 then [] else [ { resourceRefId: "dashboard-since-title" }, { resourceRefId: "dashboard-since-list" } ] end }'
   resourcesRefs:
     items:
     - id: dashboard-since-note

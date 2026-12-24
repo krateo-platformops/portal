@@ -1,0 +1,2 @@
+{{/* The Share drawer's form, on a composition's own page: the SAME definition as the Access page's form (_share-form.tpl), with the composition fixed by the page. */}}
+{{ include "share.form" (dict "ctx" $ "fixed" true "name" "composition-share") }}

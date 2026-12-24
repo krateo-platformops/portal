@@ -28,7 +28,7 @@ spec:
     {{/* CompositionDefinitions cluster-wide UNDER a userAccessFilter on `compositiondefinitions`: */}}
     {{/* snowplow lists as its SA (which holds the cluster-wide grant), then REFILTERS to the CDs in */}}
     {{/* namespaces where the CALLER can list them — so a tenant sees types in EVERY namespace it's */}}
-    {{/* granted (krateo-system, krateo-blueprints per acmp#53, its own ns, …), an admin sees all, with */}}
+    {{/* granted (krateo-system, krateo-blueprints, its own ns, …), an admin sees all, with */}}
     {{/* NO hardcoded namespaces. The CD .status carries everything the former `crds` (plural/version/ */}}
     {{/* kind/group) AND `compdefs` (name/namespace for the blueprint reverse-link) steps needed, so */}}
     {{/* `compdefs` is folded in here (cdName/cdNamespace). Per-instance visibility is still gated by the */}}
@@ -114,7 +114,7 @@ spec:
       filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [.found.items[]? | select(.metadata.name == $n and .metadata.namespace == $ns) | del(.metadata.managedFields, .metadata.annotations[\"kubectl.kubernetes.io/last-applied-configuration\"])]"
     - name: foundShared
       dependsOn:
-        name: namedkind
+        name: found
         iterator: 'if (.namespace // "") == "" or (.name // "") == "" then [] else [ ((.crds | arrays | .[] | objects), (.namedkind | arrays | .[] | objects)) ] | unique_by([.version, .plural]) end'
       path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural }
       verb: GET
@@ -133,7 +133,8 @@ spec:
          kind, "<count> <group>/<Kind>"), the same catalog the Blueprint page and the Marketplace read (the ConfigMap, with the live index merged in). A chart that
          carries no such annotation (none does yet) or a catalog that cannot be read is "not known", never zero. */}}
     {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints") | nindent 4 }}
-    {{- include "portal.catalogLiveStep" $ | nindent 4 }}
+    {{/* The live index is read from the blueprints endpoint: where that Secret is missing the run ends at this stage, so it waits for the composition reads (found, foundShared) and loses nothing. */}}
+    {{- include "portal.catalogLiveStep" (dict "ctx" $ "after" "foundShared") | nindent 4 }}
     {{/* Whether THIS caller may open the Marketplace (its pages are read by a group in the marketplace chart's namespace): an `access` stage (snowplow #1730), the caller's
          own RBAC for `list` on the page widgets there, no SelfSubjectAccessReview and no POST (a RESTAction that declares a non-GET stage is never stored or pushed, and
          this one carries the live composition). It answers from RBAC only: no where an authorizer other than RBAC would say yes, never the other way. No answer (the stage
@@ -178,7 +179,7 @@ spec:
     | ($lbl["krateo.io/composition-definition-namespace"] // "") as $cdns
     | ($cdn != "" and $cdns != "") as $ownerKnown
     | (if $ownerKnown then {name: $cdn, ns: $cdns, target: ((([ (.cds // [])[]? | select(.name == $cdn and .ns == $cdns) ][0].target) // ([ .crds[]? | select(.cdName == $cdn and .cdNamespace == $cdns) ][0].target)) // null)} else null end) as $cd
-    | (if $cd == null or $cd.target == null then {name: "", hub: false, conn: "", down: false, href: "", openable: false}
+    | (($st.placement.target // "") | if type == "string" then . else "" end) as $pt | ([.cdsError, .crdsError, .targetsError] | any(. != null and . != [] and . != "" and . != {})) as $cfail | (if $cd == null or $cd.target == null then (if $pt != "" and $cfail then {name: $pt, hub: false, conn: "Unreadable", down: false, href: (if $ownerKnown then ("/clusters/" + $cdns + "/" + $pt) else "" end), openable: $ownerKnown} else {name: "", hub: false, conn: "", down: false, href: "", openable: false} end)
        elif $cd.target == "" then {name: "This platform", hub: true, conn: "", down: false, href: "", openable: false}
        else (([ (.targets // [])[]? | select(.name == $cd.target and .ns == $cd.ns) ][0].conn // "") | if . == "Healthy" or . == "Down" then . else "Unknown" end) as $conn
          | {name: $cd.target, hub: false, conn: $conn, down: ($conn == "Down"), href: ("/clusters/" + $cd.ns + "/" + $cd.target), openable: (([ (.targets // [])[]? | select(.name == $cd.target and .ns == $cd.ns) ] | length) > 0)} end) as $cluster

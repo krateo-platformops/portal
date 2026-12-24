@@ -81,16 +81,16 @@ spec:
              tier: ((.metadata.labels // {})["krateo.io/tier"] // "" | if . == "" then "blueprint" else . end),
              contract: (((.metadata.labels // {})["krateo.io/blueprint-contract"] == "true") or (((.metadata.labels // {})["krateo.io/cmp-service"] // "") != ""))
            }]
-    {{/* THE STAGE OF EACH BLUEPRINT (S10), read as the caller: `blueprint-rollout` (acmp's ConfigMap, flat keys
+    {{/* THE STAGE OF EACH BLUEPRINT (S10), read as the caller: `blueprint-rollout` (the rollout chart's ConfigMap, flat keys
          `<name>.stage` platform|selected|all and `<name>.tenants`) and the names of the onboarding records
          (`blueprint-record-<name>`, in .Values.onboarding.recordsNamespace). A blueprint with a record is onboarded:
          its stage is the rollout's (no entry is Stage 1); one without is "Not onboarded". A caller who may not read the
          records (a tenant) gets NO stage rather than a wrong one: `stageKnown` is false and the tile keeps its origin
-         tag. A 404 on the rollout ConfigMap is normal (nothing raised yet). */}}
+         tag. A 404 on the rollout ConfigMap is normal (nothing raised yet); a rollout that could not be read (any other failure) says "Stage not readable" on an onboarded blueprint and draws no certification badge (the approval reads the rollout): with no entries every blueprint would read Stage 1 · Admins only. */}}
     {{/* KRATEO CERTIFIED and WHAT A CHART CREATES, from the catalog the Marketplace reads (BP-2): `certified: "true"` on the catalog ENTRY (written at each
          catalog rebuild only after the attestation is verified; absent means not certified, revocation is delisting) and the chart's `krateo.io/creates`
-         annotation (lines "<count> <group>/<Kind>"; absent means unknown). Projected to name, version, certified and creates; nothing else leaves the step. */}}
-{{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints" "postFilter" ".catalog.entries // {} | with_entries(.value |= [ .[]? | objects | { version: (.version // \"\"), certified: ((.certified // \"\") | tostring), creates: ((.annotations // {})[\"krateo.io/creates\"] // \"\") } ])") | nindent 4 }}
+         annotation (lines "<count> <group>/<Kind>"; absent means unknown). Projected to name, version, certified, creates and description (the sentence the tile says); nothing else leaves the step. */}}
+{{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints" "postFilter" ".catalog.entries // {} | with_entries(.value |= [ .[]? | objects | { version: (.version // \"\"), certified: ((.certified // \"\") | tostring), creates: ((.annotations // {})[\"krateo.io/creates\"] // \"\"), description: ((.description // \"\") | tostring) } ])") | nindent 4 }}
     - name: rollout
       path: /api/v1/namespaces/krateo-system/configmaps/blueprint-rollout
       verb: GET
@@ -132,17 +132,19 @@ spec:
     | ((.cert // "") | tostring | ascii_downcase | if . == "certified" or . == "approved" or . == "community" then . else "" end) as $certSel
     | ((.catalog // null) | if type == "object" then . else null end) as $cat
     | [["q", ((.q // "") | tostring)], ["projects", ((.projects // "") | tostring)], ["contract", (if $contractSel then "1" else "" end)], ["cert", $certSel]] as $carry
-    | ((.compdefsError // null) | errCause) as $readError
+    | ([ .compdefsError, {{ if eq (include "tenancy.tenantsBy" .) "label" }}(if ($projects | index("~platform")) != null then (.platformCrdsError, .platformNsError) else null end){{ else }}null{{ end }} ] | errCause) as $readError
     | ((.compdefs // []) | sort_by(.metadata.name // "")) as $all
     | ($all
         | map(select(($q == "" or ((.metadata.name // "") | ascii_downcase | contains($q)) or ((.provisions // "") | ascii_downcase | contains($q)))
             and (($projects | length) == 0 or inProjects($projects; (.metadata.namespace // "")))))) as $others
     | (if $contractSel then ($others | map(select(.contract))) else $others end) as $scoped
+    | ((.rolloutError // null) as $re | ($re != null and $re != [] and (notServed($re) | not))) as $rolloutUnread
     | ((.records // null) | type == "array") as $stageKnown
     | ((.records // []) | if type == "array" then . else [] end) as $recs
     | ($recs | map(if type == "object" then .name else . end)) as $onboarded
     | ((.rollout // {}) | if type == "object" then . else {} end) as $ro
     | def stageOf($n): if ($onboarded | index($n)) == null then "Not onboarded"
+        elif $rolloutUnread then "Stage not readable"
         else (($ro[$n + ".stage"] // "") | if . == "all" then "{{ include "portal.tenancyText" (list $ "Stage 3 · All tenants" "Stage 3 · All organizations") }}"
               elif . == "selected" then ("Stage 2 · " + ((($ro[$n + ".tenants"] // "") | split(",") | map(select(. != "")) | length) | tostring) + (if ((($ro[$n + ".tenants"] // "") | split(",") | map(select(. != "")) | length) == 1) then " {{ include "portal.tenancyText" (list $ "tenant" "organization") }}" else " {{ include "portal.tenancyText" (list $ "tenants" "organizations") }}" end))
               else "Stage 1 · Admins only" end) end;
@@ -151,13 +153,15 @@ spec:
            A caller who may not read the records, and a Platform-origin blueprint, get no badge rather than a wrong one. */}}
       def entryOf($c): (($cat // {})[$c.repo // ""] // []) | map(select(.version == ($c.version // ""))) | first // null;
       def certOf($c): if ((entryOf($c) // {}).certified // "") == "true" then "certified"
-        elif ($stageKnown | not) or $c.origin == "platform" then ""
+        elif ($stageKnown | not) or $rolloutUnread or $c.origin == "platform" then ""
         else ($c.metadata.name) as $n | ([ $recs[] | select(type == "object" and .name == $n) ] | first // null) as $r
           | if $r != null and $r.cd != "" and $r.vd == $r.cd and ((($ro[$n + ".last-test"] // "") | tostring | startswith("Passed")) and (($ro[$n + ".tested-digest"] // "") | tostring) == $r.cd) and $r.ab != "" and $r.ad == $r.cd and $r.ab != $r.by
             then "approved" else "community" end end;
       ($scoped | map(select($sel == "all" or .origin == $sel)) | map(. + {stage: (if $stageKnown then stageOf(.metadata.name) else "" end)} | . + (.metadata.name as $nn | if ($stageKnown | not) then {stageKey: "", stageCount: 0}
           elif ($onboarded | index($nn)) == null then {stageKey: "app.blueprints.stage.none-line", stageCount: 0}
-          else (($ro[$nn + ".stage"] // "") as $sg | (((($ro[$nn + ".tenants"] // "") | split(",") | map(select(. != "")) | length)) as $tc | if $sg == "all" then {stageKey: "{{ include "portal.tenancyKey" (list $ "app.blueprints.stage.all-line") }}", stageCount: 0} elif $sg == "selected" then {stageKey: "{{ include "portal.tenancyKey" (list $ "app.blueprints.stage.selected-line") }}", stageCount: $tc} else {stageKey: "app.blueprints.stage.admins-line", stageCount: 0} end)) end)) | map(. + {cert: certOf(.)} | . + (entryOf(.) as $en | ($en.creates // "" | split("\n") | map(select(test("^[0-9]+ [^ ]+$")) | split(" ")[1] | split("/") | last)) as $cl | if ($cl | length) > 0 then {createsFirst: $cl[0], createsMore: (($cl | length) - 1)} else {} end))) as $certBase
+          elif $rolloutUnread then {stageKey: "app.blueprints.stage.unread-line", stageCount: 0}
+          else (($ro[$nn + ".stage"] // "") as $sg | (((($ro[$nn + ".tenants"] // "") | split(",") | map(select(. != "")) | length)) as $tc | if $sg == "all" then {stageKey: "{{ include "portal.tenancyKey" (list $ "app.blueprints.stage.all-line") }}", stageCount: 0} elif $sg == "selected" then {stageKey: "{{ include "portal.tenancyKey" (list $ "app.blueprints.stage.selected-line") }}", stageCount: $tc} else {stageKey: "app.blueprints.stage.admins-line", stageCount: 0} end)) end)) | map(. + {cert: certOf(.), catalogDescription: (((entryOf(.) // {}).description // "") | tostring)} | . + (entryOf(.) as $en | ($en.creates // "" | split("\n") | map(select(test("^[0-9]+ [^ ]+$")) | split(" ")[1] | split("/") | last)) as $cl | if ($cl | length) > 0 then {createsFirst: $cl[0], createsMore: (($cl | length) - 1)} else {} end))) as $certBase
+
     | (if $certSel == "" then $certBase else ($certBase | map(select(.cert == $certSel))) end) as $cards
     | {"platform": "Platform", "added": "Added"} as $originLabel
     | ([ (if $sel != "all" then "origin " + $originLabel[$sel] else empty end),
@@ -188,8 +192,14 @@ spec:
         selectedOrigin: $sel,
         contractActive: $contractSel,
         cards: $cards,
+        {{/* The search as typed (trimmed) and the page address without it, for the page's "nothing matches" state (blueprints-page, blueprints-results): the other filters stay. */}}
+        searched: ((.q // "") | tostring | gsub("^\\s+|\\s+$"; "")),
+        searchClearHref: ("/blueprints" + (qs([["origin", (if $sel == "all" then "" else $sel end)], ["projects", ((.projects // "") | tostring)], ["contract", (if $contractSel then "1" else "" end)], ["cert", $certSel]]) | rtrimstr("&") | if . == "" then "" else "?" + . end)),
+        rolloutUnread: $rolloutUnread,
+        rolloutCause: (if $rolloutUnread then ((.rolloutError // null) | readCauseSlug) else "" end),
         notOnboarded: (if $stageKnown then ([ $all[] | select(.origin == "added" and (.metadata.name as $nn | ($onboarded | index($nn)) == null)) ] | length) else 0 end),
         certChips: (if $stageKnown or $cat != null then [ {key: "", label: "All", labelKey: "app.blueprints.cert.all"}, {key: "certified", label: "Krateo certified", labelKey: "app.blueprints.cert.certified"}, {key: "approved", label: "Approved here", labelKey: "app.blueprints.cert.approved"}, {key: "community", label: "Community", labelKey: "app.blueprints.cert.community"} ]
+                     | map(select(($rolloutUnread | not) or .key == "" or .key == "certified"))
                      | map(.key as $k | {label: .label, labelKey: .labelKey, count: (if $k == "" then ($certBase | length) else ($certBase | map(select(.cert == $k)) | length) end), active: ($certSel == $k),
                            route: (qs([["origin", (if $sel == "all" then "" else $sel end)], ["q", ((.q // "") | tostring)], ["projects", ((.projects // "") | tostring)], ["contract", (if $contractSel then "1" else "" end)], ["cert", (if $certSel == $k then "" else $k end)]]) | rtrimstr("&") | if . == "" then "/blueprints" else "/blueprints?" + . end)}) else [] end),
         contractChip: {label: "Follows the platform contract", labelKey: "app.blueprints.contract.follows", count: ($others | map(select(($sel == "all" or .origin == $sel) and .contract)) | length), active: $contractSel,

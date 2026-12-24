@@ -67,6 +67,7 @@ def main():
     rule = pol['spec']['matchConstraints']['resourceRules'][0]
     expect('it matches every kind of the composition group, on create and update, main resource only',
            (rule['apiGroups'], rule['apiVersions'], rule['resources'], sorted(rule['operations'])), (['composition.krateo.io'], ['*'], ['*'], ['CREATE', 'UPDATE']))
+    expect('admission only: it reads request.userInfo, which a background scan does not have, and Kyverno then asks no read right for every composition kind', pol['spec'].get('evaluation'), {'background': {'enabled': False}})
     expect('it does not fail closed: a Kyverno outage must not stop every composition', pol['spec']['failurePolicy'], 'Ignore')
     expr = pol['spec']['mutations'][0]['applyConfiguration']['expression']
     expect('the policy is called only on a create or when the stamp differs from the stored one', ('matchConditions' in pol['spec'], 'oldObject' in pol['spec']['matchConditions'][0]['expression'] and 'CREATE' in pol['spec']['matchConditions'][0]['expression']), (True, True))

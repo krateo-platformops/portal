@@ -1,0 +1,24 @@
+{{/* The line under the Share drawer's title: where the share applies and that nothing else becomes visible. The namespace is the composition's own (the page's address). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-share-intro
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-share-gate
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: Namespace {namespace}. Nothing else in the namespace becomes visible.
+    textKey: app.compositions.share.intro
+    textParams:
+      namespace: ""
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textParams
+      expression: '${ { namespace: (.namespace // "") } }'
+  resourcesRefs:
+    items: []

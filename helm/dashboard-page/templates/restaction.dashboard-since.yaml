@@ -5,6 +5,9 @@
                   cleared  status.resolution.at of a Resolved or Closed incident after it
        proposals  new      creationTimestamp after it
                   decided  spec.decision.decidedAt (else status.decidedAt) after it
+       clusters   down     a registered cluster (KubernetesTarget) whose connection is Down now and whose Ready condition last changed after it
+       compositions ready again  a composition that was Ready for the first time (status.firstReadyTime) on or before it and whose Ready=True last changed after it
+                  (one that first became Ready after it is not "again", and one with no firstReadyTime is not counted: nothing is guessed)
      A record type the caller cannot read (403, or its API absent) is not counted and not guessed (its `read` is false). `previousLogin` empty (a first login) or no
      ConfigMap (404) says nothing; a refused or failed read of the ConfigMap says so (state `refused` / `unreadable`) and no line is drawn.
      Read by widgets that declare `identityContext: [username]`, and only by them. */}}
@@ -79,6 +82,36 @@ spec:
     filter: '[.proposals.items[]? | {created: (.metadata.creationTimestamp // ""), decided: (.spec.decision.decidedAt // .status.decidedAt // "")}]'
     continueOnError: true
     errorKey: proposalsError
+  {{/* The Clusters page is the caller's, or clusters are not counted at all (the inbox's gate): the list below is the inbox's own read, narrowed to the caller's grants. */}}
+  - name: gateClusters
+    path: {{ include "dashboard.inboxPage" (dict "Values" $.Values "key" "clusters") }}
+    verb: GET
+    headers:
+      - 'Accept: application/json'
+    filter: 'if ((.gateClusters // {}) | (.metadata.name // "")) != "" then [true] else [] end'
+    continueOnError: true
+    errorKey: gateClustersError
+  - name: targets
+    dependsOn:
+      name: gateClusters
+      iterator: '[ select((.username // "") != "") | true ] as $named | if ($named | length) > 0 then (.gateClusters // []) else [] end'
+    path: /apis/core.krateo.io/v1alpha1/kubernetestargets
+    verb: GET
+    headers:
+      - 'Accept: application/json'
+    userAccessFilter:
+      verb: list
+      group: core.krateo.io
+      resource: kubernetestargets
+      namespaceFrom: .metadata.namespace
+    filter: >
+      [ .targets.items[]?
+        | ([ .status.conditions[]? | select(.type == "Ready") ] | first // {}) as $ready
+        | { conn: (.status.connectionStatus // ""), since: ($ready.lastTransitionTime // "") } ]
+    continueOnError: true
+    errorKey: targetsError
+  {{/* The caller's own compositions, the two steps every list of them shares (the kinds, then one cached read of all of them narrowed to the caller's grants). */}}
+  {{- include "dashboard.compositionStages" . | nindent 2 }}
   filter: |
     {{- include "tenancy.platformDefs" . | nindent 4 }}
     def epoch: if type == "string" and . != "" then (fromdateiso8601? // null) else null end;
@@ -96,8 +129,15 @@ spec:
     | (.incidents // null) as $incAll
     | (if ($incAll | type) == "array" then [ $incAll[] | select(($projSel | length) == 0 or inProjects($projSel; .ns)) ] else null end) as $inc
     | (.proposals // null) as $prop
+    | (.targets // null) as $tg
+    {{/* The rows go through portal.compositionRows: the ones the caller may list and the ones shared with them by name. Unread (both reads absent) stays null, so the line is left out. */}}
+    | (if (.allCompositions // null) == null and (.sharedCompositions // null) == null then null else ({{ include "portal.compositionRows" . }}) end) as $cps
     | { state: $state,
         previousLogin: $prev,
         since: (if $t == null or $state != "ready" then null
                 else { incidents: (if ($inc | type) == "array" then { new: ([ $inc[] | .at ] | after($t)), cleared: ([ $inc[] | .cleared ] | after($t)) } else null end),
-                       proposals: (if ($prop | type) == "array" then { new: ([ $prop[] | .created ] | after($t)), decided: ([ $prop[] | .decided ] | after($t)) } else null end) } end) }
+                       proposals: (if ($prop | type) == "array" then { new: ([ $prop[] | .created ] | after($t)), decided: ([ $prop[] | .decided ] | after($t)) } else null end),
+                       clusters: (if ($tg | type) == "array" then { down: ([ $tg[] | select(.conn == "Down") | .since ] | after($t)) } else null end),
+                       compositions: (if ($cps | type) == "array" then { ready: ([ $cps[] | select(($projSel | length) == 0 or inProjects($projSel; .ns))
+                                                                                  | select((((.st // {}).firstReadyTime // "") | epoch) as $f | $f != null and $f <= $t)
+                                                                                  | ([ (.conditions // [])[] | select(.type == "Ready" and .status == "True") | .lastTransitionTime ] | first // "") ] | after($t)) } else null end) } end) }

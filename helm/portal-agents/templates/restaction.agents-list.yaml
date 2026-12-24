@@ -477,7 +477,7 @@ spec:
         groupChips: ( [ { k: "attention", l: "Needs attention", lk: "app.agents.chip.needs-attention" },
                         { k: "awaiting", l: "Awaiting registration", lk: "app.agents.chip.awaiting" },
                         { k: "ready", l: (if $gatewayKnown then "Ready and reachable" else "Ready" end), lk: (if $gatewayKnown then "app.agents.chip.ready-reachable" else "app.agents.chip.ready" end) },
-                        { k: "orchestrators", l: "Orchestrators", lk: "app.agents.chip.orchestrators" }, { k: "specialists", l: "Specialists", lk: "app.agents.chip.specialists" }, { k: "all", l: "All", lk: "app.agents.chip.all" } ]
+                        { k: "orchestrators", l: "Healthy orchestrators", lk: "app.agents.chip.healthy-orchestrators" }, { k: "specialists", l: "Healthy specialists", lk: "app.agents.chip.healthy-specialists" }, { k: "all", l: "Agents and tool servers", lk: "app.agents.chip.all-with-servers" } ]
                       | map({ label: .l, labelKey: .lk, count: ($groups[.k] | length), active: (.k == $grp),
                               route: grpHref(.k) }) ),
         viewChips: [ { label: "Summary", labelKey: "app.agents.chip.summary", active: ($tableView | not), route: .cardsHref },
@@ -520,7 +520,7 @@ spec:
         byPattern: (if $agFailed or $agentN == 0 then [] else
                       [ { name: "Orchestrators", title: "Orchestrators", titleKey: "app.agents.pattern.orchestrators", tone: "orchestrator", count: $orchN },
                         { name: "Specialists", title: "Specialists", titleKey: "app.agents.pattern.specialists", tone: "specialist", count: ($agentN - $orchN) },
-                        { name: "Bench (no composition)", title: "Bench (no composition)", titleKey: "app.agents.pattern.bench", tone: "bench", count: ([ .agentsInView[] | select(.bench) ] | length) } ]
+                        { name: "Bench (no composition)", title: "Of which bench (no composition)", titleKey: "app.agents.pattern.bench-of", tone: "bench", count: ([ .agentsInView[] | select(.bench) ] | length) } ]
                       | map(select(.count > 0) | . + { percent: ((.count * 100 / $agentN) | round), label: (.count | tostring) }) end),
         byModel: (if $agFailed or $agentN == 0 then [] else
                     [ .agentsInView[] | .model ] | group_by(.) | map({ name: .[0], count: length }) | sort_by(-.count, .name) | .[0:6]

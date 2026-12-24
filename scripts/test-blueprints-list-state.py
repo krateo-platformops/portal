@@ -156,7 +156,7 @@ def main():
 
     page = docs[('Flex', 'page-blueprints')]
     items = lambda s: [i['resourceRefId'] for i in jq(expr(page, 'items'), s)]
-    check('list: the page as before', items(state(['a'])), ['blueprints-page-header', 'blueprints-onboard-banner', 'blueprints-filterbar', 'blueprints-active-search', 'blueprints-grid'])
+    check('list: the page as before', items(state(['a'])), ['blueprints-page-header', 'blueprints-onboard-banner', 'blueprints-filterbar', 'blueprints-active-search', 'blueprints-results'])
     check('empty for someone who may install: sentence and the Marketplace', items(state([])), ['blueprints-page-header', 'blueprints-empty-state', 'blueprints-empty-action'])
     check('empty for anyone else: the sentence only (the header already has Ask Agentiko)', items(state([], may=DENY)), ['blueprints-page-header', 'blueprints-empty-state'])
     check('refused: the sentence and Reload, no list', items(state([], [{'code': 403}])), ['blueprints-page-header', 'blueprints-refused-state', 'blueprints-refused-action'])
@@ -183,6 +183,13 @@ def main():
     banner = docs[('Flex', 'blueprints-onboard-banner')]
     check('banner: drawn only when some added blueprint has no record', ([i['resourceRefId'] for i in jq(expr(banner, 'items'), {'notOnboarded': 2})], jq(expr(banner, 'items'), {'notOnboarded': 0}), jq(expr(banner, 'items'), {})),
           (['blueprints-onboard-alert', 'blueprints-onboard-review'], [], []))
+    check('banner: the sentence says these are the blueprints the team added', docs[('Alert', 'blueprints-onboard-alert')]['spec']['widgetData']['titleKey'], 'app.blueprints.onboard.banner-added')
+    unread = {'rolloutUnread': True, 'rolloutCause': 'denied', 'notOnboarded': 2}
+    shown = lambda d: [i['resourceRefId'] for i in jq(expr(banner, 'items'), d)]
+    key_of = lambda rid: docs[('Alert', rid.replace('blueprints-', 'blueprints-', 1))]['spec']['widgetData']['descriptionKey']
+    check('banner: a failed rollout read shows its one sentence instead of the onboarding notice, by cause', (shown(unread), shown(dict(unread, rolloutCause='unreachable')), shown(dict(unread, rolloutCause='unexpected'))),
+          (['blueprints-rollout-unread-denied'], ['blueprints-rollout-unread-failed'], ['blueprints-rollout-unread-failed']))
+    check('banner: each cause names its own sentence', (key_of('blueprints-rollout-unread-denied'), key_of('blueprints-rollout-unread-failed')), ('app.blueprints.rollout-unread.body-denied', 'app.blueprints.rollout-unread.body-failed'))
     check('banner: the count is a parameter of one catalog message', jq(expr(docs[('Alert', 'blueprints-onboard-alert')], 'titleParams'), {'notOnboarded': 2}), {'count': 2})
 
     # tiles
@@ -197,18 +204,38 @@ def main():
         {'metadata': {'name': 'a', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'origin': 'added', 'cert': 'approved', 'stage': 'Stage 3 · All tenants'},
         {'metadata': {'name': 'b', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'origin': 'added', 'cert': 'community', 'stage': 'Not onboarded'},
         {'metadata': {'name': 'c', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'origin': 'platform', 'cert': '', 'stage': ''}]})
-    check('tiles carry their certification and, for an admin, the stage in the footer (BP-2)', [(r['name'], r['tag'], r['tagKey'], r['detail']) for r in chip],
+    check('tiles carry their certification and, for an admin, the stage in the footer (BP-2)', [(r['name'], r['extraTag'], r['extraTagKey'], r['detail']) for r in chip],
           [('a', 'Approved here', 'app.blueprints.cert.approved', 'n · Stage 3 · All tenants'), ('b', 'Community', 'app.blueprints.cert.community', 'n · Not onboarded'), ('c', '', '', 'n')])
     out_rows = jq(expr(grid, 'dataSource'), {'cards': [
         {'metadata': {'name': 'a', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'createsFirst': 'SQLInstance', 'createsMore': 9, 'stageKey': 'app.blueprints.stage.selected-line', 'stageCount': 3, 'stage': 'Stage 2 · 3 tenants'},
         {'metadata': {'name': 'b', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'createsFirst': 'Deployment', 'createsMore': 0, 'stageKey': '', 'stage': ''},
         {'metadata': {'name': 'c', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'createsFirst': '', 'createsMore': 0, 'provisions': 'Shop', 'stageKey': '', 'stage': ''}]})
     ct = jq(expr(grid, 'dataSource'), {'cards': [{'metadata': {'name': 'k', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'cert': 'certified'}]})
-    check('a Krateo certified tile reads so (highest evidence first)', (ct[0]['tag'], ct[0]['tagKey']), ('Krateo certified', 'app.blueprints.cert.certified'))
+    check('a Krateo certified tile reads so (highest evidence first)', (ct[0]['extraTag'], ct[0]['extraTagKey']), ('Krateo certified', 'app.blueprints.cert.certified'))
     check('tile outcome sentence: first kind and how many more, keyed with params (BP-2)', [(r['description'], r['descriptionKey'], r['descriptionParams']) for r in out_rows],
           [('Creates SQLInstance + 9 more kinds', 'app.blueprints.tile.creates-more', {'kind': 'SQLInstance', 'count': 9}),
            ('Creates Deployment', 'app.blueprints.tile.creates-one', {'kind': 'Deployment', 'count': 0}),
-           ('provisions · Shop', '', {'kind': '', 'count': 0})])
+           ('provisions · Shop', 'app.blueprints.wizard.provisions', {'kind': 'Shop'})])
+    sent = jq(expr(grid, 'dataSource'), {'cards': [
+        {'metadata': {'name': 'a', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'createsFirst': 'SQLInstance', 'createsMore': 9, 'catalogDescription': 'A managed PostgreSQL instance with a database.'},
+        {'metadata': {'name': 'b', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'createsFirst': 'Deployment', 'createsMore': 0, 'catalogDescription': ''}]})
+    check('tile sentence: the catalog entry\'s description, as plain text; CONTROL without one, the creates line as before', [(r['description'], r['descriptionKey']) for r in sent],
+          [('A managed PostgreSQL instance with a database.', ''), ('Creates Deployment', 'app.blueprints.tile.creates-one')])
+    check('tile second line: with the catalog sentence as description, "Creates ..." moves to the second line (keyed); CONTROL without a sentence the creates line stays the description and there is no second line',
+          [(r['creates'], r['createsKey'], r['createsParams']) for r in sent],
+          [('Creates SQLInstance + 9 more kinds', 'app.blueprints.tile.creates-more', {'kind': 'SQLInstance', 'count': 9}), ('', '', {'kind': 'Deployment', 'count': 0})])
+    # A catalog sentence WINS over the provisions fallback: with the author's own sentence and no createsFirst the description is the sentence, its key is empty
+    # (the sentence is the author's text, in the author's language) and there is no second line; "provisions <kind>" is the fallback only, without a sentence.
+    own = jq(expr(grid, 'dataSource'), {'cards': [
+        {'metadata': {'name': 'c', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'createsFirst': '', 'provisions': 'Shop', 'catalogDescription': 'Our own sentence.'},
+        {'metadata': {'name': 'd', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'createsFirst': '', 'provisions': 'Shop', 'catalogDescription': ''}]})
+    check('tile: a catalog sentence and no createsFirst: the sentence is the description, the key is empty, no second line; CONTROL without a sentence the provisions fallback is keyed',
+          [(r['description'], r['descriptionKey'], r['creates']) for r in own],
+          [('Our own sentence.', '', ''), ('provisions · Shop', 'app.blueprints.wizard.provisions', '')])
+    tpl = grid['spec']['widgetData']['itemTemplate']
+    check('the template wires the second line and the keys of the description', (tpl.get('descriptionNote'), tpl.get('descriptionNoteKeyField'), tpl.get('descriptionNoteParamsField'), tpl.get('descriptionKeyField'), tpl.get('descriptionParamsField')),
+          ('{creates}', 'createsKey', 'createsParams', 'descriptionKey', 'descriptionParams'))
+
     check('stage line is keyed with its numbers; no stage, only the namespace (BP-2)', [(r['detail'], r['detailKey'], r['detailParams']['count']) for r in out_rows],
           [('n · Stage 2 · 3 tenants', 'app.blueprints.stage.selected-line', 3), ('n', '', 0), ('n', '', 0)])
     check('tiles: a primary Create, then a disabled Not ready per class', [(a['label'], a.get('visibleWhenKey') == a.get('disabledWhenKey')) for a in acts][:3], [('Create', False), ('Not ready', True), ('Not ready', True)])

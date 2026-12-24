@@ -76,7 +76,7 @@
  "app.shared.reason-blueprint.ready-false-teardown-awaiting-decision": "Bring the target back. If it is gone for good, an admin can release the blueprint by recording a reason for leaving the target as it is: nothing on it is deleted. The message says how.",
  "app.shared.reason-blueprint.ready-false-teardown-awaiting-decision-title": "This blueprint can’t be removed: its remote cluster can’t be reached",
  "app.shared.reason-blueprint.ready-false-unavailable": "Fix what the message names: the chart’s registry, the pool or the controller’s pods. A transient cause often passes on its own.",
- "app.shared.reason-blueprint.ready-false-unavailable-title": "This blueprint can’t be offered: its chart or its controller is temporarily not available",
+ "app.shared.reason-blueprint.ready-false-unavailable-title": "This blueprint can’t be offered: its chart or its controller is temporarily unavailable",
  "app.shared.reason-blueprint.ready-false-unlisted-title": "This blueprint can’t be offered",
  "app.shared.reason-blueprint.ready-false-values-schema-missing": "Add a values.schema.json at the chart’s root, or let the blueprint infer one from the chart’s default values.",
  "app.shared.reason-blueprint.ready-false-values-schema-missing-title": "This blueprint can’t be offered: its chart has no values schema",

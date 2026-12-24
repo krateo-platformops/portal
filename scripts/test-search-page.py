@@ -169,6 +169,31 @@ def main():
     check('a term and no hit: the header, the no-results Result and its two buttons', drawn(False, 0),
           ['search-page-header', 'search-no-results', 'search-no-results-actions'])
     check('a term and hits: the header and the results', drawn(False, 3), ['search-page-header', 'search-type-chips', 'search-results'])
+    def drawn_unread(termEmpty, n, unread):
+        return [i['resourceRefId'] for i in jq(items, {'termEmpty': termEmpty, 'total': n, 'items': [{}] * n, 'unread': unread})[0]]
+    one = [{'type': 'incident', 'cause': 'unexpected'}]
+    check('a source that could not be searched: the alert above the results, the other hits still drawn', drawn_unread(False, 3, one),
+          ['search-page-header', 'search-unread', 'search-type-chips', 'search-results'])
+    check('a source that could not be searched and no hit: the alert in place of "Nothing matches", the buttons stay', drawn_unread(False, 0, one),
+          ['search-page-header', 'search-unread', 'search-no-results-actions'])
+    check('no term: no alert, nothing was searched', drawn_unread(True, 0, one), ['search-page-header', 'search-empty'])
+    check('control: no source failed, no alert', drawn_unread(False, 3, []), ['search-page-header', 'search-type-chips', 'search-results'])
+    alert = get(docs, 'Alert', 'search-unread')
+    check('the alert names each source and its cause, by one catalog key with the type and the cause',
+          jq(expr(alert, 'rowItems'), {'unread': [{'type': 'incident', 'cause': 'unexpected'}, {'type': 'cluster', 'cause': 'denied'}]})[0],
+          [{'text': 'Incidents couldn’t be searched (an unexpected error).', 'textKey': 'app.search.unread.source', 'textParams': {'type': 'incident', 'cause': 'unexpected'}},
+           {'text': 'Clusters couldn’t be searched (access was denied).', 'textKey': 'app.search.unread.source', 'textParams': {'type': 'cluster', 'cause': 'denied'}}])
+    status = lambda code, msg='x': {'code': code, 'reason': 'x', 'message': msg}
+    res = jq(flt, dict(base, **everything, incidents=[], incidentsError=[status(500)]))[0]
+    check('an incidents read that failed: named, and the compositions, blueprints and clusters are still found',
+          (res['unread'], sorted({i['type'] for i in res['items']})), ([{'type': 'incident', 'cause': 'unexpected'}], ['blueprint', 'cluster', 'composition']))
+    res = jq(flt, dict(base, **everything, clustersError=[status(403)], compsError=[status(500)], crdsError=[status(503)]))[0]
+    check('several sources: each with its own class (denied, unreachable or unexpected)', res['unread'],
+          [{'type': 'composition', 'cause': 'unreachable'}, {'type': 'cluster', 'cause': 'denied'}])
+    check('a kind the platform does not serve (every entry a 404 on the list) is not a failure', jq(flt, dict(base, **everything, incidentsError=[status(404)]))[0]['unread'], [])
+    check('control: every read answered', jq(flt, dict(base, **everything))[0]['unread'], [])
+    check('control: a failed read with no hit says the sources, not "no results" about them', jq(flt, dict(base, q='zzq', **everything, incidentsError=[status(500)]))[0]['unread'],
+          [{'type': 'incident', 'cause': 'unexpected'}])
     refs = {r['id'] for r in page['spec']['resourcesRefs']['items']}
     check('every ref the page can draw is declared, and so is the one the palette follows',
           {'search-page-header', 'search-empty', 'search-no-results', 'search-no-results-actions', 'search-results'} <= refs, True)

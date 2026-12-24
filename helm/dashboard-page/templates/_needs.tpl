@@ -156,18 +156,21 @@ def needsQuiet:
   | ([ (.sources // [])[] | select(.inView) ]) as $view
   | ([ $view[] | { key: .key, value: . } ] | from_entries) as $v
   | def ok($k): ($v[$k] != null) and ($v[$k].failed | not);
+    # THE PLATFORM'S NAMESPACES COULD NOT BE READ (platformUnread: the page says so under its header): a clause about the compositions would speak for entries
+    # nobody read ("no compositions yet", "3 compositions Ready"), so none of them is written; the other sources are unaffected.
+    def okc: ok("compositions") and (($r.platformUnread // false) | not);
     # Health of compositions (the card beside) already says how many are Ready, drifting or paused: said once.
     (($r.health != null) and ok("compositions")) as $healthShown
     |
-    ([ (if ok("compositions") and ($healthShown | not) and $r.compositions.total > 0 then { id: "Ready", lit: nd_n($r.compositions.ready; "composition Ready"; "compositions Ready"), p: { ready: $r.compositions.ready } } else empty end),
-       (if ok("compositions") and ($healthShown | not) and $r.compositions.drift > 0 then { id: "Drift", lit: (($r.compositions.drift | tostring) + " drifting"), p: { drift: $r.compositions.drift } } else empty end),
-       (if ok("compositions") and ($healthShown | not) and $r.compositions.paused > 0 then { id: "Paused", lit: nd_n($r.compositions.paused; "composition paused"; "compositions paused"), p: { paused: $r.compositions.paused } } else empty end),
+    ([ (if okc and ($healthShown | not) and $r.compositions.total > 0 then { id: "Ready", lit: nd_n($r.compositions.ready; "composition Ready"; "compositions Ready"), p: { ready: $r.compositions.ready } } else empty end),
+       (if okc and ($healthShown | not) and $r.compositions.drift > 0 then { id: "Drift", lit: (($r.compositions.drift | tostring) + " drifting"), p: { drift: $r.compositions.drift } } else empty end),
+       (if okc and ($healthShown | not) and $r.compositions.paused > 0 then { id: "Paused", lit: nd_n($r.compositions.paused; "composition paused"; "compositions paused"), p: { paused: $r.compositions.paused } } else empty end),
        (if ok("alerts") and $r.alerts.total > 0 then { id: "AlertsOk", lit: nd_n($r.alerts.ok; "alert OK"; "alerts OK"), p: { alertsOk: $r.alerts.ok } } else empty end),
-       (if ok("compositions") and (($r.compositions.blueprintsReady // 0) > 0) then { id: "Blueprints", lit: nd_n($r.compositions.blueprintsReady; "blueprint Ready"; "blueprints Ready"), p: { blueprints: $r.compositions.blueprintsReady } } else empty end),
+       (if okc and (($r.compositions.blueprintsReady // 0) > 0) then { id: "Blueprints", lit: nd_n($r.compositions.blueprintsReady; "blueprint Ready"; "blueprints Ready"), p: { blueprints: $r.compositions.blueprintsReady } } else empty end),
        (if ok("agents") and $r.agents.gatewayKnown and $r.agents.total > 0 then { id: "Agents", lit: (($r.agents.registered | tostring) + " of " + nd_n($r.agents.total; "agent"; "agents") + " registered at the gateway"), p: { registered: $r.agents.registered, agentsTotal: $r.agents.total } } else empty end),
        (if ok("incidents") and $r.incidents.open == 0 then { id: "NoIncident", lit: "no open incident", p: {} } else empty end),
        (if ok("reviews") and $r.reviews.waiting == 0 then { id: "NoProposal", lit: "no proposal waiting for a decision", p: {} } else empty end),
-       (if ok("compositions") and $r.compositions.total == 0 then { id: "NoComps", lit: "no compositions yet", p: {} } else empty end) ]) as $fine
+       (if okc and $r.compositions.total == 0 then { id: "NoComps", lit: "no compositions yet", p: {} } else empty end) ]) as $fine
   | ([ $fine[] | .id ]) as $present
   | (([ "Ready", "Drift", "Paused", "AlertsOk", "Blueprints", "Agents", "NoIncident", "NoProposal", "NoComps" ]
       | map(. as $id | ($present | index($id)) as $ix | { ("has" + $id): nd_yn($ix != null), ("sep" + $id): (if $ix == null or $ix == 0 then "" else " · " end) }) | add)

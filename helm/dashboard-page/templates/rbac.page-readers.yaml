@@ -83,4 +83,36 @@ subjects:
 - kind: Group
   name: {{ $g }}
   apiGroup: rbac.authorization.k8s.io
+---
+{{/* THE AI BUDGET NOTICE'S ConfigMap: `tenant-credit` in krateo-system (the path restaction.tenant-trial reads, whatever namespace this chart is
+     released into, so the Role is written in krateo-system and never in .Release.Namespace). One verb, one resource, one name: `get` on the
+     ConfigMap `tenant-credit`, no list, no watch. Without it the reader's read is a 403 and the notice stays away (no banner, no error). */}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "portal.groupObjectName" $g }}-read-tenant-credit
+  namespace: krateo-system
+rules:
+- apiGroups:
+  - ""
+  resources:
+  - configmaps
+  resourceNames:
+  - tenant-credit
+  verbs:
+  - get
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "portal.groupObjectName" $g }}-read-tenant-credit
+  namespace: krateo-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "portal.groupObjectName" $g }}-read-tenant-credit
+subjects:
+- kind: Group
+  name: {{ $g }}
+  apiGroup: rbac.authorization.k8s.io
 {{- end }}

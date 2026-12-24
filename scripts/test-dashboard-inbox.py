@@ -1242,7 +1242,7 @@ def _():
 POP = ("(ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
        "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/action', 'github.com/krateo-platformops/access-review/audit', "
-       "'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit') OR "
+       "'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/idp') OR "
        "(ScopeName = 'github.com/krateo-platformops/authn/audit' AND LogAttributes['krateo.action'] IN "
        "('authn.login.oidc', 'authn.login.basic', 'authn.login.ldap', 'authn.login.oauth', 'authn.stepup.oidc', 'grant.exchange')))")
 _RID = "LogAttributes['krateo.audit.request_id']"
@@ -1250,7 +1250,25 @@ _PH = "LogAttributes['krateo.audit.record_phase']"
 _AK = "if(LogAttributes['krateo.audit.affected_user.uid'] != '', LogAttributes['krateo.audit.affected_user.uid'], LogAttributes['krateo.audit.affected_user.name'])"
 # Which records count (portal#1058), written out here independently of the chart's define.
 POP = POP + (f" AND (ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit/action') OR {_RID} = '' OR {_PH} != 'intent' OR ({_RID} NOT IN (SELECT {_RID} FROM krateo_audit WHERE ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit/action') AND {_PH} = 'result' AND {_RID} != '' AND Timestamp > now() - INTERVAL 7 DAY) AND (startsWith(LogAttributes['krateo.action'], 'group.') OR {_RID} NOT IN (SELECT {_RID} FROM krateo_audit WHERE ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit/action') AND {_PH} = 'intent' AND startsWith(LogAttributes['krateo.action'], 'group.') AND {_RID} != '' AND Timestamp > now() - INTERVAL 7 DAY))))")
-_DK = f"if({_RID} != '', concat({_RID}, '|', {_PH}, '|', LogAttributes['krateo.action'], '|', {_AK}), ''), if({_RID} != '', 0, _part_index), if({_RID} != '', 0, _part_offset)"
+_EV = "LogAttributes['krateo.audit.source_event.id']"
+# The identity provider's sign-in the platform's own sign-in already shows, written out independently of the chart (test-audit-page.py's IDP_SHOWN).
+_IDP = 'github.com/krateo-platformops/identity-lifecycle/audit/idp'
+_H, _C = "LogAttributes['krateo.audit.identity_provider.session_sha256']", "LogAttributes['krateo.audit.identity_provider.client_id']"
+_R, _T = "LogAttributes['krateo.audit.identity_provider.realm']", 'toUnixTimestamp64Milli(Timestamp)'
+_OC = ("if(LogAttributes['krateo.audit.record_phase'] = 'intent', 'started', "
+       "if(LogAttributes['krateo.audit.outcome'] != '', LogAttributes['krateo.audit.outcome'], LogAttributes['outcome']))")
+_ACT = "LogAttributes['krateo.action']"
+_AUTHN_ACTS = "'authn.login.oidc', 'authn.login.basic', 'authn.login.ldap', 'authn.login.oauth', 'authn.stepup.oidc'"
+_AUTHN = 'github.com/krateo-platformops/authn/audit'
+_IDP_SHOWN = (f"(ScopeName != '{_IDP}' OR {_ACT} != 'idp.signin' OR {_OC} != 'success' OR {_H} = '' OR {_C} = '' OR ({_T}, {_H}, {_C}, {_R}, {_EV}) "
+              f"NOT IN (SELECT tms, hh, cc, rr, ee FROM (SELECT tms, hh, cc, rr, ee, (sc = '{_IDP}' AND act = 'idp.signin' AND oc = 'success') AS is_idp, "
+              f"max(sc = '{_AUTHN}' AND act IN ({_AUTHN_ACTS}) AND oc = 'success') OVER (PARTITION BY hh, cc ORDER BY tms RANGE BETWEEN 60000 PRECEDING AND 600000 FOLLOWING) AS has_authn "
+              f"FROM (SELECT {_T} AS tms, ScopeName AS sc, {_ACT} AS act, {_OC} AS oc, {_H} AS hh, {_C} AS cc, {_R} AS rr, {_EV} AS ee FROM krateo_audit "
+              f"WHERE ScopeName IN ('{_IDP}', '{_AUTHN}') AND {_ACT} IN ('idp.signin', {_AUTHN_ACTS}) AND {_H} != '' AND {_C} != '' "
+              "AND Timestamp > now() - INTERVAL 7 DAY - INTERVAL 1 MINUTE)) WHERE is_idp = 1 AND has_authn = 1))")
+POP = POP + " AND " + _IDP_SHOWN
+_DK = (f"if({_RID} != '', concat({_RID}, '|', {_PH}, '|', LogAttributes['krateo.action'], '|', {_AK}), "
+       f"if({_EV} != '', concat('idp|', {_R}, '|', {_EV}, '|', LogAttributes['krateo.action']), '')), if({_RID} != '' OR {_EV} != '', 0, _part_index), if({_RID} != '' OR {_EV} != '', 0, _part_offset)")
 DRY = "(LogAttributes['krateo.audit.dry_run'] = 'true' OR endsWith(LogAttributes['krateo.action'], '.dryRun'))"
 SELECT = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, "
           "LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, "
@@ -1282,7 +1300,7 @@ NOT_LOOKUPS = f" AND NOT (LogAttributes['krateo.action'] = 'restaction' AND {RES
 def _():
     st = next(s for s in named(DASH, 'RESTAction', 'dashboard-recent-changes')['spec']['api'] if s['name'] == 'recent')
     # The offboarding, access-review, authn and privileged-access trails are on /audit, not in this strip of the latest changes (the population holds them; this list takes them out).
-    tail = NOT_LOOKUPS + " AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/action', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit') ORDER BY Timestamp DESC LIMIT 1 BY " + _DK + " LIMIT 8 FORMAT JSON"
+    tail = NOT_LOOKUPS + " AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/action', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/idp') ORDER BY Timestamp DESC LIMIT 1 BY " + _DK + " LIMIT 8 FORMAT JSON"
     for label, item, access in [
             ('two namespaces', {'namespaces': ['team-a', NS], 'allNamespaces': False}, f" AND LogAttributes['k8s.namespace.name'] IN ('{NS}', 'team-a')"),
             ('cluster-wide', {'namespaces': [], 'allNamespaces': True}, '')]:

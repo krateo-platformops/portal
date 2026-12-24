@@ -76,7 +76,7 @@
  "app.shared.reason-blueprint.ready-false-teardown-awaiting-decision": "Riporta online il target. Se è perso per sempre, un amministratore può rilasciare il blueprint registrando un motivo per lasciare il target com’è: nulla su di esso viene eliminato. Il messaggio spiega come.",
  "app.shared.reason-blueprint.ready-false-teardown-awaiting-decision-title": "Questo blueprint non può essere rimosso: il suo cluster remoto non è raggiungibile",
  "app.shared.reason-blueprint.ready-false-unavailable": "Risolvi ciò che il messaggio indica: il registry del chart, il pool o i pod del controller. Una causa transitoria spesso passa da sola.",
- "app.shared.reason-blueprint.ready-false-unavailable-title": "Questo blueprint non può essere offerto: il suo chart o il suo controller non è temporaneamente disponibile",
+ "app.shared.reason-blueprint.ready-false-unavailable-title": "Questo blueprint non può essere offerto: il suo chart o il suo controller è temporaneamente non disponibile",
  "app.shared.reason-blueprint.ready-false-unlisted-title": "Questo blueprint non può essere offerto",
  "app.shared.reason-blueprint.ready-false-values-schema-missing": "Aggiungi un values.schema.json nella radice del chart, oppure lascia che il blueprint ne ricavi uno dai valori predefiniti del chart.",
  "app.shared.reason-blueprint.ready-false-values-schema-missing-title": "Questo blueprint non può essere offerto: il suo chart non ha uno schema dei valori",

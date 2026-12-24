@@ -18,6 +18,19 @@ spec:
     colorField: series
     stack: true
     legend: true
+    xTimeUnit: hour
+    {{/* Everyone beyond the five biggest is one grey series, so it does not read as the teal of a person next to it. The frontend recolours */}}
+    {{/* only this series (colorMap recolours, it does not order): the people keep the data order and the palette, "others" comes last. */}}
+    colorMap:
+      others: gray
+    legendLabels:
+    - value: "(no identity)"
+      label: "(no identity)"
+      labelKey: app.agents.cost.row-no-identity
+    {{/* The series that adds up everyone beyond the five biggest spenders (restaction.agents-cost, `others`). */}}
+    - value: others
+      label: Others
+      labelKey: app.agents.cost.series-others
     height: 220
     axis:
       "y":

@@ -10,8 +10,8 @@ metadata:
 spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group]
   widgetData:
-    title: Health
-    titleKey: app.agents.overview.health-title
+    title: Agent and server health
+    titleKey: app.agents.overview.health-title-all
     titleVariant: eyebrow
     variant: outlined
     allowedResources:

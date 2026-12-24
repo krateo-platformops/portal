@@ -11,5 +11,6 @@ spec:
   widgetData:
     text: An administrator can grant you another namespace.
     textKey: app.audit.scope.ask-administrator
+    type: secondary
   resourcesRefs:
     items: []

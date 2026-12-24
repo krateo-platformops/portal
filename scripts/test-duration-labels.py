@@ -205,10 +205,11 @@ def statistic(doc, cases):
 
 
 run('composition-reconcile-p95', lambda: statistic(named(comp, 'Statistic', 'composition-reconcile-p95'), [
-    ({'p95': 1189, 'n': 7}, '1.2 s'),
-    ({'p95': 830, 'n': 7}, '830 ms'),
-    ({'p95': '1189', 'n': 7}, '1.2 s'),
-    ({'p95': None, 'n': 0}, '—'),
+    ({'p95': 1189, 'n': 7, 'read': True}, '1.2 s'),
+    ({'p95': 830, 'n': 7, 'read': True}, '830 ms'),
+    ({'p95': '1189', 'n': 7, 'read': True}, '1.2 s'),
+    ({'p95': None, 'n': 0, 'read': True}, '—'),
+    ({'p95': 1189, 'n': 7, 'read': False}, '—'),      # not read: a dash, never a duration
 ]))
 
 for q in ('p50', 'p95', 'p99'):

@@ -33,6 +33,7 @@ spec:
           gray: gray
         default: gray
       primaryText: '{cluster}'
+      primaryTextKeyField: clusterKey
       subPrimaryText: '{detail}'
       secondaryText: '{healthLabel}'
       secondaryTextAsTag: true

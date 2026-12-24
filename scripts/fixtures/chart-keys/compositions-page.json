@@ -2,7 +2,8 @@
   "dataKeys": [
     "Alert/compositions-cluster-down description",
     "Alert/compositions-cluster-down title",
-    "Paragraph/composition-detail-failure text"
+    "Paragraph/composition-detail-failure text",
+    "Paragraph/composition-detail-reconcile-unread text"
   ],
   "emitted": {
     "Button/composition-detail-pause actions": [
@@ -22,6 +23,9 @@
       "app.compositions.detail.unpin-confirm-message",
       "app.compositions.detail.unpin-confirm-title",
       "app.compositions.detail.unpin-done"
+    ],
+    "Button/composition-detail-share actions": [
+      "app.compositions.detail.share-drawer-title"
     ],
     "Button/composition-detail-sync-now actions": [
       "app.compositions.detail.sync-confirm-message",
@@ -54,11 +58,12 @@
       "app.compositions.built-from.certification",
       "app.compositions.built-from.certified",
       "app.compositions.built-from.cluster",
-      "app.compositions.built-from.last-mirrored",
       "app.compositions.built-from.latest",
       "app.compositions.built-from.marketplace",
       "app.compositions.built-from.version",
       "app.compositions.built-from.versions-behind",
+      "app.compositions.cluster.named-placement",
+      "app.compositions.cluster.named-state",
       "app.compositions.cluster.this-platform",
       "app.compositions.pill.not-readable"
     ],
@@ -71,6 +76,60 @@
       "app.compositions.details.managed-by",
       "app.compositions.details.uid",
       "app.compositions.details.written-by"
+    ],
+    "Descriptions/descriptions-composition-detail-status-remote-copy items": [
+      "app.compositions.built-from.last-mirrored",
+      "app.compositions.pill.not-found",
+      "app.compositions.pill.not-readable",
+      "app.compositions.status.remote-copied",
+      "app.compositions.status.remote-message",
+      "app.shared.composition-state.creating",
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.deleting",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown"
+    ],
+    "Form/composition-share actions.rest[0].confirmation": [
+      "app.compositions.share.confirm-message",
+      "app.compositions.share.confirm-message-person",
+      "app.compositions.share.confirm-title",
+      "app.settings.access-share.submit"
+    ],
+    "Form/composition-share notices": [
+      "app.settings.access-share.cannot-share"
+    ],
+    "Form/composition-share stringSchema": [
+      "app.compositions.share.level-change",
+      "app.compositions.share.level-delete",
+      "app.compositions.share.level-open",
+      "app.settings.access-share.compositions-description",
+      "app.settings.access-share.compositions-title",
+      "app.settings.access-share.free-group-hint",
+      "app.settings.access-share.group-title",
+      "app.settings.access-share.kind-description",
+      "app.settings.access-share.kind-none",
+      "app.settings.access-share.kind-title",
+      "app.settings.access-share.locked-change",
+      "app.settings.access-share.locked-delete",
+      "app.settings.access-share.none-left",
+      "app.settings.access-share.rights-change",
+      "app.settings.access-share.rights-delete",
+      "app.settings.access-share.rights-description-kind",
+      "app.settings.access-share.rights-open",
+      "app.settings.access-share.rights-title",
+      "app.settings.access-share.scope-chosen",
+      "app.settings.access-share.scope-kind",
+      "app.settings.access-share.scope-title",
+      "app.settings.access-share.subject-kind-group",
+      "app.settings.access-share.subject-kind-person",
+      "app.settings.access-share.subject-kind-title",
+      "app.settings.access-share.subject-name-description",
+      "app.settings.access-share.subject-name-person",
+      "app.settings.access-share.subject-name-title"
     ],
     "Listy/compositions-scope-chips dataSource": [
       "app.compositions.scope.chip-all",
@@ -109,6 +168,19 @@
       "app.compositions.rollout.failed-upgrade",
       "app.compositions.rollout.ready"
     ],
+    "Paragraph/composition-detail-status-remote textParams": [
+      "app.compositions.pill.not-found",
+      "app.compositions.pill.not-readable",
+      "app.shared.composition-state.creating",
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.deleting",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown"
+    ],
     "Paragraph/composition-detail-status-verdict textParams": [
       "app.compositions.status.verdict-attention",
       "app.compositions.status.verdict-converged",
@@ -129,6 +201,18 @@
       "app.audit.action.group-create",
       "app.audit.action.group-delete",
       "app.audit.action.group-describe",
+      "app.audit.action.idp-account-created",
+      "app.audit.action.idp-credential-removed",
+      "app.audit.action.idp-credential-set",
+      "app.audit.action.idp-email-changed",
+      "app.audit.action.idp-email-verified",
+      "app.audit.action.idp-profile-changed",
+      "app.audit.action.idp-provider-linked",
+      "app.audit.action.idp-provider-unlinked",
+      "app.audit.action.idp-reset-requested",
+      "app.audit.action.idp-setup-link-used",
+      "app.audit.action.idp-signin",
+      "app.audit.action.idp-signout",
       "app.audit.action.login",
       "app.audit.action.membership-join",
       "app.audit.action.membership-join-self",
@@ -367,7 +451,14 @@
     ],
     "RESTAction/composition-editdef": [
       "app.compositions.edit.fields-not-shown",
+      "app.compositions.edit.schema-unread",
+      "app.compositions.edit.schema-unread-title",
       "app.compositions.edit.text-hidden"
+    ],
+    "RESTAction/composition-reconcile-perf": [
+      "app.observability.latency-controller.message-failed-denied",
+      "app.observability.latency-controller.message-failed-unexpected",
+      "app.observability.latency-controller.message-failed-unreachable"
     ],
     "RESTAction/composition-resources": [
       "app.compositions.failure.retried",
@@ -586,6 +677,11 @@
       "app.shared.reason-composition.synced-true-reconcile-success",
       "app.shared.reason-composition.synced-unknown-not-observed"
     ],
+    "RESTAction/composition-share": [
+      "app.compositions.share.refused",
+      "app.settings.access-share.conflict-restart",
+      "app.settings.access-share.error"
+    ],
     "Steps/composition-detail-rollout-steps items": [
       "app.compositions.rollout.stage-install",
       "app.compositions.rollout.stage-upgrade"
@@ -595,6 +691,13 @@
       "app.compositions.detail.state-committing",
       "app.compositions.detail.state-repository-only",
       "app.compositions.detail.state-seeding"
+    ],
+    "Table/composition-share-who dataSource": [
+      "app.settings.access-share.rights-change",
+      "app.settings.access-share.rights-delete",
+      "app.settings.access-share.rights-open",
+      "app.settings.access-shared.all-of-kind",
+      "app.settings.access-shared.state-unfinished"
     ],
     "Table/compositions-table columns": [
       "app.compositions.reconcile.title",
@@ -651,7 +754,8 @@
     ]
   },
   "emittedPrefixes": [
-    "app.audit."
+    "app.audit.",
+    "app.observability."
   ],
   "fields": {
     "Alert/composition-detail-access-alert": {
@@ -666,6 +770,24 @@
         "app.compositions.access-message.stale",
         "app.compositions.access-message.unconfirmed",
         "app.compositions.access-message.workloads"
+      ]
+    },
+    "Alert/composition-detail-cluster-down": {
+      "description": [
+        "app.compositions.placement.cluster-down-text",
+        "app.compositions.placement.text-mirror-failing",
+        "app.compositions.placement.text-not-found",
+        "app.compositions.placement.text-not-seeded",
+        "app.compositions.placement.text-state",
+        "app.compositions.placement.text-unreachable"
+      ],
+      "title": [
+        "app.compositions.placement.cluster-down-title",
+        "app.compositions.placement.title-mirror-failing",
+        "app.compositions.placement.title-not-found",
+        "app.compositions.placement.title-not-seeded",
+        "app.compositions.placement.title-state",
+        "app.compositions.placement.title-unreachable"
       ]
     },
     "Alert/composition-detail-deleting": {
@@ -770,6 +892,13 @@
     "Button/composition-detail-relations-show-all": {
       "label": "app.compositions.relations.show-all"
     },
+    "Button/composition-detail-share": {
+      "actions.openDrawer[0].title": "app.compositions.detail.share-drawer-title",
+      "disabledReason": [
+        "app.compositions.share.denied"
+      ],
+      "label": "app.compositions.detail.share"
+    },
     "Button/composition-detail-status-which": {
       "label": "app.compositions.status.which"
     },
@@ -800,6 +929,12 @@
     },
     "Button/composition-detail-upgrade-review": {
       "label": "app.compositions.upgrade.review"
+    },
+    "Button/composition-share-manage": {
+      "disabledReason": [
+        "app.compositions.share.manage-denied"
+      ],
+      "label": "app.compositions.share.manage"
     },
     "Button/compositions-ask-agentiko": {
       "label": "app.compositions.header.ask-agentiko"
@@ -871,6 +1006,9 @@
     "Card/card-composition-detail-status": {
       "title": "app.compositions.status.title"
     },
+    "Card/card-composition-detail-status-quiet": {
+      "title": "app.compositions.status.title"
+    },
     "Card/composition-detail-access": {
       "title": "app.compositions.access.title"
     },
@@ -892,6 +1030,23 @@
     "Form/composition-edit": {
       "actions.rest[0].successMessage": "app.compositions.edit.saved",
       "buttonConfig.primary.label": "app.compositions.edit.save"
+    },
+    "Form/composition-share": {
+      "actions.rest[0].confirmation.alert.message": "app.settings.access-share.confirm-kind",
+      "actions.rest[0].confirmation.message": "app.settings.access-share.confirm-message",
+      "actions.rest[0].confirmation.okLabel": "app.settings.access-share.submit",
+      "actions.rest[0].confirmation.title": "app.settings.access-share.confirm-title",
+      "actions.rest[0].errorMessage": "app.settings.access-share.error",
+      "actions.rest[0].ops[0].errorMessage": "app.settings.access-share.error",
+      "actions.rest[0].ops[0].errorMessageCases[0].key": "app.compositions.share.refused",
+      "actions.rest[0].ops[0].errorMessageCases[1].key": "app.settings.access-share.conflict-restart",
+      "actions.rest[0].ops[1].errorMessage": "app.settings.access-share.error",
+      "actions.rest[0].ops[1].errorMessageCases[0].key": "app.compositions.share.refused",
+      "actions.rest[0].ops[1].errorMessageCases[1].key": "app.settings.access-share.conflict-restart",
+      "actions.rest[0].successMessage": "app.settings.access-share.success",
+      "buttonConfig.primary.label": "app.settings.access-share.submit",
+      "fieldHelp[0].text": "app.settings.access-grant-fields.subject-name-signin-help",
+      "fieldHelp[1].text": "app.settings.access-share.rights-scope-note"
     },
     "Input/compositions-picker-search": {
       "placeholder": "app.compositions.picker.search-placeholder"
@@ -993,6 +1148,9 @@
     "Paragraph/composition-detail-manifest-masked": {
       "text": "app.compositions.manifest.masked"
     },
+    "Paragraph/composition-detail-reconcile-unread": {
+      "text": []
+    },
     "Paragraph/composition-detail-relations-count": {
       "text": [
         "app.compositions.relations.count",
@@ -1069,6 +1227,22 @@
         "app.compositions.status.no-signal-kinds"
       ]
     },
+    "Paragraph/composition-detail-status-remote": {
+      "text": [
+        "app.compositions.pill.not-found",
+        "app.compositions.pill.not-readable",
+        "app.compositions.rollout.ready-since",
+        "app.shared.composition-state.creating",
+        "app.shared.composition-state.degraded",
+        "app.shared.composition-state.deleting",
+        "app.shared.composition-state.drift",
+        "app.shared.composition-state.failed",
+        "app.shared.composition-state.healthy",
+        "app.shared.composition-state.paused",
+        "app.shared.composition-state.pending",
+        "app.shared.composition-state.unknown"
+      ]
+    },
     "Paragraph/composition-detail-status-verdict": {
       "text": [
         "app.compositions.status.verdict-attention",
@@ -1114,11 +1288,23 @@
     "Paragraph/composition-detail-values-source": {
       "text": "app.compositions.values.source-schema"
     },
+    "Paragraph/composition-detail-values-text-hidden": {
+      "text": "app.compositions.values.text-hidden"
+    },
     "Paragraph/composition-pin-summary": {
       "text": [
         "app.compositions.detail.pin-confirm-message",
         "app.compositions.detail.unpin-confirm-message"
       ]
+    },
+    "Paragraph/composition-share-intro": {
+      "text": "app.compositions.share.intro"
+    },
+    "Paragraph/composition-share-who-title": {
+      "text": "app.compositions.share.who-title"
+    },
+    "Paragraph/composition-share-who-unreadable": {
+      "text": "app.compositions.share.who-unreadable"
     },
     "Paragraph/compositions-cluster-label": {
       "text": "app.compositions.toolbar.cluster-label"
@@ -1191,6 +1377,32 @@
     "Statistic/composition-reconcile-p95": {
       "title": "app.compositions.reconcile.p95"
     },
+    "Table/composition-share-who": {
+      "actions.rest[0].confirmation.message": "app.settings.access-shared.stop-message",
+      "actions.rest[0].confirmation.okLabel": "app.settings.access-shared.stop",
+      "actions.rest[0].confirmation.title": "app.settings.access-shared.stop-title",
+      "actions.rest[0].errorMessage": "app.settings.access-shared.stop-error",
+      "actions.rest[0].successMessage": "app.settings.access-shared.stop-success",
+      "actions.rest[1].confirmation.message": "app.settings.access-shared.finish-message",
+      "actions.rest[1].confirmation.okLabel": "app.settings.access-shared.finish",
+      "actions.rest[1].confirmation.title": "app.settings.access-shared.finish-title",
+      "actions.rest[1].errorMessage": "app.settings.access-shared.finish-error",
+      "actions.rest[1].successMessage": "app.settings.access-shared.finish-success",
+      "actions.rest[2].confirmation.message": "app.settings.access-shared.remove-message",
+      "actions.rest[2].confirmation.okLabel": "app.settings.access-shared.remove",
+      "actions.rest[2].confirmation.title": "app.settings.access-shared.remove-title",
+      "actions.rest[2].errorMessage": "app.settings.access-shared.remove-error",
+      "actions.rest[2].successMessage": "app.settings.access-shared.remove-success",
+      "columns[0].title": "app.settings.shared-columns.subject",
+      "columns[1].title": "app.settings.shared-columns.rights",
+      "emptyText": "app.compositions.share.who-empty",
+      "rowActions[0].disabledReason": "app.settings.access-shared.cannot-remove",
+      "rowActions[0].label": "app.settings.access-shared.stop",
+      "rowActions[1].disabledReason": "app.settings.access-shared.cannot-remove",
+      "rowActions[1].label": "app.settings.access-shared.remove",
+      "rowActions[2].disabledReason": "app.settings.access-shared.cannot-finish",
+      "rowActions[2].label": "app.settings.access-shared.finish"
+    },
     "Table/compositions-table": {
       "actions.openModal[0].title": "app.compositions.menu.pin",
       "actions.rest[0].confirmation.message": "app.compositions.menu.pause-confirm-message",
@@ -1237,6 +1449,7 @@
   },
   "keyPrefix": "app.compositions.",
   "sharedPrefixes": [
+    "app.settings.",
     "app.shared."
   ]
 }

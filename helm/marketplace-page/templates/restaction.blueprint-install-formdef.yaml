@@ -37,13 +37,15 @@ spec:
     {{/* form.blueprint-install leaves spec.chart={repo:"<name>"}, which the CD CRD rejects */}}
     {{/* (chart.url is REQUIRED) → the install silently produces NO CompositionDefinition. Mirror */}}
     {{/* the two-index fetch of restaction.blueprints-catalog so the pre-fill covers both sources. */}}
-    {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints") | nindent 4 }}
-    {{- include "portal.catalogStep" (dict "ctx" $ "name" "operators" "index" "operators") | nindent 4 }}
+    {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints" "after" "crd") | nindent 4 }}
+    {{/* The sources are chained (name-only dependsOn: catalog, catalogLive, registryIndex, operators) so that everything below, which reads what the
+         catalog declares, finds all of them (_catalog.tpl): the order is stated, not left to the queue. */}}
     {{/* The live blueprints index (marketplace.liveIndex): the pre-fill for a card the marketplace */}}
     {{/* grid shows from it (withLive, _catalog.tpl), which neither index above carries yet. */}}
-    {{- include "portal.catalogLiveStep" $ | nindent 4 }}
+    {{- include "portal.catalogLiveStep" (dict "ctx" $ "after" "catalog") | nindent 4 }}
     {{/* The registries an admin added in Settings > Marketplace, read as the caller (withLive adds their charts). */}}
-    {{- include "portal.registriesSteps" $ | nindent 4 }}
+    {{- include "portal.registriesSteps" (dict "ctx" $ "after" (include "portal.catalogBeforeRegistries" $)) | nindent 4 }}
+    {{- include "portal.catalogStep" (dict "ctx" $ "name" "operators" "index" "operators" "after" (include "portal.catalogSourcesLast" $)) | nindent 4 }}
     {{/* COMPONENT RANGES (krateo.io/requires-<component>), checked AS THE CALLER against the Deployments a Helm install leaves (label */}}
     {{/* app.kubernetes.io/name=<component>, version from helm.sh/chart): _required-components.tpl, the entry page's read. */}}
     {{/* THE DEFINITIONS THAT EXIST, as the caller, projected as the grid projects them (repo and url for chart identity, */}}
@@ -70,6 +72,8 @@ spec:
       continueOnError: true
       errorKey: servedKindsError
     - name: compdefs
+      dependsOn:
+        name: operators
       path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
       verb: GET
       headers:
@@ -158,6 +162,8 @@ spec:
     {{/* Namespaces the user may create CompositionDefinitions in → the Namespace select's enum */}}
     {{/* (UAF SubjectAccessReview, mirrors blueprint-formdef). */}}
     - name: namespaces
+      dependsOn:
+        name: compdefs
       path: /api/v1/namespaces
       verb: GET
       headers:

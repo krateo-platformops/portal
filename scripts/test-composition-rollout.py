@@ -151,6 +151,13 @@ r = rollout(comp([cond('Ready', 'False', 'Creating')], managed=[{'a': 1}], healt
 check('the detail page resources win, and lagging is passed through', (r['resources'], r['percent'], r['lagging']),
       ({'ready': 4, 'total': 8}, 50, {'kind': 'Deployment', 'name': 'web', 'ready': 1, 'desired': 3}))
 
+# A step reads "failed" only when core-provider says something failed (a failed Ready reason: Unavailable is "a child failed"); a resource that is only still
+# progressing is Ready=False Creating, and the last step is then in progress, never failed.
+r = rollout(comp([cond('Ready', 'False', 'Creating', 'waiting for the Deployment web: 0 of 2 replicas available'), cond('Synced', 'True', 'ReconcileSuccess')], managed=[{'a': 1}]))
+check('only progressing (Creating): the last step is in progress, none failed', (r['phase'], stage_states(r)), ('converging', ['done', 'done', 'done', 'current']))
+r = rollout(comp([cond('Ready', 'False', 'Unavailable', 'a child failed'), cond('Synced', 'True', 'ReconcileSuccess')], managed=[{'a': 1}]))
+check('a failed Ready reason (Unavailable): the last step failed', (r['phase'], stage_states(r)), ('failed', ['done', 'done', 'done', 'failed']))
+
 r = rollout(comp(READY, managed=[{'a': 1}]))
 check('ready', (r['phase'], r['state'], stage_states(r), r['percent'], r['headline']), ('ready', 'healthy', ['done'] * 4, 100, 'Ready'))
 check('Ready=True with no managed key is still installed (Ready is proof)', rollout(comp(READY))['stages'][2]['state'], 'done')

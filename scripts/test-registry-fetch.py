@@ -313,9 +313,11 @@ def main():
                and st['notListedCount'] == 1 and st['clashes'] == ['aws-rds-postgres-stack'] and st['indexGenerated'] == '2026-12-12T09:14:00Z',
                f'6. probe: Succeeded, 3 found, 2 listed, 1 clash, nothing in the ConfigMap ({st})')
         expect(sorted(st.get('listed', [])) == ['aws-rds-postgres-stack', 'redis-cache'], '6. probe names the charts it would list')
+        expect(isinstance(st.get('fetchMilliseconds'), int) and 0 < st['fetchMilliseconds'] < 60000, f"6. probe: curl's own time for the index is recorded in whole milliseconds ({st.get('fetchMilliseconds')})")
         p, log = run(fix, port, 'probe', 'p-401')
         st = writes(log)[0][1]['status']
         expect(st['phase'] == 'Failed' and st['message'] == '401 Unauthorized', f'6. probe: a 401 is Failed with the registry\'s words ({st["message"]})')
+        expect('fetchMilliseconds' not in st, f'6. probe: a failed fetch records no time ({st.get("fetchMilliseconds")})')
         # 13. redirects
         secret('redir', sbase + '/redir')
         w('registries.json', {'items': [reg('rd-cred', sbase + '/redir', cred='redir'), reg('rd-none', base + '/redir')]})

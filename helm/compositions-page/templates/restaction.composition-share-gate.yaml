@@ -1,0 +1,49 @@
+{{/* MAY THE CALLER SHARE THIS COMPOSITION? The one question behind the menu entry "Share": may they create Roles AND RoleBindings in the composition's namespace (the drawer writes both, so a clear no on either greys the entry). `may` is false only on an
+     explicit no (the entry is greyed with its reason), and null with no answer (the entry stays usable and the apiserver decides). Read as the caller (an `access` stage: no
+     write, no list). */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: composition-share-gate
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+  - name: mayCreateRole
+    dependsOn:
+      name: ""
+      iterator: '[ { namespace: (.namespace // "") } ]'
+    continueOnError: true
+    errorKey: mayCreateRoleError
+    access:
+      verb: create
+      group: rbac.authorization.k8s.io
+      resource: roles
+      namespace: ${ .namespace }
+  - name: mayCreateRoleBinding
+    dependsOn:
+      name: ""
+      iterator: '[ { namespace: (.namespace // "") } ]'
+    continueOnError: true
+    errorKey: mayCreateRoleBindingError
+    access:
+      verb: create
+      group: rbac.authorization.k8s.io
+      resource: rolebindings
+      namespace: ${ .namespace }
+  {{/* Also whether the caller may open Settings, Access (the page the drawer's "Manage access" leads to): the caller's `list` on the page widgets in the settings chart's
+       namespace, as the Marketplace entry asks it. `maySettings` is false only on an explicit no (the link is greyed with its reason), null with no answer. */}}
+  - name: maySettings
+    continueOnError: true
+    errorKey: maySettingsError
+    access:
+      verb: list
+      group: widgets.templates.krateo.io
+      resource: flexes
+      namespace: {{ $.Values.settingsPageNamespace | quote }}
+  filter: >
+    ([ ((.mayCreateRole // []), (.mayCreateRoleBinding // [])) | [ . ] | flatten | .[] | objects | select(has("allowed")) ]) as $rs
+    | ([ (.maySettings // []) | [ . ] | flatten | .[] | objects | select(has("allowed")) ] | .[0]) as $s
+    | { may: (if ($rs | length) == 0 then null elif ($rs | any(.allowed != true)) then false else true end),
+        maySettings: (if $s == null then null else ($s.allowed == true) end) }

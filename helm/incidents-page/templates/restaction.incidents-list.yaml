@@ -107,8 +107,8 @@ spec:
         group: observability.krateo.io
         resourcesFrom: '["incidents"]'
         namespaceFrom: .metadata.name
-      {{/* [{ns, name}]: the namespace and what the page calls it (tenancy.nameOf), so the scope line can say the name the person chose in the menu. */}}
-      filter: '[ (.readNamespaces.items // [])[] | { ns: .metadata.name, name: ({{ include "tenancy.nameOf" . }}) } ]'
+      {{/* [{ns, name}]: the namespace and what the page calls it (tenancy.ownerNamesDef: a tenant with several Namespaces has one name), so the scope line can say the name the person chose in the menu. */}}
+      filter: '{{ include "tenancy.ownerNamesDef" . }} ownerNames(.readNamespaces.items // [])'
   filter: |
     {{- include "tenancy.platformDefs" . | nindent 4 }}
     {{- include "tenancy.nameDefs" . | nindent 4 }}
@@ -268,13 +268,16 @@ spec:
       def instate($k): if $k == "resolved" then resolvedin elif $k == "closed" then closedin else .stateKey == $k end;
       ([ $rows[] | select(resolvedin) ]) as $resolvedIn
     | ($rows | map(select($sel == "all" or instate($sel)))) as $shown
-    | ((.incidentsError // null) | errCause) as $err
+    # ~PLATFORM NEEDS THE PLATFORM'S NAMESPACES (tenancy.platformStage): when the read that tells them failed, the selection is not known, so it is a failed
+    # read, not a quiet list. Only when ~platform is chosen; read and really empty is as before.
+    | ([ .incidentsError ] + {{ if eq (include "tenancy.tenantsBy" .) "label" }}(if (($projSel | index("~platform")) != null) then [ .platformCrdsError, .platformNsError ] else [] end){{ else }}[]{{ end }} | map(select(. != null and . != [] and . != ""))) as $srcErrs
+    | ($srcErrs | errCause) as $err
     # A FAILED READ IS NOT A QUIET PLATFORM. `continueOnError` plus `// []` turns a refused or
     # failed Incident list into zero rows. The page says so, and the Agentiko prompt must not claim
     # a quiet platform, so the failure is carried out.
     | ($err != "") as $failed
-    | ((.incidentsError // null) | errCause) as $readCause
-    | ((.incidentsError // null) | readCauseSlug) as $readCauseSlug
+    | ($srcErrs | errCause) as $readCause
+    | ($srcErrs | readCauseSlug) as $readCauseSlug
     | ($states | map(. as $k | { key: $k, value: ([ $rows[] | select(instate($k)) ] | length) }) | from_entries
        + { all: ($rows | length) }) as $counts
     # TIME TO RESOLVE: triggered to resolved, in minutes, for each Resolved incident that says when.

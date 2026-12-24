@@ -120,8 +120,8 @@ spec:
         group: observability.krateo.io
         resourcesFrom: '["alerts"]'
         namespaceFrom: .metadata.name
-      {{/* [{ns, name}]: the namespace and what the page calls it (tenancy.nameOf), so the scope line can say the name the person chose in the menu. */}}
-      filter: '[ (.readNamespaces.items // [])[] | { ns: .metadata.name, name: ({{ include "tenancy.nameOf" . }}) } ]'
+      {{/* [{ns, name}]: the namespace and what the page calls it (tenancy.ownerNamesDef: a tenant with several Namespaces has one name), so the scope line can say the name the person chose in the menu. */}}
+      filter: '{{ include "tenancy.ownerNamesDef" . }} ownerNames(.readNamespaces.items // [])'
   filter: |
     {{- include "tenancy.platformDefs" . | nindent 4 }}
     {{- include "tenancy.nameDefs" . | nindent 4 }}
@@ -250,10 +250,13 @@ spec:
       | sort_by(.order, .name)) as $allRows
     | ($allRows | map(select($q == "" or ([ .name, (.description // ""), .type, .routeName ] | map(tostring | ascii_downcase) | any(contains($q)))))) as $rows
     | ($rows | map(select($sel == "all" or .stateKey == $sel or ($sel == "open-incidents" and (.openIncidents // 0) > 0)))) as $shown
-    | ((.alertsError // null) | errCause) as $err
+    # ~PLATFORM NEEDS THE PLATFORM'S NAMESPACES (tenancy.platformStage): when the read that tells them failed, the selection is not known, so it is a failed
+    # read, not a quiet list. Only when ~platform is chosen; read and really empty is as before.
+    | ([ .alertsError ] + {{ if eq (include "tenancy.tenantsBy" .) "label" }}(if (($projSel | index("~platform")) != null) then [ .platformCrdsError, .platformNsError ] else [] end){{ else }}[]{{ end }} | map(select(. != null and . != [] and . != ""))) as $srcErrs
+    | ($srcErrs | errCause) as $err
     | ($err != "") as $failed
-    | ((.alertsError // null) | errCause) as $readCause
-    | ((.alertsError // null) | readCauseSlug) as $readSlug
+    | ($srcErrs | errCause) as $readCause
+    | ($srcErrs | readCauseSlug) as $readSlug
     | ($keys | map(. as $k | { key: $k, value: ([ $rows[] | select(.stateKey == $k) ] | length) }) | from_entries + { all: ($rows | length) }) as $counts
     | ([ $rows[] | select((.openIncidents // 0) > 0) ]) as $withOpen
     # Each tile routes as its chip does (href, every other param kept).
@@ -263,7 +266,7 @@ spec:
         { title: "OK", titleKey: "app.alerts.state.ok", value: ($counts.ok | tostring), caption: (if $counts.ok > 0 then "of " + ($counts.all | tostring) + " alerts" else "" end), detail: (if $counts.ok > 0 then "of " + ($counts.all | tostring) + " alerts" else "" end), detailKey: (if $counts.ok > 0 then "app.alerts.stats.detail-of-total" else null end), detailParams: { count: $counts.all }, tone: "ok", route: href("ok"; $range; $tableView) },
         (if $incidentsFailed then { title: "With unresolved incidents", titleKey: "app.alerts.stats.title-open-incidents", value: "", caption: "the incidents could not be read", detail: "the incidents could not be read", detailKey: "app.alerts.stats.detail-incidents-unread", tone: "unread", route: "" }
          else (([ $withOpen[] | .openIncidents ] | add // 0) as $n | { title: "With unresolved incidents", titleKey: "app.alerts.stats.title-open-incidents", value: ($withOpen | length | tostring),
-                caption: (if $n == 0 or $n == ($withOpen | length) then "" else ($n | tostring) + " not resolved" end), detail: (if $n == 0 or $n == ($withOpen | length) then "" else ($n | tostring) + " not resolved" end), detailKey: (if $n == 0 or $n == ($withOpen | length) then null else "app.alerts.stats.detail-not-resolved" end), detailParams: { count: $n }, tone: "incident",
+                caption: (if $n == 0 or $n == ($withOpen | length) then "" else ($n | tostring) + (if $n == 1 then " unresolved incident" else " unresolved incidents" end) end), detail: (if $n == 0 or $n == ($withOpen | length) then "" else ($n | tostring) + (if $n == 1 then " unresolved incident" else " unresolved incidents" end) end), detailKey: (if $n == 0 or $n == ($withOpen | length) then null else "app.alerts.stats.detail-not-resolved" end), detailParams: { count: $n }, tone: "incident",
                 route: href("open-incidents"; $range; $tableView) }) end) ]
       | map(if $failed then { title, titleKey, value: "", caption: "could not be read", detail: "could not be read", detailKey: "app.alerts.stats.detail-unread", tone: "unread", route: "" } else (if .detailKey == null then del(.detailKey) else . end) end)
     # Colour marks an exception (portal.tileDefs): Firing, Not evaluated, Pending and With unresolved

@@ -1415,8 +1415,10 @@ DISCOVERY = {'kind': 'APIResourceList', 'groupVersion': CMP_AV,
                            {'name': 'caches', 'kind': 'Cache', 'namespaced': True}]}
 
 
-def composition_obj(conditions=None, annotations=None, labels=None, name=CMP_NAME, namespace=CMP_NS, version='1.2.0', uid=None):
+def composition_obj(conditions=None, annotations=None, labels=None, name=CMP_NAME, namespace=CMP_NS, version='1.2.0', uid=None, ticketing=None):
     st = {} if conditions is None else {'conditions': conditions}
+    if ticketing is not None:
+        st['ticketing'] = ticketing
     if version is not None:
         st['helmChartVersion'] = version
     return {'apiVersion': CMP_AV, 'kind': CMP_KIND,
@@ -1439,7 +1441,18 @@ def comp_extras(**kw):
                  'compositionApiVersion': CMP_AV, 'compositionKind': CMP_KIND}, **kw)
 
 
-def comp_resolve(chart, comp, extras=None, cfg=None, discovery=DISCOVERY):
+ZD_GROUP_VERSION = ('zendesk.ogen.krateo.io', 'v2')
+
+
+def request_openapi(has_queue=True, kind='ZendeskRequest', ref_spec=False):
+    """The apiserver's /openapi/v3/apis/<group>/<version> document for the request kind: the schema the CRD serves, with or without spec.queue."""
+    spec = {'$ref': '#/components/schemas/spec'} if ref_spec else {'type': 'object', 'properties': dict({'subject': {'type': 'string'}, 'description': {'type': 'string'}}, **({'queue': {'type': 'string'}} if has_queue else {}))}
+    return {'openapi': '3.0.0', 'components': {'schemas': {
+        'io.krateo.ogen.zendesk.v2.' + kind: {'type': 'object', 'properties': {'spec': spec}, 'x-kubernetes-group-version-kind': [{'group': ZD_GROUP_VERSION[0], 'version': ZD_GROUP_VERSION[1], 'kind': kind}]},
+        'io.krateo.ogen.zendesk.v2.ZendeskRequestList': {'type': 'object', 'properties': {'items': {'type': 'array'}}, 'x-kubernetes-group-version-kind': [{'group': ZD_GROUP_VERSION[0], 'version': ZD_GROUP_VERSION[1], 'kind': 'ZendeskRequestList'}]}}}}
+
+
+def comp_resolve(chart, comp, extras=None, cfg=None, discovery=DISCOVERY, request_schema=True):
     """request-raise-context with the composition steps. The harness stores a step's raw response, so the step's own `filter` (compKind's, which picks the plural out of
     the discovery document) is run here first, on the document and the extras, the way snowplow applies it."""
     ex = extras if extras is not None else comp_extras()
@@ -1450,6 +1463,10 @@ def comp_resolve(chart, comp, extras=None, cfg=None, discovery=DISCOVERY):
         resp['compKind'] = discovery if isinstance(discovery, Err) else picked
     if comp is not None:
         resp['composition'] = comp
+    if request_schema is not None:
+        # The requestSchema step's own filter, on the OpenAPI document (True = the kind has spec.queue, False = it has not, a dict = that document, an Err = unreadable).
+        doc = request_openapi(request_schema) if isinstance(request_schema, bool) else request_schema
+        resp['requestSchema'] = doc if isinstance(doc, Err) else tbi.jq(steps['requestSchema']['filter'], {'requestSchema': doc})
     out, dialled = resolve(chart, 'request-raise-context', resp, ex)
     return out, dialled, ex
 
@@ -1608,6 +1625,45 @@ def check_raised_from_a_composition(chart):
 SERVED = os.path.join(HERE, 'fixtures', 'zendesk-crds-served-demo.json')
 
 
+QUEUE = 'invented-queue_7'
+
+
+def check_raised_from_a_composition_with_the_blueprints_queue(chart):
+    """The composition's own status.ticketing.queue (a string; absent means none), sent as spec.queue only if the request kind's published schema has the property."""
+    f = []
+    ready = [cond('Ready', 'True'), cond('Synced', 'True')]
+    steps = {s['name']: s for s in chart.get('RESTAction', 'request-raise-context')['spec']['api']}
+    expect(f, 'the schema read is the caller\'s own: a GET of the request kind\'s OpenAPI document, no userAccessFilter, no endpointRef, continueOnError, no error key',
+           (('userAccessFilter' in steps['requestSchema']), ('endpointRef' in steps['requestSchema']), steps['requestSchema']['verb'], steps['requestSchema']['continueOnError'], 'errorKey' in steps['requestSchema'], steps['requestSchema']['path']),
+           (False, False, 'GET', True, False, '/openapi/v3/apis/zendesk.ogen.krateo.io/v2'))
+
+    def run(ticketing, schema=True):
+        comp = composition_obj(ready, ticketing=ticketing)
+        out, dialled, ex = comp_resolve(chart, comp, request_schema=schema)
+        form = widget(chart, 'Form', 'request-new', out, ex, 'form (queue)')
+        body = frontend_body(form, {'subject': 's', 'description': 'd', 'kind': 'Bug', 'priority': 'normal', 'organisation': 'acme-retail/zendesk-acme'})
+        return out, [p for p in dialled if p.startswith('/openapi/')], body
+
+    out, read, body = run({'queue': QUEUE})
+    expect(f, 'queue present and the kind has the field: spec.queue is the blueprint\'s own value, after one read of the OpenAPI document', (body['spec'].get('queue'), read), (QUEUE, ['/openapi/v3/apis/zendesk.ogen.krateo.io/v2']))
+    expect(f, 'nothing but the one boolean leaves the schema read', ('components' in json.dumps(out), 'x-kubernetes-group-version-kind' in json.dumps(out)), (False, False))
+    out2, read2, body2 = run({'queue': QUEUE}, schema=False)
+    expect(f, 'queue present but the kind has no such field: no queue is sent, the request still goes', ('queue' in body2['spec'], body2['spec'].get('subject'), body2['spec'].get('kind')), (False, 's', 'Bug'))
+    for label, schema in [('the document cannot be read', Err(status(403, 'Forbidden', 'no'))), ('the kind is not in the document', request_openapi(True, kind='SomethingElse')),
+                          ('the spec is a reference the document does not inline', request_openapi(True, ref_spec=True)), ('an empty document', {}), ('no document at all', None)]:
+        _, _, b = run({'queue': QUEUE}, schema=schema)
+        expect(f, f'{label}: no queue, the request still goes', ('queue' in b['spec'], b['spec'].get('subject')), (False, 's'))
+    for label, tk in [('no ticketing in the status', None), ('ticketing without a queue', {}), ('an empty queue', {'queue': ''}), ('upper case', {'queue': 'Support'}), ('a space', {'queue': 'a b'}),
+                      ('64 characters', {'queue': 'a' * 64}), ('a path', {'queue': '../x'}), ('a number', {'queue': 7}), ('an object', {'queue': {'a': 'b'}}), ('ticketing is a string', 'support')]:
+        _, rd, b = run(tk)
+        expect(f, f'{label}: no queue is sent and the OpenAPI document is not even read', ('queue' in b['spec'], rd), (False, []))
+    expect(f, 'the longest valid value is accepted', run({'queue': 'a' * 63})[2]['spec'].get('queue'), 'a' * 63)
+    # Only from a composition's page: a plain form and an incident's form never read the schema.
+    out3, dl3 = resolve(chart, 'request-raise-context', {'configs': configs(('acme-retail', 'zendesk-acme'))}, {'username': 'maria.rossi@acme.example'})
+    expect(f, 'the plain form reads no OpenAPI document', [p for p in dl3 if p.startswith('/openapi/')], [])
+    return f
+
+
 def check_against_the_served_crds(chart):
     """What the page writes and reads, against the CRDs the demo cluster serves (zendesk-kog 0.2.2, captured
     verbatim in fixtures/zendesk-crds-served-demo.json). A request body the served schema refuses, a
@@ -1727,7 +1783,7 @@ def check_keyed_words(chart):
 
 
 CHECKS = [check_state_mapping, check_chips, check_dashboard, check_full_list_shows_all, check_solved_in_range, check_search, check_unreachable_warning, check_failures_are_not_an_empty_queue,
-          check_empty_queue, check_empty_keys, check_raise_context, check_form_submit, check_create_ref_is_in_the_target_namespace, check_raised_from_an_incident, check_raised_from_a_composition, check_raised_for_a_topic, check_request_page, check_keyed_words,
+          check_empty_queue, check_empty_keys, check_raise_context, check_form_submit, check_create_ref_is_in_the_target_namespace, check_raised_from_an_incident, check_raised_from_a_composition, check_raised_from_a_composition_with_the_blueprints_queue, check_raised_for_a_topic, check_request_page, check_keyed_words,
           check_request_read_is_gated_and_as_the_caller, check_against_the_served_crds, check_ticket_desk_is_gone]
 
 

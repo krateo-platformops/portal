@@ -81,7 +81,7 @@ spec:
       filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [.found.items[]? | select(.metadata.name == $n and .metadata.namespace == $ns) | {name: .metadata.name, namespace: .metadata.namespace, uid: .metadata.uid, compositionId: (.metadata.labels[\"krateo.io/composition-id\"] // .metadata.uid), apiVersion: (.apiVersion // \"\"), kind: (.kind // \"\"), managed: [(.status.managed // [])[]? | .path? | strings]}]"
     - name: foundShared
       dependsOn:
-        name: namedkind
+        name: found
         iterator: 'if (.namespace // "") == "" or (.name // "") == "" then [] else [ ((.crds | arrays | .[] | objects), (.namedkind | arrays | .[] | objects)) ] | unique_by([.version, .plural]) end'
       path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural }
       verb: GET

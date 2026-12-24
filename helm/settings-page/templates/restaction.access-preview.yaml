@@ -88,7 +88,11 @@ spec:
   {{/* `available` keys off the first SAR stage having a real .status — a 403 lands */}}
   {{/* under its errorKey, so evaluated stays false and the UI degrades honestly. */}}
   filter: >
-    (if (.ns // "") != "" then .ns else {{ .Release.Namespace | quote }} end) as $ns
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
+    {{/* The groups come from the User list. Not served (404: no local accounts on this platform) is a real "no groups"; a failed read is not: */}}
+    {{/* the access checks below would run without the groups and read "No access" for what a group grants. The preview says so instead. */}}
+    ((((.userinfoError // null) | errCause) != "") and (((.userinfoError // null) | readCauseKind) != "notfound")) as $groupsUnread
+    | (if (.ns // "") != "" then .ns else {{ .Release.Namespace | quote }} end) as $ns
     | {
       username: (.username // ""),
       displayName: (if ((.userinfo.displayName) // "") != "" then .userinfo.displayName else (.username // "") end),
@@ -97,7 +101,8 @@ spec:
       strategy: ((.userinfo.strategy) // "unknown"),
       {{/* The local-account list could not be read: the kind of account is then not known, not "single sign-on". */}}
       userinfoUnread: ((.userinfoError // null) != null),
-      available: ((.sar_viewCompositions.evaluated) // false),
+      available: (($groupsUnread | not) and ((.sar_viewCompositions.evaluated) // false)),
+      groupsUnread: $groupsUnread,
       rows: [
         {{- range $i, $c := $caps }}
         {{- if $i }},{{ end }}

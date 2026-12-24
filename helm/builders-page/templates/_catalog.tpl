@@ -49,9 +49,14 @@
 {{- $name := .name -}}
 {{- $index := .index -}}
 {{- $post := .postFilter | default "" -}}
+{{- $after := .after | default "" -}}
 {{- $mp := $ctx.Values.marketplace | default dict -}}
 {{- $src := $mp.source | default "configmap" -}}
 - name: {{ $name }}
+{{- if $after }}
+  dependsOn:
+    name: {{ $after }}
+{{- end }}
 {{- if eq $src "external" }}
   endpointRef:
     name: blueprints-endpoint
@@ -109,14 +114,20 @@ true
   appear on its own. continueOnError: offline, air-gapped or rate-limited, the step is empty and the
   marketplace is exactly the ConfigMap's. Renders nothing when portal.catalogLiveEnabled is empty.
 
-  args: the root context ($)
+  args: the root context ($), or a dict {ctx, after}: `after` names a step this one waits for (by name only).
 */}}
 {{- define "portal.catalogLiveStep" -}}
-{{- if include "portal.catalogLiveEnabled" . -}}
+{{- $ctx := . -}}{{- $after := "" -}}
+{{- if hasKey . "ctx" -}}{{- $ctx = .ctx -}}{{- $after = (.after | default "") -}}{{- end -}}
+{{- if include "portal.catalogLiveEnabled" $ctx -}}
 - name: catalogLive
+{{- if $after }}
+  dependsOn:
+    name: {{ $after }}
+{{- end }}
   endpointRef:
     name: blueprints-endpoint
-    namespace: {{ .Release.Namespace }}
+    namespace: {{ $ctx.Release.Namespace }}
   path: /charts/blueprints/index.yaml
   verb: GET
   headers:
@@ -182,13 +193,19 @@ def withLive:
   read the catalog says so (`.registriesUnreadable`) instead of passing as one with no registries.
   Renders nothing when portal.registriesEnabled is empty.
 
-  args: the root context ($)
+  args: the root context ($), or a dict {ctx, after}: `after` names a step this one waits for (by name only).
 */}}
 {{- define "portal.registriesSteps" -}}
-{{- if include "portal.registriesEnabled" . -}}
-{{- $r := .Values.marketplace.registries }}
+{{- $ctx := . -}}{{- $after := "" -}}
+{{- if hasKey . "ctx" -}}{{- $ctx = .ctx -}}{{- $after = (.after | default "") -}}{{- end -}}
+{{- if include "portal.registriesEnabled" $ctx -}}
+{{- $r := $ctx.Values.marketplace.registries }}
 - name: registryIndex
-  path: /api/v1/namespaces/{{ .Release.Namespace }}/configmaps/{{ $r.indexConfigMapName }}
+{{- if $after }}
+  dependsOn:
+    name: {{ $after }}
+{{- end }}
+  path: /api/v1/namespaces/{{ $ctx.Release.Namespace }}/configmaps/{{ $r.indexConfigMapName }}
   verb: GET
   headers:
     - 'Accept: application/json'
@@ -196,6 +213,22 @@ def withLive:
   continueOnError: true
   errorKey: registryIndexError
 {{- end }}
+{{- end -}}
+
+{{/*
+  The catalog sources a page reads (catalog, catalogLive, registryIndex, operators) are independent fetches, and the steps that read what they
+  declare (the prerequisites of a blueprint) must find all of them: the order is stated, not left to the queue. A page chains them with
+  name-only dependsOn, and the step that starts the prerequisite checks waits for the last:
+    portal.catalogBeforeRegistries   the step the registries wait for: catalogLive when it is read, else catalog;
+    portal.catalogSourcesLast        the last of catalog, catalogLive and registryIndex that the page reads (the `operators` step, when the
+                                     page reads it, waits for this one and is the last).
+  args: the root context ($)
+*/}}
+{{- define "portal.catalogBeforeRegistries" -}}
+{{- if include "portal.catalogLiveEnabled" . -}}catalogLive{{- else -}}catalog{{- end -}}
+{{- end -}}
+{{- define "portal.catalogSourcesLast" -}}
+{{- if include "portal.registriesEnabled" . -}}registryIndex{{- else -}}{{ include "portal.catalogBeforeRegistries" . }}{{- end -}}
 {{- end -}}
 
 {{/*

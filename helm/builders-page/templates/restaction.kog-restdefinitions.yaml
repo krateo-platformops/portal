@@ -59,7 +59,8 @@ spec:
   {{/* onboarded, so its kinds read together) + counts. The Ready verdict and its chip colour */}}
   {{/* are computed HERE (server-side), never client-side. The builder dashboard's search (?q=, */}}
   {{/* its keyExtras) narrows the rows as it narrows the list: name, namespace, group, kind, OAS. */}}
-  filter: >
+  filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     ((.q // "") | if type == "string" then ascii_downcase | sub("^\\s+"; "") | sub("\\s+$"; "") else "" end) as $q
     | ([ (.restdefs // [])[]
         | (.readyCond.status // "") as $rs
@@ -77,6 +78,11 @@ spec:
       | map(select($q == "" or ([ .name, .namespace, .group, .gvk, .oasPath ] | map(ascii_downcase) | any(contains($q)))))
       | sort_by(.name) | sort_by(.group)) as $rows
     | {
+        {{/* A FAILED READ IS NOT AN EMPTY REGISTRY: continueOnError plus `// []` turns a refused or failed list into zero rows. readFailed says the list could not be read; a 404 (no oasgen-provider CRD: the kind is not served) is a fact about the platform, not a fault, and stays "none". */}}
+        readFailed: ((.restdefsError // null) as $e | ($e != null and (notServed($e) | not))),
+        {{/* The table's empty sentence while the list could not be read (the Table names it from these two: emptyText the literal, emptyTextKey the catalog key; both empty when it was read). */}}
+        emptyText: (if ((.restdefsError // null) as $e | ($e != null and (notServed($e) | not))) then "The RestDefinitions could not be read, so this page cannot say whether there are any." else "" end),
+        emptyTextKey: (if ((.restdefsError // null) as $e | ($e != null and (notServed($e) | not))) then "app.builders.registry.unread" else "" end),
         rows: $rows,
         counts: {
           total: ($rows | length),

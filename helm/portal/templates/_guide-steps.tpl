@@ -7,7 +7,7 @@
     phase    first (no composition yet) | creating | failed | ready
     title, intro   the card's heading and its one paragraph, each with its catalog key (and introParams); Ready names the composition and, when the platform recorded when it first became Ready (roll.took, seconds from its creation), says how long it took, never a made-up time
     done     how many of the four steps are done; total is 4
-    items    the four steps as the Steps widget draws them: who (with whoKey), title, description, status; the widget writes "Step N", "Now", the tick and "Failed" itself
+    items    the four steps as the Steps widget draws them (step 1 while it is the current step, and step 4 once a composition is Ready, also carry a `link` {label, labelKey, navigateTo}): who (with whoKey), title, description, status; the widget writes "Step N", "Now", the tick and "Failed" itself
              (finish | process | error | wait), each text with its catalog key and the English literal beside it
   The phase is the NEWEST composition's, except that any composition that is Ready makes it `ready`: once one thing works, the guide
   says "You're set up". Step 1 (choose a blueprint) and step 2 (fill in its values) are done as soon as there is a composition,
@@ -16,7 +16,7 @@
   in progress while a composition is Ready, and done only with a published address that opens (never a guess).
   "Usually 1-3 minutes" is a hint on step 3, never a measured time.
 
-  A guide the platform team configures (acmp's cmp-onboarding-guide) replaces these four; that choice is the RESTAction's.
+  A guide the platform team configures (the platform's `cmp-onboarding-guide`) replaces these four; that choice is the RESTAction's.
   Defs only, no single quote and no hash, so it can open a jq program in a folded block or a single-quoted YAML string.
 */}}
 {{- define "portal.guideStepsDefs" -}}
@@ -30,6 +30,7 @@ def guideSteps($rolls): ($rolls | length) as $owned | ($rolls[0].ro // null) as 
   | (if $phase == "ready" then (if (any($rolls[]?; .ro.address.open == true)) then "finish" else "process" end) else "wait" end) as $s4
   | (if $owned == 0 then "process" else "finish" end) as $s1
   | (if $owned == 0 then "wait" else "finish" end) as $s2
+  | (([ $rolls[] | select(.ro.phase == "ready") ] | first // null) | if . == null or ((.ns // "") == "") or ((.name // "") == "") then "" else "/compositions/" + .ns + "/" + .name end) as $readyAt
   | ($rolls[0] // {}) as $nw
   | (($nw.name // "") | tostring) as $nm
   | ((($nw.failure // {}).fields // []) | length > 0) as $onValue
@@ -39,14 +40,20 @@ def guideSteps($rolls): ($rolls | length) as $owned | ($rolls[0].ro // null) as 
      else { d: "A short form. Every field says what it does.", k: "app.dashboard.guide-default.step2-desc", p: {} } end) as $d2
   | (if $phase == "failed" and $onValue then { d: "Stopped on a value", k: "app.dashboard.guide-default.step3-failed-value", p: {} }
      elif $phase == "failed" then { d: "Creation stopped", k: "app.dashboard.guide-default.step3-failed", p: {} }
+     elif $phase == "ready" then { d: "", k: "", p: {} }
      else { d: "Usually 1–3 minutes. You can watch it here.", k: "app.dashboard.guide-default.step3-desc", p: {} } end) as $d3
   | (if $phase == "failed" then { d: "After the fix", k: "app.dashboard.guide-default.step4-failed", p: {} }
      elif $phase == "creating" then { d: "When it is ready", k: "app.dashboard.guide-default.step4-creating", p: {} }
+     elif $phase == "ready" then { d: "", k: "", p: {} }
      else { d: "Its address and details appear when it is ready.", k: "app.dashboard.guide-default.step4-desc", p: {} } end) as $d4
   | [ guideStep(1; "you"; ($s1 == "process"); "Choose a blueprint"; "app.dashboard.guide-default.step1-title"; $d1.d; $d1.k; $s1; $d1.p),
       guideStep(2; "you"; ($s2 == "process"); "Fill in its values"; "app.dashboard.guide-default.step2-title"; $d2.d; $d2.k; $s2; $d2.p),
       guideStep(3; "platform"; ($s3 == "process"); "Krateo creates it"; "app.dashboard.guide-default.step3-title"; $d3.d; $d3.k; $s3; $d3.p),
-      guideStep(4; "you"; ($s4 == "process"); "Open it"; "app.dashboard.guide-default.step4-title"; $d4.d; $d4.k; $s4; $d4.p) ] as $items
+      guideStep(4; "you"; ($s4 == "process"); "Open it"; "app.dashboard.guide-default.step4-title"; $d4.d; $d4.k; $s4; $d4.p) ]
+      | to_entries
+      | map(if .key == 0 and $s1 == "process" then .value + { link: { label: "Browse blueprints", labelKey: "app.dashboard.guide-default.step1-link", navigateTo: "/blueprints" } }
+            elif .key == 3 and $readyAt != "" then .value + { link: { label: "Open composition", labelKey: "app.dashboard.first-composition.open", navigateTo: $readyAt } }
+            else .value end) as $items
   | { phase: $phase, total: 4, done: ([ $items[] | select(.status == "finish") ] | length), items: $items }
     + (if $phase == "first" then { title: "Create your first composition", titleKey: "app.dashboard.guide-default.title-first",
           intro: "A composition is one running service, such as a database or a web app, made from a blueprint your platform team shares with you. It takes four steps and about five minutes.", introKey: "app.dashboard.guide-default.intro-first" }

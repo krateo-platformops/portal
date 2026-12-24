@@ -12,16 +12,30 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [username]
+  keyExtras: [username, ns]
+  apiRef:
+    name: access-grants
+    namespace: {{ $.Values.namespace }}
   widgetData:
+    allowedResources:
+    - forms
+    - paragraphs
     title: Grant access
     titleKey: app.settings.access-grant.title
     titleVariant: eyebrow
     variant: outlined
-    items:
-    - resourceRefId: access-grant
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if (.readState // "") != "" then [ { resourceRefId: "access-grant-paused" } ] else [ { resourceRefId: "access-grant" } ] end }'
   resourcesRefs:
     items:
+    - id: access-grant-paused
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-grant-paused
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
     - id: access-grant
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-grant

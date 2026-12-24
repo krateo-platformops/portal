@@ -1,16 +1,16 @@
 {{/*
   THE ONE PLACE A STAGE IS CHANGED (step 5, Expose to tenants).
 
-  Every write of the rollout, from every control on step 5, is a merge PATCH of the ConfigMap `blueprint-rollout` in krateo-system (acmp's guard
+  Every write of the rollout, from every control on step 5, is a merge PATCH of the ConfigMap `blueprint-rollout` in krateo-system (the rollout guard
   chart creates and guards it), setting flat keys `<name>.stage` (platform | selected | all) and, for Stage 2, `<name>.tenants` (a comma list of
-  krateo.io/tenant-user values). The portal writes those two; Kyverno writes `<name>.last-test` and `<name>.tested-digest` (acmp).
+  krateo.io/tenant-user values). The portal writes those two; Kyverno writes `<name>.last-test` and `<name>.tested-digest` (the platform).
 
-  ROLLOUT IS RAISE-ONLY today: platform -> selected -> all. Lowering a stage, or taking a tenant off the Stage 2 list, is a WITHDRAW, and acmp's
+  ROLLOUT IS RAISE-ONLY today: platform -> selected -> all. Lowering a stage, or taking a tenant off the Stage 2 list, is a WITHDRAW, and the rollout
   guard refuses it, because withdrawing a blueprint can prune the child's CompositionDefinition, CRD and instances. So nothing here writes a lower stage:
   the Stage 2 form can only ADD tenants (the tenants already on the list are re-sent with the new ones), and the page says "Withdrawing a blueprint is
   not supported yet".
 
-  WHERE A WITHDRAW GOES, when acmp has designed a safe one: next to `blueprint.rolloutRef`, one more control that writes through the same ref; its three
+  WHERE A WITHDRAW GOES, when the platform has designed a safe one: next to `blueprint.rolloutRef`, one more control that writes through the same ref; its three
   states (refused with N instances / pending / done) would be answers of `blueprint-expose-state`, which already carries the stage and the lists.
 */}}
 {{/* The ref every stage change writes through: a PATCH of blueprint-rollout (as the caller, an admin). */}}
@@ -36,7 +36,7 @@ resourcesRefsTemplate:
     - a tenant namespace is one labelled krateo.io/tenant=true (or the label `tenancy.label` names: `key` or `key=value`; the guard still
       needs the krateo.io/tenant-user label below, so a customer's own label alone offers nobody);
     - the NAME a tenant is stored under in `<name>.tenants` is its krateo.io/tenant-user label, the owner's username, because
-      that is what acmp's guard checks a tenant by (a namespace named like a username it does not carry is not a tenant). A
+      that is what the rollout guard checks a tenant by (a namespace named like a username it does not carry is not a tenant). A
       tenant namespace without that label is not offered;
     - the served version of SelfserviceKrateo is RESOLVED, never pinned: GET /apis/<group>, then /apis/<group>/<version>, then
       the cluster-wide LIST at the version that serves the resource.
@@ -52,8 +52,10 @@ resourcesRefsTemplate:
   continueOnError: true
   errorKey: tenantNamespacesError
   filter: >
-    [ .tenantNamespaces.items[]?
-      | { namespace: .metadata.name, user: ((.metadata.labels["krateo.io/tenant-user"] // "") | if type == "string" then . else "" end), name: ({{ include "tenancy.nameOf" . }}) } ]
+    {{ include "tenancy.ownerNamesDef" . }}
+    (ownerNames(.tenantNamespaces.items // []) | map({ (.ns): .name }) | add // {}) as $named
+    | [ .tenantNamespaces.items[]?
+      | { namespace: .metadata.name, user: ((.metadata.labels["krateo.io/tenant-user"] // "") | if type == "string" then . else "" end), name: ($named[.metadata.name] // "") } ]
 - name: groups
   dependsOn:
     name: ""
@@ -102,7 +104,7 @@ def eligibleTenants: ([ (.selfservices // empty) | [ . ] | flatten | .[] | strin
 {{- end -}}
 
 {{/*
-  THE GUARD'S REFUSAL, as the action's error. acmp's raise-only guard refuses (verbatim, each starting `blueprint-rollout:`):
+  THE GUARD'S REFUSAL, as the action's error. the raise-only guard refuses (verbatim, each starting `blueprint-rollout:`):
     <name>: unknown stage <new>; use platform, selected or all.
     <name>: lowering the stage from <old> to <new> is not allowed. Withdrawing a blueprint is not supported yet.
     <name>: removing the stage is not allowed. Withdrawing a blueprint is not supported yet.

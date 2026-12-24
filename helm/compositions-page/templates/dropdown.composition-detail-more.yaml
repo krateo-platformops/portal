@@ -27,6 +27,7 @@ spec:
     items:
       - resourceRefId: composition-detail-blueprint
       - resourceRefId: composition-detail-pin
+      - resourceRefId: composition-detail-share
       - resourceRefId: composition-detail-support
       - resourceRefId: composition-detail-pause
       - resourceRefId: composition-detail-delete
@@ -35,7 +36,7 @@ spec:
        cluster page to go to. */}}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ (if (.blueprintOpenable // false) then [ { resourceRefId: "composition-detail-blueprint" } ] else [] end) + (if ((.cluster.name // "") != "" and ((.cluster.hub // false) | not) and (.cluster.openable // false)) then [ { resourceRefId: "composition-detail-cluster" } ] else [] end) + [ { resourceRefId: "composition-detail-pin" } ] + (if (.support.served != false) then [ { resourceRefId: "composition-detail-support" } ] else [] end) + [ { resourceRefId: "composition-detail-pause" }, { resourceRefId: "composition-detail-delete" } ] }'
+      expression: '${ (if (.blueprintOpenable // false) then [ { resourceRefId: "composition-detail-blueprint" } ] else [] end) + (if ((.cluster.name // "") != "" and ((.cluster.hub // false) | not) and (.cluster.openable // false)) then [ { resourceRefId: "composition-detail-cluster" } ] else [] end) + [ { resourceRefId: "composition-detail-pin" }, { resourceRefId: "composition-detail-share" } ] + (if (.support.served != false) then [ { resourceRefId: "composition-detail-support" } ] else [] end) + [ { resourceRefId: "composition-detail-pause" }, { resourceRefId: "composition-detail-delete" } ] }'
   resourcesRefs:
     items:
       - id: composition-detail-blueprint
@@ -53,6 +54,12 @@ spec:
       - id: composition-detail-pin
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: composition-detail-pin
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: composition-detail-share
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-share
         namespace: {{ $.Values.namespace }}
         resource: buttons
         verb: GET

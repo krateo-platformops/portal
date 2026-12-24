@@ -313,8 +313,11 @@ def check_cards():
     card = CH.get('Card', 'portal-builder-list-card')
     items = tbi.widget(CH, 'Card', 'portal-builder-list-card', 'items', out, {})
     expect(f, 'the list card mounts the three lists', [i['resourceRefId'] for i in items],
-           ['portal-builder-state-chips', 'portal-builder-cards-head', 'portal-builder-cards-drafts', 'portal-builder-cards-tail',
+           ['portal-builder-state-chips', 'portal-builder-cards-head', 'portal-builder-cards-drafts', 'drafts-no-timer-note', 'portal-builder-cards-tail',
             'portal-builder-published-label', 'my-drafts-page-published'])
+    expect(f, 'the note that nothing is deleted on a timer sits under the drafts, only when there are drafts, and is declared',
+           ([i['resourceRefId'] for i in tbi.widget(CH, 'Card', 'portal-builder-list-card', 'items', {**out, 'cardsDrafts': []}, {})].count('drafts-no-timer-note'),
+            'drafts-no-timer-note' in [r['id'] for r in card['spec']['resourcesRefs']['items']]), (0, True))
     table = tbi.widget(CH, 'Card', 'portal-builder-list-card', 'items', overview('portal', {'view': 'table'}), {})
     expect(f, 'Full list', [i['resourceRefId'] for i in table], ['portal-builder-state-chips', 'portal-builder-table'])
     empty = tbi.widget(CH, 'Card', 'portal-builder-list-card', 'items', overview('portal', {'state': 'live'}), {})
@@ -498,6 +501,11 @@ def check_what_the_review_asked():
     out = controller(ctl.restdef('pets-pet', 'pets', ready='False', reason='Unavailable'))
     expect(f, 'an Installed controller is merged, not open', (t(out)['pet']['label'], t(out)['pet']['color'], out['counts']['review']),
            ('Installed', 'violet', 0))
+    # NO TWO STATEMENTS CONTRADICT: the RestDefinitions could not be read, so the row says "Not readable"; no figure above it may count it as "Change request open" (or anything else it is not known to be).
+    out = overview('controller', {'state': 'all'}, cds=ctl.items(ctl.cd('pet', ready='True')), installs=ctl.items(ctl.claim('pets', 'pet')), restdefs='ERROR', configs=ctl.items())
+    expect(f, 'an installed controller whose RestDefinitions could not be read: the row says Not readable and no tile or chip counts it as a change request open',
+           (t(out)['pet']['label'], t(out)['pet']['color'], out['counts']['review'], out['counts'].get('unread'), [c['label'] for c in out['stateChips'] if c['key'] == 'unread'], [c['labelKey'] for c in out['stateChips'] if c['key'] == 'unread']),
+           ('Not readable', 'orange', 0, 1, ['Not readable'], ['app.builders.state.not-readable']))
     out = controller(ctl.restdef('pets-pet', 'pets'))
     expect(f, 'a Ready controller is live, the only green', (t(out)['pet']['label'], t(out)['pet']['color']), ('Ready', 'green'))
     reconciling = {'metadata': {'name': 'redis-cache', 'namespace': tbi.NS}, 'spec': {'chart': {'version': '0.3.0'}},
@@ -745,6 +753,21 @@ def check_state_colours_are_in_the_palette():
 
 
 CHECKS.append(check_state_colours_are_in_the_palette)
+
+
+def check_good_blueprint_card_links_the_guide():
+    """"What makes a good blueprint" carries the builder guide link under its points, only when a guide is configured (never a dead link)."""
+    f = []
+    ids = lambda o: [i['resourceRefId'] for i in tbi.widget(CH, 'Card', 'blueprint-builder-good-card', 'items', o, {})]
+    expect(f, 'with a guide: five points and the link', ids({'guideUrl': 'https://docs.example.org/guide'}),
+           ['blueprint-builder-good-outcome', 'blueprint-builder-good-ready', 'blueprint-builder-good-prereq', 'blueprint-builder-good-contract', 'blueprint-builder-good-later', 'blueprint-builder-docs-link'])
+    expect(f, 'CONTROL: no guide configured, five points and no link', ids({'guideUrl': ''}), ['blueprint-builder-good-outcome', 'blueprint-builder-good-ready', 'blueprint-builder-good-prereq', 'blueprint-builder-good-contract', 'blueprint-builder-good-later'])
+    good = CH.get('Card', 'blueprint-builder-good-card')
+    expect(f, 'the link is declared on the card', 'blueprint-builder-docs-link' in [r['id'] for r in good['spec']['resourcesRefs']['items']], True)
+    return f
+
+
+CHECKS.append(check_good_blueprint_card_links_the_guide)
 
 
 def check_blueprint_hub_says_what_a_blueprint_is():

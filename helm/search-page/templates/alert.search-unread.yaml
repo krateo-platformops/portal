@@ -1,0 +1,31 @@
+{{/* Sources the search could not read. A read that failed leaves its hits out of the results, so an answer without them is not an answer about
+     that source: this says WHICH source could not be searched and why, by class (denied / unreachable / unexpected, never the backend's own words),
+     and the results of the others stay below it. Drawn by page-search above the results (or, when nothing was found, in place of "Nothing matches
+     your search", which would be false for the source that could not be searched) only when the RESTAction names a source in `unread`. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: search-unread
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q, type]
+  apiRef:
+    name: global-search
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: warning
+    showIcon: true
+    title: Part of the search couldn’t be read
+    titleKey: app.search.unread.title
+    description: The results from the other sources are shown.
+    descriptionKey: app.search.unread.lead
+    rowItems: []
+  widgetDataTemplate:
+  - forPath: rowItems
+    expression: >-
+      ${ [ (.unread // [])[] | { text: (({ composition: "Compositions", blueprint: "Blueprints", cluster: "Clusters", incident: "Incidents" }[.type] // "Results") + " couldn’t be searched (" + ({ denied: "access was denied", unreachable: "the source didn’t answer" }[.cause] // "an unexpected error") + ")."),
+                                 textKey: "app.search.unread.source", textParams: { type: .type, cause: .cause } } ] }
+  resourcesRefs:
+    items: []

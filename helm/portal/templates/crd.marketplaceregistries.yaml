@@ -197,6 +197,9 @@ spec:
                   description: Charts left out because their entry was not a list of versions with a name and a version.
                 indexGenerated:
                   type: string
+                fetchMilliseconds:
+                  type: integer
+                  description: How long curl took to fetch the index file, in whole milliseconds, as curl measured it. Written only when the fetch succeeded and the time was measured.
                 listedCount:
                   type: integer
                   description: How many of the charts the Marketplace would list.

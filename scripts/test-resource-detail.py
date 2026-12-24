@@ -94,7 +94,9 @@ CASES = [
      'forbidden'),
     ('an empty list, which is how an absent error arrives', req(objectError=[]),
      'notfound'),
-    ('a list with no 403 in it', req(objectError=[{'code': 404}, {'code': 500}]),
+    ('a list with a 500 in it: the read failed, it is not "not found"', req(objectError=[{'code': 404}, {'code': 500}]),
+     'unread'),
+    ('a list of 404s only: not found', req(objectError=[{'code': 404}, {'code': 404}]),
      'notfound'),
     # CONTROL: a genuine absence must still read as Not found, or the fix has just relabelled
     # every empty read as a permission problem.
@@ -102,9 +104,19 @@ CASES = [
      'notfound'),
     ('no error at all', req(), 'notfound'),
     # CONTROL: the code decides, not the upstream's self-reported reason (#714) — a 500 that
-    # calls itself Forbidden is still a server fault, not an access decision.
+    # calls itself Forbidden is still a server fault, not an access decision (it is not the "forbidden" Result; it could not be read).
     ('500 calling itself Forbidden', req(objectError={'code': 500, 'reason': 'Forbidden'}),
-     'notfound'),
+     'unread'),
+    # A READ THAT FAILED IS NOT "NOT FOUND": the object read failing with a 500 or timing out, or the discovery that tells the kind's
+    # scope failing (a cluster-scoped kind is then read under a namespace and "not found"), says it could not be read. A discovery that
+    # answers 404 (the version is not served) and one that was read (above) are the controls.
+    ('the object read failed (500)', req(objectError={'code': 500, 'reason': 'InternalError'}), 'unread'),
+    ('the discovery was refused (403)', req(discoError={'code': 403, 'reason': 'Forbidden'}), 'unread'),
+    ('the discovery failed (503), the object not found too', req(discoError=[{'code': 503, 'reason': 'ServiceUnavailable'}], objectError={'code': 404}), 'unread'),
+    # the stand-in envelope that carries no code (only the text of the failure) classifies by its words, as everywhere else
+    ('a not-found envelope with no code', req(objectError={'error': 'the server could not find the requested resource'}), 'notfound'),
+    ('a timeout envelope with no code', req(objectError={'error': 'context deadline exceeded'}), 'unread'),
+    ('the discovery says the version is not served (404)', req(discoError={'code': 404, 'reason': 'NotFound'}), 'notfound'),
     # CONTROL: a resource the portal does not read keeps its own distinct message.
     ('unfetchable kind', req(plural='secrets',
                              disco={'resources': [{'name': 'secrets', 'namespaced': True, 'kind': 'Secret'}]}),
@@ -277,7 +289,7 @@ def owner_checks(docs, program, failures):
     check('subtitle: the values the message takes', (out['subtitleParams'], jq(program, {**found(), 'object': {**found()['object'], 'metadata': {'name': 'n', 'namespace': 'team-alpha'}}})['subtitleParams']['created']),
           ({'apiVersion': 'apps/v1', 'scope': 'namespaced', 'namespace': '{namespace}', 'created': '{ago:2026-11-01T00:00:00Z}'}, 'none'))
     check('subtitle: a core object leads with its bare version, a cluster-scoped one says so', (jq(program, {**found(), 'group': '', 'version': 'v1', 'object': {**found()['object'], 'apiVersion': 'v1'}})['subtitleParams']['apiVersion'], jq(program, {**found(), 'disco': {'resources': [{'name': 'deployments', 'namespaced': False, 'kind': 'Deployment'}]}})['subtitleParams']['scope']), ('v1', 'cluster'))
-    for st in ('notfound', 'forbidden', 'notread'):
+    for st in ('notfound', 'forbidden', 'notread', 'unread'):
         check(f'header: {st} -> Ask Agentiko is the disabled one', ids({'state': st, 'namespaceHref': '/compositions?namespace=x'}), ['resource-detail-ask-agentiko-off'])
         check(f'header: {st} -> the namespace link in the subtitle is the way out', jq(sexpr('subtitleKey'), {'state': st, 'namespaceHref': '/compositions?namespace=x'}), 'app.resources.header.subtitle')
         check(f'header: {st} with no namespace has only the disabled Ask', ids({'state': st}), ['resource-detail-ask-agentiko-off'])
@@ -291,21 +303,25 @@ def owner_checks(docs, program, failures):
     page = [d for d in docs if d.get('kind') == 'Flex' and d['metadata']['name'] == 'page-resource-detail'][0]
     pexpr = [e for e in page['spec']['widgetDataTemplate'] if e['forPath'] == 'items'][0]['expression'].strip()[2:-1]
     pids = lambda data: [i['resourceRefId'] for i in jq(pexpr, data)]  # noqa: E731
-    for st in ('notfound', 'forbidden', 'notread'):
+    for st in ('notfound', 'forbidden', 'notread', 'unread'):
         check(f'page: {st} -> its own Result, nothing else', pids({'state': st}), ['resource-detail-page-header', f'resource-detail-state-{st}', 'resource-detail-state-actions'])
     acts = [d for d in docs if d.get('kind') == 'Flex' and d['metadata']['name'] == 'resource-detail-state-actions'][0]
     aexpr = [e for e in acts['spec']['widgetDataTemplate'] if e['forPath'] == 'items'][0]['expression'].strip()[2:-1]
     aids = lambda data: [i['resourceRefId'] for i in jq(aexpr, data)]  # noqa: E731
     check('page: any failed read mounts the one actions row', pids({'state': 'notread', 'owningComposition': {'href': '/compositions/x/y'}}), ['resource-detail-page-header', 'resource-detail-state-notread', 'resource-detail-state-actions'])
     check('actions: the owning composition and Back, side by side and centred, wrapping on a phone', (aids({'owningComposition': {'href': '/compositions/x/y'}}), acts['spec']['widgetData']['justify'], acts['spec']['widgetData']['wrap']), (['resource-detail-owning-composition', 'resource-detail-back'], 'center', True))
+    check('actions: an unread object offers Try again first; the other states never do', (aids({'state': 'unread', 'owningComposition': None}), aids({'state': 'notfound', 'owningComposition': None}), aids({'state': 'forbidden'})), (['resource-detail-retry', 'resource-detail-back'], ['resource-detail-back'], ['resource-detail-back']))
+    rt = [d for d in docs if d.get('kind') == 'Button' and d['metadata']['name'] == 'resource-detail-retry'][0]['spec']
+    check('Try again is a read-only re-read of the resource-detail RESTAction', (rt['widgetData']['labelKey'], rt['widgetData']['actions']['rest'][0]['resourceRefId'], rt['resourcesRefs']['items'][0]['resource'], rt['resourcesRefs']['items'][0]['verb'], 'confirmation' in rt['widgetData']['actions']['rest'][0]), ('app.resources.state.retry', 'resource-detail-read', 'restactions', 'GET', False))
+    check('Try again is an outlined (default) button: the owning-composition link beside it is the main action (one filled button per row)', rt['widgetData']['type'], 'default')
     check('actions: no owning composition, only Back', aids({'owningComposition': None}), ['resource-detail-back'])
     check('page: read, with owners, conditions, stuck create', pids({'state': 'found', 'createPending': True, 'conditionsCount': 2, 'owners': [{}]}),
           ['resource-detail-page-header', 'resource-detail-create-pending-block', 'card-resource-detail-conditions', 'card-resource-detail-owners', 'card-resource-detail-manifest'])
     check('page: read, no owner, no card', pids({'state': 'found'}), ['resource-detail-page-header', 'card-resource-detail-manifest'])
     results = sorted(d['metadata']['name'] for d in docs if d.get('kind') == 'Result')
-    check('one Result per cause', results, ['resource-detail-state-forbidden', 'resource-detail-state-notfound', 'resource-detail-state-notread'])
+    check('one Result per cause', results, ['resource-detail-state-forbidden', 'resource-detail-state-notfound', 'resource-detail-state-notread', 'resource-detail-state-unread'])
     refs = {r['id'] for r in page['spec']['resourcesRefs']['items']}
-    check('every widget the page can mount is declared', [i for i in ('resource-detail-state-notfound', 'resource-detail-state-forbidden', 'resource-detail-state-notread', 'card-resource-detail-owners') if i not in refs], [])
+    check('every widget the page can mount is declared', [i for i in ('resource-detail-state-notfound', 'resource-detail-state-forbidden', 'resource-detail-state-notread', 'resource-detail-state-unread', 'card-resource-detail-owners') if i not in refs], [])
 
 
 def events_checks(docs, program, failures):

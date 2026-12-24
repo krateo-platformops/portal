@@ -37,7 +37,7 @@ def check(label, got, want):
         failures.append(f'{label}: {got!r} != {want!r}')
 
 
-def render(chart):
+def render(chart, sets=()):
     with tempfile.TemporaryDirectory() as tmp:
         copy = os.path.join(tmp, 'chart')
         subprocess.run(['cp', '-r', os.path.join(REPO, 'helm', chart), copy], check=True)
@@ -46,7 +46,7 @@ def render(chart):
         for ph in ('CHART_VERSION', 'SOURCE_REF', 'APP_VERSION'):
             text = text.replace(ph, '0.0.0-test')
         open(meta, 'w', encoding='utf-8').write(text)
-        proc = subprocess.run(['helm', 'template', 'c', copy], capture_output=True, text=True)
+        proc = subprocess.run(['helm', 'template', 'c', copy] + [a for x in sets for a in ('--set', x)], capture_output=True, text=True)
         if proc.returncode != 0:
             raise SystemExit(f'helm template {chart} failed: {proc.stderr.strip()[:400]}')
     return {(d['kind'], d['metadata']['name']): d for d in yaml.safe_load_all(proc.stdout) if d}
@@ -64,6 +64,9 @@ page = render('blueprints-page')
 RA = portal[('RESTAction', 'blueprints-cards')]
 STAGES = {s['name']: s for s in RA['spec']['api']}
 FINAL = RA['spec']['filter']
+# With tenancy.tenantsBy=label the chart carries the two platform steps (platformCrds, platformNs); the filter reads their errors only then.
+RA_LABEL = render('portal', ['tenancy.tenantsBy=label'])[('RESTAction', 'blueprints-cards')]
+FINAL_LABEL = RA_LABEL['spec']['filter']
 
 
 def cd(name, labels=None, ns='krateo-system'):
@@ -76,8 +79,11 @@ def cards(*cds):
     return jq(STAGES['compdefs']['filter'], {'compdefs': {'items': list(cds)}})
 
 
-def answer(cds, extras=None, records='UNSET', rollout=None, catalog=None):
+def answer(cds, extras=None, records='UNSET', rollout=None, catalog=None, rolloutError=None, final=None, **more):
     d = dict(extras or {})
+    d.update(more)
+    if rolloutError is not None:
+        d['rolloutError'] = rolloutError
     if catalog is not None:
         d['catalog'] = jq(STAGES['catalog']['filter'], {'catalog': {'data': {'blueprints-index.json': json.dumps({'entries': catalog})}}})
     d['compdefs'] = cards(*cds)
@@ -85,7 +91,7 @@ def answer(cds, extras=None, records='UNSET', rollout=None, catalog=None):
         d['records'] = jq(STAGES['records']['filter'], {'records': records})
     if rollout is not None:
         d['rollout'] = jq(STAGES['rollout']['filter'], {'rollout': {'data': rollout}})
-    return jq(FINAL, d)
+    return jq(final or FINAL, d)
 
 
 V2 = {'krateo.io/blueprint-contract': 'true'}
@@ -134,32 +140,80 @@ def main():
                                        'blueprint-e': 'Not onboarded', 'blueprint-f': 'Stage 1 · Admins only'})
     st = {c['metadata']['name']: c['stage'] for c in answer(CDS, records=recs)['cards']}
     check('no rollout ConfigMap yet (a 404): onboarded blueprints are Stage 1', st['blueprint-b'], 'Stage 1 · Admins only')
+    # A ROLLOUT THAT COULD NOT BE READ IS NOT "NO ENTRY": every onboarded blueprint would read Stage 1 · Admins only. The card says the stage is not readable
+    # (an onboarded one; a blueprint with no record is Not onboarded whatever the rollout says) and draws no certification badge.
+    refused_ro = {'code': 403, 'reason': 'Forbidden', 'message': 'forbidden'}
+    for label, err in (('refused', {'code': 403, 'reason': 'Forbidden', 'message': 'forbidden'}), ('failed', [{'code': 500, 'reason': 'InternalError', 'message': 'boom'}])):
+        got = answer(CDS, records=recs, rolloutError=err)
+        by = {c['metadata']['name']: (c['stage'], c['stageKey'], c['cert']) for c in got['cards']}
+        check(f'the rollout read {label}: onboarded blueprints say the stage is not readable, the others stay Not onboarded, no badge',
+              (by['blueprint-b'], by['blueprint-a']), (('Stage not readable', 'app.blueprints.stage.unread-line', ''), ('Not onboarded', 'app.blueprints.stage.none-line', '')))
+    # THE LIST SAYS IT ONCE: a failed rollout read is a flag and a cause for the page-level sentence, a 404 (not served) is not.
+    check('the rollout read refused / failed / not served / fine: the flag and the cause the sentence reads', [(lambda g: (g['rolloutUnread'], g['rolloutCause']))(answer(CDS, records=recs, **kw)) for kw in ({'rolloutError': refused_ro}, {'rolloutError': [{'code': 500, 'reason': 'InternalError', 'message': 'boom'}]}, {'rolloutError': {'code': 404, 'reason': 'NotFound', 'message': 'x'}}, {'rollout': ro})],
+          [(True, 'denied'), (True, 'unexpected'), (False, ''), (False, '')])
+    # NO TWO STATEMENTS CONTRADICT: with the rollout unread the cards carry no badge and say "Stage not readable", so the chips may not print "Approved here 0" / "Community 0" (a count of what was not read). Read: all four chips (control).
+    chips_read = [c['labelKey'] for c in answer(CDS, records=recs, rollout=ro)['certChips']]
+    chips_unread = [c['labelKey'] for c in answer(CDS, records=recs, rolloutError=refused_ro)['certChips']]
+    check('certification chips: read = All, Krateo certified, Approved here, Community (control); rollout unread = only the two that do not depend on it', (chips_read, chips_unread), (['app.blueprints.cert.all', 'app.blueprints.cert.certified', 'app.blueprints.cert.approved', 'app.blueprints.cert.community'], ['app.blueprints.cert.all', 'app.blueprints.cert.certified']))
+    check('the rollout is not served (404) and the records read: Stage 1, as before', {c['metadata']['name']: c['stage'] for c in answer(CDS, records=recs, rolloutError={'code': 404, 'reason': 'NotFound', 'message': 'x'})['cards']}['blueprint-b'], 'Stage 1 · Admins only')
+    # ~platform with the platform's namespaces unread would silently narrow the view: it says so (readError), only when ~platform is asked for.
+    refused = {'code': 403, 'reason': 'Forbidden', 'message': 'forbidden'}
+    check('~platform and the platform namespaces could not be read (platform steps rendered): the cards say the list may be partial', (answer(CDS, extras={'projects': '~platform'}, platformNsError=refused, final=FINAL_LABEL)['readError'] != '', answer(CDS, extras={'projects': '~platform'}, platformCrdsError=refused, final=FINAL_LABEL)['readError'] != ''), (True, True))
+    check('the platform namespaces unread, ~platform not asked for, and ~platform read fine: no error', (answer(CDS, platformNsError=refused, final=FINAL_LABEL)['readError'], answer(CDS, extras={'projects': '~platform'}, final=FINAL_LABEL)['readError']), ('', ''))
+    # THE REFERENCE AND THE STEP COME TOGETHER: with the default values the platform steps are not rendered, so the filter must not read their errors either (a name in the address, `?platformNsError=...`, is a request value and must change nothing).
+    check('default values: no platform step, and the filter names neither error', ([n for n in ('platformCrds', 'platformNs') if n in STAGES], [n for n in ('platformCrdsError', 'platformNsError') if n in FINAL]), ([], []))
+    check('platform values: both steps and both references', ([n for n in ('platformCrds', 'platformNs') if n in {x['name'] for x in RA_LABEL['spec']['api']}], [n for n in ('platformCrdsError', 'platformNsError') if n in FINAL_LABEL]), (['platformCrds', 'platformNs'], ['platformCrdsError', 'platformNsError']))
+    check('control: an extra of that name in the address changes nothing (default values)', (answer(CDS, extras={'projects': '~platform', 'platformNsError': refused})['readError'], answer(CDS, extras={'projects': '~platform', 'platformCrdsError': refused})['readError']), ('', ''))
     check('a caller who cannot read the records gets no stage, not "Not onboarded"', {c['stage'] for c in answer(CDS, rollout=ro)['cards']}, {''})
     check('the records stage keeps going past a refusal', (STAGES['records'].get('continueOnError'), STAGES['rollout'].get('continueOnError')), (True, True))
     check('the records are read in the configured namespace', STAGES['records']['path'], '/api/v1/namespaces/krateo-blueprint-records/configmaps')
-    check('the rollout ConfigMap is acmp\'s', STAGES['rollout']['path'], '/api/v1/namespaces/krateo-system/configmaps/blueprint-rollout')
+    check('the rollout ConfigMap is the rollout chart\'s', STAGES['rollout']['path'], '/api/v1/namespaces/krateo-system/configmaps/blueprint-rollout')
 
     # --- the tile (BP-2): the tag is the certification, and the stage is the footer's second part; a caller who cannot read the records gets neither
     grid = page[('Listy', 'blueprints-grid')]
     expr = next(t['expression'] for t in grid['spec']['widgetDataTemplate'] if t['forPath'] == 'dataSource').strip()[2:-1]
     staged = answer(CDS, {'contract': '1'}, records=recs, rollout=ro)
     rows = {r['name']: r for r in jq(expr, staged)}
-    check('filtered: the certification is the tag and the stage is in the footer', (rows['blueprint-b']['tag'], rows['blueprint-b']['detail'].endswith('Stage 2 · 2 tenants'), rows['blueprint-f']['detail'].endswith('Stage 1 · Admins only')),
+    check('filtered: the certification is the tag and the stage is in the footer', (rows['blueprint-b']['extraTag'], rows['blueprint-b']['detail'].endswith('Stage 2 · 2 tenants'), rows['blueprint-f']['detail'].endswith('Stage 1 · Admins only')),
           ('Community', True, True))
     plain = {r['name']: r['tag'] for r in jq(expr, answer(CDS, records=recs, rollout=ro))}
     check('not filtered: a platform blueprint carries no certification (no data for it)', plain['blueprint-f'], '')
     unknown = {r['name']: (r['tag'], r['detail']) for r in jq(expr, answer(CDS, {'contract': '1'}, rollout=ro))}
     check('filtered but the records unreadable: no certification and no stage', unknown['blueprint-b'][0] == '' and ' · ' not in unknown['blueprint-b'][1], True)
 
+    # --- A1: a platform blueprint that is also certified says both (the tier's own pill beside the certification), and a search with no match says so
+    tier_rows = {r['name']: r for r in jq(expr, {'cards': [
+        {'metadata': {'name': 'p-cert', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'tier': 'platform', 'cert': 'certified'},
+        {'metadata': {'name': 'p-plain', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'tier': 'platform', 'cert': ''},
+        {'metadata': {'name': 'b-cert', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'tier': 'blueprint', 'cert': 'certified'}]})}
+    check('a certified platform blueprint carries the Platform pill beside Krateo certified', (tier_rows['p-cert']['extraTag'], tier_rows['p-cert']['tag'], tier_rows['p-cert']['tagKey']),
+          ('Krateo certified', 'platform', 'app.blueprints.origin.platform'))
+    check('CONTROL: a platform blueprint with no certification has the tier as its tag and no second pill; an ordinary certified one has no tier pill',
+          (tier_rows['p-plain']['tag'], tier_rows['p-plain']['extraTag'], tier_rows['b-cert']['tag']), ('platform', '', ''))
+    et = page[('Listy', 'blueprints-grid')]['spec']['widgetData']['itemTemplate']['extraTag']
+    check('the pill reads its words and key from the row', (et['text'], et['textKeyField']), ('{extraTag}', 'extraTagKey'))
+    res = page[('Flex', 'blueprints-results')]
+    res_items = lambda d: [i['resourceRefId'] for i in jq(next(t['expression'] for t in res['spec']['widgetDataTemplate'] if t['forPath'] == 'items').strip()[2:-1], d)]
+    check('no card and a search typed: the sentence and the way back, not an empty grid', res_items({'cards': [], 'searched': 'zzz'}), ['blueprints-search-empty', 'blueprints-search-clear'])
+    check('CONTROL: cards, or no search, keep the grid', (res_items({'cards': [{}], 'searched': 'zzz'}), res_items({'cards': [], 'searched': ''}), res_items({'cards': []})), (['blueprints-grid'],) * 3)
+    check('every id the results flex mounts is declared', all(i in [r['id'] for r in res['spec']['resourcesRefs']['items']] for i in res_items({'cards': [], 'searched': 'z'}) + res_items({'cards': []})), True)
+    got = answer(CDS, {'q': '  zzz  ', 'origin': 'platform', 'projects': 'a,b'})
+    check('the answer carries the search as typed (trimmed) and the address without it, the other filters kept', (got['searched'], got['searchClearHref']), ('zzz', '/blueprints?origin=platform&projects=a%2Cb'))
+    check('CONTROL: no search, no address change', (answer(CDS)['searched'], answer(CDS)['searchClearHref']), ('', '/blueprints'))
+    sres = page[('Result', 'blueprints-search-empty')]
+    check('the sentence is the Search page\u0027s, with the term', (sres['spec']['widgetData']['titleKey'], jq(next(t['expression'] for t in sres['spec']['widgetDataTemplate'] if t['forPath'] == 'titleParams').strip()[2:-1], {'searched': 'zzz'})),
+          ('app.blueprints.search.empty-title', {'term': 'zzz'}))
+
     # --- Krateo certified and "creates" from the catalog (BP-2): certified:"true" on the entry, krateo.io/creates lines; absent means not certified / unknown
     def with_repo(name, repo):
         c = cd(name); c['spec']['chart']['repo'] = repo; return c
-    CAT = {'blueprint-b': [{'version': '1.0.0', 'certified': 'true', 'annotations': {'krateo.io/creates': '1 sql.cnrm.cloud.google.com/SQLInstance\n9 iam.cnrm.cloud.google.com/IAMPolicyMember'}}, {'version': '0.9.0'}],
+    CAT = {'blueprint-b': [{'version': '1.0.0', 'description': 'A managed PostgreSQL instance with a database.', 'certified': 'true', 'annotations': {'krateo.io/creates': '1 sql.cnrm.cloud.google.com/SQLInstance\n9 iam.cnrm.cloud.google.com/IAMPolicyMember'}}, {'version': '0.9.0'}],
            'blueprint-c': [{'version': '1.0.0', 'certified': 'false'}], 'blueprint-d': [{'version': '2.0.0', 'certified': 'true'}]}
     cds = [with_repo('blueprint-b', 'blueprint-b'), with_repo('blueprint-c', 'blueprint-c'), with_repo('blueprint-d', 'blueprint-d'), cd('blueprint-x')]
     got = {c['metadata']['name']: c for c in answer(cds, catalog=CAT)['cards']}
     check('certified only when the entry of the INSTALLED version says "true"; absent or other is not', {n: c['cert'] for n, c in got.items()}, {'blueprint-b': 'certified', 'blueprint-c': '', 'blueprint-d': '', 'blueprint-x': ''})
     check('creates: the first kind and how many more, from the chart annotation', (got['blueprint-b']['createsFirst'], got['blueprint-b']['createsMore']), ('SQLInstance', 1))
+    check('the tile sentence is the catalog entry\'s own description; an entry without one has none (CONTROL, nothing is invented)', (got['blueprint-b']['catalogDescription'], got['blueprint-c']['catalogDescription'], got['blueprint-x']['catalogDescription']), ('A managed PostgreSQL instance with a database.', '', ''))
     check('creates absent: unknown, never "nothing"', (got['blueprint-c']['createsFirst'], got['blueprint-c']['createsMore']), ('', 0))
     cc = answer(cds, catalog=CAT)['certChips']
     check('the chips offer Krateo certified with its count, for a caller who cannot read the records too', [(c['label'], c['count']) for c in cc], [('All', 4), ('Krateo certified', 1), ('Approved here', 0), ('Community', 0)])

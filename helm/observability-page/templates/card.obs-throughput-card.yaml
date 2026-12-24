@@ -31,9 +31,9 @@ spec:
   {{/* healthy measurement). Otherwise the bucket width + failure count + rate over the range. */}}
   widgetDataTemplate:
   - forPath: extraKey
-    expression: '${ if ((.failures // 0) + (.successes // 0)) == 0 then "app.observability.throughput-extra.none" else "app.observability.throughput-extra.rate" end }'
+    expression: '${ if (.failed // false) then "app.observability.health.unread" elif ((.failures // 0) + (.successes // 0)) == 0 then "app.observability.throughput-extra.none" else "app.observability.throughput-extra.rate" end }'
   - forPath: extraParams
-    expression: '${ (.failures // 0) as $f | (.successes // 0) as $ok | ($f + $ok) as $tot | { failed: $f, total: $tot, percent: (if $tot == 0 then 0 else ($f * 100 / $tot | floor) end) } }'
+    expression: '${ if (.failed // false) then {} else (.failures // 0) as $f | (.successes // 0) as $ok | ($f + $ok) as $tot | { failed: $f, total: $tot, percent: (if $tot == 0 then 0 else ($f * 100 / $tot | floor) end) } end }'
   apiRef:
     name: obs-reconcile-metrics
     namespace: {{ $.Values.namespace }}

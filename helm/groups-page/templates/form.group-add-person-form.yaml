@@ -37,6 +37,8 @@ spec:
           successMessageKey: app.groups.group-add.success
           errorMessage: The person could not be added.
           errorMessageKey: app.groups.group-add.error
+          # No onErrorSetExtras here, on purpose: a form shows its refusal inline, and the reread a page extra causes remounts the form and wipes that
+          # sentence (measured in a browser: the new row came, the sentence never showed). The person is told to look at the group again.
           loading:
             display: true
           errorMessageCases:

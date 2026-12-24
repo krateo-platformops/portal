@@ -114,14 +114,22 @@ def formdef(prog, raw, cond, **extra):
     return jq(prog, data)
 
 
-def editdef(prog, raw):
+def editdef(prog, raw, openapi=None):
     comp = {'apiVersion': 'composition.krateo.io/v0-1-0', 'kind': 'Shop',
             'metadata': {'name': 'web', 'namespace': 'demo'}, 'spec': {}}
     data = {'name': 'web', 'namespace': 'demo', 'found': [comp],
             'crds': [{'group': 'composition.krateo.io', 'kind': 'Shop', 'plural': 'shops', 'version': 'v0-1-0',
                       'cdNamespace': 'krateo-system'}],
             'jsonschema': cm(raw)}
+    if openapi is not None:
+        data['openapi'] = openapi   # the answer of the apiserver's own OpenAPI stage: the cluster's copy of the composition kind's schema
     return jq(prog, data)
+
+
+# The cluster's copy of the Shop kind's schema, as /openapi/v3/apis/composition.krateo.io/v0-1-0 serves it (no ConfigMap, but this is readable).
+OPENAPI_SHOP = {'components': {'schemas': {'shop': {
+    'x-kubernetes-group-version-kind': [{'group': 'composition.krateo.io', 'version': 'v0-1-0', 'kind': 'Shop'}],
+    'properties': {'spec': {'type': 'object', 'properties': {'replicas': {'type': 'integer'}}}}}}}}
 
 
 def detail(prog, raw, cond, owner=None):
@@ -151,8 +159,8 @@ def main():
     def create(raw, cond):
         return [n for n in jq(create_notices, formdef(create_prog, raw, cond)) if n.get('titleKey') != FALLBACK]
 
-    def edit(raw):
-        return jq(edit_notices, editdef(edit_prog, raw))
+    def edit(raw, openapi=None):
+        return jq(edit_notices, editdef(edit_prog, raw, openapi))
 
     def inputs_row(raw, cond, owner=None):
         rows = jq(info_items, detail(detail_prog, raw, cond, owner))
@@ -181,7 +189,14 @@ def main():
     check('edit, untyped: the shorter notice, no Details', edit(CM_UNTYPED),
           [{'title': TITLE, 'description': [EDIT_BODY, SIX]}])
     check('edit, authored: nothing', edit(CM_AUTHORED), [])
-    check('edit, no ConfigMap: nothing', edit(None), [])
+    # No ConfigMap: the form's schema is the cluster's copy. Readable: no notice, the form is usable. Neither readable: ONE error notice, and Save is off
+    # (restaction.composition-editdef: submitDisabled). The fixture of edit(None) carries no OpenAPI answer at all, so it IS the second case.
+    check('edit, no ConfigMap, the cluster\'s copy of the schema is readable: no notice', edit(None, OPENAPI_SHOP), [])
+    check('edit, neither the ConfigMap nor the cluster\'s copy can be read: exactly the one blocking notice, with its keys',
+          [(n.get('type'), n.get('titleKey'), [p.get('textKey') for p in n.get('paragraphs', [])]) for n in edit(None)],
+          [('warning', 'app.compositions.edit.schema-unread-title', ['app.compositions.edit.schema-unread'])])
+    check('edit, the cluster\'s copy has no spec for this kind (an empty answer): the same one blocking notice',
+          [n.get('titleKey') for n in edit(None, {})], ['app.compositions.edit.schema-unread-title'])
 
     row, labels = inputs_row(CM_UNTYPED, COND_INFERRED)
     check('details, untyped: the Inputs line', row, ['Inferred from the chart’s default values · 6 fields accept any value'])

@@ -1,0 +1,20 @@
+{{/* THE PLATFORM'S NAMESPACES COULD NOT BE READ: one small line directly under the page header (whichever header the reader gets), in the warning colour. Placed by the
+     page root (flex.dashboard-flex.yaml) only when ~platform is chosen and the read of the platform's namespaces (tenancy.platformStage) failed or was refused: the
+     entries of the unlabelled platform namespaces may be missing from every panel below. Read, and really none, it is not drawn. It is the root's own item, so a
+     panel the person hid with Customize never takes it away. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-platform-unread
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  widgetData:
+    text: Some platform namespaces couldn’t be read, so entries may be missing.
+    textKey: app.dashboard.platform-namespaces.unread
+    type: warning
+    size: small
+  resourcesRefs:
+    items: []

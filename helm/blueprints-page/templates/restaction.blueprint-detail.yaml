@@ -285,7 +285,7 @@ spec:
         resourcesFrom: '([ (.peers // []) | arrays | .[] | .plural ] + [ .compdef | objects | (.status.resource // "") ]) | map(select(. != "")) | unique'
         namespaceFrom: .metadata.namespace
       filter: '[ .peerCompsShared.items[]? | { cd: ((.metadata.labels // {})["krateo.io/composition-definition-name"] // ""), cdNs: ((.metadata.labels // {})["krateo.io/composition-definition-namespace"] // ""), uid: (.metadata.uid // "") } ]'
-    {{/* THE EVIDENCE BEHIND THE BADGES (BPD-2), read as the caller: `blueprint-rollout` (acmp's ConfigMap, flat keys
+    {{/* THE EVIDENCE BEHIND THE BADGES (BPD-2), read as the caller: `blueprint-rollout` (the rollout chart's ConfigMap, flat keys
          `<name>.last-test`, `<name>.tested-digest`, `<name>.tested-contract`) and this blueprint's onboarding record
          `blueprint-record-<name>` (validated.*, approved.*, chart.digest). The platform decides who may read them (admins);
          a caller refused both sees no evidence panel, not a wrong one. A 404 on the record means "not onboarded". The record is
@@ -398,7 +398,8 @@ spec:
     def condIsProblem: condLevel | IN("warning", "error");
     def condIsHint: condLevel == "info";
     # One row of the checklist: the platform's own message (or the reason) followed by the generated next step for that reason, in the tone and with the icon of its weight.
-    def condRow($tone): ({ type: .type, status: (.status | tostring), reason: (.reason // "") } | cdReasonAction | (.action // "")) as $act
+    {{/* The failed Ready row leaves out the next step: the red box above the page says it, in the person's language. */}}
+    def condRow($tone): (if .type == "Ready" and $tone == "failed" then "" else ({ type: .type, status: (.status | tostring), reason: (.reason // "") } | cdReasonAction | (.action // "")) end) as $act
       | { type: .type, status: (.status | tostring), tone: $tone,
           desc: ((if (.message // "") != "" then .message else (.reason // "") end) as $m | $m + (if $act != "" then (if ($m | test("[.!?]$")) then " " else ". " end) + $act else "" end)),
           icon: ({ failed: "fa-xmark", converging: "fa-clock", unknown: "fa-question", warning: "fa-triangle-exclamation", info: "fa-circle-info" }[$tone]) };
@@ -432,6 +433,8 @@ spec:
     # every such blueprint without having looked anywhere.
     | (if ($idxVers | length) > 0 then ($idxVers | sort_by(withLiveVer) | last) else "" end) as $latest
     | (((.catalogError // null) | . != null and . != [] and . != "")) as $catalogFailed
+    # The live registry could not be read (the catalog ConfigMap alone is then the whole index): "up to date" is then only the stale catalog's word, so it is not said in green.
+    | ((.catalogLiveError // null) as $le | ($le != null and $le != [] and $le != "" and (notServed($le) | not))) as $liveFailed
     # The chart name an OCI/URL install points at (its last path segment), only to say what the
     # Marketplace lists under that name when this blueprint's own source is not read.
     | (if $bp == "" then (($chart.url // "") | sub("/+$"; "") | split("/") | last // "" | sub(":[^:/]*$"; "")) else "" end) as $urlChart
@@ -542,6 +545,7 @@ spec:
              namespace: $r.ns,
              current: ($r.name == $bpName and $r.ns == $bpNs),
              cluster: (if $r.target == "" then hubLabel else $r.target end),
+             clusterKey: (if $r.target == "" then "app.shared.target.hub-label" else "" end),
              hub: ($r.target == ""),
              href: (if $r.target == "" then "" else ("/clusters/" + $r.ns + "/" + $r.target) end),
              health: $cls,
@@ -593,6 +597,7 @@ spec:
     {{/* "1 of 1 pods ready on <cluster>": from the controller Deployment read above (status.readyReplicas of spec.replicas), for the cluster the definition's target names. */}}
     | ((.ctrlDeploy // null) | if type == "object" and .kind == "Deployment" then . else null end) as $cdep
     | (($d.spec.deploy.targetRef.name // "") as $tn | if $tn == "" then hubLabel else $tn end) as $ctrlCluster
+    | ((($d.spec.deploy.targetRef.name // "") == "")) as $ctrlHubTarget
     | (($d.status.controller.mode // "") == "Pool") as $ctrlPool
     | (($d.status.controller.pool // "") | tostring) as $ctrlPoolName
     | (($d.status.target.mode // "") == "Remote") as $ctrlRemote
@@ -600,8 +605,14 @@ spec:
        elif $cdep == null then {}
        else (($cdep.spec.replicas // 1) as $want | (($cdep.status.readyReplicas // 0) as $have
          | if $ctrlPool then { detail: (($have | tostring) + " of " + ($want | tostring) + " pods ready in the shared pool " + (if $ctrlPoolName != "" then $ctrlPoolName else "of this Kind" end) + "."), detailKey: "app.blueprints.detail.fact-controller-pool-pods", detailParams: { ready: $have, desired: $want, pool: (if $ctrlPoolName != "" then $ctrlPoolName else "-" end) } }
+           elif $ctrlHubTarget then { detail: (($have | tostring) + " of " + ($want | tostring) + " pods ready on " + $ctrlCluster + "."), detailKey: "app.blueprints.detail.fact-controller-pods-hub", detailParams: { ready: $have, desired: $want } }
            else { detail: (($have | tostring) + " of " + ($want | tostring) + " pods ready on " + $ctrlCluster + "."), detailKey: "app.blueprints.detail.fact-controller-pods", detailParams: { ready: $have, desired: $want, cluster: $ctrlCluster } } end)) end) as $podsLine
     | ($cl | length) as $nConds
+    {{/* A condition the platform reports as informational (SchemaFullyEnforced False, say) has no verdict: it is neither healthy nor failing, so it is left out of "N of M healthy" and named on its own line. */}}
+    | ([ $restConds[] | select(.status != "True") ]) as $infoConds
+    | ([ $restConds[] | select(.status == "True") ] | length) as $nHealthy
+    | ($nConds - ($infoConds | length) - ($hints | length)) as $nVerdict
+    | ([ ($infoConds[] | .type), ($hints[] | .type) ]) as $infoTypes
     | ($comps | length) as $nComps
     | ([ $comps[] | select(.readyLabel == "Ready") ] | length) as $nReady
     | ([ $comps[] | select(.readyColor | compositionNeedsAttention) ] | length) as $nBad
@@ -700,16 +711,20 @@ spec:
               elif ($attention | length) == 0 then
                 {{/* "9 of 9 healthy", and the three things that decide whether the blueprint can serve, each as the platform reports it: the sentence is only
                      drawn when all three conditions are reported (an older core-provider reports fewer), otherwise the plain "no condition needs attention". */}}
-                ({ text: (($restConds | length | tostring) + " of " + ($nConds | tostring) + " healthy"), textKey: "app.blueprints.detail.fact-conditions-healthy", textParams: { healthy: ($restConds | length), total: $nConds }, color: "green" }
+                ({ text: (($nHealthy | tostring) + " of " + ($nVerdict | tostring) + " healthy"), textKey: "app.blueprints.detail.fact-conditions-verdict", textParams: { healthy: $nHealthy, total: $nVerdict }, color: "green" }
                  + (([ "SchemaFullyEnforced", "ControllerActive", "ValuesSchemaAuthored" ] | map(. as $t | [ $cl[] | select(.type == $t) ] | first // null)) as $three
-                    | if all($three[]; . != null) then
+                    | if ($infoTypes | length) > 0 then
+                        { detail: ("All healthy. " + ($infoTypes | length | tostring) + " informational only."),
+                          detailKey: "app.blueprints.detail.fact-conditions-ok-informational",
+                          detailParams: { count: ($infoTypes | length) } }
+                      elif all($three[]; . != null) then
                         { detail: ((if $three[0].status == "True" then "Schema enforced" else "Schema not enforced" end) + ", " + (if $three[1].status == "True" then "controller active" else "controller not active" end) + ", " + (if $three[2].status == "True" then "values schema authored" else "values schema inferred" end) + "."),
                           detailKey: "app.blueprints.detail.fact-conditions-three",
                           detailParams: { schema: (if $three[0].status == "True" then "yes" else "no" end), controller: (if $three[1].status == "True" then "yes" else "no" end), authored: (if $three[2].status == "True" then "yes" else "no" end) } }
                       else { detail: "No condition needs attention.", detailKey: "app.blueprints.detail.fact-conditions-ok" } end))
               else ((if all($attention[]; .tone == "failed") then { text: (($attention | length | tostring) + " failing"), textKey: "app.blueprints.detail.fact-conditions-failing", textParams: { count: ($attention | length) } }
                      else { text: (($attention | length | tostring) + (if ($attention | length) == 1 then " needs attention" else " need attention" end)), textKey: "app.blueprints.detail.fact-conditions-attention", textParams: { count: ($attention | length) } } end)
-                    + { detail: (($restConds | length | tostring) + " of " + ($nConds | tostring) + " healthy. Details below."), detailKey: "app.blueprints.detail.fact-conditions-rest", detailParams: { healthy: ($restConds | length), total: $nConds },
+                    + { detail: (($nHealthy | tostring) + " of " + ($nVerdict | tostring) + " healthy. Details below."), detailKey: "app.blueprints.detail.fact-conditions-rest", detailParams: { healthy: $nHealthy, total: $nVerdict },
                         color: (if any($attention[]; .tone == "failed") then "red" else "orange" end) }) end)),
           ({ title: "Controller", titleKey: "app.blueprints.detail.fact-controller" }
            + (if $ca == null then { text: "Not reported", textKey: "app.blueprints.detail.fact-controller-unreported", detail: "This platform version does not report the controller.", detailKey: "app.blueprints.detail.fact-controller-unreported-detail", color: "gray" }
@@ -731,6 +746,7 @@ spec:
           ({ title: "Version", titleKey: "app.blueprints.detail.fact-version" }
            + (if $cur == "" then { text: "—", color: "gray" }
               elif $latest != "" and $latest != $cur then { text: $cur, color: "orange", detail: ($latest + " is available. {changes}"), detailKey: "app.blueprints.detail.fact-version-update-link", detailParams: { latest: $latest, changes: "{changes}" } }
+              elif $latest == $cur and $liveFailed then { text: $cur, color: "gray", detail: "Same as the catalog’s latest. The live registry could not be read, so a newer version may exist.", detailKey: "app.blueprints.detail.fact-version-current-unchecked" }
               elif $latest == $cur then { text: $cur, color: "green", detail: "Up to date with the catalog.", detailKey: "app.blueprints.detail.fact-version-current" }
               else { text: $cur, color: "gray" } end))
          ]
@@ -742,20 +758,22 @@ spec:
         # The conditions checklist (BPD-1): those that need attention first, with the platform's own message and
         # the generated next step; the rest as one collapsed group, each with its True/False word.
         {{/* `summary` is the card's headline: all healthy ("9 of 9 healthy"), or how many fail or need attention and how many are healthy. A definition with no conditions has none. */}}
-        conditionsView: { summaryKey: (if $nConds == 0 then "" elif ($attention | length) == 0 then "app.blueprints.detail.fact-conditions-healthy" elif all($attention[]; .tone == "failed") then "app.blueprints.detail.conditions-summary-failing" else "app.blueprints.detail.conditions-summary-attention" end),
+        conditionsView: { summaryKey: (if $nConds == 0 then "" elif ($attention | length) == 0 then "app.blueprints.detail.fact-conditions-verdict" elif all($attention[]; .tone == "failed") then "app.blueprints.detail.conditions-summary-failing" else "app.blueprints.detail.conditions-summary-attention" end),
                           summaryIcon: (if ($attention | length) == 0 then "fa-check" elif all($attention[]; .tone == "failed") then "fa-xmark" else "fa-clock" end),
                           summaryType: (if ($attention | length) == 0 then "success" elif all($attention[]; .tone == "failed") then "danger" else "warning" end),
-                          summaryParams: (if ($attention | length) == 0 then { healthy: ($restConds | length), total: $nConds } else { count: ($attention | length), healthy: ($restConds | length) } end),
+                          summaryParams: (if ($attention | length) == 0 then { healthy: $nHealthy, total: $nVerdict } else { count: ($attention | length), healthy: $nHealthy } end),
                           total: $nConds, attention: $attention, hints: $hints, shown: ($attention + $hints), rest: $restConds,
                           attentionCount: ($attention | length), hintCount: ($hints | length), restCount: ($restConds | length),
-                          foldKey: (if (($attention | length) + ($hints | length)) > 0 then "app.blueprints.detail.conditions-fold-rest" else "app.blueprints.detail.conditions-fold-all" end),
+                          foldKey: (if (($attention | length) + ($hints | length)) > 0 then "app.blueprints.detail.conditions-fold-others" else "app.blueprints.detail.conditions-fold-all" end),
                           fold: (if (($attention | length) + ($hints | length)) > 0 then ("Show the " + ($restConds | length | tostring) + (if ($restConds | length) == 1 then " other condition" else " other conditions" end)) else ("Show the " + ($restConds | length | tostring) + (if ($restConds | length) == 1 then " condition" else " conditions" end)) end) },
         # The Inputs table (BPD-2), the About rows and the evidence rows computed above.
         # The versions the generated CRD stores and serves (status.managed.versionInfo, core-provider): the one stored, and the others still served.
         servedVersions: ((((($d.status.apiVersion // "") | split("/"))[1]) // "") as $curV
           | (($d.status.resource // "") | tostring) as $plural
           | ([ ((.servedRes // []) | if type == "array" then . else [.] end)[] | objects | select($plural != "" and any((.resources // [])[]?; (.name // "") == $plural)) | ((.groupVersion // "") | split("/") | .[1] // "") | select(. != "") ] | unique) as $served
-          | { current: $curV,
+          | { {{/* A failed read of the group or of its versions is not "stored and served": `unread` says the served versions could not be read, and the row says so. */}}
+              unread: (((.discoveryError // null) != null) or ((.servedResError // null) != null)),
+              current: $curV,
               others: ([ $served[] | select(. != $curV) ] | join(", ")),
               held: ([ ($d.status.servedVersionsHeld // [])[]? | objects | (.version // "") | select(. != "" and . != "*") ] | unique | join(", ")),
               pending: ([ ($d.status.servedVersionsPendingPrune // [])[]? | objects | (.version // "") | select(. != "") ] | unique | join(", ")) }),
@@ -772,7 +790,7 @@ spec:
         # The Onboard entry (ONB-2): for a caller who may install, on a blueprint with no onboarding record and an OCI chart (the onboarding page pins by digest).
         onboard: { show: ((shown(.mayCreate)) and ($recState == "none") and (($chart.url // "") | startswith("oci://"))),
                    href: ("/blueprints/onboard?name=" + ($bpName | @uri) + "&url=" + (($chart.url // "") | @uri) + "&version=" + ($cur | @uri)) },
-        evidence: { show: (($recState != "unreadable" or $certified) and ($defAlert == null)), rows: $evidenceRows, groups: $evGroups, level: (if $certified then "certified" elif $approvedHere then "approved" else "community" end) },
+        evidence: { show: (($recState != "unreadable" or $certified or ($evx.recDenied | not)) and ($defAlert == null)), rows: $evidenceRows, groups: $evGroups, level: (if $certified then "certified" elif $approvedHere then "approved" else "community" end) },
         {{/* The header's second pill: the ONE level this blueprint holds (Krateo certified, else Approved here, else Community), the evidence panel's `level`. Not drawn
              when it cannot be told: the onboarding record or the rollout is refused to the caller (Not shown to you), or the record could not be read. */}}
         badge: (if $certified then { label: "Krateo certified", labelKey: "app.blueprints.detail.evidence-krateo", color: "violet" }

@@ -46,7 +46,8 @@ spec:
                 | if $a[0:3] == $b[0:3] then "\($b | day) \($b | mon)"
                   elif $a[0:2] == $b[0:2] then "\($a | day)–\($b | day) \($b | mon)"
                   else "\($a | day) \($a | mon) – \($b | day) \($b | mon)" end end) as $range
-           | if $n == 0 then "none left"
+           | if (.readFailed // false) then "could not be read"
+             elif $n == 0 then "none left"
              else "\($n) draft\(if $n == 1 then "" else "s" end)" + (if $range == "" then "" else " · " + $range end) end }
   resourcesRefs:
     items:

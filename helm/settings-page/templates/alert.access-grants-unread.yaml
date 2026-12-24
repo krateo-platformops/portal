@@ -1,0 +1,25 @@
+{{/* In place of the existing-grants table when the grants could not be read: one warning, by the CLASS of the failure, never the
+     backend's text. An empty table here would read "this person has no grants", which nobody knows. A 404 on the list (the kinds are
+     not served) is a real empty list and does not come here. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-grants-unread
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [username, ns]
+  apiRef:
+    name: access-grants
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: The existing grants could not be read because of an unexpected error. None is shown, and that does not mean there are none.
+    titleKey: app.settings.access-grants.unread-unexpected
+    type: warning
+    showIcon: true
+  widgetDataTemplate:
+  - forPath: titleKey
+    expression: '${ if .readState == "denied" then "app.settings.access-grants.unread-denied" elif .readState == "unreachable" then "app.settings.access-grants.unread-unreachable" else "app.settings.access-grants.unread-unexpected" end }'
+  resourcesRefs:
+    items: []

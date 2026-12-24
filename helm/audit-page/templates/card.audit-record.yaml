@@ -9,7 +9,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* The page's params (F6) and the row's own values, which the Table's View record action passes as request extras. */}}
-  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, recTime, recUser, recAction, recRawAction, recResource, recResourceBase, recResourceServer, recMemberGroup, recName, recNamespace, recOutcome, recCode, recGroup, recDenial, recStatus, recMethod, recGrant, recApprover, recSubresource, recIncomplete, recRid, recPhase, recTraceKept, recTraceId]
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, recTime, recUser, recAction, recRawAction, recResource, recResourceBase, recResourceServer, recMemberGroup, recName, recNamespace, recOutcome, recCode, recGroup, recDenial, recStatus, recMethod, recGrant, recApprover, recIdpClient, recIdpCred, recIdpFields, recIdpBroker, recIdpAccount, recSubresource, recIncomplete, recRid, recPhase, recTraceKept, recTraceId]
   apiRef:
     name: audit-record
     namespace: {{ $.Values.namespace }}
@@ -97,7 +97,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, recTime, recUser, recAction, recRawAction, recResource, recResourceBase, recResourceServer, recMemberGroup, recName, recNamespace, recOutcome, recCode, recGroup, recDenial, recStatus, recMethod, recGrant, recApprover, recSubresource, recIncomplete, recRid, recPhase, recTraceKept, recTraceId]
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, recTime, recUser, recAction, recRawAction, recResource, recResourceBase, recResourceServer, recMemberGroup, recName, recNamespace, recOutcome, recCode, recGroup, recDenial, recStatus, recMethod, recGrant, recApprover, recIdpClient, recIdpCred, recIdpFields, recIdpBroker, recIdpAccount, recSubresource, recIncomplete, recRid, recPhase, recTraceKept, recTraceId]
   widgetData:
     allowedResources:
       - buttons
@@ -122,7 +122,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, recTime, recUser, recAction, recRawAction, recResource, recResourceBase, recResourceServer, recMemberGroup, recName, recNamespace, recOutcome, recCode, recGroup, recDenial, recStatus, recMethod, recGrant, recApprover, recSubresource, recIncomplete, recRid, recPhase, recTraceKept, recTraceId]
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, recTime, recUser, recAction, recRawAction, recResource, recResourceBase, recResourceServer, recMemberGroup, recName, recNamespace, recOutcome, recCode, recGroup, recDenial, recStatus, recMethod, recGrant, recApprover, recIdpClient, recIdpCred, recIdpFields, recIdpBroker, recIdpAccount, recSubresource, recIncomplete, recRid, recPhase, recTraceKept, recTraceId]
   widgetData:
     allowedResources:
       - buttons

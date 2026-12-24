@@ -311,7 +311,7 @@ def readers(tpl_root=REPO):
                 if READ.search(line) and 'compositionRows' not in line:
                     out.append((chart, name))
     return sorted(set(out))
-EXEMPT = {('settings-page', 'restaction.access-share.yaml')}  # a reader that may stay on `.allCompositions` is named here, with the reason, in the same change that adds it
+EXEMPT = {('settings-page', '_share-api.tpl'), ('compositions-page', '_share-api.tpl')}  # a reader that may stay on `.allCompositions` is named here, with the reason, in the same change that adds it
 left = [r for r in readers() if r not in EXEMPT]
 def rows_users():
     return sorted({(c, n) for c in os.listdir(os.path.join(REPO, 'helm')) for n in (os.listdir(os.path.join(REPO, 'helm', c, 'templates')) if os.path.isdir(os.path.join(REPO, 'helm', c, 'templates')) else []) if not n.startswith('_composition-stages') and 'portal.compositionRows' in open(os.path.join(REPO, 'helm', c, 'templates', n)).read()})
@@ -327,7 +327,7 @@ _probe = '    ((.allCompositions // []) | length) as $n'
 expect('CONTROL: a direct reader of .allCompositions is caught', bool(READ.search(_probe) and 'compositionRows' not in _probe), True)
 
 # 7. THE WHOLE CLASS, NOT A LIST: a RESTAction that finds a composition with a `list` read (a stage `found` under a `list` userAccessFilter) must
-#    also carry the `get` twin, and no other step of it may wait on `found` or read `.found` without going through compositions.foundRows /
+#    also carry the `get` twin, and no other step of it (but the twin, which waits for `found` so that whatever waits for the twin finds both) may wait on `found` or read `.found` without going through compositions.foundRows /
 #    compositions.foundLast (which name `foundShared`). A page added tomorrow that reads `.found` alone shows a person who holds only a name nothing, on that page alone.
 #    A `found` that is one GET by name as the caller (the focus path of the dashboard's first-composition health) has no list read, so it is not in the class.
 FOUND_READ = re.compile(r'\.found(?![A-Za-z])')
@@ -342,7 +342,7 @@ def found_leaks(doc):
     for st in api:
         if st.get('name') == 'found':
             continue
-        if (st.get('dependsOn') or {}).get('name') == 'found':
+        if (st.get('dependsOn') or {}).get('name') == 'found' and st.get('name') != 'foundShared':  # the twin waits for found: the order is stated
             out.append(f"stage {st.get('name')} waits on found")
         txt = json.dumps({k: v for k, v in st.items() if k != 'name'})
         if FOUND_READ.search(txt) and '.foundShared' not in txt:
@@ -375,7 +375,8 @@ expect('CONTROL: a found that is one GET by name is not in the class', found_lea
 LIST_UAF = re.compile(r'userAccessFilter:\s*\n\s*verb: list\s*\n\s*group: composition\.krateo\.io')
 CARRIES = ('portal.compositionRows', 'portal.sharedCompositionsStage', 'dashboard.compositionStages', 'portal.twinMerge', 'compositions.foundLast', 'compositions.foundRows')
 EXEMPT_LISTS = {
-    ('settings-page', 'restaction.access-share.yaml'): 'the picker of the Access page offers what the signed-in person may LIST, because only someone who can list a composition can pick it to share and be offered the levels they hold on it; a person who holds only a name is not offered to share it further (nothing is hidden from them: the compositions pages show it)',
+    ('compositions-page', '_share-api.tpl'): 'the Share drawer reads ONE composition, the one the page is on, by name and as the caller, to offer the levels they hold on it; a person who holds only a name is not offered to share it further (the same rule as the Access page)',
+    ('settings-page', '_share-api.tpl'): 'the picker of the Access page offers what the signed-in person may LIST, because only someone who can list a composition can pick it to share and be offered the levels they hold on it; a person who holds only a name is not offered to share it further (nothing is hidden from them: the compositions pages show it)',
     ('settings-page', 'restaction.marketplace-registries.yaml'): 'the Settings pages are readable only by readerGroups (admins by default, values.yaml), who may list compositions anyway; the stage finds the portal\'s own composition and counts per registry',
     ('marketplace-page', 'marketplace-detail.yaml'): 'PENDING: built after the Marketplace detail changes in flight have landed; this entry goes in the same change',
 }

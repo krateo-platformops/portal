@@ -33,10 +33,13 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: rootsError
-  filter: >
+  filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     ([ (.roots.items // [])[] | ((.spec.resourcesRefs.items) // [])[]
        | select((.resource // "") == "flexes") | (.name // "") ]) as $children
-    | { items: ([ ((.roots.items // [])[]
+    | { {{/* A failed read is not "none left": readFailed says the list could not be read (a 404, the kind not served, is not a fault). */}}
+        readFailed: ((.rootsError // null) as $e | ($e != null and (notServed($e) | not))),
+        items: ([ ((.roots.items // [])[]
         | select((.metadata.labels["krateo.io/purpose"] // "") == "preview-draft")
         | select((.metadata.name // "") as $name | $children | any(. == $name) | not)
         | select(((.metadata.labels // {}) | has("krateo.io/draft-owner")) | not)

@@ -58,6 +58,10 @@ spec:
   filter: >
     {{ include "obs.search" . }}
     (qRaw | ascii_downcase) as $q
+    | ((.streamError // null) != null) as $failed
     | ((.stream.data) // []) as $all
     | { rows: [ $all[] | select([ (.svc // ""), (.lvl // ""), (.msg // "") ] | hits($q)) ],
-        read: ($all | length) }
+        read: ($all | length),
+        failed: $failed,
+        emptyText: (if $failed then "These rows could not be read." else "" end),
+        emptyTextKey: (if $failed then "app.observability.table.unread" else "" end) }

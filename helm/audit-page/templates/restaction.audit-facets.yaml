@@ -34,8 +34,8 @@
 {{- $headA := printf "WITH %s AS gns, %s AS gusr, %s AS goc SELECT multiIf(grouping(gns) = 0, 'ns', grouping(gusr) = 0, 'user', 'outcome') AS dim, multiIf(grouping(gns) = 0, gns, grouping(gusr) = 0, gusr, goc) AS val, " "LogAttributes['k8s.namespace.name']" "LogAttributes['user.name']" (include "audit.attr.outcome" .) -}}
 {{- $headB := " AS n FROM krateo_audit WHERE " -}}
 {{- $rid := include "audit.attr.requestId" . -}}
-{{- $nPre := printf "(countIf(%s = ''" $rid -}}
-{{- $nMid := printf ") + uniqExactIf(if(%s != '', concat(%s, '|', %s, '|', LogAttributes['krateo.action'], '|', %s), ''), %s != ''" $rid $rid (include "audit.attr.phase" .) (include "audit.attr.affectedKey" .) $rid -}}
+{{- $nPre := printf "(countIf(%s = '' AND LogAttributes['krateo.audit.source_event.id'] = ''" $rid -}}
+{{- $nMid := printf ") + uniqExactIf(%s, (%s != '' OR LogAttributes['krateo.audit.source_event.id'] != '')" (include "audit.sql.idKey" .) $rid -}}
 {{- /* The count of each chip is written straight into the path, as literals around the filters' own variables (never a variable of its own: snowplow encodes a variable it cannot see through once more). ONE multiIf of three counts, each narrowed by the filters of the OTHER chips and by the kind and name filters. */ -}}
 {{- $lit := dict -}}
 {{- $_ := set $lit "pre" (include "audit.enc" $nPre) -}}

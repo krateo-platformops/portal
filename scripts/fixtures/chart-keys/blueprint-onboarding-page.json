@@ -9,6 +9,7 @@
   "emitted": {
     "Descriptions/blueprint-approve-facts items": [
       "app.blueprint-onboarding.label.blueprint",
+      "app.blueprint-onboarding.label.chart",
       "app.blueprint-onboarding.label.contract",
       "app.blueprint-onboarding.label.digest",
       "app.blueprint-onboarding.label.last-sandbox-test",
@@ -480,6 +481,9 @@
     "Button/blueprint-newversion-cancel": {
       "label": "app.blueprint-onboarding.newversion.cancel"
     },
+    "Button/blueprint-onboard-ask-agentiko": {
+      "label": "app.blueprint-onboarding.header.ask-agentiko"
+    },
     "Button/blueprint-onboard-continue-approve": {
       "label": "app.blueprint-onboarding.sandbox.continue"
     },
@@ -642,6 +646,9 @@
     "PageHeader/blueprint-rejected-header": {
       "subtitle": "app.blueprint-onboarding.reject.subtitle"
     },
+    "Paragraph/blueprint-approve-confirm-hint": {
+      "text": "app.blueprint-onboarding.approve.asks-confirm"
+    },
     "Paragraph/blueprint-approve-happens-title": {
       "text": "app.blueprint-onboarding.approve.happens-title"
     },
@@ -700,6 +707,9 @@
         "app.blueprint-onboarding.sandbox.note-requested",
         "app.blueprint-onboarding.sandbox.note-rerun"
       ]
+    },
+    "Paragraph/blueprint-start-gives-evidence": {
+      "text": "app.blueprint-onboarding.start.gives-evidence"
     },
     "Paragraph/blueprint-start-gives-note": {
       "text": "app.blueprint-onboarding.start.gives-note"

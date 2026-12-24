@@ -21,6 +21,6 @@ spec:
     value: '—'
   widgetDataTemplate:
     - forPath: value
-      expression: '${ {{ include "duration.label" . }} .p95 | durationLabel }'
+      expression: '${ {{ include "duration.label" . }} if (.read // false) then (.p95 | durationLabel) else "—" end }'
   resourcesRefs:
     items: []

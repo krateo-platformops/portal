@@ -1,5 +1,5 @@
-{{/* The empty state's list of services with telemetry (ALR-2): the caption and the names, or nothing when ClickHouse has none or
-     could not be read. */}}
+{{/* The empty state's list of services with telemetry: the caption and the names; nothing when ClickHouse answered and has no service; one line
+     saying the list could not be read when the read failed (alerts-services `failed`), so a failed read is never drawn as "no services". */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -21,7 +21,7 @@ spec:
     items: []
   widgetDataTemplate:
     - forPath: items
-      expression: '${ if ((.services // []) | length) > 0 then [ { resourceRefId: "alerts-empty-services-label" }, { resourceRefId: "alerts-empty-services-list" } ] else [] end }'
+      expression: '${ if (.failed // false) == true then [ { resourceRefId: "alerts-empty-services-unread" } ] elif ((.services // []) | length) > 0 then [ { resourceRefId: "alerts-empty-services-label" }, { resourceRefId: "alerts-empty-services-list" } ] else [] end }'
   resourcesRefs:
     items:
       - id: alerts-empty-services-label
@@ -35,4 +35,10 @@ spec:
         name: alerts-empty-service-names
         namespace: {{ $.Values.namespace }}
         resource: listies
+        verb: GET
+      - id: alerts-empty-services-unread
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: alerts-empty-services-unread
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
         verb: GET

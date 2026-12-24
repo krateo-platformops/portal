@@ -31,6 +31,7 @@ spec:
     allowedResources:
     - pageheaders
     - results
+    - alerts
     - flexes
     - listies
     vertical: true
@@ -43,10 +44,11 @@ spec:
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ [ { resourceRefId: "search-page-header" } ]
+        ${ ((.unread // []) | length > 0) as $unread
+           | [ { resourceRefId: "search-page-header" } ]
         + (if (.termEmpty // false) then [ { resourceRefId: "search-empty" } ]
-           elif (.total // 0) == 0 then [ { resourceRefId: "search-no-results" }, { resourceRefId: "search-no-results-actions" } ]
-           else [ { resourceRefId: "search-type-chips" }, { resourceRefId: "search-results" } ] end) }
+           elif (.total // 0) == 0 then (if $unread then [ { resourceRefId: "search-unread" } ] else [ { resourceRefId: "search-no-results" } ] end) + [ { resourceRefId: "search-no-results-actions" } ]
+           else (if $unread then [ { resourceRefId: "search-unread" } ] else [] end) + [ { resourceRefId: "search-type-chips" }, { resourceRefId: "search-results" } ] end) }
   resourcesRefs:
     items:
     - id: search-page-header
@@ -60,6 +62,12 @@ spec:
       name: search-results
       namespace: {{ $.Values.namespace }}
       resource: listies
+      verb: GET
+    - id: search-unread
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: search-unread
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
       verb: GET
     - id: search-empty
       apiVersion: widgets.templates.krateo.io/v1beta1

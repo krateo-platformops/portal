@@ -142,7 +142,7 @@ def main():
         s = jq(expr(fm, 'actions.rest[0].payloadToOverride[0].value'), {'pin': pin, 'username': 'a'})
         return json.loads(s[len('${ '):s.index(' + (if .json.contractV2')])
     rep, oci = record_data({'url': URL, 'version': '1.0.0', 'digest': 'sha256:' + HEX}), record_data({'url': 'oci://x/y', 'version': '1', 'digest': 'sha256:' + HEX})
-    check('a repo record carries chart.archiveDigest and NEVER chart.digest, chart.repo or chart.name (acmp guard refuses the mixed shapes)', (sorted(k for k in rep if k.startswith('chart.')), 'chart.digest' in rep, 'chart.repo' in rep, 'chart.name' in rep),
+    check('a repo record carries chart.archiveDigest and NEVER chart.digest, chart.repo or chart.name (the rollout guard refuses the mixed shapes)', (sorted(k for k in rep if k.startswith('chart.')), 'chart.digest' in rep, 'chart.repo' in rep, 'chart.name' in rep),
           (['chart.archiveDigest', 'chart.by', 'chart.url', 'chart.version'], False, False, False))
     check('an OCI record carries chart.digest and never chart.archiveDigest', (oci.get('chart.digest'), 'chart.archiveDigest' in oci), ('sha256:' + HEX, False))
     check('all onboarded: no rows, not "unread"', (state([inst('a')], ['a'])['start']['count'], state([inst('a')], ['a'])['start']['unread']), (0, False))
@@ -189,7 +189,7 @@ def main():
     ver = docs[('Paragraph', 'blueprint-start-verdict')]['spec']
     check('the verdict says none of the criteria is met, counted from the criteria themselves', (ver['widgetData']['textKey'], jq(expr({'spec': ver}, 'textParams'), {'start': {'criteria': [1, 2, 3]}})), ('app.blueprint-onboarding.start.verdict', {'met': 0, 'total': 3}))
     check('CONTROL: the verdict total follows the criteria (it is not a typed 3)', jq(expr({'spec': ver}, 'textParams'), {'start': {'criteria': [1, 2]}})['total'], 2)
-    check('the card lists the verdict before the criteria', [i['resourceRefId'] for i in docs[('Card', 'blueprint-start-gives')]['spec']['widgetData']['items']], ['blueprint-start-verdict', 'blueprint-start-criteria', 'blueprint-start-gives-note'])
+    check('the card lists the verdict before the criteria, and the sentence on what is not used for a badge last', [i['resourceRefId'] for i in docs[('Card', 'blueprint-start-gives')]['spec']['widgetData']['items']], ['blueprint-start-verdict', 'blueprint-start-criteria', 'blueprint-start-gives-note', 'blueprint-start-gives-evidence'])
     rform = docs[('Form', 'blueprint-resolve-form')]['spec']['widgetData']['stringSchema']
     check('the chart version says it is pinned with its digest', (json.loads(rform)['properties']['version']['description'], json.loads(rform)['properties']['version']['descriptionKey']), ('Pinned with its digest.', 'app.blueprint-onboarding.resolve-fields.version-description'))
     # THE HEADER NAMES THE BLUEPRINT once one is chosen

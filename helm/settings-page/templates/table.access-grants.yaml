@@ -54,8 +54,10 @@ spec:
         | [ (.grants // [])[] | [
           {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace // "")},
           {valueKey:"subject",kind:"jsonSchemaType",type:"string",stringValue:((.subjectKind // "User") + " " + (.subjectName // ""))},
-          {valueKey:"permissions",kind:"jsonSchemaType",type:"string",stringValue:(.rulesSummary // "")},
-          {valueKey:"created",kind:"jsonSchemaType",type:"string",stringValue:(.created // ""),format:"relative"},
+          ((.rules // []) as $r | if ($r | length) == 0 then {valueKey:"permissions",kind:"jsonSchemaType",type:"string",stringValue:"Role missing or empty",stringValueKey:"app.settings.access-grants.role-missing"}
+            else {valueKey:"permissions",kind:"jsonSchemaType",type:"string",stringValue:(.rulesSummary // ""),stringValueKey:"app.settings.access-grants.rules",
+                  stringValueParams:{count:($r | length), v1:($r[0].verbs // ""), r1:($r[0].resources // ""), v2:(($r[1] // {}).verbs // ""), r2:(($r[1] // {}).resources // ""), v3:(($r[2] // {}).verbs // ""), r3:(($r[2] // {}).resources // ""), rest:(($r | length) - 3)}} end),
+          {valueKey:"created",kind:"jsonSchemaType",type:"string",stringValue:(.created // ""),format:"ago"},
           {valueKey:"pageUser",kind:"jsonSchemaType",type:"string",stringValue:$u}
         ] ] }
   apiRef:

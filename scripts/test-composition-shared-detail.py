@@ -60,9 +60,9 @@ for name in RAS:
     uaf = f_on['userAccessFilter']
     expect(f'{name}: foundShared is get by name', (uaf['verb'], uaf['nameFrom'], uaf['namespaceFrom'], uaf['group']), ('get', '.metadata.name', '.metadata.namespace', 'composition.krateo.io'))
     expect(f'{name}: found stays a list read', f_list['userAccessFilter']['verb'], 'list')
-    expect(f'{name}: foundShared searches the same kinds as found', (f_on['dependsOn'], f_on['path'], uaf['resourcesFrom']), (f_list['dependsOn'], f_list['path'], f_list['userAccessFilter']['resourcesFrom']))
+    expect(f'{name}: foundShared searches the same kinds as found, after it', (f_on['dependsOn'], f_on['path'], uaf['resourcesFrom']), ({'name': 'found', 'iterator': f_list['dependsOn']['iterator']}, f_list['path'], f_list['userAccessFilter']['resourcesFrom']))
     expect(f'{name}: foundShared keeps only the named composition, from its own answer', '.foundShared' in f_on['filter'] and '.found.items' not in f_on['filter'], True)
-    waits = [s['dependsOn']['name'] for s in a_on['api'] if s.get('dependsOn', {}).get('name') in ('found', 'foundShared')]
+    waits = [s['dependsOn']['name'] for s in a_on['api'] if s['name'] != 'foundShared' and s.get('dependsOn', {}).get('name') in ('found', 'foundShared')]
     expect(f'{name} on: every dependent of the composition waits on foundShared', set(waits) <= {'foundShared'}, True)
 
 live = {'kind': 'Orders', 'apiVersion': 'composition.krateo.io/v1-3-0', 'metadata': {'name': 'orders-db', 'namespace': 'team-payments', 'uid': 'u1', 'creationTimestamp': '2026-12-01T10:00:00Z',

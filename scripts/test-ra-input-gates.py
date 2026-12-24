@@ -301,7 +301,7 @@ GATES = {
                 ('comps', '/apis/composition.krateo.io/v0-1-0/keystonedemoes'),
                 ('mayDelete', '', access_req('delete', NS, 'keystone')),
                 ('mayPatch', '', access_req('patch', NS, 'keystone'))]),
-            # The tenant on demo (acmp, 2026-11-16): may read the blueprint, may not change it.
+            # The tenant on demo (2026-11-16): may read the blueprint, may not change it.
             ('tenant: may not uninstall, update, deploy to fleet or open the Marketplace', {'namespace': 'krateo-bp-x', 'name': 'keystone'},
              {'compdef': CD, 'comps': EMPTY, 'mayDelete': answer(False, 'delete', 'krateo-bp-x', 'keystone'), 'mayPatch': answer(False, 'patch', 'krateo-bp-x', 'keystone'), 'mayCreate': answer(False, 'create', NS), 'mayMarketplace': marketplace_answer(False)}, [
                 ('compdef', '/apis/core.krateo.io/v1alpha1/namespaces/krateo-bp-x/compositiondefinitions/keystone'),

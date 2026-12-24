@@ -5,7 +5,8 @@
     "Card/controller-builder-trend-card extra",
     "Card/controller-builder-ttm-card extra",
     "Card/portal-builder-trend-card extra",
-    "Card/portal-builder-ttm-card extra"
+    "Card/portal-builder-ttm-card extra",
+    "Table/kog-restdefinitions emptyText"
   ],
   "emitted": {
     "RESTAction/blueprint-builder-overview": [
@@ -45,6 +46,7 @@
       "app.builders.state.draft",
       "app.builders.state.failed",
       "app.builders.state.merged",
+      "app.builders.state.not-readable",
       "app.builders.state.onboard",
       "app.builders.state.publish-failed",
       "app.builders.state.publishing",
@@ -74,6 +76,20 @@
       "app.builders.tile.review-open",
       "app.builders.view.full-list",
       "app.builders.view.summary"
+    ],
+    "RESTAction/controller-builder-deliverables": [
+      "app.builders.state.change-request-open",
+      "app.builders.state.closed",
+      "app.builders.state.configure-credentials",
+      "app.builders.state.failed",
+      "app.builders.state.installed",
+      "app.builders.state.merged",
+      "app.builders.state.not-readable",
+      "app.builders.state.publish-failed",
+      "app.builders.state.publishing",
+      "app.builders.state.pushed",
+      "app.builders.state.registered",
+      "app.builders.state.registering"
     ],
     "RESTAction/controller-builder-overview": [
       "app.builders.chart.range",
@@ -107,11 +123,15 @@
       "app.builders.state.action",
       "app.builders.state.all",
       "app.builders.state.attention",
+      "app.builders.state.change-request-open",
       "app.builders.state.closed",
       "app.builders.state.closed-install-if-merged",
+      "app.builders.state.configure-credentials",
       "app.builders.state.draft",
       "app.builders.state.failed",
+      "app.builders.state.installed",
       "app.builders.state.merged",
+      "app.builders.state.not-readable",
       "app.builders.state.onboard",
       "app.builders.state.publish-failed",
       "app.builders.state.publishing",
@@ -119,6 +139,7 @@
       "app.builders.state.ready",
       "app.builders.state.reconciling",
       "app.builders.state.registered",
+      "app.builders.state.registering",
       "app.builders.state.review",
       "app.builders.state.to-install",
       "app.builders.step.install",
@@ -141,6 +162,9 @@
       "app.builders.tile.review-open",
       "app.builders.view.full-list",
       "app.builders.view.summary"
+    ],
+    "RESTAction/kog-restdefinitions": [
+      "app.builders.registry.unread"
     ],
     "RESTAction/portal-builder-overview": [
       "app.builders.chart.range",
@@ -179,6 +203,7 @@
       "app.builders.state.draft",
       "app.builders.state.failed",
       "app.builders.state.merged",
+      "app.builders.state.not-readable",
       "app.builders.state.onboard",
       "app.builders.state.publish-failed",
       "app.builders.state.publishing",
@@ -603,7 +628,8 @@
       "columns[4].title": "app.builders.column.reason",
       "columns[5].title": "app.builders.column.generated-kind",
       "columns[6].title": "app.builders.column.oas-source",
-      "columns[7].title": "app.builders.column.age"
+      "columns[7].title": "app.builders.column.age",
+      "emptyText": []
     },
     "Table/portal-builder-table": {
       "columns[1].title": "app.builders.column.status",

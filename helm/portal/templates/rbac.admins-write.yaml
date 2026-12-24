@@ -244,7 +244,7 @@ roleRef:
 {{- end }}
 {{- end }}
 {{- if .Values.adminWriteBlueprintRecords }}
-{{/* The onboarding records (S10): `blueprint-record-<name>` ConfigMaps in the namespace acmp's blueprint-rollout chart creates and guards.
+{{/* The onboarding records (S10): `blueprint-record-<name>` ConfigMaps in the namespace the blueprint-rollout chart creates and guards.
      A Role in a namespace that does not exist yet fails the install, and this chart does not own it, so the Role is OPT-IN
      (adminWriteBlueprintRecords, off by default): the installer turns it on where that chart is installed. It is grantable ALONE,
      outside the adminGroupWriteAccess guard above: with only this flag the chart renders this Role and its RoleBinding and nothing

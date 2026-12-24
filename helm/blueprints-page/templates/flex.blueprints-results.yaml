@@ -1,0 +1,99 @@
+{{/* THE RESULTS OF /blueprints: the grid, or, when a search shows nothing, the sentence that says so with what was searched and a way back.
+     It reads the same blueprints-cards answer the grid reads, so the two can never disagree: no card and a search typed is "nothing matches"; no card and no search cannot
+     happen here (the page's own empty state, blueprints-list-state, draws that case before this widget is placed). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprints-results
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [cert, contract, origin, projects, q]
+  apiRef:
+    name: blueprints-cards
+    namespace: {{ .Release.Namespace }}
+  widgetData:
+    vertical: true
+    gap: middle
+    allowedResources:
+      - listies
+      - results
+      - buttons
+    items:
+      - resourceRefId: blueprints-grid
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if ((.cards // []) | length) == 0 and ((.searched // "") != "") then [ { resourceRefId: "blueprints-search-empty" }, { resourceRefId: "blueprints-search-clear" } ] else [ { resourceRefId: "blueprints-grid" } ] end }'
+  resourcesRefs:
+    items:
+    - id: blueprints-grid
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprints-grid
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: blueprints-search-empty
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprints-search-empty
+      namespace: {{ $.Values.namespace }}
+      resource: results
+      verb: GET
+    - id: blueprints-search-clear
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprints-search-clear
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+---
+{{/* "Nothing matches “<q>”": the term as typed. */}}
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprints-search-empty
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [cert, contract, origin, projects, q]
+  apiRef:
+    name: blueprints-cards
+    namespace: {{ .Release.Namespace }}
+  widgetData:
+    status: info
+    title: Nothing matches your search
+    titleKey: app.blueprints.search.empty-title
+  widgetDataTemplate:
+  - forPath: titleParams
+    expression: '${ { term: (.searched // "") } }'
+  resourcesRefs:
+    items: []
+---
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprints-search-clear
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [cert, contract, origin, projects, q]
+  apiRef:
+    name: blueprints-cards
+    namespace: {{ .Release.Namespace }}
+  widgetData:
+    label: Clear search
+    labelKey: app.blueprints.search.empty-clear
+    type: default
+    size: middle
+    clickActionId: clear
+    actions:
+      navigate:
+        - id: clear
+          type: navigate
+          path: /blueprints
+  widgetDataTemplate:
+  - forPath: actions
+    expression: '${ { navigate: [ { id: "clear", type: "navigate", path: (.searchClearHref // "/blueprints") } ] } }'
+  resourcesRefs:
+    items: []

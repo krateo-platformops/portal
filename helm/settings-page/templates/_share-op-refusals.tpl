@@ -10,8 +10,8 @@ errorMessageCases:
     key: app.settings.access-share.refused
     fallback: "You can't give more than you hold. For one of these compositions you don't hold the level you chose. Choose a lower one, or pick other compositions."
   - status: '409'
-    key: app.settings.access-share.conflict
+    key: app.settings.access-share.conflict-restart
     params:
       subject: '${ if .json.subjectKind == "Group" then (((.json.group // "") | split("~")) as $g | if ($g | length) >= 3 then ($g[2:] | join("~")) else (.json.subjectName // "") end) else (.json.subjectName // "") end }'
-    fallback: "{subject} already has access to this composition. To change it, use the list below."
+    fallback: "{subject} already has access to this composition. To change what they can do, stop that share in the list below, then share again."
 {{- end }}

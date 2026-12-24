@@ -22,6 +22,6 @@ spec:
     format: ago
   widgetDataTemplate:
     - forPath: value
-      expression: '${ (.last // "") as $ts | if ($ts | length) == 0 then "—" else $ts end }'
+      expression: '${ (.last // "") as $ts | if (.read // false) | not then "—" elif ($ts | length) == 0 then "—" else $ts end }'
   resourcesRefs:
     items: []

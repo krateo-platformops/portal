@@ -1,5 +1,4 @@
-{{/* The SLOs tab with no log console linked (canvas/audit OBS-6): where "Open in HyperDX" would be, one line says why it is not there and what to
-     set, instead of a button that is simply missing. The tab is admins only like every observability widget, and an administrator is who can set
+{{/* The SLOs tab with no log console linked (canvas/audit OBS-6): where "Open in HyperDX" would be, one line says why it is not there, instead of a button that is simply missing. The tab is admins only like every observability widget, and an administrator is who can set
      observabilityConsoleUrl. Rendered exactly when obs-slo-hyperdx-link is not (col.obs-tab-slos guards the item and the ref on the same value). */}}
 {{- if not .Values.observabilityConsoleUrl }}
 kind: Paragraph
@@ -12,7 +11,7 @@ metadata:
 spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
-    text: No log console connected. To link one here, set observabilityConsoleUrl in this chart’s values.
+    text: No HyperDX console address is set for this portal, so there are no console links.
     textKey: app.observability.slo.no-console
   resourcesRefs:
     items: []

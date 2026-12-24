@@ -200,7 +200,7 @@ spec:
           (if .state == "shared" then {valueKey:"state",kind:"jsonSchemaType",type:"string",stringValue:"Shared",stringValueKey:"app.settings.access-shared.state-shared"} else {valueKey:"state",kind:"tag",stringValue:"Not in effect",stringValueKey:"app.settings.access-shared.state-unfinished",color:"orange"} end),
           {valueKey:"level",kind:"jsonSchemaType",type:"string",stringValue:(if .rights == "delete" or .rights == "change" then .rights else "open" end)},
           {valueKey:"levelText",kind:"jsonSchemaType",type:"string",stringValue:(if .rights == "delete" then "can open, change and delete" elif .rights == "change" then "can open and change" else "can open" end)},
-          {valueKey:"created",kind:"jsonSchemaType",type:"string",stringValue:(.created // ""),format:"relative"},
+          {valueKey:"created",kind:"jsonSchemaType",type:"string",stringValue:(.created // ""),format:"ago"},
           {valueKey:"subject",kind:"jsonSchemaType",type:"string",stringValue:(.subjectLabel // .subjectName // "")},
           {valueKey:"subjectName",kind:"jsonSchemaType",type:"string",stringValue:(.subjectName // "")},
           {valueKey:"subjectNames",kind:"jsonSchemaType",type:"string",stringValue:(.subjectNames // "")},

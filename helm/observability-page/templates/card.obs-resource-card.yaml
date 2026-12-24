@@ -22,6 +22,8 @@ spec:
     items:
     - resourceRefId: obs-top-pods
   widgetDataTemplate:
+  - forPath: extraKey
+    expression: '${ .extraKey // "" }'
   - forPath: extra
     expression: '${ ((.cpu // 0)|tostring) + " cores · " + ((.mem // 0)|tostring) + " GiB · " + ((.pods // 0)|tostring) + " pods" }'
   apiRef:

@@ -35,6 +35,9 @@
     "Button/resource-detail-owning-composition": {
       "label": "app.resources.state.open-owner"
     },
+    "Button/resource-detail-retry": {
+      "label": "app.resources.state.retry"
+    },
     "Card/card-resource-detail-conditions": {
       "title": "app.resources.conditions.header"
     },
@@ -76,6 +79,10 @@
     "Result/resource-detail-state-notread": {
       "subTitle": "app.resources.state.notread-sub",
       "title": "app.resources.state.notread-title"
+    },
+    "Result/resource-detail-state-unread": {
+      "subTitle": "app.resources.state.unread-sub",
+      "title": "app.resources.state.unread-title"
     },
     "Table/resource-detail-conditions": {
       "columns[0].title": "app.resources.conditions.type",

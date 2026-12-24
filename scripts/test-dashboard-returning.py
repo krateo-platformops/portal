@@ -146,10 +146,10 @@ check('the platform\'s words come from P2: the chart\'s last error when the inst
 # the banner waits where the first-composition card already says it
 RET_ROOT = lambda owned, guide: [i['resourceRefId'] for i in resolved('Flex', 'page-dashboard', {'available': True, 'owned': owned, 'isAdmin': False, 'firstVisit': False, 'sections': [{'id': 'guide', 'visible': guide}]})['items']]  # noqa: E731
 check('one composition, guide shown: the first-composition card is the "needs you" surface, so no banner',
-      RET_ROOT(1, True), ['dashboard-first-composition-header', 'dashboard-trial', 'dashboard-guide-card', 'dashboard-fc-card', 'dashboard-returning-below'])
-check('the guide hidden: the banner shows', RET_ROOT(1, False), ['dashboard-returning-header', 'dashboard-trial', 'dashboard-returning-attention-card', 'dashboard-returning-main'])
+      RET_ROOT(1, True), ['dashboard-first-composition-header', 'dashboard-trial', 'dashboard-ai-budget-slot', 'dashboard-guide-card', 'dashboard-fc-card', 'dashboard-returning-below'])
+check('the guide hidden: the banner shows', RET_ROOT(1, False), ['dashboard-returning-header', 'dashboard-trial', 'dashboard-ai-budget-slot', 'dashboard-returning-attention-card', 'dashboard-returning-main'])
 check('more than the first composition, guide shown: the banner shows above the guide', RET_ROOT(3, True),
-      ['dashboard-returning-header', 'dashboard-trial', 'dashboard-returning-attention-card', 'dashboard-guide-card', 'dashboard-fc-card', 'dashboard-returning-below'])
+      ['dashboard-returning-header', 'dashboard-trial', 'dashboard-ai-budget-slot', 'dashboard-returning-attention-card', 'dashboard-guide-card', 'dashboard-fc-card', 'dashboard-returning-below'])
 
 # --- 3. the widgets ------------------------------------------------------------------------------------------------
 hdr = lambda **d: resolved('PageHeader', 'dashboard-returning-header', d)  # noqa: E731
@@ -204,13 +204,13 @@ REC = {'username': 'alex', 'scope': 'namespaces', 'failed': False, 'namespaces':
     {'method': 'DELETE', 'verb': 'Delete', 'kind': 'ConfigMap', 'group': '', 'name': 'env', 'namespace': 'alex', 'user': '', 'tsMs': 1778000000000}]}
 lst = resolved('Listy', 'dashboard-returning-recent-list', REC)['dataSource']
 check('recent changes in plain words, never a read, who and when', [(r['description'], r['detail'].split(' · ')[0]) for r in lst],
-      [('Updated composition orders-api', 'you'), ('Created composition in alex', 'sam'), ('Deleted configmap env', 'a controller')])
+      [('Updated composition orders-api', 'you'), ('Created composition in alex', 'sam'), ('Deleted ConfigMap env', 'a controller')])
 check('"when" is the browser\'s localized moment token, the same form as the table\'s Created column', lst[0]['detail'].endswith('}') and '{moment:2026-' in lst[0]['detail'], True)
 check('each sentence is a catalog key with its arguments, the English literal the fallback',
       [(r['descriptionKey'], r['descriptionParams']['verb'], r['descriptionParams']['kind'], r['detailKey'], r['detailParams']['actor']) for r in lst],
       [('app.dashboard.returning.change-named', 'update', 'composition', 'app.dashboard.returning.change-who', 'you'),
        ('app.dashboard.returning.change-in', 'create', 'composition', 'app.dashboard.returning.change-who', 'user'),
-       ('app.dashboard.returning.change-named', 'delete', 'configmap', 'app.dashboard.returning.change-who', 'controller')])
+       ('app.dashboard.returning.change-named', 'delete', 'ConfigMap', 'app.dashboard.returning.change-who', 'controller')])
 rc = lambda **d: resolved('Card', 'dashboard-returning-recent', {**REC, **d})  # noqa: E731
 check('the card is titled with the namespace they are in, or says "your namespaces"', (rc()['titleKey'], rc()['titleParams'], rc(namespaces=['a', 'b'])['titleKey'], rc(namespaces=[])['titleKey']),
       ('app.dashboard.returning.recent-title-ns', {'namespace': 'alex'}, 'app.dashboard.returning.recent-title-nss', 'app.dashboard.returning.recent-title'))

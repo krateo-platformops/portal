@@ -13,5 +13,11 @@ spec:
     text: 'No pod resource usage was read. It comes from the pod metrics the OpenTelemetry collector sends to ClickHouse: turn them on there.'
     textKey: app.observability.resource-none.text
     type: secondary
+  widgetDataTemplate:
+  - forPath: textKey
+    expression: '${ if (.failed // false) then "app.observability.resource-none.unread" else "app.observability.resource-none.text" end }'
+  apiRef:
+    name: obs-resource-usage
+    namespace: {{ $.Values.namespace }}
   resourcesRefs:
     items: []

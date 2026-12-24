@@ -118,6 +118,14 @@ github.com/krateo-platformops/access-review/audit
 github.com/krateo-platformops/authn/audit
 {{- end }}
 
+{{/* The scope the identity provider's own events are written under (identity-lifecycle's idp writer): who signed in to which application, who
+     signed out, and what changed on an account (a credential set or removed, a reset asked, an address changed or verified, a profile changed, an
+     outside sign-in linked or removed, a setup link used). These records are the provider's, not a request to the platform: a person has no
+     namespace and no object. A refused sign-in with an unknown name, or through an outside provider, has no person at all. */}}
+{{- define "audit.scope.idp" -}}
+github.com/krateo-platformops/identity-lifecycle/audit/idp
+{{- end }}
+
 {{/* The scope the privileged-access hop (agentgateway-policies cert-replay-hop) writes under (audit schema
      v0.22.0, schema_gen.go schemaPopulations: Writer pam, Who "pam-hop"). Its krateo.action is
      pam.request, pam.stream or pam.replay; a request that is not a Kubernetes object read (a stream, a
@@ -131,7 +139,7 @@ github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit
      authn's sign-in and step-up actions are shown as the words "Sign-in" and "Step-up" (auditAction);
      the raw name stays in the drawer and in the search. */}}
 {{- define "audit.scopes.verbatim" -}}
-'{{ include "audit.scope.identity" . }}', '{{ include "audit.scope.identityAction" . }}', '{{ include "audit.scope.accessreview" . }}', '{{ include "audit.scope.authn" . }}', '{{ include "audit.scope.pam" . }}'
+'{{ include "audit.scope.identity" . }}', '{{ include "audit.scope.identityAction" . }}', '{{ include "audit.scope.accessreview" . }}', '{{ include "audit.scope.authn" . }}', '{{ include "audit.scope.pam" . }}', '{{ include "audit.scope.idp" . }}'
 {{- end }}
 
 {{/* The scopes whose records may legitimately carry NO namespace, as a JSON array (one source for the
@@ -140,7 +148,7 @@ github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit
      access-review, whose `revoke.binding` of a ClusterRoleBinding is cluster-scoped; and authn, whose request
      refused before any credential Secret is known (name_missing) names no object. */}}
 {{- define "audit.scopes.namespaceOptional" -}}
-{{- list (include "audit.scope.identity" .) (include "audit.scope.identityAction" .) (include "audit.scope.accessreview" .) (include "audit.scope.authn" .) (include "audit.scope.pam" .) | toJson -}}
+{{- list (include "audit.scope.identity" .) (include "audit.scope.identityAction" .) (include "audit.scope.accessreview" .) (include "audit.scope.authn" .) (include "audit.scope.pam" .) (include "audit.scope.idp" .) | toJson -}}
 {{- end }}
 
 {{/* The same list as SQL string literals. */}}
@@ -163,7 +171,7 @@ github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit
      is why this is a list of names and never "everything but". A scope joins it only when its
      writer follows the audit library's schema (snowplow, rest-dynamic-controller, identity-lifecycle, access-review; authn's only in part, below). */}}
 {{- define "audit.scopes" -}}
-'github.com/krateo-platformops/snowplow/audit', {{ include "audit.scopes.rdc" . }}, '{{ include "audit.scope.identity" . }}', '{{ include "audit.scope.identityAction" . }}', '{{ include "audit.scope.accessreview" . }}', '{{ include "audit.scope.pam" . }}'
+'github.com/krateo-platformops/snowplow/audit', {{ include "audit.scopes.rdc" . }}, '{{ include "audit.scope.identity" . }}', '{{ include "audit.scope.identityAction" . }}', '{{ include "audit.scope.accessreview" . }}', '{{ include "audit.scope.pam" . }}', '{{ include "audit.scope.idp" . }}'
 {{- end }}
 
 {{/* THE SCOPES THAT WRITE INTENT/RESULT PAIRS (a shared `krateo.audit.request_id`): the identity-lifecycle group service's action scope only (`.../audit/action`). The pairing lookups read these and nothing else. A scope joins this
@@ -203,14 +211,17 @@ request | the agent gateway's access log: rows written before the collector kept
 (ScopeName NOT IN ({{ include "audit.scopes.paired" . }}) OR {{ include "audit.attr.requestId" . }} = '' OR {{ include "audit.attr.phase" . }} != 'intent' OR ({{ include "audit.attr.requestId" . }} NOT IN (SELECT {{ include "audit.attr.requestId" . }} FROM krateo_audit WHERE ScopeName IN ({{ include "audit.scopes.paired" . }}) AND {{ include "audit.attr.phase" . }} = 'result' AND {{ include "audit.attr.requestId" . }} != '' AND Timestamp > now() - INTERVAL @IV@) AND (startsWith(LogAttributes['krateo.action'], 'group.') OR {{ include "audit.attr.requestId" . }} NOT IN (SELECT {{ include "audit.attr.requestId" . }} FROM krateo_audit WHERE ScopeName IN ({{ include "audit.scopes.paired" . }}) AND {{ include "audit.attr.phase" . }} = 'intent' AND startsWith(LogAttributes['krateo.action'], 'group.') AND {{ include "audit.attr.requestId" . }} != '' AND Timestamp > now() - INTERVAL @IV@))))
 {{- end }}
 
-{{/* A REPEATED DELIVERY is the same id AND phase AND action AND affected person, and only that counts once (the same id and phase alone is not a
+{{/* A REPEATED DELIVERY is the same id AND phase AND action AND affected person (or, for the identity provider's own records, the same realm AND event id AND action), and only that counts once (the same id and phase alone is not a
      repetition: a deletion has many intents). `audit.sql.dedupeKey` is a list of three keys for `LIMIT 1 BY`: that text for a record with an id (0, 0 after it), and for one without the row's own part and offset (so a record
      without an id is never merged with another, and costs one integer pair, not a text). `audit.sql.n` counts rows once each in an aggregate. */}}
+{{- define "audit.sql.idKey" -}}
+if({{ include "audit.attr.requestId" . }} != '', concat({{ include "audit.attr.requestId" . }}, '|', {{ include "audit.attr.phase" . }}, '|', LogAttributes['krateo.action'], '|', {{ include "audit.attr.affectedKey" . }}), if(LogAttributes['krateo.audit.source_event.id'] != '', concat('idp|', LogAttributes['krateo.audit.identity_provider.realm'], '|', LogAttributes['krateo.audit.source_event.id'], '|', LogAttributes['krateo.action']), ''))
+{{- end }}
 {{- define "audit.sql.dedupeKey" -}}
-if({{ include "audit.attr.requestId" . }} != '', concat({{ include "audit.attr.requestId" . }}, '|', {{ include "audit.attr.phase" . }}, '|', LogAttributes['krateo.action'], '|', {{ include "audit.attr.affectedKey" . }}), ''), if({{ include "audit.attr.requestId" . }} != '', 0, _part_index), if({{ include "audit.attr.requestId" . }} != '', 0, _part_offset)
+{{ include "audit.sql.idKey" . }}, if({{ include "audit.attr.requestId" . }} != '' OR LogAttributes['krateo.audit.source_event.id'] != '', 0, _part_index), if({{ include "audit.attr.requestId" . }} != '' OR LogAttributes['krateo.audit.source_event.id'] != '', 0, _part_offset)
 {{- end }}
 {{- define "audit.sql.n" -}}
-(countIf({{ include "audit.attr.requestId" . }} = '') + uniqExactIf(if({{ include "audit.attr.requestId" . }} != '', concat({{ include "audit.attr.requestId" . }}, '|', {{ include "audit.attr.phase" . }}, '|', LogAttributes['krateo.action'], '|', {{ include "audit.attr.affectedKey" . }}), ''), {{ include "audit.attr.requestId" . }} != ''))
+(countIf({{ include "audit.attr.requestId" . }} = '' AND LogAttributes['krateo.audit.source_event.id'] = '') + uniqExactIf({{ include "audit.sql.idKey" . }}, {{ include "audit.attr.requestId" . }} != '' OR LogAttributes['krateo.audit.source_event.id'] != ''))
 {{- end }}
 
 {{/* authn's scope is NOT in the list above: it holds more than the people's sign-ins. Only these of its krateo.action values are in the
@@ -230,11 +241,36 @@ if({{ include "audit.attr.requestId" . }} != '', concat({{ include "audit.attr.r
 (ScopeName IN ({{ include "audit.scopes" . }}) OR (ScopeName = '{{ include "audit.scope.authn" . }}' AND LogAttributes['krateo.action'] IN ({{ include "audit.authn.actions" . }})))
 {{- end }}
 
+{{/* AN IDENTITY-PROVIDER SIGN-IN THAT THE PLATFORM'S OWN SIGN-IN ALREADY SHOWS is left out of the rows, and only that one. The provider writes
+     `idp.signin` for the person's sign-in to an application and authn writes `authn.login.*` / `authn.stepup.oidc` when the platform accepts it: one act, two lines.
+     An `idp.signin` is hidden ONLY when ALL of this holds, else it is shown:
+       - it succeeded (a refused sign-in is never hidden, and neither is one whose outcome is not written);
+       - an authn sign-in or step-up that ALSO succeeded carries the SAME session hash (krateo.audit.identity_provider.session_sha256) AND the SAME client_id,
+         both non-empty (a key a record lacks reads as '' in ClickHouse, and '' = '' must never join two records);
+       - that authn record is dated from one minute before the provider's to ten minutes after it.
+     The window function finds it in one pass over the two kinds of record, ordered by time in milliseconds: each row looks one minute back and ten forward within its
+     (hash, client) partition. The row is named by its time, hash, client, realm and the provider's event id, which cannot name another record. The read starts one minute
+     before the reader's window so a record at its edge is judged as one inside it is. A record without a hash or a client is shown without being looked up. Whether an export
+     keeps these lines is not decided here: an export re-reads the table's own read. */}}
+{{- define "audit.sql.idpShown" -}}
+{{- $idp := include "audit.scope.idp" . -}}
+{{- $oc := include "audit.attr.outcome" . -}}
+{{- $h := "LogAttributes['krateo.audit.identity_provider.session_sha256']" -}}
+{{- $c := "LogAttributes['krateo.audit.identity_provider.client_id']" -}}
+{{- $r := "LogAttributes['krateo.audit.identity_provider.realm']" -}}
+{{- $e := "LogAttributes['krateo.audit.source_event.id']" -}}
+{{- $t := "toUnixTimestamp64Milli(Timestamp)" -}}
+{{- $act := "LogAttributes['krateo.action']" -}}
+{{- $authnActs := "'authn.login.oidc', 'authn.login.basic', 'authn.login.ldap', 'authn.login.oauth', 'authn.stepup.oidc'" -}}
+{{- $authn := include "audit.scope.authn" . -}}
+(ScopeName != '{{ $idp }}' OR {{ $act }} != 'idp.signin' OR {{ $oc }} != 'success' OR {{ $h }} = '' OR {{ $c }} = '' OR ({{ $t }}, {{ $h }}, {{ $c }}, {{ $r }}, {{ $e }}) NOT IN (SELECT tms, hh, cc, rr, ee FROM (SELECT tms, hh, cc, rr, ee, (sc = '{{ $idp }}' AND act = 'idp.signin' AND oc = 'success') AS is_idp, max(sc = '{{ $authn }}' AND act IN ({{ $authnActs }}) AND oc = 'success') OVER (PARTITION BY hh, cc ORDER BY tms RANGE BETWEEN 60000 PRECEDING AND 600000 FOLLOWING) AS has_authn FROM (SELECT {{ $t }} AS tms, ScopeName AS sc, {{ $act }} AS act, {{ $oc }} AS oc, {{ $h }} AS hh, {{ $c }} AS cc, {{ $r }} AS rr, {{ $e }} AS ee FROM krateo_audit WHERE ScopeName IN ('{{ $idp }}', '{{ $authn }}') AND {{ $act }} IN ('idp.signin', {{ $authnActs }}) AND {{ $h }} != '' AND {{ $c }} != '' AND Timestamp > now() - INTERVAL @IV@ - INTERVAL 1 MINUTE)) WHERE is_idp = 1 AND has_authn = 1))
+{{- end }}
+
 {{/* The audit population: the rows of audit.scopes.where. Ends where the window is spliced in. Called with (dict "c" . "iv" X): X is the jq variable `$iv` of a reader
      that has its window in one (the pairing lookups then read the same window as the rows), or the literal, already encoded interval of a reader with a fixed one. */}}
 {{- define "audit.sql.population" -}}
 {{- $sp := ternary "\" + $iv + \"" .iv (eq .iv "$iv") -}}
-{{- $txt := printf "%s AND %s AND Timestamp > now() - INTERVAL " (include "audit.scopes.where" .c) (include "audit.sql.counted" .c) -}}
+{{- $txt := printf "%s AND %s AND %s AND Timestamp > now() - INTERVAL " (include "audit.scopes.where" .c) (include "audit.sql.counted" .c) (include "audit.sql.idpShown" .c) -}}
 {{- range $i, $part := splitList "@IV@" $txt -}}{{- if $i -}}{{- $sp -}}{{- end -}}{{- include "audit.enc" $part -}}{{- end -}}
 {{- end }}
 
@@ -265,7 +301,7 @@ if({{ include "audit.attr.requestId" . }} != '', concat({{ include "audit.attr.r
      authn's refusal of a grant.exchange whose token did not verify (`subject_token_invalid`, `subject_token_expired`) happens before authn knows who
      asked or what for: it has no person and no object by design, shows "—" and the reason, and is not a gap. */}}
 {{- define "audit.sql.unread" -}}
-(NOT (ScopeName = '{{ include "audit.scope.authn" . }}' AND LogAttributes['krateo.action'] = 'grant.exchange' AND LogAttributes['krateo.audit.denial_reason'] IN ('subject_token_invalid', 'subject_token_expired')) AND ((LogAttributes['user.name'] = '' AND ScopeName NOT IN ({{ include "audit.scopes.rdc" . }})) OR (LogAttributes['k8s.namespace.name'] = '' AND ScopeName NOT IN ({{ include "audit.scopes.namespaceOptional.sql" . }})) OR ({{ include "audit.attr.resource" . }} = '' AND {{ include "audit.attr.kind" . }} = '' AND LogAttributes['server.address'] = '') OR {{ include "audit.attr.outcome" . }} NOT IN ('success', 'failure', 'denied', 'unknown', 'started')))
+(NOT (ScopeName = '{{ include "audit.scope.authn" . }}' AND LogAttributes['krateo.action'] = 'grant.exchange' AND LogAttributes['krateo.audit.denial_reason'] IN ('subject_token_invalid', 'subject_token_expired')) AND ((LogAttributes['user.name'] = '' AND ScopeName NOT IN ({{ include "audit.scopes.rdc" . }}) AND NOT (ScopeName = '{{ include "audit.scope.idp" . }}' AND ((LogAttributes['krateo.action'] = 'idp.signin' AND {{ include "audit.attr.outcome" . }} IN ('failure', 'denied')) OR LogAttributes['krateo.action'] = 'idp.account.reset_requested'))) OR (LogAttributes['k8s.namespace.name'] = '' AND ScopeName NOT IN ({{ include "audit.scopes.namespaceOptional.sql" . }})) OR ({{ include "audit.attr.resource" . }} = '' AND {{ include "audit.attr.kind" . }} = '' AND LogAttributes['server.address'] = '' AND ScopeName != '{{ include "audit.scope.idp" . }}') OR {{ include "audit.attr.outcome" . }} NOT IN ('success', 'failure', 'denied', 'unknown', 'started')))
 {{- end }}
 
 {{/* The predicates request input adds, after the window, as jq bound to variables: the access
@@ -308,6 +344,11 @@ def auditUserPam: type == "string" and startswith("krateo:pam:user:"); def audit
     recMethod: method
     recGrant: grantId
     recApprover: approver
+    recIdpClient: idpClient
+    recIdpCred: idpCred
+    recIdpFields: idpFields
+    recIdpBroker: idpBroker
+    recIdpAccount: idpAccount
     recSubresource: subresource
     recIncomplete: incomplete
     recRid: rid
@@ -331,7 +372,7 @@ def auditUserPam: type == "string" and startswith("krateo:pam:user:"); def audit
      says it. A Table cell has one colour, so the group cannot be grey beside a plain plural; it
      follows a middle dot instead. A `rest.write` record names the external host it wrote to. */}}
 {{- define "audit.format" -}}
-def auditIso: (tonumber? // 0) as $ms | (($ms / 1000) | floor | todate); def auditUtc: (tonumber? // 0) as $ms | (($ms / 1000) | floor | todate) as $iso | $iso[0:10] + " " + $iso[11:19]; def auditActionWords: {"group.create": "Group created", "group.describe": "Group described", "group.delete": "Group deleted", "membership.join": "Added to group", "membership.leave": "Removed from group", "login": "Sign-in", "session.logout": "Sign-out", "deactivate.user": "User deactivated", "revoke.binding": "Access revoked", "grant.exchange": "Privileged access used", "pam.request": "Privileged request", "pam.stream": "Privileged stream", "pam.replay": "Privileged replay"}; def auditSelf: (.action == "membership.join" or .action == "membership.leave") and (.affected // "") != "" and .affected == .user; def auditAction: if .scope == "{{ include "audit.scope.authn" . }}" and (.action | startswith("authn.login.")) then "Sign-in" elif .scope == "{{ include "audit.scope.authn" . }}" and .action == "authn.stepup.oidc" then "Step-up" elif .scope == "{{ include "audit.scope.authn" . }}" and .action == "grant.exchange" then auditActionWords[.action] elif (.scope == "{{ include "audit.scope.identity" . }}" or .scope == "{{ include "audit.scope.identityAction" . }}" or .scope == "{{ include "audit.scope.accessreview" . }}" or .scope == "{{ include "audit.scope.pam" . }}") and .action != "" then (if auditSelf then ({"membership.join": "Added themselves to group", "membership.leave": "Removed themselves from group"}[.action]) else (auditActionWords[.action] // .action) end) elif .action == "export" then "Export" elif .method == "POST" then "Create" elif .method == "PATCH" or .method == "PUT" then "Update" elif .method == "DELETE" then "Delete" elif .method == "" then "—" else .method end; def auditRes: ((.scope == "{{ include "audit.scope.identity" . }}" and .kind != "" and .server == "") as $obj | (if $obj then .kind elif .resource != "" then .resource else .kind end) as $r | (if $obj or $r == "" then "" elif .group != "" then .group elif .resource != "" then "core" else "" end) as $g | (if (.action == "rest.write" or .scope == "{{ include "audit.scope.identity" . }}") and .server != "" then .server else "" end) as $s | ([ $r, $g ] | map(select(. != "")) | join(" · ")) as $rg | { base: $rg, server: $s, text: (if $rg == "" and $s == "" then "—" elif $s == "" then $rg elif $rg == "" then "on " + $s else $rg + ", on " + $s end) }); def auditActionKeys: {"Export": "app.audit.action.export", "Create": "app.audit.action.create", "Update": "app.audit.action.update", "Delete": "app.audit.action.delete", "Group created": "app.audit.action.group-create", "Group described": "app.audit.action.group-describe", "Group deleted": "app.audit.action.group-delete", "Added to group": "app.audit.action.membership-join", "Removed from group": "app.audit.action.membership-leave", "Added themselves to group": "app.audit.action.membership-join-self", "Removed themselves from group": "app.audit.action.membership-leave-self", "Sign-in": "app.audit.action.login", "Sign-out": "app.audit.action.session-logout", "User deactivated": "app.audit.action.deactivate-user", "Access revoked": "app.audit.action.revoke-binding", "Privileged access used": "app.audit.action.grant-exchange", "Privileged request": "app.audit.action.pam-request", "Privileged stream": "app.audit.action.pam-stream", "Privileged replay": "app.audit.action.pam-replay"}; def auditActionKey: (auditActionKeys[auditAction]) // ""; def auditResource: auditRes.text; def auditResKey: auditRes as $x | if $x.server == "" then "" elif $x.base == "" then "app.audit.table.on-server" else "app.audit.table.resource-on-server" end; def auditResParams: auditRes as $x | {server: $x.server} + (if $x.base == "" then {} else {resource: $x.base} end); def auditTarget: (.affected // "") as $a | if $a != "" and .name != "" then $a + " · " + .name elif $a != "" then $a else .name end; def auditOutcomeKey: ({"success": "app.audit.table.outcome-success", "failure": "app.audit.table.outcome-failure", "denied": "app.audit.table.outcome-denied", "unknown": "app.audit.table.outcome-unknown", "started": "app.audit.table.outcome-started"}[.outcome]) // ""; def auditOutcomeParams: {suffix: (if .code == "" then "" else " · " + .code end)}; def auditOutcomeWord: if .outcome == "" then "—" elif .outcome == "unknown" then "Not known" elif .outcome == "started" then "Started, no result recorded" else .outcome end; def auditOutcomeTag: auditOutcomeWord as $w | {label: ($w + (if .code == "" then "" else " · " + .code end)), color: (if .outcome == "failure" then "red" elif .outcome == "denied" then "orange" elif .outcome == "unknown" then "violet" elif .outcome == "started" then "blue" else "gray" end)}; def auditTrace: if .kept and (.untraced | not) then "Trace linked" else "No trace" end; def auditTraceKey: if .kept and (.untraced | not) then "app.audit.table.trace-linked" else "app.audit.table.trace-none" end; def dash: if . == "" then "—" else . end; def auditRecordFields: {timeUtc: (.tsMs | auditUtc), userFull: (.user | dash), action: auditAction, rawAction: .action, resource: auditResource, resourceBase: auditRes.base, resourceServer: auditRes.server, nameBase: (auditTarget | dash), memberGroup: (.mgroup // ""), namespace: (.namespace | dash), outcomeText: .outcome, rid: .rid, phase: .phase, code: .code, denial: .denial, statusReason: .statusReason, group: .group, method: .method, grantId: .grantId, approver: .approver, subresource: .subresource, incomplete: .incomplete, traceKept: (if .kept and (.untraced | not) then "1" else "" end), traceId: (if .kept then .traceId else "" end)};
+def auditIso: (tonumber? // 0) as $ms | (($ms / 1000) | floor | todate); def auditUtc: (tonumber? // 0) as $ms | (($ms / 1000) | floor | todate) as $iso | $iso[0:10] + " " + $iso[11:19]; def auditActionWords: {"group.create": "Group created", "group.describe": "Group described", "group.delete": "Group deleted", "membership.join": "Added to group", "membership.leave": "Removed from group", "login": "Sign-in", "session.logout": "Sign-out", "deactivate.user": "User deactivated", "revoke.binding": "Access revoked", "grant.exchange": "Privileged access used", "pam.request": "Privileged request", "pam.stream": "Privileged stream", "pam.replay": "Privileged replay", "idp.signin": "Sign-in to an application", "idp.signout": "Sign-out from an application", "idp.account.credential_set": "Sign-in method set", "idp.account.credential_removed": "Sign-in method removed", "idp.account.reset_requested": "Password reset requested", "idp.account.email_changed": "Email address changed", "idp.account.email_verified": "Email address verified", "idp.account.profile_changed": "Profile changed", "idp.account.setup_link_used": "Set-up link used", "idp.account.provider_linked": "Linking an outside sign-in", "idp.account.provider_unlinked": "Outside sign-in removed", "idp.account.created": "Account creation"}; def auditSelf: (.action == "membership.join" or .action == "membership.leave") and (.affected // "") != "" and .affected == .user; def auditAction: if .scope == "{{ include "audit.scope.authn" . }}" and (.action | startswith("authn.login.")) then "Sign-in" elif .scope == "{{ include "audit.scope.authn" . }}" and .action == "authn.stepup.oidc" then "Step-up" elif .scope == "{{ include "audit.scope.authn" . }}" and .action == "grant.exchange" then auditActionWords[.action] elif (.scope == "{{ include "audit.scope.identity" . }}" or .scope == "{{ include "audit.scope.identityAction" . }}" or .scope == "{{ include "audit.scope.accessreview" . }}" or .scope == "{{ include "audit.scope.pam" . }}" or .scope == "{{ include "audit.scope.idp" . }}") and .action != "" then (if auditSelf then ({"membership.join": "Added themselves to group", "membership.leave": "Removed themselves from group"}[.action]) else (auditActionWords[.action] // .action) end) elif .action == "export" then "Export" elif .method == "POST" then "Create" elif .method == "PATCH" or .method == "PUT" then "Update" elif .method == "DELETE" then "Delete" elif .method == "" then "—" else .method end; def auditRes: ((.scope == "{{ include "audit.scope.identity" . }}" and .kind != "" and .server == "") as $obj | (if $obj then .kind elif .resource != "" then .resource else .kind end) as $r | (if $obj or $r == "" then "" elif .group != "" then .group elif .resource != "" then "core" else "" end) as $g | (if (.action == "rest.write" or .scope == "{{ include "audit.scope.identity" . }}") and .server != "" then .server else "" end) as $s | ([ $r, $g ] | map(select(. != "")) | join(" · ")) as $rg | { base: $rg, server: $s, text: (if $rg == "" and $s == "" then "—" elif $s == "" then $rg elif $rg == "" then "on " + $s else $rg + ", on " + $s end) }); def auditActionKeys: {"Export": "app.audit.action.export", "Create": "app.audit.action.create", "Update": "app.audit.action.update", "Delete": "app.audit.action.delete", "Group created": "app.audit.action.group-create", "Group described": "app.audit.action.group-describe", "Group deleted": "app.audit.action.group-delete", "Added to group": "app.audit.action.membership-join", "Removed from group": "app.audit.action.membership-leave", "Added themselves to group": "app.audit.action.membership-join-self", "Removed themselves from group": "app.audit.action.membership-leave-self", "Sign-in": "app.audit.action.login", "Sign-out": "app.audit.action.session-logout", "User deactivated": "app.audit.action.deactivate-user", "Access revoked": "app.audit.action.revoke-binding", "Privileged access used": "app.audit.action.grant-exchange", "Privileged request": "app.audit.action.pam-request", "Privileged stream": "app.audit.action.pam-stream", "Privileged replay": "app.audit.action.pam-replay", "Sign-in to an application": "app.audit.action.idp-signin", "Sign-out from an application": "app.audit.action.idp-signout", "Sign-in method set": "app.audit.action.idp-credential-set", "Sign-in method removed": "app.audit.action.idp-credential-removed", "Password reset requested": "app.audit.action.idp-reset-requested", "Email address changed": "app.audit.action.idp-email-changed", "Email address verified": "app.audit.action.idp-email-verified", "Profile changed": "app.audit.action.idp-profile-changed", "Set-up link used": "app.audit.action.idp-setup-link-used", "Linking an outside sign-in": "app.audit.action.idp-provider-linked", "Outside sign-in removed": "app.audit.action.idp-provider-unlinked", "Account creation": "app.audit.action.idp-account-created"}; def auditActionKey: (auditActionKeys[auditAction]) // ""; def auditResource: auditRes.text; def auditResKey: auditRes as $x | if $x.server == "" then "" elif $x.base == "" then "app.audit.table.on-server" else "app.audit.table.resource-on-server" end; def auditResParams: auditRes as $x | {server: $x.server} + (if $x.base == "" then {} else {resource: $x.base} end); def auditTarget: (.affected // "") as $a | if $a != "" and .name != "" then $a + " · " + .name elif $a != "" then $a else .name end; def auditOutcomeKey: ({"success": "app.audit.table.outcome-success", "failure": "app.audit.table.outcome-failure", "denied": "app.audit.table.outcome-denied", "unknown": "app.audit.table.outcome-unknown", "started": "app.audit.table.outcome-started"}[.outcome]) // ""; def auditOutcomeParams: {suffix: (if .code == "" then "" else " · " + .code end)}; def auditOutcomeWord: if .outcome == "" then "—" elif .outcome == "unknown" then "Not known" elif .outcome == "started" then "Started, no result recorded" else .outcome end; def auditOutcomeTag: auditOutcomeWord as $w | {label: ($w + (if .code == "" then "" else " · " + .code end)), color: (if .outcome == "failure" then "red" elif .outcome == "denied" then "orange" elif .outcome == "unknown" then "violet" elif .outcome == "started" then "blue" else "gray" end)}; def auditTrace: if .kept and (.untraced | not) then "Trace linked" else "No trace" end; def auditTraceKey: if .kept and (.untraced | not) then "app.audit.table.trace-linked" else "app.audit.table.trace-none" end; def dash: if . == "" then "—" else . end; def auditRecordFields: {timeUtc: (.tsMs | auditUtc), userFull: (.user | dash), action: auditAction, rawAction: .action, resource: auditResource, resourceBase: auditRes.base, resourceServer: auditRes.server, nameBase: (auditTarget | dash), memberGroup: (.mgroup // ""), namespace: (.namespace | dash), outcomeText: .outcome, rid: .rid, phase: .phase, code: .code, denial: .denial, statusReason: .statusReason, group: .group, method: .method, grantId: .grantId, approver: .approver, idpClient: (.idpClient // ""), idpCred: (.idpCred // ""), idpFields: (.idpFields // ""), idpBroker: (.idpBroker // ""), idpAccount: (.idpAccount // ""), subresource: .subresource, incomplete: .incomplete, traceKept: (if .kept and (.untraced | not) then "1" else "" end), traceId: (if .kept then .traceId else "" end)};
 {{- end }}
 
 {{/* THE TWO STAGES THAT DECIDE WHICH ROWS THE CALLER MAY SEE, shared by every audit RESTAction
@@ -359,8 +400,11 @@ def auditIso: (tonumber? // 0) as $ms | (($ms / 1000) | floor | todate); def aud
   continueOnError: true
   errorKey: namespacesError
 {{- /* The same grant asked at cluster scope. RBAC matches resource strings, so both checks hold
-       whether or not the AuditRecord CRD is served. No dependsOn: neither stage reads another. */}}
+       whether or not the AuditRecord CRD is served. It waits for `namespaces` (by name only, no iterator) so that every step that waits for
+       allNamespaces and reads `.namespaces` finds it: the order is stated, not left to the queue. */}}
 - name: allNamespaces
+  dependsOn:
+    name: namespaces
   path: /api/v1/namespaces/{{ .Values.namespace }}
   verb: GET
   headers:

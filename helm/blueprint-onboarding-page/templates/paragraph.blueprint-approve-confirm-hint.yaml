@@ -1,0 +1,16 @@
+{{/* Beside the Approve button: what pressing it does, in three words. The press asks first (the form's own confirmation), and this says so before the click. Shown only while Approve is offered. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-approve-confirm-hint
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  widgetData:
+    text: Asks you to confirm.
+    textKey: app.blueprint-onboarding.approve.asks-confirm
+    type: secondary
+  resourcesRefs:
+    items: []

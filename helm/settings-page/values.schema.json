@@ -117,6 +117,19 @@
       },
       "title": "users",
       "type": "object"
+    },
+    "creatorStamp": {
+      "type": "object",
+      "additionalProperties": false,
+      "title": "creatorStamp",
+      "description": "Stamp who gave a share. A Kyverno MutatingPolicy writes the annotation `krateo.io/created-by` (the request's own userInfo.username, written over anything the object brought) on every Role and RoleBinding that carries the label `krateo.io/shared-composition` (the ones Settings > Access writes when a person shares compositions) on CREATE, and puts it back on an UPDATE. Objects without the label never reach Kyverno. Needs Kyverno installed: the policy renders only when enabled. No schema default: the default lives in values.yaml.",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "title": "enabled",
+          "description": "Render the Kyverno MutatingPolicy."
+        }
+      }
     }
   },
   "type": "object"

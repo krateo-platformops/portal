@@ -28,13 +28,15 @@ metadata:
 spec:
   api:
     {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints") | nindent 4 }}
-    {{- include "portal.catalogLiveStep" $ | nindent 4 }}
+    {{- include "portal.catalogLiveStep" (dict "ctx" $ "after" "catalog") | nindent 4 }}
     {{/* The registries an admin added in Settings > Marketplace, read as the caller (withLive adds their charts). */}}
-    {{- include "portal.registriesSteps" $ | nindent 4 }}
+    {{- include "portal.registriesSteps" (dict "ctx" $ "after" (include "portal.catalogBeforeRegistries" $)) | nindent 4 }}
     {{/* The operators index too, as the grid and the install form read it: an operator's tile opens */}}
     {{/* this page, which without it said the operator "is not in the Marketplace catalog". */}}
-    {{- include "portal.catalogStep" (dict "ctx" $ "name" "operators" "index" "operators") | nindent 4 }}
+    {{- include "portal.catalogStep" (dict "ctx" $ "name" "operators" "index" "operators" "after" (include "portal.catalogSourcesLast" $)) | nindent 4 }}
     - name: compdefs
+      dependsOn:
+        name: operators
       path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
       verb: GET
       continueOnError: true
@@ -77,7 +79,7 @@ spec:
       continueOnError: true
       errorKey: compsError
     {{/* THE ONBOARDING EVIDENCE for "Approved here", read as the caller: the records namespace's ConfigMaps (the */}}
-    {{/* blueprint-record-<name> ones are picked in the filter) and acmp's blueprint-rollout. A caller who may not read */}}
+    {{/* blueprint-record-<name> ones are picked in the filter) and the blueprint-rollout. A caller who may not read */}}
     {{/* them gets nothing, and the page then shows the level their evidence supports. */}}
     - name: records
       path: /api/v1/namespaces/{{ $.Values.onboarding.recordsNamespace }}/configmaps
@@ -506,7 +508,7 @@ spec:
         chartUrl: ($latest.urls[0] // ""),
         created: ($latest.created // ""),
         digest: ($latest.digest // ""),
-        evidence: { show: (($isOp | not) and ($evx.recState != "unreadable" or $evx.certified)), groups: $evx.groups },
+        evidence: { show: (($isOp | not) and ($evx.recState != "unreadable" or $evx.certified or ($evx.recDenied | not))), groups: $evx.groups, rejected: $evx.rejected },
         installed: ($inst != null),
         installedVersion: ($inst.version // ""),
         installedNamespace: ($inst.ns // "{{ $.Release.Namespace }}"),
@@ -518,7 +520,7 @@ spec:
         certified: $certified,
         approved: $approved,
         certKrateoKey: (if $certified then "app.marketplace.detail.cert-krateo-value-yes" else "app.marketplace.detail.cert-krateo-value-no" end),
-        certApprovedKey: (if $approved then "app.marketplace.detail.cert-approved-yes" elif $inst == null and ($hasRecord | not) then "app.marketplace.detail.cert-approved-after-install" elif $evidenceUnreadable and ($hasRecord | not) then "app.marketplace.detail.cert-approved-unreadable" elif ($hasRecord | not) then "app.marketplace.detail.cert-approved-norecord" else "app.marketplace.detail.cert-approved-no" end),
+        certApprovedKey: (if $approved then "app.marketplace.detail.cert-approved-yes" elif $inst == null and ($hasRecord | not) then "app.marketplace.detail.cert-approved-after-install" elif $evidenceUnreadable and ($hasRecord | not) then "app.marketplace.detail.cert-approved-unreadable" elif ($hasRecord | not) then "app.marketplace.detail.cert-approved-norecord" else "app.marketplace.detail.cert-approved-incomplete" end),
         createsRows: $createsRows,
         createsKnown: (($createsRows | length) > 0),
         createsUnreadable: $createsBad,

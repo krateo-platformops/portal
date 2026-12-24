@@ -1,0 +1,221 @@
+{{/* Who already has access to this composition (restaction composition-share-who): one row per person or group, what they can do and whether the access is in effect.
+     A Role whose RoleBinding is missing reads "Not in effect" (the Access page's wording), never as an access. The row actions are the Access page's own (same ids, keys, writes and confirmations): Stop sharing, and for a half-written share Finish sharing and Remove. Each is greyed with its reason
+     where the caller may not do it in the namespace. */}}
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-share-who
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    krateo.io/admin-write-exempt: "delete-shared-binding,delete-shared-role,create-shared-binding"
+    krateo.io/admin-write-exempt-reason: "a Role or RoleBinding is written or deleted by the name in the row; the admins-write role already grants create and delete on roles and rolebindings"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-share-who
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    emptyText: Nobody else has access to it yet.
+    emptyTextKey: app.compositions.share.who-empty
+    fitContent: false
+    allowedResources: []
+    bordered: false
+    exportable: false
+    size: small
+    columns:
+    - valueKey: subject
+      minWidth: 110
+      wrap: true
+      sortable: false
+      title: Shared with
+      titleKey: app.settings.shared-columns.subject
+    - valueKey: rights
+      minWidth: 110
+      wrap: true
+      {{/* At phone width the access stands under the name: never a column to the right that scrolls out of sight. */}}
+      stackBelow: 640
+      sortable: false
+      title: Access
+      titleKey: app.settings.shared-columns.rights
+    rowActions:
+      - actionId: stop-sharing
+        label: Stop sharing
+        labelKey: app.settings.access-shared.stop
+        icon: fa-user-slash
+        visibleWhenKey: isShared
+        disabledWhenKey: cannotRemove
+        disabledReason: "You need permission to delete roles and role bindings in this namespace. Ask an admin for access."
+        disabledReasonKey: app.settings.access-shared.cannot-remove
+      - actionId: remove-share
+        label: Remove
+        labelKey: app.settings.access-shared.remove
+        icon: fa-trash
+        visibleWhenKey: isUnfinished
+        disabledWhenKey: cannotRemove
+        disabledReason: "You need permission to delete roles and role bindings in this namespace. Ask an admin for access."
+        disabledReasonKey: app.settings.access-shared.cannot-remove
+      - actionId: finish-sharing
+        label: Finish sharing
+        labelKey: app.settings.access-shared.finish
+        icon: fa-check
+        visibleWhenKey: isFinishable
+        disabledWhenKey: cannotFinish
+        disabledReason: "A role binding with this name already points elsewhere and cannot be repointed, so remove this share instead. Or you may not create role bindings here."
+        disabledReasonKey: app.settings.access-shared.cannot-finish
+    dataSource: []
+    actions:
+      rest:
+        - id: stop-sharing
+          type: rest
+          resourceRefId: delete-shared-binding
+          headers:
+            - 'Accept: application/json'
+          confirmation:
+            title: Stop sharing {composition} with {subject}?
+            titleKey: app.settings.access-shared.stop-title
+            titleParams:
+              composition: ${composition}
+              subject: ${subject}
+            message: "{subject} can no longer open it. They keep what they have through a group or another grant."
+            messageKey: app.settings.access-shared.stop-message
+            messageParams:
+              subject: ${subject}
+            okLabel: Stop sharing
+            okLabelKey: app.settings.access-shared.stop
+          {{/* The binding first, then the Role: an interrupted set leaves a Role nobody is bound to, never a binding without its Role. */}}
+          ops:
+            - resourceRefId: delete-shared-binding
+              payloadToOverride:
+                - name: metadata.name
+                  value: '${ .json.name }'
+                - name: metadata.namespace
+                  value: '${ .json.namespace }'
+            - resourceRefId: delete-shared-role
+              payloadToOverride:
+                - name: metadata.name
+                  value: '${ .json.name }'
+                - name: metadata.namespace
+                  value: '${ .json.namespace }'
+          successMessage: Sharing stopped
+          successMessageKey: app.settings.access-shared.stop-success
+          errorMessage: "Stopping did not finish. It may have been changed a moment ago: please look again."
+          errorMessageKey: app.settings.access-shared.stop-error
+          loading:
+            display: true
+        - id: finish-sharing
+          type: rest
+          resourceRefId: create-shared-binding
+          headers:
+            - 'Content-Type: application/json'
+          payload:
+            apiVersion: rbac.authorization.k8s.io/v1
+            kind: RoleBinding
+          payloadToOverride:
+            - name: metadata.name
+              value: '${ .json.name }'
+            - name: metadata.namespace
+              value: '${ .json.namespace }'
+            - name: metadata.labels
+              value: '${ {"krateo.io/shared-composition":"true","krateo.io/subject":.json.slug} }'
+            - name: metadata.annotations
+              value: '${ {"krateo.io/subject-kind":.json.subjectKind,"krateo.io/subject-name":.json.subjectName,"krateo.io/subject-names":.json.subjectNames} }'
+            - name: metadata.ownerReferences
+              value: '${ [{"apiVersion":.json.ownerApiVersion,"kind":.json.kind,"name":.json.composition,"uid":.json.ownerUid}] }'
+            - name: roleRef
+              value: '${ {"apiGroup":"rbac.authorization.k8s.io","kind":"Role","name":.json.name} }'
+            - name: subjects
+              value: '${ .json.subjectKind as $k | [(.json.subjectNames | split(","))[] | {"apiGroup":"rbac.authorization.k8s.io","kind":$k,"name":.}] }'
+          confirmation:
+            title: Finish sharing {composition} with {subject}?
+            titleKey: app.settings.access-shared.finish-title
+            titleParams:
+              composition: ${composition}
+              subject: ${subject}
+            {{/* The literal is for a catalog without the key: plain words, filled from the row (`levelText` is the English phrase of the raw `level`). The key's message picks the phrase of the level itself (ICU select). */}}
+            message: "This share has no effect right now. The portal can’t tell whether writing it was interrupted or someone took the access away later. If it was taken away on purpose, cancel and choose Remove. If you finish it, ${subject} ${levelText} ${composition}."
+            messageKey: app.settings.access-shared.finish-message
+            messageParams:
+              composition: ${composition}
+              level: ${level}
+              subject: ${subject}
+            okLabel: Finish sharing
+            okLabelKey: app.settings.access-shared.finish
+          successMessage: Sharing finished
+          successMessageKey: app.settings.access-shared.finish-success
+          errorMessage: "Finishing did not work. It may have been changed a moment ago: please look again."
+          errorMessageKey: app.settings.access-shared.finish-error
+          loading:
+            display: true
+        - id: remove-share
+          type: rest
+          resourceRefId: delete-shared-role
+          headers:
+            - 'Accept: application/json'
+          confirmation:
+            title: Remove the share of {composition}?
+            titleKey: app.settings.access-shared.remove-title
+            titleParams:
+              composition: ${composition}
+            message: "Nobody has access through it right now. This removes what is left of the share."
+            messageKey: app.settings.access-shared.remove-message
+            okLabel: Remove
+            okLabelKey: app.settings.access-shared.remove
+          payloadToOverride:
+            - name: metadata.name
+              value: '${ .json.name }'
+            - name: metadata.namespace
+              value: '${ .json.namespace }'
+          successMessage: Removed
+          successMessageKey: app.settings.access-shared.remove-success
+          errorMessage: "Removing did not work. It may have been changed a moment ago: please look again."
+          errorMessageKey: app.settings.access-shared.remove-error
+          loading:
+            display: true
+  widgetDataTemplate:
+  - forPath: dataSource
+    {{/* Two columns: the person or group with a small line under it, and what they can do. The small line is a pill "Not in effect" where a Role has no RoleBinding (the Access page's
+         wording and key), else, for a share of a whole blueprint, the Access page's own sentence for it. A share in effect says nothing more: "Shared" would say nothing. */}}
+    expression: >
+      ${ (.namespace // "") as $ns | (.kind // "") as $kind | (.deniedCreateRole // false) as $deniedCreate | [ (.rows // [])[] | [
+          ({valueKey:"subject",kind:"jsonSchemaType",type:"string",stringValue:(.subject // "")}
+           + (if .state != "shared" then {secondaryText:"Not in effect",secondaryTextKey:"app.settings.access-shared.state-unfinished",secondaryVariant:"tag",secondaryColor:"orange"}
+              elif .scope == "kind" then {secondaryText:("All compositions of " + $kind + " in " + $ns),secondaryTextKey:"app.settings.access-shared.all-of-kind",secondaryTextParams:{kind:$kind,namespace:$ns},secondaryVariant:"note"}
+              else {} end)),
+          (if .rights == "delete" then {valueKey:"rights",kind:"jsonSchemaType",type:"string",stringValue:"Can open, change and delete",stringValueKey:"app.settings.access-share.rights-delete"} elif .rights == "change" then {valueKey:"rights",kind:"jsonSchemaType",type:"string",stringValue:"Can open and change",stringValueKey:"app.settings.access-share.rights-change"} else {valueKey:"rights",kind:"jsonSchemaType",type:"string",stringValue:"Can open",stringValueKey:"app.settings.access-share.rights-open"} end),
+          {valueKey:"composition",kind:"jsonSchemaType",type:"string",stringValue:(if .scope == "kind" then ("All compositions of " + (.kind // "") + " in " + (.namespace // "")) else (.composition // "") end)},
+          {valueKey:"level",kind:"jsonSchemaType",type:"string",stringValue:(if .rights == "delete" or .rights == "change" then .rights else "open" end)},
+          {valueKey:"levelText",kind:"jsonSchemaType",type:"string",stringValue:(if .rights == "delete" then "can open, change and delete" elif .rights == "change" then "can open and change" else "can open" end)},
+          {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")},
+          {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace // "")},
+          {valueKey:"slug",kind:"jsonSchemaType",type:"string",stringValue:(.slug // "")},
+          {valueKey:"subjectKind",kind:"jsonSchemaType",type:"string",stringValue:(.subjectKind // "User")},
+          {valueKey:"subjectName",kind:"jsonSchemaType",type:"string",stringValue:(.subjectName // "")},
+          {valueKey:"subjectNames",kind:"jsonSchemaType",type:"string",stringValue:(.subjectNames // "")},
+          {valueKey:"kind",kind:"jsonSchemaType",type:"string",stringValue:(.kind // "")},
+          {valueKey:"ownerApiVersion",kind:"jsonSchemaType",type:"string",stringValue:(.ownerApiVersion // "")},
+          {valueKey:"ownerUid",kind:"jsonSchemaType",type:"string",stringValue:(.ownerUid // "")},
+          {valueKey:"isShared",kind:"jsonSchemaType",type:"string",stringValue:(if .state == "shared" then "true" else "false" end)},
+          {valueKey:"isFinishable",kind:"jsonSchemaType",type:"string",stringValue:(if .state != "shared" and (.scope // "composition") != "kind" then "true" else "false" end)},
+          {valueKey:"isUnfinished",kind:"jsonSchemaType",type:"string",stringValue:(if .state == "shared" then "false" else "true" end)},
+          {valueKey:"cannotRemove",kind:"jsonSchemaType",type:"string",stringValue:(if (.cannotRemove // false) then "true" else "false" end)},
+          {valueKey:"cannotFinish",kind:"jsonSchemaType",type:"string",stringValue:(if ($deniedCreate or (.bindingElsewhere // false)) then "true" else "false" end)}
+        ] ] }
+  resourcesRefs:
+    items:
+      - id: delete-shared-binding
+        apiVersion: rbac.authorization.k8s.io/v1
+        resource: rolebindings
+        name: select-a-shared-pair
+        namespace: {{ $.Release.Namespace }}
+        verb: DELETE
+      - id: delete-shared-role
+        apiVersion: rbac.authorization.k8s.io/v1
+        resource: roles
+        name: select-a-shared-pair
+        namespace: {{ $.Release.Namespace }}
+        verb: DELETE
+      - id: create-shared-binding
+        apiVersion: rbac.authorization.k8s.io/v1
+        resource: rolebindings
+        verb: POST

@@ -53,6 +53,7 @@ spec:
       continueOnError: true
       errorKey: crdError
   filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     (.rd | if type == "object" then . else null end) as $rd
     | (($rd.status.configuration // {}) | if type == "object" then . else {} end) as $cfg
     | (($cfg.apiVersion // "") | tostring) as $cfgApi
@@ -60,7 +61,23 @@ spec:
     | ($cfgApi | split("/")) as $gv
     | ([ (.crd.spec.versions // [])[]? | select(.name == ($gv[1] // "")) ] | first // null) as $v
     | def secretField($title; $desc): { type: "string", title: $title, description: $desc };
-    if $rd == null or $cfgKind == "" or ($gv | length) != 2 or $v == null then
+    # A READ THAT FAILED IS NOT "NOTHING TO CONFIGURE": a refused or failed read of the RestDefinition or of its
+    # Configuration CRD says so (a 403 says the role cannot read it), instead of "no controller kind selected" or
+    # "still being generated". A 404 on the GET by name is an object that is not there, and keeps its own sentences.
+    ( (.rdError // null) as $re | (.crdError // null) as $ce
+      | if $re != null and (($re | readCauseKind) != "notfound") then { what: "RestDefinition", cause: ($re | readCauseKind) }
+        elif $ce != null and (($ce | readCauseKind) != "notfound") then { what: "Configuration kind", cause: ($ce | readCauseKind) }
+        else null end ) as $unread
+    | if $unread != null then
+      { stringSchema: "",
+        schemaSpec: { type: "object",
+                      title: ("The " + $unread.what + " could not be read"),
+                      description: (if $unread.cause == "denied" then "Your role cannot read it, so the credentials cannot be configured from here."
+                                    else "It could not be read right now, so nothing can be configured. Reload the page; if it lasts, ask an administrator." end) },
+        initialValues: {},
+        ready: false,
+        namespace: "", rdName: "", kind: "", apiVersion: "", plural: "", specKeys: [], refPaths: [], secretName: "" }
+    elif $rd == null or $cfgKind == "" or ($gv | length) != 2 or $v == null then
       # NOTHING TO CONFIGURE (yet): no RestDefinition named, it declares no security scheme, or its
       # Configuration CRD is not served yet. A form with no fields that says which, never a failed
       # resolve — and no write target, so nothing can be submitted.

@@ -1,0 +1,46 @@
+{{/* The drawer of the Tool servers section: everything the tool server detail shows, for the ONE server picked in the table (its name and
+     namespace arrive as the extras rowServer and rowNamespace). It is a RESTAction of its own, so the widgets of the page, which this does not
+     feed, read no row extra. The four reads and the gateway join are the ones restaction.agents-servers makes (portal.agentsServersRead), and
+     each read is the caller's own (userAccessFilter), as before. `detail` is null when no row was picked, when the picked server is not in what
+     the caller may read, and when the server list could not be read; `consumers` is null when the agent list could not be read, never an empty
+     list that would read as "no agent uses it". */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: agents-server-detail
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+{{ include "portal.agentsServersApi" . }}
+  filter: |-
+{{ include "portal.agentsServersRead" . }}
+    ( [ (.servers.items // [])[]
+        | select( ((.metadata.name) == (($in.rowServer // "") | tostring)) and ((.metadata.namespace) == (($in.rowNamespace // "") | tostring)) ) ]
+      | first // null ) as $s
+    | { detail: ( if $s == null then null
+        else ( serverFacts($s) as $f
+               | $f.ns as $ns | $f.url as $url | $f.cons as $cons | $f.gw as $gw
+               | ( [ ($s.status.conditions // [])[] | select(.type == "Accepted") | (.message // "") ] | first // "" ) as $accMsg
+                               | ( [ ($s.status.conditions // [])[] | select(.type == "Accepted" and .status == "True") ] | length > 0 ) as $acc
+                               | { name: $s.metadata.name, namespace: $ns,
+                                   state: ( if $acc then "Accepted" else "Not accepted" end ),
+                                   stateColor: ( if $acc then "green" else "red" end ),
+                                   endpoint: ( if $url == "" then "—" else $url end ),
+                                   protocol: ( ($s.spec.protocol // "") | if . == "" then "—" else . end ),
+                                   timeout: ( ($s.spec.timeout // "") | if . == "" then "—" else . end ),
+                                   description: ( ($s.spec.description // "") | tostring ),
+                                   reason: $accMsg,
+                                   fix: ( if ($acc | not) then "kagent does not accept this tool server, so no agent can call its tools. Check that its endpoint answers from inside the cluster and speaks MCP; kagent checks it again on its own."
+                                          elif $gw == "no gateway route" then "It is accepted, but no gateway route reaches it. A platform admin has to add one before agents can call it through the gateway."
+                                          elif $gw == "external endpoint" then "It is accepted and lives outside the cluster, so calls to it do not pass through the gateway."
+                                          else "Nothing to fix." end ),
+                                   fixCase: ( if ($acc | not) then "refused" elif $gw == "no gateway route" then "no-route" elif $gw == "external endpoint" then "external" else "none" end ),
+                                   tools: ( [ ($s.status.discoveredTools // [])[]
+                                              | { name: (.name // ""), description: ((.description // "") | tostring | .[0:200]) } as $t
+                                              | $t + { boundBy: ( if $agentsDenied then null else ( [ $cons[] | select(.bound | any(. == $t.name)) | (.ans + "/" + .agent) ] | unique | length ) end ) } ]
+                                            | sort_by(.name) ),
+                                   consumers: ( if $agentsDenied then null
+                                                else ( [ $cons[] | { agent: .agent, namespace: .ans, tools: (.bound | length), needsApproval: (.approvals | length) } ] | sort_by(.agent) ) end ) } )
+        end ) }

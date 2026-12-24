@@ -52,6 +52,11 @@ spec:
       titleKey: app.builders.column.age
     dataSource: []
   widgetDataTemplate:
+  {{/* Unread, not empty: with the list unreadable the table says so instead of showing its plain "nothing" (the sentence is empty otherwise, and the table says its own "No rows"). The RESTAction emits the sentence and its key (a data key: listed in dataKeys of the chart-keys fixture). */}}
+  - forPath: emptyText
+    expression: '${ .emptyText // "" }'
+  - forPath: emptyTextKey
+    expression: '${ .emptyTextKey // "" }'
   - forPath: dataSource
     expression: '${ [ (.rows // [])[] | [ {valueKey:"group",kind:"jsonSchemaType",type:"string",stringValue:(.group // "—")}, {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")}, {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace // ""),color:"gray"}, {valueKey:"ready",kind:"tag",stringValue:(.ready // "Pending"),color:(.readyColor // "orange")}, {valueKey:"gvk",kind:"jsonSchemaType",type:"string",stringValue:(.gvk // "—")}, {valueKey:"oasPath",kind:"jsonSchemaType",type:"string",stringValue:(.oasPath // "—"),color:"gray"}, {valueKey:"age",kind:"jsonSchemaType",type:"string",stringValue:(.age // ""),format:"relative"}, {valueKey:"readyReason",kind:"jsonSchemaType",type:"string",stringValue:(.readyReason // "—")}, {valueKey:"auth",kind:"jsonSchemaType",type:"string",stringValue:(if .auth then "securitySchemes" else "" end)} ] ] }'
   apiRef:

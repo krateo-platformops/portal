@@ -26,7 +26,7 @@ on:
 
 jobs:
   release-oci:
-    # The fixed 2.0.0 (acmp, owner of krateo-platformops/.github): 7da11cb pins krateo-blueprints/charts
+    # The fixed 2.0.0 (the platform team, owner of krateo-platformops/.github): 7da11cb pins krateo-blueprints/charts
     # 1.9.3, with no dangling symlink (proven by alert-provider run 45083740900, and for frontend by a
     # dispatch dry run). NOT b030d3f, which cannot package.
     uses: krateo-platformops/.github/.github/workflows/release-oci.yaml@b963a32a7dc993fb2b342f4b5caed765e6ec2fea # 3.8.1

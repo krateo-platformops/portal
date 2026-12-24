@@ -1,0 +1,26 @@
+{{/* THE STATE OF A COMPOSITION THAT RUNS ON ANOTHER CLUSTER, in the Status card. Its rollout, its counts and its problems are not drawn (they would be statements about resources that are
+     not where they look), and the card used to be empty. It says the state, with the word the header pill prints (pillWord, the same defs): Ready, or Unknown while the status is not a current reading. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-status-remote
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    strong: true
+  widgetDataTemplate:
+    {{/* A Ready copy says since when, as the local card does ("Ready. Running since 3 Dec (11 days)."): from the Ready condition of the copy, when it is True and the status is a current reading
+         (the pill reads Ready); otherwise the state word the pill prints, as before. The date and the age are time tokens the browser writes. */}}
+    - forPath: textKey
+      expression: '${ {{ include "portal.readyReasonDefs" . }} {{ include "portal.compositionStateDefs" . }} {{ include "compositions.pillKeyDefs" . }} ([ (.detail.status.conditions // [])[] | select(.type == "Ready" and .status == "True") ][0].lastTransitionTime // "") as $since | if pillWord == "Ready" and ($since | type) == "string" and $since != "" then "app.compositions.rollout.ready-since" else (pillKeys[pillWord] // "") end }'
+    - forPath: textParams
+      expression: '${ {{ include "portal.readyReasonDefs" . }} {{ include "portal.compositionStateDefs" . }} {{ include "compositions.pillKeyDefs" . }} ([ (.detail.status.conditions // [])[] | select(.type == "Ready" and .status == "True") ][0].lastTransitionTime // "") as $since | if pillWord == "Ready" and ($since | type) == "string" and $since != "" then { since: ("{date:" + $since + "}"), age: ("{age:" + $since + "}") } else {} end }'
+  resourcesRefs:
+    items: []

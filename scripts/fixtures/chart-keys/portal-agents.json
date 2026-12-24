@@ -8,7 +8,8 @@
     "Card/agents-policies-card-other extra",
     "Card/agents-policies-card-passthrough extra",
     "Card/agents-policies-card-resiliency extra",
-    "Paragraph/agent-detail-empty text"
+    "Paragraph/agent-detail-empty text",
+    "Paragraph/agents-cost-notice text"
   ],
   "emitted": {
     "Button/agent-detail-delete actions.rest[0].confirmation": [
@@ -65,6 +66,28 @@
       "app.agents.field.tools-description",
       "app.agents.field.tools-title"
     ],
+    "RESTAction/agents-cost": [
+      "app.agents.cost.bar-usd",
+      "app.agents.cost.bar-usd-small",
+      "app.agents.cost.bar-usd-tiny",
+      "app.agents.cost.notice-2",
+      "app.agents.cost.stat-cached",
+      "app.agents.cost.stat-comparison",
+      "app.agents.cost.stat-no-calls",
+      "app.agents.cost.stat-not-shared",
+      "app.agents.cost.stat-old",
+      "app.agents.cost.stat-per-call-2",
+      "app.agents.cost.stat-spend",
+      "app.agents.cost.stat-title-cached",
+      "app.agents.cost.stat-title-comparison",
+      "app.agents.cost.stat-title-per-call",
+      "app.agents.cost.stat-title-spend",
+      "app.agents.cost.stat-title-unpriced",
+      "app.agents.cost.stat-unpriced-models",
+      "app.agents.cost.stat-unpriced-unread",
+      "app.agents.cost.stat-unpriced-value",
+      "app.agents.cost.stat-unread"
+    ],
     "RESTAction/agents-list": [
       "app.agents.card.delegation",
       "app.agents.card.kind-orchestrator",
@@ -86,20 +109,20 @@
       "app.agents.card.tag-not-registered",
       "app.agents.card.tag-ready",
       "app.agents.card.tag-registered",
-      "app.agents.chip.all",
+      "app.agents.chip.all-with-servers",
       "app.agents.chip.awaiting",
       "app.agents.chip.full-list",
+      "app.agents.chip.healthy-orchestrators",
+      "app.agents.chip.healthy-specialists",
       "app.agents.chip.needs-attention",
-      "app.agents.chip.orchestrators",
       "app.agents.chip.ready",
       "app.agents.chip.ready-reachable",
-      "app.agents.chip.specialists",
       "app.agents.chip.summary",
       "app.agents.filters.chip-kind",
       "app.agents.filters.chip-owner",
       "app.agents.filters.chip-status",
       "app.agents.gateway.foot",
-      "app.agents.pattern.bench",
+      "app.agents.pattern.bench-of",
       "app.agents.pattern.orchestrators",
       "app.agents.pattern.specialists",
       "app.agents.stat.agents",
@@ -186,6 +209,44 @@
       "app.agents.journey.registered",
       "app.agents.journey.registered-waiting"
     ],
+    "Table/agents-cost-agents columns": [
+      "app.agents.column.agent",
+      "app.agents.cost.column-cached",
+      "app.agents.cost.column-calls",
+      "app.agents.cost.column-input",
+      "app.agents.cost.column-output",
+      "app.agents.cost.column-share",
+      "app.agents.cost.column-spend"
+    ],
+    "Table/agents-cost-agents dataSource": [
+      "app.agents.cost.row-comparison",
+      "app.agents.cost.row-other"
+    ],
+    "Table/agents-cost-groups columns": [
+      "app.agents.cost.column-calls",
+      "app.agents.cost.column-group",
+      "app.agents.cost.column-members",
+      "app.agents.cost.column-share",
+      "app.agents.cost.column-spend"
+    ],
+    "Table/agents-cost-groups dataSource": [
+      "app.agents.cost.row-no-group"
+    ],
+    "Table/agents-cost-users columns": [
+      "app.agents.cost.column-cached",
+      "app.agents.cost.column-calls",
+      "app.agents.cost.column-input",
+      "app.agents.cost.column-kind",
+      "app.agents.cost.column-output",
+      "app.agents.cost.column-share",
+      "app.agents.cost.column-spend",
+      "app.agents.cost.column-user"
+    ],
+    "Table/agents-cost-users dataSource": [
+      "app.agents.cost.kind-person",
+      "app.agents.cost.kind-service",
+      "app.agents.cost.row-no-identity"
+    ],
     "Table/agents-list dataSource": [
       "app.agents.gateway.gap"
     ],
@@ -266,7 +327,9 @@
       "title": "app.agents.read-failed.title"
     },
     "BarChart/agents-cost-trend": {
-      "axis.y.title": "app.agents.cost.axis-usd"
+      "axis.y.title": "app.agents.cost.axis-usd",
+      "legendLabels[0].label": "app.agents.cost.row-no-identity",
+      "legendLabels[1].label": "app.agents.cost.series-others"
     },
     "Button/agent-detail-ask-agentiko": {
       "label": "app.agents.action.ask-agentiko"
@@ -322,7 +385,7 @@
     },
     "Card/agents-cost-agents": {
       "title": "app.agents.usage.by-agent-title",
-      "tooltip": "app.agents.usage.by-agent-tooltip"
+      "tooltip": "app.agents.cost.tooltip-agents"
     },
     "Card/agents-cost-groups": {
       "title": "app.agents.usage.by-group-title",
@@ -338,10 +401,10 @@
     },
     "Card/agents-cost-users": {
       "title": "app.agents.usage.by-user-title",
-      "tooltip": "app.agents.usage.by-user-tooltip"
+      "tooltip": "app.agents.cost.tooltip-users"
     },
     "Card/agents-health-card": {
-      "title": "app.agents.overview.health-title"
+      "title": "app.agents.overview.health-title-all"
     },
     "Card/agents-list-card": {
       "title": "app.agents.overview.agents-title"
@@ -406,6 +469,7 @@
       "title": "app.agents.servers.tools-title"
     },
     "Card/agents-token-trend-card": {
+      "extra": "app.agents.token.range",
       "title": "app.agents.usage.token-title"
     },
     "Card/card-agent-detail-delegates": {
@@ -487,7 +551,10 @@
       "placeholder": "app.agents.search.placeholder"
     },
     "LineChart/agents-token-totals": {
-      "axis.y.title": "app.agents.token.axis-tokens"
+      "axis.y.title": "app.agents.token.axis-tokens",
+      "legendLabels[0].label": "app.agents.token.series-input",
+      "legendLabels[1].label": "app.agents.token.series-cached",
+      "legendLabels[2].label": "app.agents.token.series-output"
     },
     "Listy/agents-cards": {
       "itemTemplate.cardCta": "app.agents.card.open"
@@ -519,6 +586,9 @@
     },
     "Paragraph/agent-detail-manifest-masked": {
       "text": "app.agents.manifest.masked"
+    },
+    "Paragraph/agents-cost-notice": {
+      "text": []
     },
     "Paragraph/agents-cost-range-label": {
       "text": "app.agents.usage.time-range"

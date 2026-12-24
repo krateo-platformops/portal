@@ -909,21 +909,40 @@ def check_create_form_says_when_the_blueprint_is_not_registered_yet(chart):
         out = resolve(chart, 'blueprint-formdef', responses, extras)
         return out, resolved_widget(chart, 'Form', 'blueprint-create', out, extras, f'blueprint-create ({label})')
 
+    NOT_THERE = 'ERROR:the server could not find the requested resource'   # a 404: the kind is not generated yet
     not_ready = {
-        'no status yet': {'compdef': cd, 'jsonschema': 'ERROR', 'crd': 'ERROR', 'namespaces': namespaces},
+        'no status yet': {'compdef': cd, 'jsonschema': NOT_THERE, 'crd': NOT_THERE, 'namespaces': namespaces},
         'no status, core-provider says why': {'compdef': {**cd, 'status': {'conditions': [
             {'type': 'Ready', 'status': 'False', 'reason': 'ReconcileError', 'message': 'chart not found: oci://x/my-bp:0.1.0'}]}},
-            'jsonschema': 'ERROR', 'crd': 'ERROR', 'namespaces': namespaces},
-        'status, CRD not served yet': {'compdef': registered, 'jsonschema': 'ERROR', 'crd': 'ERROR', 'namespaces': namespaces},
+            'jsonschema': NOT_THERE, 'crd': NOT_THERE, 'namespaces': namespaces},
+        'status, CRD not served yet': {'compdef': registered, 'jsonschema': NOT_THERE, 'crd': NOT_THERE, 'namespaces': namespaces},
         'no blueprint named (prewarm)': {'compdef': {'apiVersion': 'v1', 'kind': 'List', 'items': []},
-                                         'jsonschema': 'ERROR', 'crd': 'ERROR', 'namespaces': namespaces},
+                                         'jsonschema': NOT_THERE, 'crd': NOT_THERE, 'namespaces': namespaces},
     }
     for label, responses in not_ready.items():
         out, doc = create(label, responses, extras if 'prewarm' not in label else {'username': 'admin'})
         schema = doc['spec']['widgetData']['schema']
         expect(f, f'{label}: says it is being registered', schema.get('title'), 'This blueprint is still being registered')
         expect(f, f'{label}: no fields to fill', schema.get('properties'), None)
+        expect(f, f'{label}: the registering words are keyed', (schema.get('titleKey'), schema.get('descriptionKey'), schema.get('descriptionParams')),
+               ('app.blueprints.create.registering-title', 'app.blueprints.create.registering-why' if 'core-provider says why' in label else 'app.blueprints.create.registering',
+                {'why': 'chart not found: oci://x/my-bp:0.1.0'} if 'core-provider says why' in label else {}))
         expect(f, f'{label}: resource refs are strings', [out['apiVersion'], out['resource']], ['', ''])
+    # A READ THAT FAILED IS NOT "STILL BEING REGISTERED": neither source resolved because a read was refused or failed, so the form says it
+    # could not be read (the control above, both "not there", is the registering sentence).
+    for label, responses, want in (
+            ('both refused', {'compdef': registered, 'jsonschema': 'ERROR', 'crd': 'ERROR', 'namespaces': namespaces}, 'Your role cannot read'),
+            ('schema refused, CRD not there', {'compdef': registered, 'jsonschema': 'ERROR', 'crd': NOT_THERE, 'namespaces': namespaces}, 'Your role cannot read'),
+            ('schema timed out, CRD not there', {'compdef': registered, 'jsonschema': 'ERROR:context deadline exceeded', 'crd': NOT_THERE, 'namespaces': namespaces}, 'could not be read right now')):
+        out, doc = create(label, responses)
+        schema = doc['spec']['widgetData']['schema']
+        expect(f, f'{label}: says the form could not be read, not that it is being registered', (schema.get('title'), want in schema.get('description', ''), schema.get('properties')),
+               ("This blueprint\u2019s form could not be read", True, None))
+        expect(f, f'{label}: the words are keyed (the Italian page says them in Italian)', (schema.get('titleKey'), schema.get('descriptionKey')),
+               ('app.blueprints.create.unread-title', 'app.blueprints.create.unread-denied' if want.startswith('Your role') else 'app.blueprints.create.unread-failed'))
+    out, doc = create('CRD refused, schema read', {'compdef': registered, 'jsonschema': schema_cm, 'crd': 'ERROR', 'namespaces': namespaces})
+    expect(f, 'a CRD a tenant cannot read, with the schema ConfigMap read: the form, built from the ConfigMap as before', ('replicas' in doc['spec']['widgetData']['stringSchema'], out['resource']),
+           (True, 'mybps'))
     out, _ = create('core-provider says why', not_ready['no status, core-provider says why'])
     expect(f, 'the reason core-provider gives is shown', 'chart not found' in out['schemaSpec']['description'], True)
 

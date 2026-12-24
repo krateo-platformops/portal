@@ -80,7 +80,11 @@ spec:
     filter: '([ (.gatewayAccess // {}) | objects | (.metadata.name // "") ] | first // "") == "{{ $ns }}"'
     continueOnError: true
     errorKey: gatewayAccessError
+  # The steps run in a stated order (gatewayAccess, agents, catalog, then the two ClickHouse reads), not the queue's: gw and ag read
+  # gatewayAccess and agents, and a read that ran first would find nothing and show no spend with no error.
   - name: agents
+    dependsOn:
+      name: gatewayAccess
     path: /apis/kagent.dev/v1alpha2/agents
     verb: GET
     headers:
@@ -94,6 +98,8 @@ spec:
     continueOnError: true
     errorKey: agentsError
   - name: catalog
+    dependsOn:
+      name: agents
     path: /api/v1/namespaces/{{ $ns }}/configmaps/{{ $cm }}
     verb: GET
     headers:
@@ -144,8 +150,9 @@ spec:
     def money($priced): if known($priced) then (.usd | usd) else "—" end;
     # Table cells are plain numbers, the unit in the column title: the Table right-aligns and sorts a
     # column numerically only when every raw value is a plain number (tableSorting.ts NUMERIC_RE).
-    def cells($priced; $of): {calls: (.calls | tostring), input: (.i | kTokens), cached: (.c | kTokens), output: (.o | kTokens),
-                              spend: (if known($priced) then (.usd | usdCell) else "—" end), share: (if known($priced) then (.usd | shareCell($of)) else "—" end)};
+    # A figure the rest of the table cannot give (the gateway's total is below what the agents' own records add up to) is "—", never a negative amount.
+    def cells($priced; $of; $dec): if (.unk // false) then {calls: "—", input: "—", cached: "—", output: "—", spend: "—", share: "—"} else {calls: (if .calls < 0 then "—" else (.calls | tostring) end), input: (if .i < 0 then "—" else (.i | kTokens) end), cached: (if .c < 0 then "—" else (.c | kTokens) end), output: (if .o < 0 then "—" else (.o | kTokens) end),
+                              spend: (if known($priced) and .usd >= 0 then (.usd | usdCell($dec)) else "—" end), share: (if known($priced) and .usd >= 0 then (.usd | shareCell($of)) else "—" end)} end;
     {{ include "agentsCost.window" . }}
     # A picked day is named by its noon in UTC, which is the same calendar day in any time zone
     # within 12 hours of UTC: ?from and ?to are the viewer's local midnights.
@@ -154,7 +161,11 @@ spec:
          | (if $d1 == $d2 then "on " + $d1 else "from " + $d1 + " to " + $d2 end)
        else ({"1h": "in the last hour", "6h": "in the last 6 hours", "12h": "in the last 12 hours", "24h": "in the last 24 hours",
               "3d": "in the last 3 days", "7d": "in the last 7 days"})[$range] end) as $rangeLabel
-    | (if $span <= 43200 then "%H:%M" elif $span <= 259200 then "%a %H:%M" else "%b %d %H:%M" end) as $xfmt
+    {{/* The same range label by its key: a preset is its word, a picked range its day(s), as date tokens the browser writes in the viewer's language. */}}
+    | (if $custom then (if $from0 < $from then $from else ($from0 + 43200) end) as $e1 | ($to0 - 43200) as $e2
+         | (if ($e1 | strftime("%b %d")) == ($e2 | strftime("%b %d")) then {range: "day", d1: ("{date:" + ($e1 | strftime("%Y-%m-%dT%H:%M:%SZ")) + "}"), d2: ""}
+            else {range: "span", d1: ("{date:" + ($e1 | strftime("%Y-%m-%dT%H:%M:%SZ")) + "}"), d2: ("{date:" + ($e2 | strftime("%Y-%m-%dT%H:%M:%SZ")) + "}")} end)
+       else {range: $range, d1: "", d2: ""} end) as $rangeParams
     | (.gatewayAccess == true) as $access
     # The search (?q=), trimmed and case-insensitive. It narrows the agents, users and groups tables
     # by name; the figures and the charts stay the range's totals (input.agents-cost-search).
@@ -169,6 +180,7 @@ spec:
     | ($access and $span > 0 and .gw == null) as $gwMissing
     | errText(.gwError) as $gwErr
     | errText(.agError) as $agErr
+    | (.catalogError | errKind(.)) as $catKind | (.gwError | errKind(.)) as $gwKind | (.agentsError | errKind(.)) as $agentsKind | (.agError | errKind(.)) as $agKind
     # Every gateway row, typed, with its own price.
     | [ ((.gw | objects | .data) // [])[] | objects
         | { t: (.t | num), usr: ((.usr // "") | tostring), team: ((.team // "") | tostring),
@@ -186,12 +198,12 @@ spec:
         | { k: ((.k // "") | tostring), app: ((.app // "") | tostring), model: ((.model // "") | tostring),
             provider: ((.provider // "") | tostring), tier: (.tier | num),
             calls: (.calls | num), i: (.inp | num), c: (.cached | num), o: (.outp | num), r: (.reas | num),
-            spans: (.spans | num), hc: ((.hc | tostring) == "1" or .hc == true), rec: (.rec | num) } ] as $a0
+            spans: (.spans | num), hc: ((.hc | tostring) == "1" or .hc == true), rec: (.rec | num),
+            cmp: ((.cmp | tostring) == "1" or .cmp == true) } ] as $a0
     | [ $a0[] | select(.k == "m" and .calls > 0) | . + {usd: (if .hc then .rec else costOf($cat; .provider; .) end)} ] as $a
     | (reduce ($a0[] | select(.k == "s")) as $x ({}; .[$x.app] = ((.[$x.app] // 0) + $x.calls))) as $spanCalls
     | (reduce ($a0[] | select(.k == "m")) as $x ({}; .[$x.app] = ((.[$x.app] // 0) + $x.spans))) as $matchedSpans
     | ($g | sums) as $tot
-    | ([ $g[] | select(.cmp) ] | sums) as $cmp
     | ([ $g[] | select(.usd == null) | .model ] | unique | map(if . == "" then "an unnamed model" else . end)) as $unpricedModels
     # Spend can be shown when either price source is there: the price list, or a cost the gateway
     # recorded on a call.
@@ -200,6 +212,15 @@ spec:
     # The gateway query stops at 20,000 rows (agentsCost.sql.gw4); ClickHouse says when it did.
     | ([ .gw | objects | (.rows_before_limit_at_least | num) > (.rows | num) ] | any) as $capped
     | (if $priced then $tot.usd else null end) as $total
+    # EVERY CALL IS IN ONE ROW. The comparison row is the alert provider's calls WITHOUT an agent, so a call that is matched to an agent's span belongs to
+    # that agent's row and is taken out of the comparison (the agent wins: an agent made the call, whoever it was made for). The agent query reports its matched
+    # rows with the same `cmp` flag the gateway query computes (one definition, agentsCost.sql.cmp), so the difference is exact: the rows then add up to the tile,
+    # calls, tokens and spend alike. When one of the two reads is missing the difference is NOT known: a refused or failed agent read, a failed gateway read, or the gateway read that
+    # stopped at its row limit, leave the comparison null, and with it the rest of the table, shown as "—" and never as a number.
+    | ([ $g[] | select(.cmp) ] | sums) as $cmpAll
+    | ([ $a[] | select(.cmp) ] | sums) as $cmpAgent
+    | (($agErr == "") and ($agentsErr == "") and ($gwErr == "") and ($gwMissing | not) and ($capped | not)) as $cmpOk
+    | (if $cmpOk then ($cmpAll | { calls: (.calls - $cmpAgent.calls), i: (.i - $cmpAgent.i), c: (.c - $cmpAgent.c), o: (.o - $cmpAgent.o), usd: (.usd - $cmpAgent.usd), unpriced: (.unpriced - $cmpAgent.unpriced) }) else null end) as $cmp
     # Spend over time: the five biggest spenders by name, the rest as "others", every bucket of
     # the window present (zero where nothing ran), so the axis is time and not just the busy hours.
     | ([ $g | group_by(.usr)[] | {k: .[0].usr, usd: (map(.usd // 0) | add)} ] | sort_by(-.usd) | map(.k)) as $byUsd
@@ -209,7 +230,7 @@ spec:
     | (($from / $bk | floor) * $bk) as $first
     | [ range($first; $last + 1; $bk) as $b
         | $seriesNames[] as $s
-        | { x: ($b | strftime($xfmt)),
+        | { x: $b,
             series: (if $s == "" then "(no identity)" else $s end),
             v: ([ $g[] | select(.t == $b) | select(if $s == "others" then (.usr as $u | $top | all(. != $u)) else .usr == $s end) | (.usd // 0) ] | add // 0 | (. * 10000 | round) / 10000) } ] as $series
     | [ $g | group_by(.model)[] | {model: (if .[0].model == "" then "(unnamed)" else .[0].model end), usd: (map(.usd // 0) | add)} | select(.usd > 0) | .usd = ((.usd * 10000 | round) / 10000) ] as $byModel
@@ -218,19 +239,26 @@ spec:
     | [ $a | group_by(.app)[] | ($appIdx[.[0].app]) as $ag | select($ag != null) | sums + {name: $ag.name, ns: $ag.ns} ] as $perAgent
     | ([ $readable[] | ((.ns | gsub("-"; "_")) + "__NS__" + (.name | gsub("-"; "_"))) as $k
          | (($spanCalls[$k] // 0) - ($matchedSpans[$k] // 0)) | select(. > 0) ] | add // 0) as $unmatched
-    | ($perAgent + [ $cmp ] | sums) as $named
-    | { calls: ([$tot.calls - $named.calls, 0] | max), i: ([$tot.i - $named.i, 0] | max), c: ([$tot.c - $named.c, 0] | max),
-        o: ([$tot.o - $named.o, 0] | max), usd: ([$tot.usd - $named.usd, 0] | max) } as $other
+    | (if $cmp == null then null else ($perAgent + [ $cmp ] | sums) end) as $named
+    # What is left of the gateway's total is the difference, as it is: a figure that is NEGATIVE (the named rows hold more than the gateway counted) is "—" in the table
+    # (cells), never a negative amount and never cut to 0. Without the comparison (a read is missing) the rest is not known either.
+    | (if $named == null then null else { calls: ($tot.calls - $named.calls), i: ($tot.i - $named.i), c: ($tot.c - $named.c),
+        o: ($tot.o - $named.o), usd: ($tot.usd - $named.usd) } end) as $other
+    | ({ calls: 0, i: 0, c: 0, o: 0, usd: 0, unpriced: 0, unk: true }) as $unknownRow
     | ($perAgent
-       + (if $cmp.calls > 0 then [ $cmp + {name: "Incident comparison (alert provider, no agent)", ns: ""} ] else [] end)
-       + (if $other.calls > 0 then [ $other + {name: "Other calls", ns: ""} ] else [] end)) as $agentRows
-    | [ $g | group_by(.usr)[] | sums + {name: (if .[0].usr == "" then "(no identity)" else .[0].usr end), principal: .[0].principal} ] as $userRows
+       + (if $cmp == null then [ $unknownRow + {name: "Incident comparison (no agent)", ns: "", row: "comparison"} ] elif $cmp.calls > 0 then [ $cmp + {name: "Incident comparison (no agent)", ns: "", row: "comparison"} ] else [] end)
+       + (if $other == null then [ $unknownRow + {name: "Other calls", ns: "", row: "other"} ] elif ([$other.calls, $other.i, $other.c, $other.o] | any(. != 0)) or ($other.usd | fabs) > 0.000001 then [ $other + {name: "Other calls", ns: "", row: "other"} ] else [] end)) as $agentRows
+    | [ $g | group_by(.usr)[] | sums + {name: (if .[0].usr == "" then "(no identity)" else .[0].usr end), row: (if .[0].usr == "" then "noid" else "" end), principal: .[0].principal} ] as $userRows
     # A call counts once for each group its caller is in, so group shares can add up past 100%.
     | ([ $g[] | . as $x | ((.team | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != ""))) | if length == 0 then ["(no group)"] else . end)[] | $x + {grp: .} ]
-       | group_by(.grp) | map(sums + {name: .[0].grp, members: (map(.usr) | unique | length)})) as $groupRows
+       | group_by(.grp) | map(sums + {name: .[0].grp, row: (if .[0].grp == "(no group)" then "nogroup" else "" end), members: (map(.usr) | unique | length)})) as $groupRows
+    # One number of decimals for the whole spend column of each table, whatever the search shows.
+    | spendDec($agentRows) as $dAgents | spendDec($userRows) as $dUsers | spendDec($groupRows) as $dGroups
     | {
       range: $range,
       access: (if $access then "gateway" else "none" end),
+      # The gateway's call log could not be read: the user and group tables have nothing to show, so the page leaves them out.
+      gatewayUnread: ($access and ($gwErr != "" or $gwMissing)),
       priced: $priced,
       # A chip's route keeps the page's filters and carries no ?from/?to, so picking a preset clears
       # a picked range.
@@ -239,6 +267,22 @@ spec:
                        | (($in[$k] // "") | tostring) as $v | select($v != "") | $k + "=" + ($v | @uri) ] as $keep
                    | [ "1h", "6h", "12h", "24h", "3d", "7d"
                        | {label: ., active: (. == $range), route: ("/agents?" + ($keep + ["tab=spend", "range=" + .] | join("&")))} ]),
+      {{/* The notice by its key: one message whose parts are switched by these words, and the figures are numbers (the English text below is the fallback). A cause is the technical text the read gave, shown as it is; "none" when there is no cause. */}}
+      noticeKey: "app.agents.cost.notice-2",
+      noticeParams: {
+        window: (if $access and $span <= 0 then "gone" elif $access and $from0 < $from then "start" else "none" end),
+        start: ("{moment:" + ($from | strftime("%Y-%m-%dT%H:%M:%SZ")) + "}"),
+        access: (if $access then "yes" elif $accErr != "" then "unchecked" else "denied" end), namespace: "{{ $ns }}",
+        catalog: (if $access and ($catOk | not) then "unread" else "ok" end), catCause: (if $catErr != "" then $catKind else "none" end), priced: (if $priced then "yes" else "no" end),
+        capped: (if $access and $capped then "yes" else "no" end),
+        gateway: (if $access and ($gwErr != "" or $gwMissing) then "unread" else "ok" end), gwCause: (if $gwErr != "" then $gwKind else "none" end),
+        agents: (if $access and $agentsErr != "" then $agentsKind else "none" end),
+        agentCalls: (if $access and $agErr != "" then $agKind else "none" end),
+        unmatched: (if $access and ($gwErr == "") and ($gwMissing | not) then $unmatched else 0 end),
+        unpriced: (if $catOk and ($unpricedModels | length) > 0 then "yes" else "no" end), models: ($unpricedModels | join(" and ")), modelCount: ($unpricedModels | length),
+        unpricedCalls: (if $catOk and ($unpricedModels | length) > 0 then ($g | map(select(.usd == null) | .calls) | add // 0) else 0 end),
+        match: (if $access and $q != "" and ([ $agentRows[], $userRows[], $groupRows[] | select(.name | found($q)) ] | length) == 0 then "none" else "some" end), q: $q
+      },
       notice: ( [ (if $access and $span <= 0 then "Model calls are kept for 7 days, and nothing in the chosen range is that recent."
                    elif $access and $from0 < $from then ("Model calls are kept for 7 days, so the range starts at " + ($from | strftime("%b %d %H:%M")) + " UTC.")
                    else empty end),
@@ -247,18 +291,18 @@ spec:
                       else "Spend is shown only to people who can read the agent gateway. Ask an administrator for read access to Gateways in the {{ $ns }} namespace." end)
                    else empty end),
                   (if $access and ($catOk | not) then
-                     ("The gateway's price list could not be read" + (if $catErr != "" then " (" + $catErr + ")" else "" end)
+                     ("The gateway's price list could not be read" + causeWord($catKind)
                       + (if $priced then ", so only the calls the gateway priced when it made them are in the spend." else ", so calls are counted but not priced." end))
                    else empty end),
                   (if $access and $capped then
                      "This range has too much activity to show in full, so every figure here is lower than it should be. Pick a shorter range."
                    else empty end),
                   (if $access and ($gwErr != "" or $gwMissing) then
-                     ("The gateway's call log could not be read" + (if $gwErr != "" then " (" + $gwErr + ")" else "" end) + ".")
+                     ("The gateway's call log could not be read" + causeWord($gwKind) + ".")
                    else empty end),
-                  (if $access and $agentsErr != "" then ("The agent list could not be read (" + $agentsErr + "), so no spend per agent is shown.") else empty end),
-                  (if $access and $agErr != "" then ("The agents' own call records could not be read (" + $agErr + "), so no spend per agent is shown.") else empty end),
-                  (if $access and $unmatched > 0 then
+                  (if $access and $agentsErr != "" then ("The agent list could not be read" + causeWord($agentsKind) + ", so no spend per agent is shown.") else empty end),
+                  (if $access and $agErr != "" then ("The agents' own call records could not be read" + causeWord($agKind) + ", so no spend per agent is shown.") else empty end),
+                  (if $access and ($gwErr == "") and ($gwMissing | not) and $unmatched > 0 then
                      # The agent's span arrived and the gateway's row did not: the row was lost on
                      # its way to ClickHouse, so the call is missing from every figure here, not
                      # only from the agent's row.
@@ -279,38 +323,47 @@ spec:
       # not shared or no longer kept are neutral.
       stats: ((
         if ($access | not) then
-          [ "Spend", "Per call", "Cached input", "Incident comparison" ] | map({title: ., value: "", caption: "not shared with you", tone: "hidden"})
+          [ {t: "Spend", tk: "app.agents.cost.stat-title-spend"}, {t: "Per call", tk: "app.agents.cost.stat-title-per-call"}, {t: "Cached input", tk: "app.agents.cost.stat-title-cached"}, {t: "Incident comparison", tk: "app.agents.cost.stat-title-comparison"} ] | map({title: .t, titleKey: .tk, value: "", caption: "not shared with you", captionKey: "app.agents.cost.stat-not-shared", tone: "hidden"})
         elif $span <= 0 then
-          [ "Spend", "Per call", "Cached input", "Incident comparison" ] | map({title: ., value: "", caption: "older than the 7 days kept", tone: "hidden"})
+          [ {t: "Spend", tk: "app.agents.cost.stat-title-spend"}, {t: "Per call", tk: "app.agents.cost.stat-title-per-call"}, {t: "Cached input", tk: "app.agents.cost.stat-title-cached"}, {t: "Incident comparison", tk: "app.agents.cost.stat-title-comparison"} ] | map({title: .t, titleKey: .tk, value: "", caption: "older than the 7 days kept", captionKey: "app.agents.cost.stat-old", tone: "hidden"})
         elif $gwErr != "" or $gwMissing then
-          [ "Spend", "Per call", "Cached input", "Incident comparison" ] | map({title: ., value: "", caption: "could not be read", tone: "unread"})
+          [ {t: "Spend", tk: "app.agents.cost.stat-title-spend"}, {t: "Per call", tk: "app.agents.cost.stat-title-per-call"}, {t: "Cached input", tk: "app.agents.cost.stat-title-cached"}, {t: "Incident comparison", tk: "app.agents.cost.stat-title-comparison"} ] | map({title: .t, titleKey: .tk, value: "", caption: "could not be read", captionKey: "app.agents.cost.stat-unread", tone: "unread"})
         else
-          [ { title: "Spend", value: ($tot | money($priced)),
-              caption: (($tot.calls | commas) + (if $tot.calls == 1 then " model call " else " model calls " end) + $rangeLabel), tone: "spend" },
-            { title: "Per call",
-              value: (if $tot.calls > 0 and ($tot | known($priced)) then (($tot.usd / ($tot.calls - $tot.unpriced)) | usd) else "—" end),
-              caption: (if $tot.calls > 0 then ((($tot.i / $tot.calls) | compact) + " tokens in, " + (($tot.o / $tot.calls) | compact) + " out on average") else "no calls" end), tone: "percall" },
-            { title: "Cached input",
+          [ { title: "Spend", titleKey: "app.agents.cost.stat-title-spend", value: ($tot | money($priced)) } + ($tot | if known($priced) then (.usd | usdKey) else {} end) + {
+              caption: (($tot.calls | commas) + (if $tot.calls == 1 then " model call " else " model calls " end) + $rangeLabel), captionKey: "app.agents.cost.stat-spend", captionParams: ({calls: $tot.calls} + $rangeParams), tone: "spend" },
+            { title: "Per call", titleKey: "app.agents.cost.stat-title-per-call",
+              value: (if $tot.calls > 0 and ($tot | known($priced)) then (($tot.usd / ($tot.calls - $tot.unpriced)) | usd) else "—" end) } + (if $tot.calls > 0 and ($tot | known($priced)) then (($tot.usd / ($tot.calls - $tot.unpriced)) | usdKey) else {} end) + {
+              caption: (if $tot.calls > 0 then ((($tot.i / $tot.calls) | compact) + " tokens in, " + (($tot.o / $tot.calls) | compact) + " out on average") else "no calls" end),
+              {{/* The averages as numbers with the unit they are written in, so the viewer's language writes the number (25,5k) and the unit word (Mln). */}}
+              captionKey: (if $tot.calls > 0 then "app.agents.cost.stat-per-call-2" else "app.agents.cost.stat-no-calls" end),
+              captionParams: (if $tot.calls > 0 then (($tot.i / $tot.calls) | scaled) as $ti | (($tot.o / $tot.calls) | scaled) as $to | { tokensIn: $ti.v, inUnit: $ti.u, tokensOut: $to.v, outUnit: $to.u } else {} end), tone: "percall" },
+            { title: "Cached input", titleKey: "app.agents.cost.stat-title-cached",
               value: (if $tot.i > 0 then (($tot.c * 100 / $tot.i) | fixed(0)) + "%" else "—" end),
-              caption: "of input tokens came from the model's cache, at the lower cache rate", tone: "cached" },
-            { title: "Incident comparison", value: ($cmp | money($priced)),
-              caption: (($cmp.calls | commas) + (if $cmp.calls == 1 then " call" else " calls" end) + " by the alert provider, without an agent"), tone: "comparison" } ]
+              caption: "of input tokens came from the model's cache, at the lower cache rate", captionKey: "app.agents.cost.stat-cached", tone: "cached" },
+            (if $cmp == null then { title: "Incident comparison", titleKey: "app.agents.cost.stat-title-comparison", value: "—", caption: "could not be read", captionKey: "app.agents.cost.stat-unread", tone: "unread" }
+             else { title: "Incident comparison", titleKey: "app.agents.cost.stat-title-comparison", value: ($cmp | money($priced)) } + ($cmp | if known($priced) then (.usd | usdKey) else {} end) + {
+              caption: (($cmp.calls | commas) + (if $cmp.calls == 1 then " call" else " calls" end) + " by the alert provider, without an agent"),
+              captionKey: "app.agents.cost.stat-comparison", captionParams: {calls: $cmp.calls}, tone: "comparison" } end) ]
           + (if $priced and $tot.unpriced > 0 then
-               [ { title: "Not priced", value: (($tot.unpriced | commas) + (if $tot.unpriced == 1 then " call" else " calls" end)),
-                   caption: (if $catOk then (($unpricedModels | join(", ")) + " not on the price list") else "the price list could not be read" end), tone: "warn" } ]
+               [ { title: "Not priced", titleKey: "app.agents.cost.stat-title-unpriced", value: (($tot.unpriced | commas) + (if $tot.unpriced == 1 then " call" else " calls" end)),
+                   valueKey: "app.agents.cost.stat-unpriced-value", valueParams: {calls: $tot.unpriced},
+                   caption: (if $catOk then (($unpricedModels | join(", ")) + " not on the price list") else "the price list could not be read" end),
+                   captionKey: (if $catOk then "app.agents.cost.stat-unpriced-models" else "app.agents.cost.stat-unpriced-unread" end),
+                   captionParams: (if $catOk then {models: ($unpricedModels | join(", "))} else {} end), tone: "warn" } ]
              else [] end)
         end) | map(tilePaint({}; { warn: "orange" }))),
       series: (if $priced then $series else [] end),
       byModel: (if $priced then $byModel else [] end),
       agents: [ $agentRows | sort_by(-.usd, .name)[] | select(.name | found($q))
-                | cells($priced; $tot.usd) + { name: .name, routeNs: .ns, routeName: (if .ns == "" then "" else .name end) } ],
+                | cells($priced; $tot.usd; $dAgents) + { name: .name, row: (.row // ""), routeNs: .ns, routeName: (if .ns == "" then "" else .name end) } ],
       users: [ $userRows | sort_by(-.usd, .name)[] | select(.name | found($q))
-               | cells($priced; $tot.usd) + { name: .name,
-                   kind: (if .principal == "human" then "person" elif .principal == "service" then "service" else "—" end) } ],
+               | cells($priced; $tot.usd; $dUsers) + { name: .name, row: (.row // ""),
+                   kind: (if .row == "noid" then "—" elif .principal == "human" then "person" elif .principal == "service" then "service" else "—" end) } ],
       groups: [ $groupRows | sort_by(-.usd, .name)[] | select(.name | found($q))
-                | cells($priced; $tot.usd) + { name: .name, members: (.members | tostring) } ],
+                | cells($priced; $tot.usd; $dGroups) + { name: .name, row: (.row // ""), members: (.members | tostring) } ],
       q: $q,
-      totals: { calls: $tot.calls, usd: $total, comparisonUsd: (if $priced then $cmp.usd else null end),
+      totals: { calls: $tot.calls, usd: $total, comparisonUsd: (if $priced and $cmp != null then $cmp.usd else null end),
                 agentsUsd: (if $priced then ($perAgent | sums | .usd) else null end), unmatchedAgentCalls: $unmatched,
                 unpricedCalls: $tot.unpriced }
     }
+    | (if .notice == "" then .noticeKey = "" else . end)

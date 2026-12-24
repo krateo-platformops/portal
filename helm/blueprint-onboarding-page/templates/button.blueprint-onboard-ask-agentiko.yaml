@@ -1,0 +1,32 @@
+{{/* "Ask Agentiko →" in the header of the onboarding page (A2, A3): the one entry point to the assistant, the same object as on the other pages (a Button with `intent: agentiko`;
+     the frontend draws it outlined with the mark, locked with its reason when Agentiko is not enabled, so the page works without it). The header has no primary on this page, so
+     it is the header's only action. The href is built in blueprint-onboard-state (`askHref`): this page with the ?ask seed, the person's own words. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-onboard-ask-agentiko
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Ask Agentiko →
+    labelKey: app.blueprint-onboarding.header.ask-agentiko
+    intent: agentiko
+    size: middle
+    clickActionId: ask
+    actions:
+      navigate:
+        - id: ask
+          type: navigate
+          path: /blueprints/onboard
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "ask", type: "navigate", path: (if (.askHref // "") != "" then .askHref else "/blueprints/onboard" end) } ] } }'
+  resourcesRefs:
+    items: []

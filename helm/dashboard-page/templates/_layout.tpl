@@ -43,10 +43,13 @@
   helm/portal's compositions-list uses (portal.crdsStage and portal.allCompositionsStage, _composition-stages.tpl,
   copied into this chart and kept byte-identical by scripts/test-copied-helpers.py), so a field added to the
   projection is in both and snowplow's stage cache serves one read to all of them.
+  Takes the root context, or a dict {ctx, crdsAfter}: `crdsAfter` names a stage the `crds` read waits for (the tenants card, which reads `admin` and `crds`).
 */}}
 {{- define "dashboard.compositionStages" -}}
-{{ include "portal.crdsStage" . }}
-{{ include "portal.allCompositionsStage" . }}
-{{ include "portal.sharedKindsStages" . }}
-{{ include "portal.sharedCompositionsStage" . }}
+{{- $ctx := . -}}{{- $crdsAfter := "" -}}
+{{- if hasKey . "ctx" -}}{{- $ctx = .ctx -}}{{- $crdsAfter = (.crdsAfter | default "") -}}{{- end -}}
+{{ include "portal.crdsStage" (dict "ctx" $ctx "after" $crdsAfter) }}
+{{ include "portal.allCompositionsStage" $ctx }}
+{{ include "portal.sharedKindsStages" (dict "ctx" $ctx "after" "allCompositions") }}
+{{ include "portal.sharedCompositionsStage" $ctx }}
 {{- end -}}

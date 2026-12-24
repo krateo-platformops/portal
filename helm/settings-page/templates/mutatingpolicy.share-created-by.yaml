@@ -1,0 +1,71 @@
+{{- if .Values.creatorStamp.enabled }}
+{{/* Who gave a share. The Role and RoleBinding the Settings > Access share form writes carry no giver, so nobody could later say who gave a person
+     access. This policy stamps the annotation `krateo.io/created-by` from the authenticated user of the admission request, on the roles and
+     rolebindings that carry the label `krateo.io/shared-composition` and on nothing else: the label is in the webhook's own objectSelector, so a
+     Role or RoleBinding without it never reaches Kyverno.
+     - CREATE: the value is the request's own username, written over whatever the object brought, so nobody can choose it.
+     - UPDATE: the stored value is put back, and a value typed where there was none is removed, so an edit can neither take over, change nor erase it.
+     The form only creates and deletes a share, it never updates one: changing a share is "stop sharing" (delete) and share again (create), so the stamp
+     of a share names the person who created that Role or RoleBinding last. A binding written by "Finish sharing" (the Role was there, its binding was
+     not) is stamped with the person who finished it, and its Role keeps the person who first gave the share.
+     failurePolicy Ignore, on purpose: with Kyverno down a Fail policy would refuse to create, but also to remove, a share, and removing a share is how
+     access is taken back. With Ignore the cost is that a share created in that window carries no stamp (or, if its creator typed one, theirs).
+     Rendered only when `creatorStamp.enabled`: a cluster without Kyverno's CRDs would refuse the kind. */}}
+apiVersion: policies.kyverno.io/v1
+kind: MutatingPolicy
+metadata:
+  name: share-created-by
+  annotations:
+    policies.kyverno.io/title: Stamp who gave a share
+    policies.kyverno.io/description: >-
+      Sets the annotation krateo.io/created-by on a new Role or RoleBinding that carries the label krateo.io/shared-composition to the authenticated
+      user of the request, replacing any value the object carried. On an UPDATE it puts back the value the stored object had, and removes one that
+      was typed when the stored object had none. Objects without the label are never sent to Kyverno. The Settings form creates and deletes shares and
+      never updates one, so the stamp names the person who created that object last (a share changed by removing it and giving it again names whoever gave it again).
+spec:
+  failurePolicy: Ignore
+  {{/* Admission only. The policy reads request.userInfo, which exists only in an admission request, and Kyverno's own schema says background evaluation "must be
+       set to false" for a rule that uses such a variable. It also keeps the policy Ready: with background on, Kyverno asks its reports controller for get/list/watch
+       on roles and rolebindings and reports the policy "not ready for reporting" without them (policystatus/controller.go, reconcileRBACPermissionsCondition: the
+       check is skipped when background scanning is disabled). No right is added for anybody. */}}
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    objectSelector:
+      matchLabels:
+        krateo.io/shared-composition: "true"
+    resourceRules:
+      - apiGroups: [rbac.authorization.k8s.io]
+        apiVersions: ["*"]
+        operations: [CREATE, UPDATE]
+        resources: [roles, rolebindings]
+  {{/* Kyverno is called only when it matters: on CREATE, or when the stamp differs between the object and the stored one (typed, changed or removed). */}}
+  matchConditions:
+    - name: stamp-is-in-play
+      expression: >-
+        request.operation == "CREATE"
+        || (has(object.metadata.annotations) && "krateo.io/created-by" in object.metadata.annotations ? object.metadata.annotations["krateo.io/created-by"] : "")
+           != (has(oldObject.metadata.annotations) && "krateo.io/created-by" in oldObject.metadata.annotations ? oldObject.metadata.annotations["krateo.io/created-by"] : "")
+  mutations:
+    - patchType: ApplyConfiguration
+      applyConfiguration:
+        expression: >-
+          Object{
+            metadata: Object.metadata{
+              annotations: request.operation == "CREATE"
+                ? {"krateo.io/created-by": request.userInfo.username}
+                : (has(oldObject.metadata.annotations) && "krateo.io/created-by" in oldObject.metadata.annotations
+                    ? {"krateo.io/created-by": oldObject.metadata.annotations["krateo.io/created-by"]}
+                    : {})
+            }
+          }
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          request.operation == "UPDATE"
+          && !(has(oldObject.metadata.annotations) && "krateo.io/created-by" in oldObject.metadata.annotations)
+          && has(object.metadata.annotations) && "krateo.io/created-by" in object.metadata.annotations
+            ? [JSONPatch{op: "remove", path: "/metadata/annotations/krateo.io~1created-by"}]
+            : []
+{{- end }}
