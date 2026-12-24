@@ -46,12 +46,19 @@ spec:
           onSuccessNavigateTo: /compositions
           loading:
             display: true
+  {{/* HOW MANY RESOURCES GO WITH IT. The composition's own record of what it manages (status.managed, already in the answer the page reads): the dialog
+       names the number when the record lists at least one, and keeps the general sentence otherwise. A record that is absent or empty is not a count of zero
+       (a composition not yet reconciled has none written), so nothing is said rather than "0". */}}
   widgetDataTemplate:
     {{/* An explicit no from the access review (`.may.delete`) greys the button with the reason; no answer leaves it usable and the apiserver decides. */}}
     - forPath: disabled
       expression: '${ .may.delete == false }'
     - forPath: disabledReasonKey
       expression: '${ if .may.delete == false then "app.compositions.delete.denied" else "" end }'
+    - forPath: actions.rest[0].confirmation.messageKey
+      expression: '${ if (((.detail.status.managed? // []) | if type == "array" then length else 0 end) > 0) then "app.compositions.detail.delete-confirm-message-managed" else "app.compositions.detail.delete-confirm-message" end }'
+    - forPath: actions.rest[0].confirmation.messageParams
+      expression: '${ { count: ((.detail.status.managed? // []) | if type == "array" then length else 0 end) } }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:
