@@ -1467,6 +1467,16 @@ def check_stats_grid_and_people_table(c):
     responses.update({'moments': chs, 'people': chs})
     d = resolve(c.get('RESTAction', 'audit-record'), {'recRid': rows[0]['LogAttributes']['krateo.audit.request_id'], 'recAction': 'Group deleted', 'recTime': '2026-11-09 09:34:12'}, responses, ADMIN)[2]
     expect(p, 'every person names its action with the catalog key of the word', sorted({x['actionKey'] for x in d['people']}), ['app.audit.action.membership-leave'])
+    _, gout, _ = records_all(c, {}, ADMIN, FakeClickHouse(rows=rows, traces=[]))
+    gcards = wd(c, 'Listy', 'audit-cards', gout)['dataSource']
+    expect(p, 'a group record\'s card has no line of only a dash (the drawer still gets the record\'s own resource)', [(x['title'], x['resourceShown']) for x in gcards if x['title'] == 'Group deleted'], [('Group deleted', '')] * len([x for x in gcards if x['title'] == 'Group deleted']))
+    expect(p, 'there is a deleted-group card in this data', len([x for x in gcards if x['title'] == 'Group deleted']) > 0, True)
+    labels = [x['label'] for x in d['facts']]
+    expect(p, 'a deleted group names its people once: "People in the group", not also "People" with the same number', ('People in the group' in labels, 'People' in labels), (True, False))
+    _, o0, _ = records_all(c, {}, ADMIN, FakeClickHouse(rows=[rec(5 * 60 * 1000, 'team-a', 'j.doe', 'POST', 'secrets', 'a', 'success', 201), rec(6 * 60 * 1000, 'team-a', 'j.doe', 'POST', 'secrets', 'b', 'success', 201)]))
+    zero = [(x['title'], x['value'], x.get('detail'), x.get('detailKey')) for x in wd(c, 'Listy', 'audit-stats', o0)['dataSource'] if str(x['value']) == '0' and x['title'] != 'Untraced']
+    expect(p, 'the data has a tile at 0 (the check below is not empty)', len(zero) > 0, True)
+    expect(p, 'a tile at 0 says "0% of records" like the others, so the tiles of a row are equally high', [(z[2], z[3]) for z in zero], [('0% of records', 'app.audit.stats.detail-share')] * len(zero))
     t = tbi.resolved_widget(c, 'Table', 'audit-record-people', d, {}, 'people')['spec']['widgetData']
     cols = [x['valueKey'] for x in t['columns']]
     expect(p, 'the table has two columns, so it fits the drawer without scrolling sideways', (cols, d['peopleAtRecordTime']), (['person', 'action'], False))
@@ -2476,7 +2486,7 @@ def check_dashboard_layout(c):
            ['audit-page-header', 'audit-scope-bar', 'audit-toolbar', 'audit-active-search', 'audit-stats', 'audit-main', 'audit-side'])
     bar = wd(c, 'Row', 'audit-toolbar', out)
     expect(p, 'the toolbar: the filters left, the search in a quarter, stacked when narrow',
-           (bar['alignment'], [(i['resourceRefId'], i['size'], i['xs'], i['lg']) for i in bar['items']]),
+           (bar['alignment'], [(i['resourceRefId'], i['size'], i['xs'], i['xxl']) for i in bar['items']]),
            ('middle', [('audit-filters', 18, 24, 18), ('audit-search-wrap', 6, 24, 6)]))
     expect(p, 'the filters: range, namespace and user (the outcome chips head the records card)',
            ids(wd(c, 'Flex', 'audit-filters', out)['items']), ['audit-range-group', 'audit-namespace-group', 'audit-user-group'])
@@ -2506,7 +2516,7 @@ def check_dashboard_layout(c):
     expect(p, 'the records answer no longer builds view routes', 'viewChips' in tbl, False)
     side = wd(c, 'Row', 'audit-side', out)
     expect(p, 'the charts: four, a quarter each on a wide screen, two to a row on a tablet, one under another on a phone',
-           (side['alignment'], [(i['resourceRefId'], i['size'], i['xs'], i['md'], i['lg']) for i in side['items']]),
+           (side['alignment'], [(i['resourceRefId'], i['size'], i['xs'], i['md'], i['xxl']) for i in side['items']]),
            ('stretch', [(n, 6, 24, 12, 6) for n in ('audit-activity-card', 'audit-outcomes-card', 'audit-users-card', 'audit-namespaces-card')]))
     for name, title, child in (('audit-activity-card', 'Activity', 'audit-activity'), ('audit-outcomes-card', 'Outcomes', 'audit-outcomes'),
                                ('audit-users-card', 'Top users', 'audit-top-users'),
@@ -2519,9 +2529,9 @@ def check_dashboard_layout(c):
     expect(p, 'the trend unread: its card left out, the rest stay', ids(wd(c, 'Row', 'audit-side', notrend, {}, 'side (trend failed)')['items']),
            ['audit-outcomes-card', 'audit-users-card', 'audit-namespaces-card'])
     _, nobd, _ = records_all(c, {}, ADMIN, broken=('breakdown',))
-    expect(p, 'the breakdown unread: only the activity stays, over the whole row', [(i['resourceRefId'], i['size'], i['md'], i['lg']) for i in wd(c, 'Row', 'audit-side', nobd, {}, 'side (breakdown failed)')['items']],
-           [('audit-activity-card', 24, 24, 24)])
-    expect(p, 'three charts share the row, a third each', [i['lg'] for i in wd(c, 'Row', 'audit-side', notrend, {}, 'side (trend failed)')['items']], [8, 8, 8])
+    expect(p, 'the breakdown unread: only the activity stays, over the whole row', [(i['resourceRefId'], i['size'], i['md'], i['lg'], i['xxl']) for i in wd(c, 'Row', 'audit-side', nobd, {}, 'side (breakdown failed)')['items']],
+           [('audit-activity-card', 24, 24, 24, 24)])
+    expect(p, 'three charts share the row, a third each from 1600 px, two and one below (a chart is never squeezed to a quarter of 1240)', [(i['lg'], i['xxl']) for i in wd(c, 'Row', 'audit-side', notrend, {}, 'side (trend failed)')['items']], [(12, 8)] * 3)
     hdr = wd(c, 'PageHeader', 'audit-page-header', {})
     expect(p, 'header: the sentence under the title (a literal and its key, the same for everyone) and the button alone', (hdr.get('subtitle'), hdr.get('subtitleKey'), ids(hdr['items'])),
            ('Every change made through the portal and the platform API: who, which object, and the outcome.', 'app.audit.header.subtitle', ['audit-ask-agentiko']))
@@ -2636,17 +2646,17 @@ def check_cards(c):
     tpl = cards['itemTemplate']
     expect(p, 'card template', (tpl['rowVariant'], tpl['primaryText'], tpl['secondaryText'], tpl['subPrimaryText'],
                                 tpl['subSecondaryText'], tpl['description'], tpl['navigateTo'], tpl['cardCta']),
-           ('card', '{title}', '{outcome}', '{user}', '{when}', '{resource}', '{href}', 'Open trace'))
+           ('card', '{title}', '{outcome}', '{user}', '{when}', '{resourceShown}', '{href}', 'Open trace'))
     expect(p, 'the card\'s words are catalog messages by item field (title, outcome, resource)',
            [tpl[k] for k in ('primaryTextKeyField', 'primaryTextParamsField', 'secondaryTextKeyField', 'secondaryTextParamsField', 'descriptionKeyField', 'descriptionParamsField')],
            ['titleKey', 'titleParams', 'outcomeKey', 'outcomeParams', 'resourceKey', 'resourceParams'])
     ds = cards['dataSource']
     expect(p, 'one card per record, newest first', len(ds), 11)
-    expect(p, 'a card leaves out what is not there: no dash in any text it draws', [(x['title'], k) for x in ds for k in ('title', 'user', 'when', 'resource') if x[k] == '—' or x[k].startswith('— ') or x[k].endswith(' —') or ' — ' in x[k]], [])
+    expect(p, 'a card leaves out what is not there: no dash in any text it draws', [(x['title'], k) for x in ds for k in ('title', 'user', 'when', 'resourceShown') if x[k] == '—' or x[k].startswith('— ') or x[k].endswith(' —') or ' — ' in x[k]], [])
     want0 = {'title': 'Update example-new-alert-check', 'titleKey': 'app.audit.cards.title-update', 'titleParams': {'target': 'example-new-alert-check', 'code': 'update'},
             'outcome': 'success · 200', 'outcomeKey': 'app.audit.table.outcome-success', 'outcomeParams': {'suffix': ' · 200'},
             'tone': 'success', 'user': 'admin', 'userKey': '', 'userParams': {}, 'when': 'krateo-system · {moment:2026-11-09T10:04:12Z}',
-            'resource': 'alerts · observability.krateo.io', 'resourceKey': '', 'resourceParams': ds[0]['resourceParams'],
+            'resourceShown': 'alerts · observability.krateo.io', 'resourceKey': '', 'resourceParams': ds[0]['resourceParams'],
             'href': f'/observability/traces/{TRACE_KEPT_SYS}'}
     expect(p, 'the newest: what, outcome, who, where and when (ISO: the browser writes it in the viewer\'s zone), the resource, the kept trace',
            {k: ds[0].get(k) for k in want0}, want0)
