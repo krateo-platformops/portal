@@ -129,7 +129,8 @@ spec:
       dependsOn:
         name: alert
         iterator: >-
-          [ (.alert.metadata.labels // {}) as $l | (.alert.metadata.namespace // "") as $ns
+          [ select(((((.alert | objects | .metadata.annotations) // {}) | .["observability.krateo.io/about-composition"]) // "") != "false")
+          | (.alert.metadata.labels // {}) as $l | (.alert.metadata.namespace // "") as $ns
           | select($ns != "" and all(["namespace", "name", "kind", "group", "resource"][]; ($l["krateo.io/composition-" + .] // "") != "") and $l["krateo.io/composition-namespace"] == $ns)
             | $l["krateo.io/composition-group"] as $g
             | select($g | test("^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"))
@@ -156,7 +157,8 @@ spec:
       dependsOn:
         name: alert
         iterator: >-
-          [ (.alert.metadata.labels // {}) as $l | (.alert.metadata.namespace // "") as $ns
+          [ select(((((.alert | objects | .metadata.annotations) // {}) | .["observability.krateo.io/about-composition"]) // "") != "false")
+          | (.alert.metadata.labels // {}) as $l | (.alert.metadata.namespace // "") as $ns
           | select($ns != "" and all(["namespace", "name", "kind", "group", "resource"][]; ($l["krateo.io/composition-" + .] // "") != "") and $l["krateo.io/composition-namespace"] == $ns)
             | { group: $l["krateo.io/composition-group"], resource: $l["krateo.io/composition-resource"], namespace: $ns, name: $l["krateo.io/composition-name"] } ]
       continueOnError: true
@@ -198,7 +200,8 @@ spec:
     | (.alert.status // {}) as $st
     # The link to the composition this alert is about: none unless the labels are all there AND the caller may read it (fails closed).
     | ( creator(.compaccess) ) as $mayReadComp
-    | ( if $mayReadComp then compLink(compLabels(.alert); $ns; compVersion(.compgroup; .compversions; (compLabels(.alert).resource // ""))) else compLink(null; $ns; "") end ) as $clink
+    | ( if aboutNo(.alert) then null else compLabels(.alert) end ) as $cla
+    | ( if $mayReadComp then compLink($cla; $ns; compVersion(.compgroup; .compversions; ($cla.resource // ""))) else compLink(null; $ns; "") end ) as $clink
     | ($sp.displayName // .alert.metadata.name // $n) as $dn
     | ($st.state // "PENDING") as $state
     # Metric and value Alerts open no incidents; only counted rows do.

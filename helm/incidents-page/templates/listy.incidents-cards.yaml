@@ -40,10 +40,16 @@ spec:
       secondaryText: '{cardState}'
       secondaryTextKeyField: cardStateKey
       subPrimaryText: '{tag}'
+      subPrimaryTextKeyField: tagKey
+      subPrimaryTextParamsField: tagParams
       subSecondaryText: 'Opened {ago:{triggeredAt|age}}{fromAlert}'
       subSecondaryTextKeyField: openedLineKey
       subSecondaryTextParamsField: openedLineParams
       description: '{cause}'
+      descriptionKeyField: causeKey
+      descriptionNote: '{affectedNote}'
+      descriptionNoteKeyField: affectedNoteKey
+      descriptionNoteParamsField: affectedNoteParams
       cardCta: Open incident
       cardCtaKey: app.incidents.cards.open
       navigateTo: '/incidents/{namespace}/{name}'
@@ -63,7 +69,7 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ ((.namespaces // []) | length > 1) as $multi | [ (.rows // [])[] | . + { tag: (if $multi then ([ .category, .namespace ] | map(select(. != "")) | join(" · ")) else .category end) } + (if .fixReady then { fixIcon: "fa-wrench", fixColor: "primary", fixTooltip: "A fix is ready to apply" } else { fixIcon: "", fixColor: "", fixTooltip: "" } end) ] }'
+    expression: '${ ((.namespaces // []) | length > 1) as $multi | [ (.rows // [])[] | . + { tag: (if $multi then ([ .category, .namespace ] | map(select(. != "")) | join(" · ")) else .category end), tagKey: (if (.categoryRaw // "") == "" then "" elif $multi then "app.incidents.tag.category-namespace" else "app.incidents.tag.category" end), tagParams: { category: (.categoryRaw // ""), word: (.category // ""), namespace: (.namespace // "") } } + (if .fixReady then { fixIcon: "fa-wrench", fixColor: "primary", fixTooltip: "A fix is ready to apply" } else { fixIcon: "", fixColor: "", fixTooltip: "" } end) ] }'
   {{/* Two columns from xl, but only when there are two cards to put in them: one card takes the full width instead of leaving half the row empty. */}}
   - forPath: grid
     expression: '${ { gutter: 12, column: 1, xl: (if ((.rows // []) | length) > 1 then 2 else 1 end) } }'

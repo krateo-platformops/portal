@@ -17,18 +17,19 @@ spec:
     allowedResources:
     - flexes
     - cards
+    - descriptions
     - markdowns
     vertical: true
     gap: small
     items:
     - resourceRefId: incident-detail-chips
-    - resourceRefId: incident-meta-card
+    - resourceRefId: incident-meta-desc
   widgetDataTemplate:
     - forPath: items
       expression: >-
         ${ [ { resourceRefId: "incident-detail-chips" } ]
         + (if (.nextStepKey // "") != "" then [ { resourceRefId: ("incident-next-step-" + .nextStepKey) } ] else [] end)
-        + (if ((.metaItems // []) | length) > 0 then [ { resourceRefId: "incident-meta-card" } ] else [] end) }
+        + (if ((.metaItems // []) | length) > 0 then [ { resourceRefId: "incident-meta-desc" } ] else [] end) }
   resourcesRefs:
     items:
     - id: incident-next-step-analyzing
@@ -91,9 +92,9 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: flexes
       verb: GET
-    - id: incident-meta-card
+    - id: incident-meta-desc
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: incident-meta-card
+      name: incident-meta-desc
       namespace: {{ $.Values.namespace }}
-      resource: cards
+      resource: descriptions
       verb: GET

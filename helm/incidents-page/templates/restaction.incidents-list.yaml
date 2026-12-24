@@ -115,6 +115,7 @@ spec:
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{ include "portal.tileDefs" . }}
     {{- include "portal.incidentOrdinalDefs" . | nindent 4 }}
+    {{- include "incidents.affectedDefs" . | nindent 4 }}
     # snowplow ACCUMULATES an errorKey (resolve.go accumulateErrorKey): a list, each element a
     # message string or the apiserver's Status object, so the text is read from either.
     def errtext: if . == null then "" elif type == "array" then map(if type == "object" then (.message // tojson) else tostring end) | join("; ") elif type == "object" then (.message // tojson) else tostring end;
@@ -179,6 +180,8 @@ spec:
         | (.status.analyzedResources // []) as $analyzed
         | (([ $analyzed[] | select((.gvr // "") | contains("composition")) ] | first) // $analyzed[0] // null) as $t
         | (.status.howToFix // {}) as $fix
+        | affected((.metadata.annotations // {})["observability.krateo.io/group"] // "") as $aff
+        | ((((.metadata.annotations // {})["observability.krateo.io/group"] // "") | tostring | gsub("^\\s+|\\s+$"; ""))) as $affRaw
         | {
             name: (.metadata.name // ""),
             namespace: $ns,
@@ -192,6 +195,13 @@ spec:
                     elif (.status.error // "") != "" then "analysis failed"
                     elif $state == "Analyzing" then "analyzing"
                     else "—" end),
+            # The placeholder sentences of the card's second line, by catalog key (a root cause statement is data and stays as written: no key).
+            causeKey: (if $rc != "" then ""
+                       elif ((.metadata.labels // {})["observability.krateo.io/analysis"] // "") == "human" then "app.incidents.cause.human"
+                       elif ($state == "Open" or $state == "Verifying") and ([ (.status.conditions // [])[]? | select(.type == "AnalysisUnavailable" and .status == "True") ] | length) > 0 then "app.incidents.cause.no-agent"
+                       elif (.status.error // "") != "" then "app.incidents.cause.failed"
+                       elif $state == "Analyzing" then "app.incidents.cause.analyzing"
+                       else "" end),
             state: $state,
             stateKey: ($state | ascii_downcase),
             stateText: $state,
@@ -227,7 +237,15 @@ spec:
             # The root cause's category (config, capacity, image, network, dependency, permission,
             # other), capitalized for the card and the table.
             category: ((.status.rootCause.category // "") | if . == "" then "" else (.[0:1] | ascii_upcase) + .[1:] end),
+            categoryRaw: ((.status.rootCause.category // "") | tostring),
             target: (if $t == null or ($t.name // "") == "" then "" else ((($t.gvr // "") | split("/") | last) as $r | (if $r == "" then "" else $r + "/" end) + $t.name) end),
+            # The object the incident is about: observability.krateo.io/group (alert-provider >= 0.2.110 opens one incident per affected object, so
+            # twenty incidents of one alert differ only by this). Plain text as sent, "" when the annotation is missing or empty (older alert-provider: no dash, no line).
+            affected: $aff.text,
+            affectedRaw: $affRaw,
+            affectedNote: (if $aff.text == "" then "" else "Affected: " + $aff.text end),
+            affectedNoteKey: (if $aff.text == "" then "" else "app.incidents.cards.affected" end),
+            affectedNoteParams: { object: $aff.text },
             # Verifying, but incident-provider gave up: ChecksUnknown=True after its no-verdict runs, and
             # no check runs any more. The state stays Verifying, so the caption must not say one is.
             noVerdict: ($state == "Verifying" and ([ (.status.conditions // [])[]? | select(.type == "ChecksUnknown" and .status == "True") ] | length) > 0),
@@ -237,7 +255,7 @@ spec:
             closedAt: (if $state == "Closed" then (.status.resolution.at // "") else "" end)
           }
       ) | sort_by(.triggeredAt) | reverse) as $allRows
-    | ($allRows | map(select($q == "" or ([ .title, .cause, .target, .alert, .category, .name ] | map(tostring | ascii_downcase) | any(contains($q)))))) as $rows
+    | ($allRows | map(select($q == "" or ([ .title, .cause, .target, .affected, .affectedRaw, .alert, .category, .name ] | map(tostring | ascii_downcase) | any(contains($q)))))) as $rows
     # RESOLVED IN THE RANGE, the one rule of the Resolved figure, its chip and its list: Resolved,
     # resolution.at and triggeredAt both read, resolved no earlier than triggered, within the window.
     | def resolvedin: .stateKey == "resolved"

@@ -91,8 +91,9 @@ def tmpl(docs, kind, name, path, data):
     raise AssertionError(f'{kind}/{name} has no template for {path}')
 
 
-def alert(labels, ns=TENANT):
-    return {'metadata': {'name': 'probe-failing', 'namespace': ns, 'labels': dict(labels)}, 'spec': {'displayName': 'Probe failing'}, 'status': {'state': 'ALERT'}}
+def alert(labels, ns=TENANT, about=None):
+    ann = {} if about is None else {'observability.krateo.io/about-composition': about}
+    return {'metadata': {'name': 'probe-failing', 'namespace': ns, 'labels': dict(labels), 'annotations': ann}, 'spec': {'displayName': 'Probe failing'}, 'status': {'state': 'ALERT'}}
 
 
 def page(a, access, discovery=DISCOVERY, versions=VERSIONS):
@@ -126,6 +127,10 @@ def checks(docs):
         ('discovery not served: no version to name', page(alert(LABELS), YES, discovery=None), '/compositions/team-a/web-app'),
         ('labels partly present (four of five)', page(alert(part), YES), ''),
         ('labels absent', page(alert({}), YES), ''),
+        ('about-composition "false": no link although all five labels are there', page(alert(LABELS, about='false'), YES), ''),
+        ('about-composition "true": the link', page(alert(LABELS, about='true'), YES), ROUTE),
+        ('about-composition empty: the link', page(alert(LABELS, about=''), YES), ROUTE),
+        ('about-composition "False" (not exactly false): the link', page(alert(LABELS, about='False'), YES), ROUTE),
         ('the composition is in another namespace', page(alert(dict(LABELS, **{'krateo.io/composition-namespace': 'team-b'})), YES), ''),
         ('caller without access', page(alert(LABELS), NO), ''),
         ('access review not answered (fails closed)', page(alert(LABELS), None), ''),
@@ -150,7 +155,7 @@ def checks(docs):
     for stage in ('compgroup', 'compaccess'):
         it = expr(next(s for s in ra['spec']['api'] if s['name'] == stage)['dependsOn']['iterator'].join(['${', '}']))
         for label, a, n in (('absent', alert({}), 0), ('partly present', alert(part), 0), ('another namespace', alert(dict(LABELS, **{'krateo.io/composition-namespace': 'team-b'})), 0),
-                            ('present', alert(LABELS), 1)):
+                            ('present', alert(LABELS), 1), ('about-composition false', alert(LABELS, about='false'), 0), ('about-composition true', alert(LABELS, about='true'), 1)):
             check(f'[{stage}, labels {label}] calls', len(jq(it, {'name': 'probe-failing', 'namespace': TENANT, 'alert': a})), n)
     cv = next(s for s in ra['spec']['api'] if s['name'] == 'compversions')
     it = expr(cv['dependsOn']['iterator'].join(['${', '}']))
@@ -208,8 +213,10 @@ def tsub(old, new):
 CONTROLS = (
     ('the access gate dropped', 'RESTAction', 'alert-detail', ssub('creator(.compaccess)', 'true'), 'without access|not answered|failed'),
     ('the access gate fails open', 'RESTAction', 'alert-detail', ssub('creator(.compaccess)', '(creator(.compaccess) or (.compaccess == null))'), 'not answered'),
-    ('the namespace rule dropped', 'RESTAction', 'alert-detail', ssub('compLink(compLabels(.alert); $ns;', 'compLink(compLabels(.alert) | if . == null then . else (.namespace = $ns) end; $ns;'), 'another namespace'),
+    ('the namespace rule dropped', 'RESTAction', 'alert-detail', ssub('compLink($cla; $ns;', 'compLink($cla | if . == null then . else (.namespace = $ns) end; $ns;'), 'another namespace'),
     ('the label gate dropped from compgroup', 'RESTAction', 'alert-detail', isub('compgroup', 'all(["namespace", "name", "kind", "group", "resource"][]; ($l["krateo.io/composition-" + .] // "") != "") and ', ''), 'compgroup, labels partly'),
+    ('the about-composition gate dropped from the link', 'RESTAction', 'alert-detail', ssub('if aboutNo(.alert) then null else compLabels(.alert) end', 'compLabels(.alert)'), 'about-composition "false"'),
+    ('the about-composition gate dropped from compgroup', 'RESTAction', 'alert-detail', isub('compgroup', 'select(((((.alert | objects | .metadata.annotations) // {}) | .["observability.krateo.io/about-composition"]) // "") != "false") | ', ''), 'about-composition false'),
     ('the actions row ignores the route', 'Flex', 'alert-detail-actions', tsub('(.compRoute // "") != ""', 'true'), 'actions row draws'),
 )
 
