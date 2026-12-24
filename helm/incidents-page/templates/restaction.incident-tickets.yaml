@@ -104,10 +104,10 @@ spec:
        | map({ name, namespace,
                subject: (if .subject != "" then .subject else .name end),
                label, color, labelKey,
-               zendesk: (if .id != "" then ("#" + .id) else "No Zendesk # yet" end),
+               zendesk: (if .id != "" then ("#" + .id) else "No request number yet" end),
                zendeskKey: (if .id != "" then "" else "app.incidents.requests.no-zendesk-number" end),
                updatedAt: .sortKey })) as $tickets
-    # "Raise a Zendesk request", here and in the proposal: the service desk's own raise form,
+    # "Raise a service desk request", here and in the proposal: the service desk's own raise form,
     # pre-filled from this incident by its request-raise-context RESTAction, which reads these two
     # parameters as the caller.
     | ("/service-desk/new?incidentName=" + ($n | @uri) + "&incidentNamespace=" + ($ns | @uri)) as $raiseHref

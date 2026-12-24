@@ -18,8 +18,8 @@ spec:
     type: secondary
   widgetDataTemplate:
   - forPath: textKey
-    expression: '${ { "one": "app.incidents.scope.one", "many": "app.incidents.scope.many", "all": "app.incidents.scope.all", "empty": "app.incidents.scope.none" }[.scope.kind // ""] // "" }'
+    expression: '${ { "one": "app.incidents.scope.one-named", "many": "app.incidents.scope.many", "all": "app.incidents.scope.all", "empty": "app.incidents.scope.none" }[.scope.kind // ""] // "" }'
   - forPath: textParams
-    expression: '${ { namespace: (.scope.namespace // ""), count: (.scope.count // 0) } }'
+    expression: '${ { namespace: (.scope.namespace // ""), name: (.scope.name // .scope.namespace // ""), count: (.scope.count // 0) } }'
   resourcesRefs:
     items: []

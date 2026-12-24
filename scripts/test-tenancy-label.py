@@ -78,7 +78,7 @@ def expose(*sets):
     return urllib.parse.unquote(st['path'].split('labelSelector=')[1])
 
 
-CALL = re.compile(r'include "tenancy\.label(?:Select|Selector|Text)" \(dict "ctx" \. "default" "([^"]*)"\)')
+CALL = re.compile(r'include "tenancy\.label(?:Select|Selector|Text)" \(dict "ctx" (?:\.|\$ctx) "default" "([^"]*)"\)')  # `.` in a template, `$ctx` in a helper that took the context as an argument
 WANT = 'krateo.io/tenant=true'
 
 
@@ -122,13 +122,14 @@ if not CONTROLS:
         except RuntimeError:
             pass
 else:
+    check('control: a call that passes the helper\'s own $ctx is read too', defaults('{{ include "tenancy.labelSelect" (dict "ctx" $ctx "default" "krateo.io/tenant=true") }}'), [WANT])
     check('control: a call with another default is caught', [d for d in defaults('{{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant") }}') if d != WANT], ['krateo.io/tenant'])
     # controls: the sidebar/picker/expose with the value ignored are caught by the same checks
     import re
     for chart, tpl_file in (('portal', 'restaction.sidebar-nav.yaml'), ('blueprint-onboarding-page', '_expose.tpl')):
         path = os.path.join(REPO, 'helm', chart, 'templates', tpl_file)
         original = open(path).read()
-        broken = re.sub(r'\{\{ include "tenancy\.label(Select|Selector)" \(dict "ctx" \. "default" "([^"]+)"\) \}\}',
+        broken = re.sub(r'\{\{ include "tenancy\.label(Select|Selector)" \(dict "ctx" (?:\.|\$ctx) "default" "([^"]+)"\) \}\}',
                         lambda m: ('((.metadata.labels // {})["krateo.io/tenant"] // "") != ""' if m.group(1) == 'Select' else 'krateo.io%2Ftenant%3Dtrue'), original)
         if broken == original:
             failures.append(f'control {tpl_file}: nothing to break')

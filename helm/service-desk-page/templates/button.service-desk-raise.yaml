@@ -35,7 +35,7 @@ spec:
     {{/* Drawn disabled, with its reason, only while nothing can be raised: the button is never taken away. The reason is
          the literal beside its key, and is shown only while the button is disabled (frontend: Button disabledReason). */}}
     disabled: false
-    disabledReason: Requests cannot be raised on this cluster. Ask your platform administrator to install the Zendesk provider.
+    disabledReason: Requests can’t be raised here, because no service desk is connected to this platform. Ask your platform administrator.
     disabledReasonKey: app.service-desk.raise.disabled
     actions:
       navigate:

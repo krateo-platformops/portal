@@ -17,8 +17,8 @@ spec:
     type: secondary
   widgetDataTemplate:
   - forPath: textKey
-    expression: '${ { "one": "app.alerts.scope.one", "many": "app.alerts.scope.many", "all": "app.alerts.scope.all", "empty": "app.alerts.scope.none" }[.scope.kind // ""] // "" }'
+    expression: '${ { "one": "app.alerts.scope.one-named", "many": "app.alerts.scope.many", "all": "app.alerts.scope.all", "empty": "app.alerts.scope.none" }[.scope.kind // ""] // "" }'
   - forPath: textParams
-    expression: '${ { namespace: (.scope.namespace // ""), count: (.scope.count // 0) } }'
+    expression: '${ { namespace: (.scope.namespace // ""), name: (.scope.name // .scope.namespace // ""), count: (.scope.count // 0) } }'
   resourcesRefs:
     items: []

@@ -12,6 +12,7 @@
      QUOTA CELLS are `meter` cells (frontend 1.8.181): the reading ("7.5 of 8 cores") above a thin bar filled to used/limit, neutral,
      and orange when ANY one of the tenant's Namespaces has passed 90% of its limit, red when one is at it (the card's info tooltip says so). A resource with no
      quota, or whose quota could not be read, is plain muted text: there is nothing to fill a bar to.
+     THE NAMESPACE CHIP is left out when the tenant's only namespace has the same name, so a name is not said twice.
      THE SELECTED ROW is the tenant whose Namespaces are exactly the picker's ?projects= (`rowSelectedKey`, frontend 1.8.181). */}}
 kind: Table
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -34,6 +35,12 @@ spec:
     rowNavigateTo: '{route}'
     {{/* The row whose `selected` cell reads "true" is the picked tenant (frontend 1.8.181). */}}
     rowSelectedKey: selected
+{{- if (((.Values.tenancy).rename).enabled | default false) }}
+    {{/* Rename (tenancy.rename.enabled): the row carries Open as a link and Rename as an outlined button that opens the rename form in a drawer, for THAT row's tenant: the row hands the
+         drawer the Namespace a rename writes to (`renameNs`, the row's nameTarget). Greyed out with its reason only when the access check answered NO for that Namespace (`cannotRename`);
+         an unanswered check leaves it on. A click on the row itself still opens the scoped dashboard. */}}
+    rowActionsDisplay: buttons
+{{- end }}
     {{/* The link the canvas draws on each row ("Tenants keeps its table, with a link on each row"): the same scoped dashboard the row's click opens, as a
          visible text link beside the row (`inline`), so the row does not rely on a click nobody is told about. */}}
     rowActions:
@@ -41,15 +48,36 @@ spec:
       label: Open
       labelKey: app.dashboard.tenants.open
       inline: true
+{{- if (((.Values.tenancy).rename).enabled | default false) }}
+    - actionId: rename
+      label: Rename
+      labelKey: app.dashboard.tenants.rename
+      type: default
+      disabledWhenKey: cannotRename
+      disabledReason: {{ include "portal.tenancyText" (list $ "You can’t rename tenants. Ask a platform admin." "You can’t rename organizations. Ask a platform admin.") | quote }}
+      disabledReasonKey: {{ include "portal.tenancyKey" (list $ "app.dashboard.tenants.rename-denied") }}
+{{- end }}
     actions:
       navigate:
       - id: open-tenant
         type: navigate
         path: ${route}
+{{- if (((.Values.tenancy).rename).enabled | default false) }}
+      openDrawer:
+      - id: rename
+        type: openDrawer
+        resourceRefId: dashboard-tenant-rename
+        title: {{ include "portal.tenancyText" (list $ "Rename tenant" "Rename organization") | quote }}
+        titleKey: {{ include "portal.tenancyKey" (list $ "app.dashboard.tenants.rename-title") }}
+        size: default
+        extras:
+          renameNs: renameNs
+{{- end }}
     columns:
     - valueKey: tenant
       title: {{ include "portal.tenancyText" (list $ "Tenant" "Organization") }}
       titleKey: {{ include "portal.tenancyKey" (list $ "app.dashboard.tenants.column-tenant") }}
+      minWidth: 160
     - valueKey: ready
       title: Ready
       titleKey: app.compositions.rollout.ready
@@ -74,15 +102,17 @@ spec:
     {{/* A quota column no tenant has a reading for (every cell a dash) is not drawn: the template below keeps only the quota columns that have a value.
          CPU and Memory have a width of their own: the table shares what the sized columns leave among the text columns by
          what their cells ask for, a meter asks for almost nothing (its reading is `label`, not the value), and the Tenant column
-         took nearly all the room, squeezing the readings to "12.3" and "19.4 o". */}}
+         took nearly all the room, squeezing the readings to "12.3" and "19.4 o". The Tenant column has a MINIMUM (160), not a width: at 1240 it takes its share of what is left, at 390 only about 160 px stay visible beside the
+         fixed Open / Rename column, so the name wraps on two lines and the namespace chip is cut with an ellipsis instead of going under the buttons. The room
+         comes out of the two quota columns (130 holds "8.5 / 12" and the bar; the four state columns have a minimum of 84, so the row is about 880 px: 160 + 4 x 84 + 2 x 130 + the Open and Rename buttons). */}}
     - valueKey: cpu
       title: CPU (cores)
       titleKey: app.dashboard.tenants.column-cpu
-      width: 176
+      width: 130
     - valueKey: memory
       title: Memory (GiB)
       titleKey: app.dashboard.tenants.column-memory
-      width: 176
+      width: 130
     dataSource: []
   widgetDataTemplate:
   - forPath: columns
@@ -90,7 +120,7 @@ spec:
       ${ (.rows // []) as $rows
          | def has($k): any($rows[]; (.[$k].state // "") as $st | $st == "used" or $st == "zero" or $st == "unreadable");
          def some($k): any($rows[]; (.[$k] // 0) > 0);
-         [ { valueKey: "tenant", title: "{{ include "portal.tenancyText" (list $ "Tenant" "Organization") }}", titleKey: "{{ include "portal.tenancyKey" (list $ "app.dashboard.tenants.column-tenant") }}" },
+         [ { valueKey: "tenant", title: "{{ include "portal.tenancyText" (list $ "Tenant" "Organization") }}", titleKey: "{{ include "portal.tenancyKey" (list $ "app.dashboard.tenants.column-tenant") }}", minWidth: 160 },
            { valueKey: "ready", title: "Ready", titleKey: "app.compositions.rollout.ready" },
            { valueKey: "notReady", title: "Not ready", titleKey: "app.compositions.rollout.not-ready" },
            { valueKey: "drifting", title: "Drifting", titleKey: "app.dashboard.health.title-drifting" },
@@ -99,9 +129,9 @@ spec:
            { valueKey: "unknown", title: "Unknown", titleKey: "app.compositions.pill.unknown" },
            { valueKey: "paused", title: "Paused", titleKey: "app.compositions.rollout.paused" } ]
          | map(select(.valueKey == "tenant" or .valueKey == "ready" or .valueKey == "notReady" or .valueKey == "drifting" or .valueKey == "paused" or some(.valueKey)))
-         | map(if .valueKey == "tenant" then . else . + { minWidth: 110 } end)
-         + (if has("cpu") then [ { valueKey: "cpu", title: "CPU (cores)", titleKey: "app.dashboard.tenants.column-cpu", width: 176 } ] else [] end)
-         + (if has("memory") then [ { valueKey: "memory", title: "Memory (GiB)", titleKey: "app.dashboard.tenants.column-memory", width: 176 } ] else [] end) }
+         | map(if .valueKey == "tenant" then . else . + { minWidth: 84, stackBelow: 520 } end)
+         + (if has("cpu") then [ { valueKey: "cpu", title: "CPU (cores)", titleKey: "app.dashboard.tenants.column-cpu", width: 130 } ] else [] end)
+         + (if has("memory") then [ { valueKey: "memory", title: "Memory (GiB)", titleKey: "app.dashboard.tenants.column-memory", width: 130 } ] else [] end) }
   - forPath: dataSource
     expression: >-
       ${ def num($k; $v; $mark): { valueKey: $k, kind: "jsonSchemaType", type: "string", stringValue: ($v | tostring) }
@@ -115,16 +145,31 @@ spec:
            elif $c.state == "unreadable" then { valueKey: $k, kind: "jsonSchemaType", type: "string", stringValue: "Quota could not be read", stringValueKey: "app.dashboard.tenants.quota-unreadable", color: "faint" }
            else { valueKey: $k, kind: "jsonSchemaType", type: "string", stringValue: "—", color: "faint" } end;
          [ (.rows // [])[]
-           | [ ({ valueKey: "tenant", kind: "jsonSchemaType", type: "string", stringValue: .name,
-                  secondaryText: (.namespaces[0] + (if (.namespaces | length) > 1 then " +" + (((.namespaces | length) - 1) | tostring) else "" end)),
-                  secondaryVariant: "chip" }
+           | [ ({ valueKey: "tenant", kind: "jsonSchemaType", type: "string", stringValue: .name }
+                + (if (.namespaces | length) == 1 and .namespaces[0] == .name then {}
+                   else { secondaryText: (.namespaces[0] + (if (.namespaces | length) > 1 then " +" + (((.namespaces | length) - 1) | tostring) else "" end)),
+                          secondaryVariant: "chip" } end)
                 + (if (.namespaces | length) > 1 then { tooltip: (.namespaces | join(", ")) } else {} end)),
                num("ready"; .ready; ""), pill("notReady"; .notReady; "red"), pill("drifting"; .drifting; "orange"), num("creating"; .creating; ""), pill("degraded"; .degraded; "orange"), num("unknown"; .unknown; ""), num("paused"; .paused; ""),
                quota("cpu"; .cpu), quota("memory"; .memory),
                { valueKey: "route", kind: "jsonSchemaType", type: "string", stringValue: .route },
-               { valueKey: "selected", kind: "jsonSchemaType", type: "string", stringValue: (if .selected then "true" else "false" end) } ] ] }
+               { valueKey: "selected", kind: "jsonSchemaType", type: "string", stringValue: (if .selected then "true" else "false" end) }
+{{- if (((.Values.tenancy).rename).enabled | default false) }}
+               , { valueKey: "renameNs", kind: "jsonSchemaType", type: "string", stringValue: .nameTarget }
+               , { valueKey: "cannotRename", kind: "jsonSchemaType", type: "string", stringValue: (if .mayRename == false then "true" else "false" end) }
+{{- end }} ] ] }
   resourcesRefs:
+{{- if (((.Values.tenancy).rename).enabled | default false) }}
+    items:
+    - id: dashboard-tenant-rename
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-tenant-rename
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+{{- else }}
     items: []
+{{- end }}
 ---
 {{/* "and N more tenants": the dashboard scoped to the Namespaces of the tenants the first ten leave out. */}}
 kind: Button
@@ -171,11 +216,13 @@ spec:
     name: dashboard-tenants
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: ""
+    text: "{{ include "portal.tenancyText" (list $ "No tenants yet." "No organizations yet.") }} No Namespace is labelled {{ include "tenancy.labelText" (dict "ctx" . "default" "krateo.io/tenant=true") }}. A Namespace joins this list when onboarding labels it."
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ if .state == "unreadable" then "{{ include "portal.tenancyText" (list $ "The tenants could not be read: " "The organizations could not be read: ") }}" + ((.error // "") | rtrimstr(".")) + "." else "{{ include "portal.tenancyText" (list $ "No tenants yet." "No organizations yet.") }} No Namespace is labelled {{ include "tenancy.labelText" (dict "ctx" . "default" "krateo.io/tenant=true") }}. A Namespace joins this list when onboarding labels it." end }'
+  - forPath: textKey
+    expression: '${ if .state == "unreadable" then "{{ include "portal.tenancyKey" (list $ "app.dashboard.tenants.unreadable") }}" else "{{ include "portal.tenancyKey" (list $ "app.dashboard.tenants.empty-unlabelled") }}" end }'
+  - forPath: textParams
+    expression: '${ { label: "{{ include "tenancy.labelText" (dict "ctx" . "default" "krateo.io/tenant=true") }}", error: ((.error // "") | rtrimstr(".")) } }'
   - forPath: type
     expression: '${ if .state == "unreadable" then "warning" else "secondary" end }'
   resourcesRefs:

@@ -35,9 +35,9 @@ spec:
         ${ (.replyCreate // {}) as $c
         | { rest: [ { id: "show-replies", type: "rest", resourceRefId: "create-conversation", headers: ["Content-Type: application/json"],
                       payload: { apiVersion: "{{ include "servicedesk.zendeskThreadAPIVersion" . }}", kind: "ZendeskRequestConversation",
-                                 metadata: { name: ($c.name // ""), namespace: ($c.namespace // "") },
+                                 metadata: ({ name: ($c.name // ""), namespace: ($c.namespace // "") } + (if ($c.ownerUid // "") != "" then { ownerReferences: [ { apiVersion: $c.ownerApiVersion, kind: $c.ownerKind, name: $c.ownerName, uid: $c.ownerUid, controller: false } ] } else {} end)),
                                  spec: { configurationRef: { name: ($c.configName // ""), namespace: ($c.configNamespace // "") }, request_id: ($c.requestId // 0) } },
-                      successMessage: "Opening the replies from Zendesk. They appear here in a moment.", successMessageKey: "app.service-desk.replies-start.done",
+                      successMessage: "Opening the replies from the service desk. They appear here in a moment.", successMessageKey: "app.service-desk.replies-start.done",
                       errorMessage: "The replies could not be opened. Ask an administrator whether replies are turned on for your organisation.", errorMessageKey: "app.service-desk.replies-start.failed",
                       loading: { display: true } } ] } }
   resourcesRefs:

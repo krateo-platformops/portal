@@ -24,6 +24,10 @@ spec:
     - name: focusKinds
       path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
       verb: GET
+      {{/* Waits for the last of the composition stages: `found` below reads sharedCompositions (through the focus), and snowplow runs steps first in, first out, so without this wait `found` ran BEFORE
+           sharedCompositions and read nothing. By name only, no iterator (an empty iterator means zero runs); found depends on focusKinds, so this makes a chain. */}}
+      dependsOn:
+        name: sharedCompositions
       userAccessFilter:
         verb: list
         group: core.krateo.io

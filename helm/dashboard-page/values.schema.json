@@ -219,6 +219,16 @@
             "tenant",
             "organization"
           ]
+        },
+        "rename": {
+          "description": "Renaming a tenant from the Tenants card. enabled: false (the preset) draws no Rename action. When true the card offers Rename on each row: it opens a form that writes ONE annotation, krateo.io/display-name, on the tenant's Namespace (the first by name that carries it, else the first by name), as the signed-in person; an empty name removes the annotation. The right to do that comes only from the platform's own Role (not from this chart, not from the admins' write grant); the action is greyed out with its reason when an access check says the person may not patch that Namespace, and an unanswered check leaves it available (the apiserver decides). Turn it on only where a policy that guards the annotation is installed. No schema default: unset means false.",
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "description": "true draws Rename on every row of the Tenants card. Unset means false.",
+              "type": "boolean"
+            }
+          }
         }
       }
     }

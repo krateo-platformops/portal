@@ -84,7 +84,7 @@ def check_alerts_list_follows_projects(chart):
 def check_alerts_scope_line_says_the_selection(chart):
     f = []
     sc = lambda p: {k: v for k, v in alerts_page(chart, p)['scope'].items()}
-    expect(f, 'one namespace chosen: named', sc('team-a'), {'kind': 'one', 'namespace': 'team-a', 'count': 1})
+    expect(f, 'one namespace chosen: named', sc('team-a'), {'kind': 'one', 'namespace': 'team-a', 'name': 'team-a', 'count': 1})
     expect(f, 'two chosen: counted', sc('team-a,team-b'), {'kind': 'many', 'namespace': '', 'count': 2})
     expect(f, 'none chosen: what the caller may read, as before', alerts_page(chart, None)['scope']['kind'], 'many')
     return f

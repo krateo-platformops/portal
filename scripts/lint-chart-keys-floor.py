@@ -106,7 +106,7 @@ def catalog(version):
                 except urllib.error.HTTPError as exc:
                     if attempt == 3:
                         raise SystemExit(f'cannot read the catalog of release {version} ({url}): {exc}'
-                                         + ('. The tag exists but GitHub does not serve its files yet; wait a minute and run again' if exc.code == 404 else ''))
+                                         + ('. That release does not exist yet, or GitHub does not serve its files yet (for a new tag, a minute may be enough); run again once the release is out' if exc.code == 404 else ''))
                 except Exception as exc:
                     if attempt == 3:
                         raise SystemExit(f'cannot read the catalog of release {version} ({url}): {exc}')

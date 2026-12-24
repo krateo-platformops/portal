@@ -10,7 +10,7 @@ metadata:
 spec:
   keyExtras: [name, namespace]
   widgetData:
-    text: Replying happens in Zendesk on this installation.
+    text: On this installation, replies are written in the support team’s own system.
     textKey: app.service-desk.replies-zendesk-only.text
     type: secondary
   resourcesRefs:

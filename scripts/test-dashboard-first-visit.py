@@ -315,6 +315,8 @@ check('the empty card offers the way to ask where nothing is shared or no namesp
       (emptyids(none=True), emptyids(noNamespace=True), emptyids(readFailed=True)),
       (['dashboard-first-visit-empty-result', 'dashboard-first-visit-empty-ask'], ['dashboard-first-visit-empty-result', 'dashboard-first-visit-empty-ask'], ['dashboard-first-visit-empty-result']))
 askids = lambda **d: [i['resourceRefId'] for i in resolved('Flex', 'dashboard-first-visit-empty-ask', d)['items']]  # noqa: E731
+check('the way to ask is centred under the centred empty state, with the button and with the note alike',
+      [resolved('Flex', 'dashboard-first-visit-empty-ask', d)['justify'] for d in ({'canRaiseRequest': True}, {'canRaiseRequest': False})], ['center', 'center'])
 check('the button is drawn only when Raise a request is in the caller\'s menu (restaction.dashboard-request-page); otherwise the sentence naming whom to ask: no link to a refusal',
       (askids(canRaiseRequest=True), askids(canRaiseRequest=False), askids()), (['dashboard-first-visit-ask-team'], ['dashboard-first-visit-ask-admin'], ['dashboard-first-visit-ask-admin']))
 rp = named('RESTAction', 'dashboard-request-page')['spec']
@@ -327,7 +329,8 @@ adm = named('Paragraph', 'dashboard-first-visit-ask-admin')['spec']['widgetData'
 check('the no-service-desk sentence is the audit page\'s catalog message', (adm['textKey'], adm['text']), ('app.audit.scope.ask-administrator', 'An administrator can grant you another namespace.'))
 check('the RESTAction\'s answer is canRaiseRequest, and false when the read was refused', (jq(rp['filter'], {'raisePage': True}), jq(rp['filter'], {})), ({'canRaiseRequest': True}, {'canRaiseRequest': False}))
 ask = named('Button', 'dashboard-first-visit-ask-team')['spec']['widgetData']
-check('the button goes to the service desk\'s Raise a request form, and its word is a catalog message (no "access request": that is the account\'s name)', (ask['actions']['navigate'][0]['path'], ask['labelKey'], 'access' in ask['label'].lower()), ('/service-desk/new', 'app.audit.scope.ask-namespace', False))
+check('the button goes to the service desk\'s Raise a request form, and its word is a catalog message (no "access request": that is the account\'s name)', (ask['actions']['navigate'][0]['path'], ask['labelKey'], 'access' in ask['label'].lower()), ('/service-desk/new?topic=another-namespace', 'app.audit.scope.ask-namespace', False))
+check('the request opens with its topic chosen, no text rides in the link', ask['actions']['navigate'][0].get('queryKeys'), None)
 bp = lambda n: resolved('Listy', 'dashboard-blueprints', {'blueprints': [{'name': f'b{i}', 'createHref': f'/x/{i}'} for i in range(n)]})['grid']
 check('the blueprints fill the row: one is the full width, two are halves, three and more are three columns (one column on a phone)',
       [(bp(n)['column'], bp(n)['lg'], bp(n)['md'], bp(n)['xs']) for n in (0, 1, 2, 3, 6)], [(1, 1, 1, 1), (1, 1, 1, 1), (2, 2, 2, 1), (3, 3, 2, 1), (3, 3, 2, 1)])

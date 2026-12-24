@@ -8,7 +8,7 @@ WHAT IT GUARDS.
     count, no quota), the Namespace and quota reads are NOT made (their iterators yield nothing), and the
     section and the inbox body's placement draw nothing, so a caller who is not an admin has today's dashboard.
     The fixtures set `.admin[0].allowed`, as the stage's answer; the chart needs the snowplow that has the stage kind.
-  - WHAT A TENANT IS. A Namespace labelled krateo.io/tenant, named by its krateo.io/tenant-user label (the
+  - WHAT A TENANT IS. A Namespace labelled krateo.io/tenant, named by its annotation krateo.io/display-name, else its krateo.io/tenant-user label (the
     namespace's own name where that is missing); Namespaces with one name are ONE tenant; unlabelled
     Namespaces are not tenants.
   - THE COUNTS are the Health card's states (Ready, Not ready, Drifting, Paused, and Creating, Degraded, Unknown
@@ -95,7 +95,8 @@ MUTATIONS = [
     ('an unreadable tenant list reads as none', 'restaction.dashboard-tenants.yaml',
      'if $nsErr != "" or $cErr != "" or $nsList == null then', 'if false then', ['unreadable']),
     ('tenant-user label ignored', 'restaction.dashboard-tenants.yaml',
-     'tenant: ((.metadata.labels // {})["krateo.io/tenant-user"] // "")', 'tenant: ""', ['tenant naming', 'counts', 'sort', 'quota sum', 'quota flag', 'click', 'cap', 'selected', 'tenant label']),
+     'tenant: ((.metadata.labels // {})["krateo.io/tenant-user"] // "")', 'tenant: ""', ['tenant naming', 'counts', 'sort', 'quota sum', 'quota flag', 'click', 'cap', 'selected', 'tenant label', 'display name']),
+    ('display name ignored', 'restaction.dashboard-tenants.yaml', 'shown: ({{ include "tenancy.displayAnnotation" . }})', 'shown: ""', ['display name', 'tenant naming']),
     ('unlabelled namespaces are tenants', 'restaction.dashboard-tenants.yaml',
      'select({{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant=true") }}) | ', '', ['tenant naming', 'empty', 'admin sees the card', 'tenant label']),
     ('the tenant label is ignored (always krateo.io/tenant=true)', 'restaction.dashboard-tenants.yaml',
@@ -104,11 +105,12 @@ MUTATIONS = [
      '{ resourceRefId: "dashboard-controls" }, { resourceRefId: "dashboard-main" } ] + (if $v.tenants and ((.isAdmin // false) or ((.available // false) | not)) then [ { resourceRefId: "dashboard-tenants-card" } ] else [] end) + [ { resourceRefId: "dashboard-footer" }',
      '{ resourceRefId: "dashboard-controls" } ] + (if $v.tenants and ((.isAdmin // false) or ((.available // false) | not)) then [ { resourceRefId: "dashboard-tenants-card" } ] else [] end) + [ { resourceRefId: "dashboard-main" }, { resourceRefId: "dashboard-footer" }', ['placement']),
     ('no visible link on a row', 'card.dashboard-tenants.yaml', '      inline: true\n', '', ['click']),
-    ('the count columns lose their minimum width', 'card.dashboard-tenants.yaml', '. + { minWidth: 110 }', '. + { }', ['click']),
+    ('the count columns lose their minimum width', 'card.dashboard-tenants.yaml', '. + { minWidth: 84, stackBelow: 520 }', '. + { }', ['click']),
     ('full is not red', 'card.dashboard-tenants.yaml', 'if $c.full then { color: "red" } elif', 'if false then { color: "red" } elif', ['quota flag']),
     ('no quota reads as zero used', 'restaction.dashboard-tenants.yaml', 'elif ($per | length) == 0 then {state: "none"', 'elif ($per | length) == 0 then {state: "zero"', ['quota sum', 'quota flag', 'click']),
     ('a zero quota is a used one', 'restaction.dashboard-tenants.yaml', '(if $used == 0 then "zero" else "used" end)', '"used"', ['quota sum']),
-    ('the quota widths removed', 'card.dashboard-tenants.yaml', '"app.dashboard.tenants.column-cpu", width: 176 }', '"app.dashboard.tenants.column-cpu" }', ['click']),
+    ('the quota widths removed', 'card.dashboard-tenants.yaml', '"app.dashboard.tenants.column-cpu", width: 130 }', '"app.dashboard.tenants.column-cpu" }', ['click']),
+    ('the chip repeats the name', 'card.dashboard-tenants.yaml', '(.namespaces | length) == 1 and .namespaces[0] == .name', 'false', ['tenant naming']),
     ('the namespace is no chip', 'card.dashboard-tenants.yaml', 'secondaryVariant: "chip" }', 'secondaryVariant: "line" }', ['tenant naming']),
     ('drifting is a plain number', 'card.dashboard-tenants.yaml', 'pill("drifting"; .drifting; "orange")', 'num("drifting"; .drifting; "orange")', ['counts']),
     ('Creating, Degraded and Unknown are always drawn', 'card.dashboard-tenants.yaml', '.valueKey == "paused" or some(.valueKey)', 'true', ['click']),
@@ -227,13 +229,16 @@ def comp(name, ns, state):
             'status': status}
 
 
-def ns_obj(name, tenant=None, user=None):
+def ns_obj(name, tenant=None, user=None, shown=None):
     labels = {}
     if tenant is not None:
         labels['krateo.io/tenant'] = tenant
     if user is not None:
         labels['krateo.io/tenant-user'] = user
-    return {'metadata': {'name': name, 'labels': labels}}
+    meta = {'name': name, 'labels': labels}
+    if shown is not None:
+        meta['annotations'] = {'krateo.io/display-name': shown}
+    return {'metadata': meta}
 
 
 def quota(ns, hard, used, name='q'):
@@ -437,7 +442,17 @@ def _():
     check('naming: the tenant cell is the name with its first Namespace as a chip beside it, +N for the rest, the full list on hover',
           (first['tenant']['stringValue'], first['tenant']['secondaryText'], first['tenant']['secondaryVariant'], first['tenant']['tooltip']), ('acme', 'tenant-a1 +1', 'chip', 'tenant-a1, tenant-a2'))
     single = cells(out)[1]
-    check('naming: one Namespace is the chip alone, with no +N and no tooltip', (single['tenant']['secondaryText'], 'tooltip' in single['tenant']), ('tenant-bare', False))
+    check('naming: a tenant whose only Namespace has the same name has no chip (the name is not said twice), and no +N and no tooltip',
+          ('secondaryText' in single['tenant'], 'secondaryVariant' in single['tenant'], 'tooltip' in single['tenant']), (False, False, False))
+    shown = tenants([ns_obj('team-x', 'true', None, 'Acme Payments')], comps('team-x', healthy=1))
+    cell = cells(shown)[0]['tenant']
+    check('naming: a tenant with a display name and one Namespace has that Namespace as the chip alone, with no +N and no tooltip',
+          (cell['stringValue'], cell['secondaryText'], cell['secondaryVariant'], 'tooltip' in cell), ('Acme Payments', 'team-x', 'chip', False))
+    four = tenants([ns_obj('team-a', 'true', None, 'Acme Payments'), ns_obj('team-b', 'true', 'bob'), ns_obj('team-c', 'true'), ns_obj('team-d', 'true', None, 'N' * 95)],
+                   comps('team-a', healthy=1) + comps('team-b', healthy=1) + comps('team-c', healthy=1) + comps('team-d', healthy=1))
+    check('naming: display name, owner label, neither and a very long name: the chip is on exactly the ones whose name is not the Namespace',
+          {c['tenant']['stringValue']: c['tenant'].get('secondaryText') for c in cells(four)},
+          {'Acme Payments': 'team-a', 'bob': 'team-b', 'team-c': None, 'N' * 95: 'team-d'})
 
 
 @case('sort')
@@ -471,6 +486,23 @@ def _():
     check('cap: exactly ten is ten rows, no link, and no route to the rest', (len(out['rows']), out['more'], out['moreRoute'], body_ids(out)), (10, 0, '', ['dashboard-tenants-table']))
     out = tenants(ns[:11], cs[:11])
     check('cap: eleven leaves one', resolved('dashboard-tenants-more', 'Button', out)['labelParams'], {'count': 1})
+
+
+@case('display name')
+def _():
+    # The name is the menu's: the annotation, else the owner label, else the namespace. A tenant with several namespaces takes it from the first
+    # namespace by name that carries the annotation; `nameTarget` is that namespace (a rename writes there), else the first by name.
+    ns = [ns_obj('t-b', 'true', 'acme', shown='Acme Corp'), ns_obj('t-a', 'true', 'acme'), ns_obj('t-c', 'true', 'acme', shown='Acme Old'),
+          ns_obj('solo', 'true', 'globex'), ns_obj('bare', 'true')]
+    out = tenants(ns, comps('t-a', healthy=1))
+    rows = {r['nameTarget']: (r['name'], r['namespaces']) for r in out['rows']}
+    check('display name: the annotation first, from the first namespace by name that carries it',
+          rows['t-b'], ('Acme Corp', ['t-a', 't-b', 't-c']))
+    check('display name: without the annotation, the owner label; without that, the namespace',
+          (rows['solo'][0], rows['bare'][0]), ('globex', 'bare'))
+    check('display name: nameTarget is the first namespace by name when none carries the annotation', sorted(rows), ['bare', 'solo', 't-b'])
+    out = tenants([ns_obj('t-z', 'true', 'acme'), ns_obj('t-y', 'true', 'acme')], [])
+    check('display name: a tenant none of whose namespaces is annotated is written to the first by name', [(r['name'], r['nameTarget']) for r in out['rows']], [('acme', 't-y')])
 
 
 @case('quota sum')
@@ -601,7 +633,8 @@ def _():
     check('unreadable: said, with its reason', (out['admin'], out['state'], out['error'], out['rows']), (True, 'unreadable', 'forbidden (HTTP 403)', []))
     check('unreadable: the body is the one sentence, as a warning, never "No tenants yet"', body_ids(out), ['dashboard-tenants-note'])
     note = resolved('dashboard-tenants-note', 'Paragraph', out)
-    check('unreadable: its wording', (note['text'], note['type']), ('The tenants could not be read: forbidden (HTTP 403).', 'warning'))
+    check('unreadable: its sentence is the catalog key with the reason as its argument, as a warning',
+          (note['textKey'], note['textParams']['error'], note['type']), ('app.dashboard.tenants.unreadable', 'forbidden (HTTP 403)', 'warning'))
     out = tenants(GOOD_NS, GOOD_COMPS, errors={'allCompositionsError': ERR403})
     check('unreadable: compositions that could not be read are not counted as zero', (out['state'], out['rows']), ('unreadable', []))
 
@@ -618,14 +651,16 @@ def _():
     check('click: each row also carries a visible link (an inline row action) to the same route', ([(r['actionId'], r.get('inline')) for r in table['rowActions']], table['actions']['navigate']),
           ([('open-tenant', True)], [{'id': 'open-tenant', 'type': 'navigate', 'path': '${route}'}]))
     check('click: a column in which every tenant has 0 is not drawn (Tenant, Ready, Not ready, Drifting and Paused stay), and with no quota anywhere neither are CPU and Memory', [c['valueKey'] for c in table['columns']], ['tenant', 'ready', 'notReady', 'drifting', 'paused'])
-    check('click: every count column that is drawn has a minimum width, so its title is not cut', [c.get('minWidth') for c in table['columns'] if c['valueKey'] not in ('tenant', 'cpu', 'memory')], [110] * len([c for c in table['columns'] if c['valueKey'] not in ('tenant', 'cpu', 'memory')]))
+    check('click: every count column that is drawn leaves the table on a phone (stackBelow), so the tenant\'s name is not cut', [c.get('stackBelow') for c in table['columns'] if c['valueKey'] not in ('tenant', 'cpu', 'memory')], [520] * len([c for c in table['columns'] if c['valueKey'] not in ('tenant', 'cpu', 'memory')]))
+    check('click: every count column that is drawn has a minimum width, so its title is not cut', [c.get('minWidth') for c in table['columns'] if c['valueKey'] not in ('tenant', 'cpu', 'memory')], [84] * len([c for c in table['columns'] if c['valueKey'] not in ('tenant', 'cpu', 'memory')]))
     qout = tenants(ns, comps('tenant-a1', healthy=1, failed=1, drift=1, unknown=1, paused=1), [quota('tenant-a1', {'requests.cpu': '1', 'requests.memory': '16Gi'}, {'requests.cpu': '500m', 'requests.memory': '0'})])
     table = resolved('dashboard-tenants-table', 'Table', qout)
     check('click: the columns, in the order of the mockup, with the quota columns once a tenant has a reading', [c['valueKey'] for c in table['columns']], ['tenant', 'ready', 'notReady', 'drifting', 'unknown', 'paused', 'cpu', 'memory'])
     sout = tenants(ns, comps('tenant-a1', healthy=1, pending=1, degraded=1))
     check('click: Creating and Degraded are drawn once a tenant has some, after Drifting and before Paused', [c['valueKey'] for c in resolved('dashboard-tenants-table', 'Table', sout)['columns']], ['tenant', 'ready', 'notReady', 'drifting', 'creating', 'degraded', 'paused'])
     cols = {c['valueKey']: c for c in table['columns']}
-    check('columns: CPU and Memory have a width of their own, so the Tenant column cannot squeeze their readings', (cols['cpu'].get('width'), cols['memory'].get('width')), (176, 176))
+    check('columns: the Tenant column has a minimum of 160 and no fixed width, so its name wraps beside the buttons at a phone and is not cut', (cols['tenant'].get('minWidth'), 'width' in cols['tenant']), (160, False))
+    check('columns: CPU and Memory have a width of their own, so the Tenant column cannot squeeze their readings', (cols['cpu'].get('width'), cols['memory'].get('width')), (130, 130))
     check('columns: the unit is in the header, the readings carry none', (cols['cpu']['title'], cols['memory']['title']), ('CPU (cores)', 'Memory (GiB)'))
     mout = tenants([ns_obj('tenant-b', 'true', 'braghettos')], [], [quota('tenant-b', {'requests.memory': '16Gi'}, {'requests.memory': '0'})])
     check('only the quota column that has a reading is drawn (after the counts that are not all 0)', [c['valueKey'] for c in resolved('dashboard-tenants-table', 'Table', mout)['columns']][-1:], ['memory'])

@@ -107,7 +107,7 @@ spec:
       elif type == "array" then map(if type == "object" then (.message // tojson) else tostring end) | join("; ")
       elif type == "object" then (.message // tojson)
       else tostring end;
-    def item: "\"" + (.subject | cap(110)) + "\" (" + .label + (if .id != "" then ", Zendesk #" + .id else "" end) + ")";
+    def item: "\"" + (.subject | cap(110)) + "\" (" + .label + (if .id != "" then ", request #" + .id else "" end) + ")";
     def numbered: .[0:8] | to_entries | map(((.key + 1) | tostring) + ". " + (.value | item)) | join(" ");
     # A GUARD on a step result, not a default in a path: the step is absent from the dict when it
     # failed under continueOnError.
@@ -172,14 +172,14 @@ spec:
     | (if $failed then
          "The service-desk queue could not be read (" + $cause + "). Explain what that error means and what an administrator has to fix."
        elif ($allRows | length) == 0 then
-         "I have no Zendesk requests yet. Explain what the service desk on this platform can be asked for, and what a good request includes."
+         "I have no service desk requests yet. Explain what the service desk on this platform can be asked for, and what a good request includes."
        else
-         "Go through my organisation's Zendesk requests"
+         "Go through my organization’s service desk requests"
          + (if $valid and $sel != "all" then " (" + $chip.noun + ")" else "" end)
          + (if $q != "" then " matching the search \"" + ($qRaw | cap(80)) + "\"" else "" end) + ": "
          + ($shown | length | tostring) + " in view, of " + n($total; "request"; "requests") + "."
          + (if ($shown | length) > 0 then " The most recently updated: " + ($shown | numbered) + "." else "" end)
-         + (if ($downLabels | length) > 0 then " Zendesk can't be reached for " + ($downLabels | andjoin) + ", so those statuses may be out of date." else "" end)
+         + (if ($downLabels | length) > 0 then " The service desk can’t be reached for " + ($downLabels | andjoin) + ", so those statuses may be out of date." else "" end)
          + " What is happening with each, and does any need something from me?"
        end) as $prompt
     # Opened: Zendesk's created_at once it has one, else when the request was raised here. Solved:
@@ -208,12 +208,12 @@ spec:
         firstRun: ($total == 0 and ($failed | not) and $q == ""),
         unavailable: (if $absent then
                         { kind: "absent", status: "info", title: "Requests cannot be raised on this cluster",
-                          subTitle: "The Zendesk provider is not installed here. Ask your platform admin to install it, or use the support address your organisation gave you." }
+                          subTitle: "No service desk is connected to this platform. Ask your platform administrator to connect one, or use the support address your organization gave you." }
                       elif $denied then
-                        { kind: "denied", status: "warning", title: "Your access to Zendesk requests could not be confirmed",
+                        { kind: "denied", status: "warning", title: "Your access to service desk requests could not be confirmed",
                           subTitle: "So this is not your organisation’s list of requests: it is nothing at all. Tell an administrator." }
                       elif $failed then
-                        { kind: "failed", status: "warning", title: "Zendesk requests could not be read",
+                        { kind: "failed", status: "warning", title: "Service desk requests could not be read",
                           subTitle: ("The read failed (" + $cause + "), so this says nothing about whether there are any requests.") }
                       else { kind: "", status: "info", title: "", subTitle: "" } end),
         unavailableCause: $cause,
@@ -227,16 +227,16 @@ spec:
         chips: (chips | map({ label: .label, labelKey: .labelKey, count: ($counts[.key] // 0), active: (.key == $sel), route: href(.key; $range; $tableView) })),
         unreachable: (if ($downLabels | length) == 0 then { show: false, title: "", description: "" }
                       else { show: true,
-                             title: ("Can’t reach Zendesk for " + ($downLabels | andjoin)),
+                             title: ("Can’t reach the service desk for " + ($downLabels | andjoin)),
                              description: (if ($downLabels | length) == 1
-                                           then "That organisation’s Zendesk token may have expired. Ask an administrator. Its requests below show the last status the portal read, and any marked Not filed hasn’t reached Zendesk yet."
-                                           else "Those organisations’ Zendesk tokens may have expired. Ask an administrator. Their requests below show the last status the portal read, and any marked Not filed hasn’t reached Zendesk yet." end) } end),
+                                           then "That organization’s service desk token may have expired. Ask an administrator. Its requests below show the last status the portal read, and any marked Not filed hasn’t reached the service desk yet."
+                                           else "Those organizations’ service desk tokens may have expired. Ask an administrator. Their requests below show the last status the portal read, and any marked Not filed hasn’t reached the service desk yet." end) } end),
         # The sentence the page draws INSTEAD of the table when `rows` is empty — never on a failed
         # read, where "no requests yet" would be a claim about a list nobody managed to read.
         emptyTitle: (if $failed or ($shown | length) > 0 then ""
                      elif ($valid | not) then "That is not a request status"
                      elif $q != "" and $total == 0 then "No request matches \"" + ($qRaw | cap(80)) + "\"."
-                     elif $total == 0 then "No Zendesk requests yet."
+                     elif $total == 0 then "No service desk requests yet."
                      elif $sel == "active" then "No active requests."
                      elif $sel == "mine" then "You haven’t raised a request here."
                      elif $sel == "attention" then "No request needs attention."
@@ -245,7 +245,7 @@ spec:
         emptyText: (if $failed or ($shown | length) > 0 then ""
                     elif ($valid | not) then "The status in this page’s address is not one a request can have. Choose a status above, or All to see every request."
                     elif $q != "" and $total == 0 then "Clear the search to see every request."
-                    elif $total == 0 then "Requests raised here for your organisation go to Zendesk, and appear in this list with their status. Agents answer them in Zendesk."
+                    elif $total == 0 then "Requests raised here for your organization go to the service desk, and appear in this list with their status. The support team answers them there."
                     elif $sel == "active" then (if $total == 1 then "The one request here is Solved or Closed. Choose All to see it." else "Every request here is Solved or Closed. Choose All to see them." end)
                     elif $sel == "solved" then "Requests solved or closed earlier are under a longer range, or All."
                     elif $sel == "mine" then "Requests other people in your organisation raised, and any raised before the portal recorded who raised them, are under All."
@@ -273,8 +273,8 @@ spec:
         # the range, the view and the search); Opened is a total in the range, not a state.
         stats: [
           { title: "Active", titleKey: "app.service-desk.stats-active.title", value: ($counts.active | tostring), caption: ("of " + n($total; "request"; "requests")), captionKey: "app.service-desk.stats-active.caption", captionParams: { total: $total }, tone: "active", key: "active" },
-          { title: "Pending in Zendesk", titleKey: "app.service-desk.stats-pending-zendesk.title", value: ($counts.pending | tostring), caption: "Zendesk is waiting for a reply", captionKey: "app.service-desk.stats-pending.caption", tone: "pending", key: "pending" },
-          { title: "Need attention", titleKey: "app.service-desk.stats-attention.title", value: ($attention | tostring), caption: "didn’t reach Zendesk, or in a state the portal doesn’t know", captionKey: "app.service-desk.stats-attention.caption", tone: "attention", key: "attention" },
+          { title: "Pending in the service desk", titleKey: "app.service-desk.stats-pending-zendesk.title", value: ($counts.pending | tostring), caption: "The support team is waiting for a reply", captionKey: "app.service-desk.stats-pending.caption", tone: "pending", key: "pending" },
+          { title: "Need attention", titleKey: "app.service-desk.stats-attention.title", value: ($attention | tostring), caption: "didn’t reach the service desk, or in a state the portal doesn’t know", captionKey: "app.service-desk.stats-attention.caption", tone: "attention", key: "attention" },
           { title: "Opened", titleKey: "app.service-desk.stats-opened.title", value: ($openedIn | tostring), caption: ("in " + $rangeText), captionKey: "app.service-desk.stats-opened.caption", captionParams: { range: $range }, tone: "active", key: "" },
           { title: "Solved", titleKey: "app.service-desk.stats-solved.title", value: ($solvedIn | tostring), caption: ("solved or closed in " + $rangeText), captionKey: "app.service-desk.stats-solved.caption", captionParams: { range: $range }, tone: "solved", key: "solved" } ]
           | map(. as $t | { title, titleKey, value, caption, captionKey, tone, route: (if $failed or .key == "" then "" else href(.key; $range; $tableView) end) } + (if $t.captionParams then { captionParams: $t.captionParams } else {} end))
@@ -288,11 +288,11 @@ spec:
         cards: [ $shown[] | {
           name, namespace, subject, label, labelKey, color,
           meta: (.kindText + " · " + .priorityText + " priority"),
-          foot: ([ (if .id != "" then "#" + .id else "not in Zendesk yet" end),
+          foot: ([ (if .id != "" then "#" + .id else "not in the service desk yet" end),
                    (if .raisedBy != "" then "raised by " + .raisedBy else empty end),
                    ((.sortKey | utcstamp) | if . != "" then "updated " + . else empty end) ] | join(" · ")),
           {{/* One line under the title: kind and priority, the number, who raised it, when it changed. The request's text stays on its page. */}}
-          line: ((.kindText + " · " + .priorityText + " priority") + " · " + ([ (if .id != "" then "#" + .id else "not in Zendesk yet" end), (if .raisedBy != "" then "raised by " + .raisedBy else empty end), ((.sortKey | utcstamp) | if . != "" then "updated " + . else empty end) ] | join(" · "))),
+          line: ((.kindText + " · " + .priorityText + " priority") + " · " + ([ (if .id != "" then "#" + .id else "not in the service desk yet" end), (if .raisedBy != "" then "raised by " + .raisedBy else empty end), ((.sortKey | utcstamp) | if . != "" then "updated " + . else empty end) ] | join(" · "))),
           {{/* The same line by catalog key (app.service-desk.cards.line-all): the kind and priority words, then the number, who raised it and when it changed. */}}
           lineKey: "app.service-desk.cards.line-all",
           lineParams: { kind: .kind, priority: .priority, kindText: .kindText, priorityText: .priorityText,
@@ -300,7 +300,7 @@ spec:
                         hasBy: (if .raisedBy != "" then "yes" else "no" end), by: .raisedBy,
                         hasWhen: (if (.sortKey | mom) != "" then "yes" else "no" end), when: (.sortKey | mom) },
           markIcon: (if .state | IN("refused", "stalled", "held", "other") then "fa-triangle-exclamation" else "" end),
-          markTip: (if .state == "refused" then "Zendesk refused it: open it to see why" elif .state == "stalled" then "Needs attention: open it to see why" elif .state == "held" then "Held before filing: open it to see why" elif .state == "other" then "An unexpected state: open it to see the conditions" else "" end) } ],
+          markTip: (if .state == "refused" then "The service desk refused it: open it to see why" elif .state == "stalled" then "Needs attention: open it to see why" elif .state == "held" then "Held before filing: open it to see why" elif .state == "other" then "An unexpected state: open it to see the conditions" else "" end) } ],
         byStatus: ([ $rows[] | { label, labelKey } ] | group_by(.label) | map({ status: .[0].label, statusKey: .[0].labelKey, count: length }) | sort_by(-.count, .status)),
         trend: $trend,
         trendUnit: $b.unit,

@@ -9,7 +9,7 @@
      says so and offers the raise. A read that failed says that, never "No Zendesk request yet". A
      cluster that does not serve the kind (a 404) gets no card.
 
-     "Raise a Zendesk request" is always there, for a reader who disagrees with the verdict or wants
+     "Raise a service desk request" is always there, for a reader who disagrees with the verdict or wants
      one anyway: the same pre-filled raise form the proposal opens. Who may raise one is the
      organisation's own RBAC on zendeskrequests, not this page. */}}
 kind: Card
@@ -131,7 +131,7 @@ spec:
   resourcesRefs:
     items: []
 ---
-{{/* "Raise a Zendesk request" — the card header's action: the service desk's raise form, pre-filled
+{{/* "Raise a service desk request" — the card header's action: the service desk's raise form, pre-filled
      from this incident (`raiseHref`). A default button: the proposal row, when there is one, holds the
      primary. */}}
 kind: Button

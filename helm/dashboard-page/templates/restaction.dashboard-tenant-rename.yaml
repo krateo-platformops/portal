@@ -1,0 +1,32 @@
+{{- if (((.Values.tenancy).rename).enabled | default false) }}
+{{/* THE TENANT THE RENAME DRAWER IS ABOUT (tenancy.rename.enabled). The Tenants card's Rename button opens a drawer and hands it the Namespace the rename writes to as the extra
+     `renameNs` (the row's nameTarget). This reads that ONE Namespace as the CALLER, so the form opens on what is there now and a Namespace that has gone, or that the person may not
+     read, is said instead of offered. Nothing is read but the Namespace; it never reads a Secret.
+       state    ready (read), gone (404), denied (403) or failed (anything else, or no name): the drawer shows the form only for ready
+       ns       the Namespace's name, echoed (what the PATCH addresses)
+       current  the explicit name now: the annotation krateo.io/display-name, "" when there is none
+     The name is checked against a Namespace's own name rules before it reaches the path, so an extra with a slash or a dot-dot is never sent as one. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: dashboard-tenant-rename
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    - name: ns
+      path: ${ "/api/v1/namespaces/" + ((.renameNs // "") | tostring | if test("^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$") then . else "invalid-name" end) }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: nsError
+  filter: >
+    ((.renameNs // "") | tostring) as $want
+    | (.nsError | if type == "object" then ((.code // 0) | tonumber? // 0) else 0 end) as $c
+    | ((.ns | objects | select((.metadata.name // "") == $want and $want != "")) // null) as $o
+    | { ns: $want,
+        state: (if $o != null then "ready" elif ($want | test("^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$") | not) then "failed" elif $c == 404 then "gone" elif $c == 403 then "denied" else "failed" end),
+        current: (if $o == null then "" else ((($o.metadata.annotations // {})["krateo.io/display-name"] // "") | if type == "string" then . else "" end) end) }
+{{- end }}

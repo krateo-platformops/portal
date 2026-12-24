@@ -89,10 +89,11 @@ metadata:
 spec:
   api:
     {{- include "audit.accessStages" . | nindent 4 }}
-    {{- include "tenancy.platformStage" . | nindent 4 }}
+    {{- /* `recent` reads `.platformNs` in its iterator, so it waits for the step that fills it (snowplow runs a step as soon as the one it names is done, in no file order); that chain starts after allNamespaces, which the iterator also reads. */}}
+    {{- include "tenancy.platformStageAfter" (list . "allNamespaces") | nindent 4 }}
     - name: recent
       dependsOn:
-        name: allNamespaces
+        name: {{ ternary "platformNs" "allNamespaces" (eq (include "tenancy.tenantsBy" .) "label") }}
         iterator: '{{ $iterator }}'
       endpointRef:
         name: clickhouse-portal-endpoint

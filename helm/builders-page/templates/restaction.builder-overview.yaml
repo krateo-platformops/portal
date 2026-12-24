@@ -93,9 +93,9 @@ spec:
     | {"Resume": "app.builders.step.resume", "Publish": "app.builders.step.publish", "Install": "app.builders.step.install", "See why": "app.builders.step.see-why", "Open change request": "app.builders.step.open-change-request", "Onboard": "app.builders.step.onboard", "Open blueprint": "app.builders.step.open-blueprint", "Open": "app.builders.step.open"} as $CTK
     | {"Failed": "app.builders.state.failed", "Needs a step": "app.builders.state.action", "To onboard": "app.builders.state.onboard", "Ready to publish": "app.builders.state.ready", "Draft": "app.builders.state.draft", "In review": "app.builders.state.review", "Merged": "app.builders.state.merged", "Closed": "app.builders.state.closed", "Registered": "app.builders.state.registered", "To install": "app.builders.state.to-install", "Closed · install if merged": "app.builders.state.closed-install-if-merged", "Publish failed": "app.builders.state.publish-failed", "Reconciling": "app.builders.state.reconciling", "Pushed": "app.builders.state.pushed", "Publishing": "app.builders.state.publishing", "Needs attention": "app.builders.state.attention", "All": "app.builders.state.all"} as $LK
     | {"Previewed with your permissions. Open it to publish the change request.": "app.builders.row.desc-draft-ready", "Not previewed yet. Resume it, then preview it against this cluster.": "app.builders.row.desc-draft-new", "The publish failed before a change request was opened. Open it to see which file was refused.": "app.builders.row.desc-publish-failed", "Closed, and the provider does not report whether it merged. If it did, install it so it shows on the Blueprints page.": "app.builders.row.desc-closed-install", "Merged. Install it, so it shows on the Blueprints page.": "app.builders.row.desc-merged-install", "{{ include "portal.tenancyText" (list $ "Registered, and not approved here yet. Onboard it: validate and test it, approve it, then expose it to tenants." "Registered, and not approved here yet. Onboard it: validate and test it, approve it, then expose it to organizations.") }}": "{{ include "portal.tenancyKey" (list $ "app.builders.row.desc-to-onboard") }}", "Registered.": "app.builders.row.desc-live", "Registered, and in the marketplace.": "app.builders.row.desc-live-market", "Registered. Approved here.": "app.builders.row.desc-live-approved", "Registered, and in the marketplace. Approved here.": "app.builders.row.desc-live-market-approved", "Merged. Its CompositionDefinition exists and core-provider is still reconciling it.": "app.builders.row.desc-reconciling", "Merged.": "app.builders.row.desc-merged", "Closed without merging.": "app.builders.row.desc-closed", "The branch is pushed. The change request opens next.": "app.builders.row.desc-pushed", "Committing the files.": "app.builders.row.desc-publishing", "Waiting for a review.": "app.builders.row.desc-review"} as $DK
-    | {"Approved here": "app.builders.path.approved", "Onboarding": "app.builders.path.onboarding", "Registered": "app.builders.path.registered", "Community": "app.builders.path.community"} as $PK
-    | {"Failed": "app.builders.state.failed", "Needs a step": "app.builders.state.action", "To onboard": "app.builders.state.onboard", "Ready to publish": "app.builders.state.ready", "Draft": "app.builders.state.draft", "In review": "app.builders.state.review", "Merged": "app.builders.state.merged", "Closed": "app.builders.state.closed", "Registered": "app.builders.state.registered", "To install": "app.builders.state.to-install", "Closed · install if merged": "app.builders.state.closed-install-if-merged", "Publish failed": "app.builders.state.publish-failed", "Reconciling": "app.builders.state.reconciling", "Pushed": "app.builders.state.pushed", "Publishing": "app.builders.state.publishing", "Needs attention": "app.builders.state.attention", "All": "app.builders.state.all", "Drafts": "app.builders.tile.drafts"} as $TK
-    | {"the publish failed": "app.builders.tile.caption-publish-failed", "registered, not approved here": "app.builders.tile.caption-not-approved"} as $CK
+    | {"Krateo certified": "app.builders.path.certified", "Approved here": "app.builders.path.approved", "Onboarding": "app.builders.path.onboarding", "Registered": "app.builders.path.registered", "Community": "app.builders.path.community"} as $PK
+    | {"Failed": "app.builders.state.failed", "Needs a step": "app.builders.state.action", "To onboard": "app.builders.state.onboard", "Ready to publish": "app.builders.state.ready", "Draft": "app.builders.state.draft", "In review": "app.builders.state.review", "Merged": "app.builders.state.merged", "Closed": "app.builders.state.closed", "Registered": "app.builders.state.registered", "To install": "app.builders.state.to-install", "Closed · install if merged": "app.builders.state.closed-install-if-merged", "Publish failed": "app.builders.state.publish-failed", "Reconciling": "app.builders.state.reconciling", "Pushed": "app.builders.state.pushed", "Publishing": "app.builders.state.publishing", "Needs attention": "app.builders.state.attention", "All": "app.builders.state.all", "Drafts": "app.builders.tile.drafts", "Change request open": "app.builders.tile.review-open"} as $TK
+    | {"the publish failed": "app.builders.tile.caption-publish-failed", "registered, not approved here": "app.builders.tile.caption-not-approved", "merged, installed, not approved": "app.builders.tile.caption-onboard"} as $CK
     | now as $now
     # THE VIEW: the Summary (""), the Full list ("table"), or one the builder adds (builders.overviews
     # views: the Controller Builder's RestDefinitions). The figures and the state chips belong to the
@@ -194,7 +194,7 @@ spec:
                label: (if $toOnboard then "To onboard"
                        elif $bk == "action" then (if $mergeUnknown then "Closed · install if merged" else "To install" end)
                        elif .status == "In review" then $cfg.review else (.status // "") end),
-               meta: ([ (if (.version // "—") != "—" then .version else empty end), (.pr // ""), (if $inMarket then "in the marketplace" else empty end) ]
+               meta: ([ (if (.version // "—") != "—" then .version else empty end), (.pr // "") ]
                       | map(select(. != "")) | join(" · ")),
                description: (if $bk == "failed" then failedBecause("The publish failed before a change request was opened. Open it to see which file was refused.")
                              elif $bk == "action" then (if $mergeUnknown then "Closed, and the provider does not report whether it merged. If it did, install it so it shows on the Blueprints page."
@@ -214,8 +214,9 @@ spec:
                cta: (if $toOnboard then "Onboard" elif $bk == "action" then "Install" elif $bk == "live" then "Open blueprint" elif $bk == "failed" then "See why"
                      elif (.url // "") != "" then "Open change request" else "Open" end),
                # THE CERTIFICATION PATH, as far as it is known: Published (a registered blueprint), Approved here (an
-               # approved onboarding record), Krateo certified (no evidence exists yet: not shown).
-               path: (if $bk == "live" then (if $approved then "Approved here" elif $recsKnown then "Onboarding" else "Registered" end) else "Community" end),
+               # approved onboarding record), Krateo certified (the catalog entry says certified, the fact the marketplace shows).
+               path: (if $bk == "live" then (if (.certified // false) == true then "Krateo certified" elif $approved then "Approved here" elif $recsKnown then "Onboarding" else "Registered" end) else "Community" end),
+               approved: $approved,
                ns: (.ns // ""),
                ref: (.pr // ""), next: (.next // ""), detail: (.version // ""), draft: false } ]
        else
@@ -301,13 +302,13 @@ spec:
         if $c == "oldest" then (if $oldestReview == null then "none open" else "oldest open {age:" + ($oldestReview | todate) + "}" end)
         elif $c == "readyDrafts" then n($counts.ready; "ready to publish"; "ready to publish")
         elif $c == "merged" then n($mergedIn; "merged"; "merged") + " in " + $rangeText
-        elif $c == "market" then n([ $rows[] | select(.bucket == "live" and (.meta | contains("in the marketplace"))) ] | length; "in the marketplace"; "in the marketplace")
+        elif $c == "approved" then (if $recsKnown then n([ $rows[] | select(.bucket == "live" and .approved == true) ] | length; "Approved here"; "Approved here") else "could not be read" end)
         elif $c == "kinds" then "serving every kind they define"
         else $c end;
       def captionKey($c):
         if $c == "oldest" then (if $oldestReview == null then { captionKey: "app.builders.tile.caption-none-open", captionParams: {} } else { captionKey: "app.builders.tile.caption-oldest", captionParams: { when: ("{age:" + ($oldestReview | todate) + "}") } } end)
         elif $c == "readyDrafts" then { captionKey: "app.builders.tile.caption-ready-drafts", captionParams: { count: $counts.ready } }
-        elif $c == "market" then { captionKey: "app.builders.tile.caption-market", captionParams: { count: ([ $rows[] | select(.bucket == "live" and (.meta | contains("in the marketplace"))) ] | length) } }
+        elif $c == "approved" then (if $recsKnown then { captionKey: "app.builders.tile.caption-approved", captionParams: { count: ([ $rows[] | select(.bucket == "live" and .approved == true) ] | length) } } else { captionKey: "app.builders.tile.caption-unread", captionParams: {} } end)
         else { captionKey: ($CK[$c] // ""), captionParams: {} } end;
       .
     | {
@@ -330,6 +331,7 @@ spec:
                  | { title: .title, titleKey: ($TK[.title] // ""),
                      tone: (if $unread then "unread" else .tone end),
                      route: (if $unread then ""
+                             elif (.link // "") != "" then .link
                              elif (.states | length) == 1 then href(.states[0]; $range; $listView)
                              elif all(.states[]; IN($attention[])) then href("attention"; $range; $listView)
                              else href("all"; $range; $listView) end) }

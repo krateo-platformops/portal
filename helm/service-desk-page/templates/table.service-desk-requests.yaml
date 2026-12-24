@@ -54,7 +54,7 @@ spec:
       title: Kind
       titleKey: app.service-desk.table.column-kind
     - valueKey: zendesk
-      title: Zendesk #
+      title: Request #
       titleKey: app.service-desk.table.column-zendesk
     - valueKey: raisedBy
       title: Raised by

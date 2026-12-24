@@ -21,7 +21,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     status: info
-    title: No Zendesk requests yet.
+    title: No service desk requests yet.
     subTitle: ""
   widgetDataTemplate:
     {{/* Named by catalog key, one literal per key (lint-chart-keys); zendesk-requests' emptyTitle/emptyText are the

@@ -113,7 +113,7 @@ spec:
     slotField: slot
     colorMap:
       Published: blue
-      Merged: green
+      Merged: violet
     legend: true
     legendLabels:
       - { value: Published, label: Published, labelKey: app.builders.chart.series-published }

@@ -18,6 +18,7 @@ spec:
       navigate:
         - id: ask
           type: navigate
-          path: /service-desk/new
+          {{/* A fixed case: the service desk page holds the sentence for this topic. */}}
+          path: /service-desk/new?topic=another-namespace
   resourcesRefs:
     items: []
