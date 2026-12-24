@@ -1470,6 +1470,7 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-dashboard-first-visit.py
+          python3 scripts/test-dashboard-first-composition-health-order.py
 
       # The announcements slot (an optional strip of Alerts under a page header, bound to the RESTAction an install names): off by default and absent,
       # on when named, the first three as Alerts and the rest folded, severity as the type, a catalog key beside each literal, a failed read draws nothing.
