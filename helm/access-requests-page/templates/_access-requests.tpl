@@ -79,7 +79,7 @@ def row:
 {{ include "accessrequests.rowDefs" . }}
 def needle: [ .display, .username, .email, .company ] | map(ascii_downcase) | join(" ");
 def inConflict: .phase == "Conflict";
-((.pq // "") | s | sub("^\\s+"; "") | sub("\\s+$"; "")) as $pqRaw
+((.q // "") | s | sub("^\\s+"; "") | sub("\\s+$"; "")) as $pqRaw
 | ($pqRaw | ascii_downcase) as $pq
 | ((.status // "") | s | if . == "approved" or . == "rejected" or . == "attention" then . else "all" end) as $status
 | [ (.requests.items // [])[] | row ] as $every
@@ -106,11 +106,11 @@ def inConflict: .phase == "Conflict";
 {{- define "accessrequests.agentClients" -}}
 {{- if (dig "agentClients" "enabled" false $.Values.AsMap) -}}true{{- end -}}
 {{- end -}}
-{{/* The URL params this page's widgets receive, as a keyExtras list body (and the page root's krateo.io/filter-keys, comma-joined by the caller): `pq` is the People
-     search, `status` the Decided filter, and `q` the Agent clients search when that tab is on. Every widget reachable from the page declares all of them: snowplow
+{{/* The URL params this page's widgets receive, as a keyExtras list body (and the page root's krateo.io/filter-keys, comma-joined by the caller): `q` is the one search
+     both tabs share (each applies it to its own fields), `status` the Decided filter. Every widget reachable from the page declares all of them: snowplow
      declines to cache a widget that receives an extra it does not declare. */}}
 {{- define "accessrequests.keyExtras" -}}
-pq, status{{ if include "accessrequests.agentClients" $ }}, q{{ end }}
+q, status
 {{- end -}}
 {{/* The refusal of an agent client decision, as the sentence a person can act on (`.response` is the whole Status body snowplow /call forwards). Three shapes reach it:
        a CRD rule, 422 Invalid: `details.causes[0].message` is `Invalid value: "<value>": <sentence>`; the sentence is what follows the `Invalid value` lead;
@@ -173,17 +173,26 @@ def row:
       revokedBy: (.status.revokedBy | s),
       revokedAt: (.status.revokedAt | s),
       revocable: ($st.label == "Enabled") };
-((.q // "") | s | sub("^\\s+"; "") | sub("\\s+$"; "")) as $qRaw
+. as $root
+| ((.q // "") | s | sub("^\\s+"; "") | sub("\\s+$"; "")) as $qRaw
 | ($qRaw | ascii_downcase) as $q
 | [ (.requests.items // [])[] | row | select($q == "" or (.clientId | ascii_downcase | startswith($q))) ] as $all
 | ($all | map(select(.decision == "Pending" and .phase == "Pending")) | sort_by([.registeredAt, .requestName])) as $waiting
 | ($all | map(select(((.decision == "Pending" and .phase == "Pending") or .phase == "Observing") | not)) | sort_by([(if .decidedAt == "" then .registeredAt else .decidedAt end), .requestName]) | reverse) as $decided
+| ((.status // "") | s | if . == "approved" or . == "rejected" or . == "attention" then . else "all" end) as $status
+| def isFlagged: .statusColor == "red" or .statusColor == "orange";
+  def isApproved: .decision == "Approved";
+  def isRejected: .decision == "Rejected" or .phase == "Rejected";
+  ($decided | map(select($status == "all" or ($status == "approved" and isApproved) or ($status == "rejected" and isRejected) or ($status == "attention" and isFlagged)))) as $shown
 | ($all | map(select(.phase == "Observing")) | length) as $observing
-| { waiting: $waiting, decided: $decided, waitingCount: ($waiting | length), decidedCount: ($decided | length), observingCount: $observing,
+| { waiting: $waiting, decided: $shown, waitingCount: ($waiting | length), decidedCount: ($shown | length), observingCount: $observing,
+    decideDenied: ((($root.mayDecide | if type == "array" then .[0] else null end) | if type == "object" then .allowed else null end) == false),
+    statusFilter: $status,
+    statusCounts: { all: ($decided | length), approved: ($decided | map(select(isApproved)) | length), rejected: ($decided | map(select(isRejected)) | length), attention: ($decided | map(select(isFlagged)) | length) },
     observingText: (if $observing == 0 then ""
                     elif $observing == 1 then "1 more registration is still being read from Keycloak. It appears here when its details are in, usually within seconds."
                     else ($observing | tostring) + " more registrations are still being read from Keycloak. They appear here when their details are in, usually within seconds." end),
     waitingEmptyText: (if $qRaw == "" then "Nothing is waiting for a decision." else "No waiting client starts with " + $qRaw + "." end),
-    decidedEmptyText: (if $qRaw == "" then "No agent client has been decided yet." else "No decided client starts with " + $qRaw + "." end),
+    decidedEmptyText: (if $status != "all" then "No decided client has this status." elif $qRaw == "" then "No agent client has been decided yet." else "No decided client starts with " + $qRaw + "." end),
     searchQuery: $qRaw }
 {{- end -}}

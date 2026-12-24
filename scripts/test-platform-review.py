@@ -7,7 +7,7 @@ review-proposal, review-run) and ~40 widgets of jq over nightly-review's Proposa
 `helm template` evaluates none of it. The rules the pages must keep, each pinned below by what a
 reader would see:
   - a superseded proposal is not a row: it is counted on the proposal that replaced it, following the
-    chain to its end; a legacy proposal without spec.subject stands alone; rows are newest first;
+    chain to its end; a legacy proposal without spec.subject stands alone; rows are newest first, except while only proposals waiting for a decision are listed: those come oldest first;
   - confidence and observedCount never reach the list, and the detail page labels them as the model's;
   - "Kind not served" only for a yaml change whose kind discovery positively does not serve; markdown
     and diff read "Kind check n/a"; an unanswered discovery read renders nothing;
@@ -331,12 +331,12 @@ def cells(row):
 # Checks
 # ---------------------------------------------------------------------------------------------
 
-def check_list_groups_by_finding_newest_first(chart):
+def check_list_groups_by_finding_oldest_first_while_waiting(chart):
     f = []
     out = resolved(chart, 'platform-reviews', list_responses(), {})
     names = [r['name'] for r in out['rows']]
-    expect(f, 'open rows, newest group first, superseded collapsed, Refused excluded', names,
-           ['p-eeee000000000005', 'p-ffff000000000006', 'p-dddd000000000004', 'p-cccc000000000003'])
+    expect(f, 'open rows, oldest group first (what has waited longest comes first), superseded collapsed, Refused excluded', names,
+           ['p-cccc000000000003', 'p-dddd000000000004', 'p-ffff000000000006', 'p-eeee000000000005'])
     c = [r for r in out['rows'] if r['name'] == 'p-cccc000000000003'][0]
     expect(f, 'the chain a -> b -> c is counted on c', c['superseded'], '2 earlier')
     d = [r for r in out['rows'] if r['name'] == 'p-dddd000000000004'][0]
@@ -446,6 +446,7 @@ def check_banner_and_empty_states(chart):
            ([i['resourceRefId'] for i in wsa['reviews-status-actions']['items']], wsa['reviews-copy-request']['actions']['copy'][0]['text'].startswith('Please install the nightly review'),
             wsa['reviews-docs-link']['actions']['navigate'][0]['path']),
            (['reviews-copy-request', 'reviews-docs-link'], True, 'https://docs.example.test/review'))
+    expect(f, 'the docs link is the canvas\'s "How to install it"', (wsa['reviews-docs-link']['label'], wsa['reviews-docs-link']['labelKey']), ('How to install it', 'app.reviews.docs-link.install'))
     sa2 = resolved(chart, 'review-status-actions', list_responses(docs={'data': {'platformReviewUrl': 'javascript:alert(1)'}}, **sa_resp), {})
     expect(f, 'a docs value that is not https is never a link', (sa2['docsUrl'], [i['resourceRefId'] for i in resolve_widgets(chart, 'review-status-actions', sa2, {}, 'status-actions-2')['reviews-status-actions']['items']]), ('', ['reviews-copy-request']))
     sa3 = resolved(chart, 'review-status-actions', list_responses(docs='ERROR:404 not found', **sa_resp), {})
@@ -532,8 +533,8 @@ def check_run_review_now(chart):
              'uid': CRONJOB['metadata']['uid'], 'controller': True}])
     expect(f, 'sent as JSON', act['headers'], ['Content-Type: application/json'])
     expect(f, 'targets the create-job ref', act['resourceRefId'], 'create-review-job')
-    expect(f, 'success names the Job', tbi.jq(expr(act['successMessage']), {'response': {'metadata': {'name': 'nightly-review-manual-1'}}}),
-           'Started nightly-review-manual-1. Its run appears under Recent runs once it starts.')
+    expect(f, 'success says it started and where the run appears, by key (the Job name is in the Recent runs list)', (act['successMessage'], act['successMessageKey']),
+           ('The review was started. Its run appears under Recent runs once it starts.', 'app.reviews.run-now.success'))
     t = chart.get('Button', 'reviews-run-now')['spec']['resourcesRefsTemplate'][0]
     els = tbi.jq(expr(t['iterator']), rs_out)
     expect(f, 'one ref with the CronJob', len(els), 1)
@@ -741,10 +742,10 @@ def check_agentiko_asks(chart):
     out = resolved(chart, 'platform-reviews', list_responses(cronjob=CRONJOB), {})
     href, prompt = ask(out['askHref'])
     expect(f, 'list: self page, no filter to keep', href, '/reviews')
-    expect(f, 'list: the open proposals, newest first, with kind and phase', prompt,
+    expect(f, 'list: the open proposals, oldest first, with kind and phase', prompt,
            'Help me work through the nightly-review proposals waiting for a decision: 4 are waiting for a decision — '
-           '1. "Doc for chart-inspector" (Documentation, Waiting for a decision) 2. "Policy" (Policy, Waiting for a decision) '
-           '3. "Legacy widget fix" (Widget, Waiting for a decision) 4. "SAR alert v3" (Alert, Waiting for a decision). '
+           '1. "SAR alert v3" (Alert, Waiting for a decision) 2. "Legacy widget fix" (Widget, Waiting for a decision) '
+           '3. "Policy" (Policy, Waiting for a decision) 4. "Doc for chart-inspector" (Documentation, Waiting for a decision). '
            'The last review run is rr-20260929-1933 (Completed, started 2026-09-29 19:33 UTC). '
            'Check each against the platform\'s telemetry, and say which I should act on first, which to reject, and why.')
     w = resolve_widgets(chart, 'platform-reviews', out, {}, 'ask')
@@ -1079,7 +1080,7 @@ def check_overview_facets(chart):
     expect(f, '?kind=Alert: the kind counts ignore their own filter', fcounts(out, 'kind'), {'Alert': 3, 'Documentation': 2, 'Widget': 1})
     expect(f, '?kind=Alert: the repo counts apply it', fcounts(out, 'repo'), {'org/obs': 2, 'org/agent': 1, 'org/portal': 0, '(no target repo)': 0})
     expect(f, '?kind=Alert: the today counts apply it', fcounts(out, 'today'), {'1': 1, '0': 2})
-    expect(f, '?kind=Alert: the rows', [r['name'] for r in out['rows']], ['p-a1', 'p-a2', 'p-a4'])
+    expect(f, '?kind=Alert: the rows', [r['name'] for r in out['rows']], ['p-a4', 'p-a2', 'p-a1'])
     # Hidden: one kind over every open proposal; every one new today.
     one = [proposal(f'p-o{i}', TODAY + f'T0{i}:00:00Z', f'Alert {i}', kind='Alert', repo=f'org/{i % 2}', subject=f's/o{i}') for i in range(4)]
     out, w = ov(chart, proposals={'items': one})
@@ -1106,7 +1107,7 @@ def check_overview_layout(chart):
     expect(f, 'the filters: Kind, Target repo, New today, the time range', items(w, 'reviews-filter-bar'),
            ['reviews-kind', 'reviews-repo', 'reviews-today-toggle', 'reviews-range-group'])
     expect(f, 'the time range: its label and the URL-bound switch', (items(w, 'reviews-range-group'), w['reviews-range-label']['text']),
-           (['reviews-range-label', 'reviews-range'], 'Time range'))
+           (['reviews-range-label', 'reviews-range'], 'Decided in the last'))
     r = w['reviews-range']
     expect(f, 'the range: ?range=, 24h 7d 30d, 7d when absent',
            (r['queryParam'], [o['value'] for o in r['options']], r['defaultValue'], r['ariaLabel']), ('range', ['24h', '7d', '30d'], '7d', 'Time range'))
@@ -1239,9 +1240,9 @@ def check_overview_states_and_cards(chart):
             ('Change request open', 1, False, '/reviews?projects=team-a&state=propen'), ('Merged', 1, False, '/reviews?projects=team-a&state=merged'),
             ('Rejected', 1, False, '/reviews?projects=team-a&state=rejected'), ('Failed', 0, False, '/reviews?projects=team-a&state=failed'),
             ('All', 9, False, '/reviews?projects=team-a&state=all')])
-    expect(f, 'Waiting for a decision: grouped by finding, newest first', [r['name'] for r in out['rows']],
-           ['p-d1', 'p-a1', 'p-w1', 'p-d2', 'p-a2', 'p-a4'])
-    c = w['reviews-cards']['dataSource'][0]
+    expect(f, 'Waiting for a decision: grouped by finding, oldest first', [r['name'] for r in out['rows']],
+           ['p-a4', 'p-a2', 'p-d2', 'p-w1', 'p-a1', 'p-d1'])
+    c = [x for x in w['reviews-cards']['dataSource'] if x['title'] == 'Document the endpoint Secret'][0]
     expect(f, 'a card: title, phase, kind, target, the finding, the day, what it replaces',
            (c['title'], c['phaseLabel'], c['kind'], c['target'], c['body'].startswith('proposed {ago:' + TODAY) and c['body'].endswith('replaces 1 earlier · s/d1'), c['cta'], c['canDecide']),
            ('Document the endpoint Secret', 'Waiting for a decision', 'Documentation', 'org/obs', True, 'Open proposal', 'true'))
@@ -1270,7 +1271,7 @@ def check_overview_states_and_cards(chart):
     expect(f, 'every row\'s phaseColor is its card colour', all(tpl['color']['map'][r['phase']] == r['phaseColor'] for r in out['rows']), True)
     expect(f, 'no confidence on a card (Q3)', 'onfidence' in json.dumps(w['reviews-cards']), False)
     for ex, want in (({'state': 'propen'}, ['p-a3']), ({'state': 'MERGED'}, ['p-m1']), ({'state': 'rejected'}, ['p-r1']),
-                     ({'state': 'proposed', 'kind': 'Alert'}, ['p-a1', 'p-a2', 'p-a4'])):
+                     ({'state': 'proposed', 'kind': 'Alert'}, ['p-a4', 'p-a2', 'p-a1'])):
         expect(f, f'{ex}: the rows', [r['name'] for r in ov(chart, ex)[0]['rows']], want)
     out, w = ov(chart, {'state': 'all'})
     expect(f, 'All: every state', (out['matched'], [c['active'] for c in out['stateChips']][-1]), (9, True))
@@ -1297,7 +1298,7 @@ def check_overview_states_and_cards(chart):
 def check_overview_search(chart):
     f = []
     out, w = ov(chart, {'q': '  DOCUMENT '})
-    expect(f, 'case-insensitive, trimmed: title, subject or kind', (out['q'], [r['name'] for r in out['rows']]), ('DOCUMENT', ['p-d1', 'p-d2']))
+    expect(f, 'case-insensitive, trimmed: title, subject or kind', (out['q'], [r['name'] for r in out['rows']]), ('DOCUMENT', ['p-d2', 'p-d1']))
     expect(f, 'the facet counts follow it', fcounts(out, 'kind'), {'Alert': 0, 'Documentation': 2, 'Widget': 0})
     expect(f, 'the state counts follow it', [(c['label'], c['count']) for c in out['stateChips']],
            [('Waiting for a decision', 2), ('Change request open', 0), ('Merged', 0), ('Rejected', 1), ('Failed', 0), ('All', 3)])
@@ -1435,7 +1436,7 @@ def check_overview_today_and_table(chart):
     expect(f, 'New today: a chip with its count, writing ?today=1', w['reviews-today-toggle']['dataSource'],
            [{'label': 'New today', 'labelKey': 'app.reviews.filters.new-today', 'count': 2, 'active': False, 'href': '/reviews?projects=team-a&today=1'}])
     out, w = ov(chart, {'projects': 'team-a', 'today': '1'})
-    expect(f, '?today=1: the proposals of today', [r['name'] for r in out['rows']], ['p-d1', 'p-a1'])
+    expect(f, '?today=1: the proposals of today', [r['name'] for r in out['rows']], ['p-a1', 'p-d1'])
     expect(f, '?today=1: the chip active, removing it', w['reviews-today-toggle']['dataSource'][0],
            {'label': 'New today', 'labelKey': 'app.reviews.filters.new-today', 'count': 2, 'active': True, 'href': '/reviews?projects=team-a'})
     expect(f, '?today=1: an applied-filter chip too', [c['label'] for c in out['chips']], ['New today: yes', 'Clear all'])
@@ -1447,8 +1448,8 @@ def check_overview_today_and_table(chart):
     expect(f, 'Ask Agentiko keeps every filter param', href, '/reviews?projects=team-a&kind=Alert')
     expect(f, 'and the prompt names the view', prompt,
            'Help me work through the nightly-review proposals waiting for a decision in the view on screen (Kind: Alert): 3 of 6 waiting for a decision — '
-           '1. "Alert on kagent upsert failures" (Alert, Waiting for a decision) 2. "Alert on pruned fields" (Alert, Waiting for a decision) '
-           '3. "Alert on gateway timeouts" (Alert, Waiting for a decision). '
+           '1. "Alert on gateway timeouts" (Alert, Waiting for a decision) 2. "Alert on pruned fields" (Alert, Waiting for a decision) '
+           '3. "Alert on kagent upsert failures" (Alert, Waiting for a decision). '
            'The last review run is rr-20260929-1933 (Completed, started 2026-09-29 19:33 UTC). '
            'Check each against the platform\'s telemetry, and say which I should act on first, which to reject, and why.')
     o_all, w_all = ov(chart, ex)
@@ -1474,7 +1475,7 @@ def check_overview_today_and_table(chart):
     return f
 
 CHECKS = [
-    check_list_groups_by_finding_newest_first,
+    check_list_groups_by_finding_oldest_first_while_waiting,
     check_kind_and_target_checks,
     check_recent_runs,
     check_banner_and_empty_states,

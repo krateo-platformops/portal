@@ -44,7 +44,7 @@ spec:
   widgetDataTemplate:
   - forPath: title
     expression: >
-      ${ if .state == "found" then .name + " can sign in."
+      ${ if .state == "found" then .name + " was added."
          elif .state == "forbidden" and .created then .name + " was created."
          elif .state == "unread" and .created then .name + " was created."
          elif .state == "missing" then "No user named " + .username
@@ -56,13 +56,15 @@ spec:
   - forPath: subtitle
     expression: >
       ${ if .state == "found" and .subtitleKey == "app.settings.user-created.next-no-rights" then "Giving them access needs a permission you don’t have. Ask an administrator."
-         elif .state == "found" then "Next: give them access."
+         elif .state == "found" then "They can sign in as " + .username + " with the password you set. Next, choose which namespaces they can use."
          elif .state == "forbidden" and .subtitleKey == "app.settings.user-created.forbidden-ask" then "You can’t read users, so this page can’t show more. Ask an administrator to give them access."
          elif .state == "forbidden" then "You can’t read users, so this page can’t show more."
          elif .state == "missing" then "That user does not exist (it may have been deleted)."
          else "The user could not be read right now." end }
   - forPath: subtitleKey
     expression: '${ .subtitleKey }'
+  - forPath: subtitleParams
+    expression: '${ { username: .username } }'
   resourcesRefs:
     items: []
 ---
@@ -108,8 +110,8 @@ spec:
     name: settings-user-created
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: Give access
-    labelKey: app.settings.user-created.give-access
+    label: Give them access →
+    labelKey: app.settings.user-created.give-them-access
     type: primary
     disabledReason: Giving access needs permission to create roles and role bindings, which you don’t have.
     clickActionId: give-access
@@ -140,8 +142,8 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   widgetData:
-    label: Add another user
-    labelKey: app.settings.user-created.add-another
+    label: Add another
+    labelKey: app.settings.user-created.add-another-short
     type: default
     clickActionId: add-another
     actions:

@@ -11,22 +11,14 @@ spec:
   keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
   widgetData:
     allowedResources:
-    - inputs
     - cards
     vertical: true
     gap: middle
     items:
-    - resourceRefId: agent-clients-search
     - resourceRefId: agent-clients-waiting-card
     - resourceRefId: agent-clients-decided-card
   resourcesRefs:
     items:
-    - id: agent-clients-search
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: agent-clients-search
-      namespace: {{ $.Values.namespace }}
-      resource: inputs
-      verb: GET
     - id: agent-clients-waiting-card
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: agent-clients-waiting-card

@@ -1,0 +1,33 @@
+{{/* THE ACTIVE SEARCH, as one removable chip under the search: "Search: <q> ×" (one search behaviour everywhere). A Button, not a Listy,
+     because the deciders' Role (identity-lifecycle) allows flexes and buttons and no listies. No apiRef: snowplow merges the request
+     extras into a no-apiRef widget, so the chip reads ?q= and the page's other params straight from them; the action goes to the page with
+     every param but q. The page's Flex draws it only while there is a search (flex.page-access-requests). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-search-chip
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q, status, tab]
+  widgetData:
+    label: "Search: {q}"
+    labelKey: app.access-requests.toolbar.search-chip
+    icon: fa-xmark
+    type: default
+    size: small
+    shape: round
+    clickActionId: remove-search
+    actions:
+      navigate:
+        - id: remove-search
+          type: navigate
+          path: /access-requests
+  widgetDataTemplate:
+  - forPath: labelParams
+    expression: '${ . as $in | (($in.q // "") | tostring | gsub("^\\s+|\\s+$"; "")) as $q | { q: (if ($q | length) > 40 then $q[0:39] + "…" else $q end) } }'
+  - forPath: actions.navigate[0].path
+    expression: '${ . as $in | ([ ["status", "tab"][] as $k | (($in[$k] // "") | tostring) as $v | select($v != "") | $k + "=" + ($v | @uri) ] | join("&")) as $rest | if $rest == "" then "/access-requests" else "/access-requests?" + $rest end }'
+  resourcesRefs:
+    items: []

@@ -42,12 +42,15 @@ spec:
       title: Email
       titleKey: app.access-requests.table.column-email
       minWidth: 190
+      stackBelow: 640
     - valueKey: company
       title: Company
       titleKey: app.access-requests.table.column-company
+      stackBelow: 640
     - valueKey: asked
       title: Asked
       titleKey: app.access-requests.table.column-asked
+      stackBelow: 640
     dataSource: []
     actions:
       openDrawer:

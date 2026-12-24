@@ -1,8 +1,12 @@
 {
   "dataKeys": [
+    "Paragraph/reviews-empty text",
     "Paragraph/reviews-more text"
   ],
   "emitted": {
+    "Button/reviews-run-now actions": [
+      "app.reviews.run-now.success"
+    ],
     "Form/review-open-pr-form actions.rest[0].confirmation": [
       "app.reviews.open-pr.confirm-message",
       "app.reviews.open-pr.confirm-title",
@@ -19,6 +23,17 @@
       "app.reviews.check.kind-not-served",
       "app.reviews.check.target-invalid",
       "app.reviews.check.target-unverified",
+      "app.reviews.empty.change-open",
+      "app.reviews.empty.failed",
+      "app.reviews.empty.merged",
+      "app.reviews.empty.no-match-filters",
+      "app.reviews.empty.no-match-query",
+      "app.reviews.empty.none",
+      "app.reviews.empty.open",
+      "app.reviews.empty.other",
+      "app.reviews.empty.proposed",
+      "app.reviews.empty.rejected",
+      "app.reviews.empty.state-failed",
       "app.reviews.filters.chip-kind",
       "app.reviews.filters.chip-repo",
       "app.reviews.filters.chip-today",
@@ -225,7 +240,7 @@
       "label": "app.reviews.admin-request.label"
     },
     "Button/reviews-docs-link": {
-      "label": "app.reviews.docs-link.label"
+      "label": "app.reviews.docs-link.install"
     },
     "Button/reviews-run-now": {
       "disabledReason": [
@@ -361,11 +376,14 @@
     "Paragraph/review-run-sources-empty": {
       "text": "app.reviews.run-sources.empty"
     },
+    "Paragraph/reviews-empty": {
+      "text": []
+    },
     "Paragraph/reviews-more": {
       "text": []
     },
     "Paragraph/reviews-range-label": {
-      "text": "app.reviews.range.label"
+      "text": "app.reviews.range.decided-label"
     },
     "Paragraph/reviews-superseded": {
       "text": [

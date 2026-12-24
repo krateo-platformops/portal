@@ -10,7 +10,10 @@ widget's resourcesRefs) a Listy that draws that chip, either:
   - from the request extras (no apiRef): its dataSource expression is evaluated here with jq —
     no search: no chip; a search: one removable "Search: <q>" chip whose link keeps every other param
     and drops q; or
-  - from its RESTAction's chips (apiRef): that RESTAction, in any chart, builds a "Search: " chip.
+  - from its RESTAction's chips (apiRef): that RESTAction, in any chart, builds a "Search: " chip; or
+  - a Button (no apiRef; for a page whose readers' Role allows flexes and buttons but no listies): its label is
+    "Search: <q>", its navigate path keeps every other param and drops q, and the widget that mounts it lists it
+    only while there is a search.
 """
 if __name__ == '__main__':
     import _args
@@ -97,6 +100,42 @@ def main():
                 bad.append(f'{chart}/{name}: removing the search must drop q and keep {other}: {got[0].get("href")}')
                 continue
             ok = True
+        for button in [d for d in docs if d.get('kind') == 'Button' and d['metadata']['name'] in mounted and 'apiRef' not in (d.get('spec') or {})]:
+            spec = button['spec']
+            exprs = {t.get('forPath'): t.get('expression', '') for t in spec.get('widgetDataTemplate') or []}
+            literal = (spec.get('widgetData') or {}).get('label', '')
+            if '"Search: "' not in exprs.get('label', '') and not literal.startswith('Search: {q}'):
+                continue
+            name = button['metadata']['name']
+            keys = spec.get('keyExtras') or []
+            other = next((k for k in keys if k not in ('q', 'spotlight')), None)
+            extras = {'q': '  web app  '}
+            if other:
+                extras[other] = 'x y'
+            if 'label' in exprs:
+                label = jq(exprs['label'].strip()[2:-1], extras)
+            else:  # the words are a literal with {q}, and the computed labelParams carry the search
+                label = literal.replace('{q}', str(jq(exprs.get('labelParams', '{}').strip()[2:-1], extras).get('q', '')))
+            path = jq(exprs.get('actions.navigate[0].path', '').strip()[2:-1] or '""', extras)
+            query = urllib.parse.parse_qs(urllib.parse.urlparse(path).query)
+            if label != 'Search: web app' or 'q' in query or (other and query.get(other) != ['x y']):
+                bad.append(f'{chart}/{name}: the chip button must read "Search: web app" and its action drop q and keep {other}: {label!r} {path!r}')
+                continue
+            mounters = [d for d in docs if name in {i.get('name') for i in (((d.get('spec') or {}).get('resourcesRefs') or {}).get('items') or [])}]
+            shown = []
+            for m in mounters:
+                items = next((t['expression'] for t in (m['spec'].get('widgetDataTemplate') or []) if t.get('forPath') == 'items'), '')
+                if not items:
+                    shown.append(True)  # a static list draws it without a search
+                    continue
+                prog = items.strip()[2:-1]
+                ids = lambda data: [i.get('resourceRefId') for i in jq(prog, data)]
+                shown.append(name in ids({}) or name not in ids({'q': 'web app'}))
+            if mounters and not any(shown):
+                ok = True
+            else:
+                bad.append(f'{chart}/{name}: the chip button must be drawn only while there is a search')
+                continue
         if not ok:
             bad.append(f'{chart}: has a search ({inputs[0]["metadata"]["name"]}) but mounts no "Search: <q>" chip')
     for b in bad:

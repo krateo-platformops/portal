@@ -25,12 +25,17 @@ spec:
       - forms
 {{- if include "settings.identityProvider" $ }}
       - alerts
+{{- else }}
+      - paragraphs
 {{- end }}
     vertical: true
     {{/* P9: page-root section rhythm is one step, `middle`, across every nav-declared root. */}}
     gap: middle
     items:
       - resourceRefId: settings-user-create-page-header
+{{- if not (include "settings.identityProvider" $) }}
+      - resourceRefId: settings-user-create-account-heading
+{{- end }}
       - resourceRefId: settings-user-create-form
 {{- if include "settings.identityProvider" $ }}
   widgetDataTemplate:
@@ -45,6 +50,14 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: pageheaders
         verb: GET
+{{- if not (include "settings.identityProvider" $) }}
+      - id: settings-user-create-account-heading
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: settings-user-create-account-heading
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+{{- end }}
       - id: settings-user-create-form
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: settings-user-create

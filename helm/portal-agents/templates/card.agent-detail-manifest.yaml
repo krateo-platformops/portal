@@ -21,8 +21,10 @@ spec:
     variant: outlined
     allowedResources:
     - paragraphs
+    - buttons
     - yamlviewers
     items:
+    - resourceRefId: agent-detail-copy-manifest
     - resourceRefId: agent-detail-manifest
   {{/* Over the YAML, only when a literal env value is hidden in it: a copy of it is not the object. */}}
   widgetDataTemplate:
@@ -35,6 +37,11 @@ spec:
       name: agent-detail-manifest-masked
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
+    - id: agent-detail-copy-manifest
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agent-detail-copy-manifest
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
       verb: GET
     - id: agent-detail-manifest
       apiVersion: widgets.templates.krateo.io/v1beta1

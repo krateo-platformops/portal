@@ -330,7 +330,7 @@ def main():
         d = docs[('Descriptions', kind_name)]['spec']['widgetData']
         check(f'{kind_name}: the detail-pages look (audit #90: form variant), the label on the value row, not bordered', (d.get('variant'), d.get('column'), d.get('labelLayout'), d.get('bordered')), ('form', 1, 'inline', False))
     right = docs[('Flex', 'blueprint-detail-col-right')]
-    check('the right column leads with the evidence, then versions', [i['resourceRefId'] for i in jq(expr(right, 'items'), ev)][:2], ['card-blueprint-detail-evidence', 'card-blueprint-detail-info'])
+    check('the right column leads with the evidence, then the conditions (the Versions card ends the left column)', [i['resourceRefId'] for i in jq(expr(right, 'items'), ev)][:2], ['card-blueprint-detail-evidence', 'card-blueprint-detail-conditions'])
     check('no evidence card for a refused caller', 'card-blueprint-detail-evidence' in [i['resourceRefId'] for i in jq(expr(right, 'items'), denied)], False)
 
     tbl = docs[('Table', 'blueprint-detail-inputs')]['spec']
@@ -352,14 +352,14 @@ def main():
           (['table-blueprint-detail-inputs', 'paragraph-blueprint-detail-inputs-foot'], ['table-blueprint-detail-inputs']))
     # the columns, as the canvas draws them: About ends the LEFT column (under the compositions, in the wide column, so the two end together); the conditions lead the right one while some need attention
     left = [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), out)]
-    check('left column: inputs, what it creates, running compositions, About', left, ['card-blueprint-detail-inputs', 'card-blueprint-detail-compositions', 'card-blueprint-detail-about'])
+    check('left column: inputs, what it creates, running compositions, About, then the Versions card (which, with the update flow, balances the evidence card on the right)', left, ['card-blueprint-detail-inputs', 'card-blueprint-detail-compositions', 'card-blueprint-detail-about', 'card-blueprint-detail-info'])
     right_items = lambda o: [i['resourceRefId'] for i in jq(expr(right, 'items'), o)]
-    check('right column, healthy: evidence, versions, conditions', right_items(out),
-          ['card-blueprint-detail-evidence', 'card-blueprint-detail-info', 'card-blueprint-detail-conditions'])
+    check('right column, healthy: evidence, conditions', right_items(out),
+          ['card-blueprint-detail-evidence', 'card-blueprint-detail-conditions'])
     sick = run(compdef=cd(HEALTHY + [c('ChartImagesRecorded', 'False', 'TooManyImages', 'x')]))
     check('right column, a condition needs attention: conditions first', right_items(sick),
-          ['card-blueprint-detail-conditions', 'card-blueprint-detail-evidence', 'card-blueprint-detail-info'])
-    check('left column, refused caller: About still ends it', [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), denied)][-1], 'card-blueprint-detail-about')
+          ['card-blueprint-detail-conditions', 'card-blueprint-detail-evidence'])
+    check('left column, refused caller: About still stands just above the Versions card', [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), denied)][-2:], ['card-blueprint-detail-about', 'card-blueprint-detail-info'])
 
     print('FAIL' if bad else 'ok', f'({len(bad)} failure(s))')
     return len(bad)

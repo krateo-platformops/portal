@@ -2,6 +2,7 @@
    (only when the blueprint runs on more than one definition or on a remote cluster) */}}
 {{/* + the Running compositions card (the blueprint's live instances — IA followup F1). Above them, */}}
 {{/* only after a migration left something to say, the values-check Alert (core-provider #623). */}}
+{{/* The Versions card (with the update flow) ends this column, so a page with few inputs and no running compositions has less empty space on the left, where the right column holds the certification evidence and the Conditions card. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -22,6 +23,7 @@ spec:
       - resourceRefId: card-blueprint-detail-inputs
       - resourceRefId: card-blueprint-detail-contents
       - resourceRefId: card-blueprint-detail-compositions
+      - resourceRefId: card-blueprint-detail-info
   apiRef:
     name: blueprint-detail
     namespace: {{ $.Values.namespace }}
@@ -33,7 +35,8 @@ spec:
         + (if (.contents.state // "none") != "none" then [ { resourceRefId: "card-blueprint-detail-contents" } ] else [] end)
         + [ { resourceRefId: "card-blueprint-detail-compositions" } ]
         + (if (.about.show // false) and ((.definitionAlert // null) == null) then [ { resourceRefId: "card-blueprint-detail-about" } ] else [] end)
-        + (if (.deployedOn.show // false) then [ { resourceRefId: "card-blueprint-detail-deployed-on" } ] else [] end) }
+        + (if (.deployedOn.show // false) then [ { resourceRefId: "card-blueprint-detail-deployed-on" } ] else [] end)
+        + [ { resourceRefId: "card-blueprint-detail-info" } ] }
   resourcesRefs:
     items:
       - id: alert-blueprint-detail-migrated
@@ -69,6 +72,12 @@ spec:
       - id: card-blueprint-detail-compositions
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: card-blueprint-detail-compositions
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
+      - id: card-blueprint-detail-info
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-blueprint-detail-info
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET

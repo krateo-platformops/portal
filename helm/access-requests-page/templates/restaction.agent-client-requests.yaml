@@ -25,6 +25,16 @@ spec:
     verb: GET
     headers:
     - 'Accept: application/json'
+  {{/* May the caller decide a request (patch on agentclientrequests, the one write Approve, Reject and Revoke make)? Answered from the caller's own RBAC, no POST. A control is drawn
+       disabled with its reason only on an explicit NO (`.allowed == false`): a probe that could not be evaluated leaves it usable, and the apiserver still refuses a write the caller may not make. */}}
+  - name: mayDecide
+    access:
+      verb: patch
+      group: identity.krateo.io
+      resource: agentclientrequests
+      namespace: {{ $.Values.namespace | quote }}
+    continueOnError: true
+    errorKey: mayDecideError
   filter: |
     {{- include "accessrequests.agentClientFilter" $ | nindent 4 }}
 {{- end }}

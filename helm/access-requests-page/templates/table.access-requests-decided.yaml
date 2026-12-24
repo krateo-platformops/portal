@@ -49,37 +49,50 @@ spec:
     - valueKey: username
       title: Username
       titleKey: app.access-requests.table.column-username
+      minWidth: 110
     - valueKey: person
       title: Name
       titleKey: app.access-requests.table.column-name
+      stackBelow: 640
     - valueKey: email
       title: Email
       titleKey: app.access-requests.table.column-email
+      stackBelow: 640
     - valueKey: source
       title: From
       titleKey: app.access-requests.table.column-from
+      stackBelow: 640
     - valueKey: decision
       title: Decision
       titleKey: app.access-requests.table.column-decision
+      minWidth: 120
+      stackBelow: 640
     - valueKey: status
       title: Status
       titleKey: app.access-requests.table.column-status
+      stackBelow: 640
     - valueKey: priorTrial
       title: Previous trial
       titleKey: app.access-requests.table.column-prior-trial
+      stackBelow: 640
     - valueKey: retry
       title: Retry
       titleKey: app.access-requests.table.column-retry
+      stackBelow: 640
     - valueKey: reason
       title: Reason
       titleKey: app.access-requests.table.column-reason
       minWidth: 160
+      stackBelow: 640
     - valueKey: decidedBy
       title: Decided by
       titleKey: app.access-requests.table.column-decided-by
+      minWidth: 130
+      stackBelow: 640
     - valueKey: decided
       title: Decided
       titleKey: app.access-requests.table.column-decided
+      stackBelow: 640
     dataSource: []
     actions:
       navigate:
@@ -123,17 +136,17 @@ spec:
   - forPath: columns
     expression: >
       ${ (.decided // []) as $d
-         | [ {valueKey:"username",title:"Username",titleKey:"app.access-requests.table.column-username"},
-             {valueKey:"person",title:"Name",titleKey:"app.access-requests.table.column-name"},
-             {valueKey:"email",title:"Email",titleKey:"app.access-requests.table.column-email"},
-             {valueKey:"source",title:"From",titleKey:"app.access-requests.table.column-from"},
-             {valueKey:"decision",title:"Decision",titleKey:"app.access-requests.table.column-decision"},
-             {valueKey:"status",title:"Status",titleKey:"app.access-requests.table.column-status"},
-             (if ($d | any(.priorResolution == "newTrial" or .priorResolution == "standard")) then {valueKey:"priorTrial",title:"Previous trial",titleKey:"app.access-requests.table.column-prior-trial"} else empty end),
-             (if ($d | any(.phase == "Conflict" and ((.conflictMax // 0) > 0 or (.conflictExhausted // false)))) then {valueKey:"retry",title:"Retry",titleKey:"app.access-requests.table.column-retry"} else empty end),
-             (if ($d | any((.rejectReason // "") != "")) then {valueKey:"reason",title:"Reason",titleKey:"app.access-requests.table.column-reason",minWidth:160} else empty end),
-             {valueKey:"decidedBy",title:"Decided by",titleKey:"app.access-requests.table.column-decided-by"},
-             {valueKey:"decided",title:"Decided",titleKey:"app.access-requests.table.column-decided"} ] }
+         | [ {valueKey:"username",title:"Username",titleKey:"app.access-requests.table.column-username",minWidth:110},
+             {valueKey:"person",title:"Name",titleKey:"app.access-requests.table.column-name",stackBelow:640},
+             {valueKey:"email",title:"Email",titleKey:"app.access-requests.table.column-email",stackBelow:640},
+             {valueKey:"source",title:"From",titleKey:"app.access-requests.table.column-from",stackBelow:640},
+             {valueKey:"decision",title:"Decision",titleKey:"app.access-requests.table.column-decision",minWidth:120,stackBelow:640},
+             {valueKey:"status",title:"Status",titleKey:"app.access-requests.table.column-status",stackBelow:640},
+             (if ($d | any(.priorResolution == "newTrial" or .priorResolution == "standard")) then {valueKey:"priorTrial",title:"Previous trial",titleKey:"app.access-requests.table.column-prior-trial",stackBelow:640} else empty end),
+             (if ($d | any(.phase == "Conflict" and ((.conflictMax // 0) > 0 or (.conflictExhausted // false)))) then {valueKey:"retry",title:"Retry",titleKey:"app.access-requests.table.column-retry",stackBelow:640} else empty end),
+             (if ($d | any((.rejectReason // "") != "")) then {valueKey:"reason",title:"Reason",titleKey:"app.access-requests.table.column-reason",minWidth:160,stackBelow:640} else empty end),
+             {valueKey:"decidedBy",title:"Decided by",titleKey:"app.access-requests.table.column-decided-by",minWidth:130,stackBelow:640},
+             {valueKey:"decided",title:"Decided",titleKey:"app.access-requests.table.column-decided",stackBelow:640} ] }
   - forPath: dataSource
     expression: >
       ${ def cell(k; v): { valueKey: k, kind: "jsonSchemaType", type: "string", stringValue: v };

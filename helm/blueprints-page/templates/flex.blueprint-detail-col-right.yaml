@@ -35,7 +35,6 @@ spec:
         ${ (((.conditionsView.attentionCount // 0) > 0) as $condsFirst
         | (if $condsFirst then [ { resourceRefId: "card-blueprint-detail-conditions" } ] else [] end)
         + (if (.evidence.show // false) then [ { resourceRefId: "card-blueprint-detail-evidence" } ] else [] end)
-        + [ { resourceRefId: "card-blueprint-detail-info" } ]
         + (if ($condsFirst | not) then [ { resourceRefId: "card-blueprint-detail-conditions" } ] else [] end)
         + (if (.about.show // false) and ((.definitionAlert // null) != null) then [ { resourceRefId: "card-blueprint-detail-about" } ] else [] end)) }
   resourcesRefs:

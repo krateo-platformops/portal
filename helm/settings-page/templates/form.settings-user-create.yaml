@@ -180,19 +180,26 @@ spec:
       - name: group
         options:
           - value: none
-            label: None
-            labelKey: app.settings.user-fields.group-option-none
-            description: Can sign in to the portal. No permissions on the cluster.
-            descriptionKey: app.settings.user-fields.group-option-none-description
+            label: Portal access only
+            labelKey: app.settings.user-fields.group-card-none-label
+            description: Signs in and sees what is shared with them. No cluster permissions until you grant access.
+            descriptionKey: app.settings.user-fields.group-card-none-description
           - value: devs
-            label: Developer (devs)
-            labelKey: app.settings.user-fields.group-option-devs
-            description: Can create compositions where the devs group is allowed to.
-            descriptionKey: app.settings.user-fields.group-option-devs-description
+            {{/* Said as the roles bind it (rbac.cyberjoker-rbac.yaml): devs holds NO cluster-scoped role (#261), so nothing is claimed about namespaces or CRDs. */}}
+            label: Developer
+            labelKey: app.settings.user-fields.group-card-devs-label
+            description: Can create and change compositions where the devs group is allowed to, and sees the blueprints and pages that go with them. Nothing cluster-wide.
+            descriptionKey: app.settings.user-fields.group-card-devs-description
           - value: admins
-            label: Administrator (admins)
-            labelKey: app.settings.user-fields.group-option-admins
-            description: Full cluster administrator, bound to ClusterRole cluster-admin. Reads and changes everything, including Secrets and other people’s access.
+            label: Administrator
+            labelKey: app.settings.user-fields.group-card-admins-label
+            description: Full cluster administrator. Can do everything on the cluster, including this page. Choose only for someone who runs the platform.
+    {{/* The password: Generate beside it (a random password from the browser, shown so it can be read out) and a Confirm field the two must match
+         (frontend-crds >= 1.8.218, below the floor this chart already requires). Neither is a value of the form: the confirm is never sent. */}}
+    fieldInputs:
+      - name: password
+        generate: true
+        confirm: true
     schema:
       type: object
       required: [username, displayName, password, group]
@@ -265,6 +272,16 @@ spec:
                  stop-on-first-error means a failed Secret dispatches no User — better a
                  stranded Secret than a User that can never authenticate. */}}
             - resourceRefId: create-secret
+              {{/* What each refusal says is chosen by WHICH write failed and its status, never by the server's English: the first
+                   write failing means nothing was stored; the second failing means the password Secret was. */}}
+              errorMessageCases:
+                - status: "409"
+                  key: app.settings.user-create.error-taken
+                  fallback: "There’s already a password stored for {username}. Either the username is taken, or an earlier attempt stopped halfway: then delete the Secret {username}-password and try again."
+                  params: { username: '${ .json.username }' }
+                - status: "403"
+                  key: app.settings.user-create.error-denied
+                  fallback: You’re not allowed to create users.
               payload:
                 apiVersion: v1
                 kind: Secret
@@ -279,6 +296,18 @@ spec:
                 - name: stringData
                   value: '${ { username: .json.username, password: .json.password } }'
             - resourceRefId: create-user
+              errorMessageCases:
+                - status: "409"
+                  key: app.settings.user-create.error-user-taken
+                  fallback: "The username {username} is already taken, and its password was stored as the Secret {username}-password. Delete that Secret, or pick another username."
+                  params: { username: '${ .json.username }' }
+                - status: "403"
+                  key: app.settings.user-create.error-user-denied
+                  fallback: "You’re not allowed to create users. The password was stored as the Secret {username}-password; delete it, or ask an administrator."
+                  params: { username: '${ .json.username }' }
+                - key: app.settings.user-create.error-stored
+                  fallback: "The password was stored, but the account wasn’t created. Delete the Secret {username}-password, then try again."
+                  params: { username: '${ .json.username }' }
               payload:
                 apiVersion: basic.authn.krateo.io/v1alpha1
                 kind: User
@@ -341,7 +370,7 @@ spec:
       expression: '${ .dialogKey }'
     - forPath: optionLabels[0].options[2].description
       expression: >
-        ${ ({ bound: "Full cluster administrator, bound to ClusterRole cluster-admin. Reads and changes everything, including Secrets and other people’s access.",
+        ${ ({ bound: "Full cluster administrator. Can do everything on the cluster, including this page. Choose only for someone who runs the platform.",
               notBound: "Not full administrator on this platform: only the rights the platform gives this group." }[.state])
            // "Administrator access. How far it reaches could not be checked on this installation." }
     - forPath: optionLabels[0].options[2].descriptionKey

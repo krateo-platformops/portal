@@ -50,22 +50,29 @@ spec:
     - valueKey: clientId
       title: Client ID
       titleKey: app.access-requests.clients.column-client-id
+      sizeToContent: true
     - valueKey: name
       title: Name (as sent)
       titleKey: app.access-requests.clients.column-name
       width: 200
+      stackBelow: 640
     - valueKey: callback
       title: Callback
       titleKey: app.access-requests.clients.column-callback
+      sizeToContent: true
+      stackBelow: 640
     - valueKey: scopes
       title: Scopes
       titleKey: app.access-requests.clients.column-scopes
+      stackBelow: 640
     - valueKey: registered
       title: Registered
       titleKey: app.access-requests.clients.column-registered
+      stackBelow: 640
     - valueKey: note
       title: Note
       titleKey: app.access-requests.clients.column-note
+      stackBelow: 640
     dataSource: []
     actions:
       copy:

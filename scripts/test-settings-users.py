@@ -30,6 +30,7 @@ if __name__ == '__main__':
 import importlib.util
 import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -83,17 +84,17 @@ def check_who_is_listed():
     out = tbi.resolve(CHART, RA, {'basicUsers': USERS, 'grantBindings': GRANTS}, {})
     out['personas'] = [{k: v for k, v in p.items() if k not in DELETION_KEYS} for p in out['personas']]
     expect(f, 'personas', out['personas'], [
-        {'username': 'Jane.Doe@example.com', 'groups': [], 'displayName': '', 'secret': '', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': '', 'grants': 1, 'source': 'Grant'},
-        {'username': 'admin', 'groups': ['admins'], 'displayName': 'admin', 'secret': 'admin-password', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': '', 'grants': 0, 'source': 'User CR'},
-        {'username': 'cyberjoker', 'groups': ['devs'], 'displayName': 'cyberjoker', 'secret': 'cyberjoker-password', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': '', 'grants': 2, 'source': 'User CR · Grant'},
-        {'username': 's6-harness', 'groups': [], 'displayName': 's6-harness', 'secret': 's6-harness-password', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': '', 'grants': 0, 'source': 'User CR'}])
+        {'username': 's6-harness', 'groups': [], 'displayName': 's6-harness', 'secret': 's6-harness-password', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': '', 'grants': 0, 'source': 'User CR', 'needsAttention': True},
+        {'username': 'Jane.Doe@example.com', 'groups': [], 'displayName': '', 'secret': '', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': '', 'grants': 1, 'source': 'Grant', 'needsAttention': False},
+        {'username': 'admin', 'groups': ['admins'], 'displayName': 'admin', 'secret': 'admin-password', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': '', 'grants': 0, 'source': 'User CR', 'needsAttention': False},
+        {'username': 'cyberjoker', 'groups': ['devs'], 'displayName': 'cyberjoker', 'secret': 'cyberjoker-password', 'disabled': False, 'lastSignin': 'hidden', 'signInMethod': '', 'grants': 2, 'source': 'User CR · Grant', 'needsAttention': False}])
     shown = ('user', 'person', 'grants', 'signin')
     rows = [{k: r[k] for k in shown} | {'groups': r['groups']} for r in table(out, 'both read')]
     expect(f, 'table rows', rows, [
+        {'user': 's6-harness', 'person': 's6-harness', 'grants': '0', 'signin': 'Can only sign in', 'groups': '—'},
         {'user': 'Jane.Doe@example.com', 'person': 'Jane.Doe@example.com', 'grants': '1', 'signin': 'External identity', 'groups': '—'},
         {'user': 'admin', 'person': 'admin', 'grants': '0', 'signin': 'Local account', 'groups': '[{"type":"admins","status":"True","color":"default"}]'},
-        {'user': 'cyberjoker', 'person': 'cyberjoker', 'grants': '2', 'signin': 'Local account', 'groups': '[{"type":"devs","status":"True","color":"default"}]'},
-        {'user': 's6-harness', 'person': 's6-harness', 'grants': '0', 'signin': 'Can only sign in', 'groups': '—'}])
+        {'user': 'cyberjoker', 'person': 'cyberjoker', 'grants': '2', 'signin': 'Local account', 'groups': '[{"type":"devs","status":"True","color":"default"}]'}])
     return f
 
 
@@ -102,7 +103,7 @@ def check_denied_reads_degrade():
     cases = [('User CRs denied or absent (OIDC-only)', {'basicUsers': 'ERROR', 'grantBindings': GRANTS},
               [('Jane.Doe@example.com', 'Grant'), ('cyberjoker', 'Grant')]),
              ('grants denied', {'basicUsers': USERS, 'grantBindings': 'ERROR'},
-              [('admin', 'User CR'), ('cyberjoker', 'User CR'), ('s6-harness', 'User CR')]),
+              [('s6-harness', 'User CR'), ('admin', 'User CR'), ('cyberjoker', 'User CR')]),
              ('both denied', {'basicUsers': 'ERROR', 'grantBindings': 'ERROR'}, []),
              ('prewarm, nothing served', {}, [])]
     for label, resp, want in cases:
@@ -174,7 +175,10 @@ def check_admins_group_asks_a_second_confirmation():
     admins = [o for o in options if o == 'admins']
     expect(f, 'the enum holds bare group names', options, ['none', 'devs', 'admins'])
     ol = {o['name']: o['options'] for o in w['optionLabels']}['group']
-    expect(f, 'every option has a label and a catalog key, none says demo-system', [(o['value'], bool(o['label']), o['labelKey'].startswith('app.settings.user-fields.group-option-') and o['descriptionKey'] == o['labelKey'] + '-description' and bool(o['description']), 'demo' in o['label'] + o['description'] + w['schema']['properties']['group']['description']) for o in ol],
+    expect(f, 'the password field offers Generate and a confirm field', [x for x in w.get('fieldInputs', []) if x['name'] == 'password'], [{'name': 'password', 'generate': True, 'confirm': True}])
+    expect(f, 'Portal access only is the card chosen first', w['initialValues']['group'] if 'initialValues' in w else 'none', 'none')
+    expect(f, 'the Developer card claims no cluster-wide read (devs holds no ClusterRole)', [bool(re.search(r'namespaces|CRD', o['description'])) for o in ol if o['value'] == 'devs'], [False])
+    expect(f, 'every option has a label and a catalog key, none says demo-system', [(o['value'], bool(o['label']), o['labelKey'].startswith('app.settings.user-fields.group-card-') and o['labelKey'].endswith('-label') and o['descriptionKey'] == o['labelKey'][:-len('-label')] + '-description' and bool(o['description']), 'demo' in o['label'] + o['description'] + w['schema']['properties']['group']['description']) for o in ol],
            [(v, True, True, False) for v in options])
     expect(f, 'None is a card of its own and the initial value, so the group is required (an empty group would be a fourth state nobody can name; it posts the same as none)', ('group' in w['schema']['required'], w['initialValues']['group']), (True, 'none'))
     sel = w['submitActionSelector']
@@ -238,13 +242,22 @@ def check_disable_and_gates():
     gated = {a['actionId']: (a.get('disabledWhenKey'), bool(a.get('disabledReason')), bool(a.get('disabledReasonKey'))) for a in wd['rowActions'] if a.get('disabledWhenKey')}
     expect(f, 'gated actions carry a reason and a key', gated, {a: (k, True, True) for a, k in (('change-group', 'cannotPatch'), ('reset-password', 'cannotReset'),
            ('disable-user', 'cannotPatch'), ('enable-user', 'cannotPatch'), ('delete-user', 'cannotDelete'))})
+    # The three permission questions are `access` stages (the caller's own RBAC, no POST), so the RESTAction can be stored and pushed.
+    stages = {s['name']: s for s in CHART.get('RESTAction', RA)['spec']['api']}
+    expect(f, 'the permission stages are access stages', {n: sorted(k for k in stages[n] if k in ('access', 'verb', 'path', 'payload')) for n in ('mayPatchUser', 'mayDeleteUser', 'maySetPassword')},
+           {n: ['access'] for n in ('mayPatchUser', 'mayDeleteUser', 'maySetPassword')})
+    expect(f, 'no stage of the page POSTs', sorted(n for n, s in stages.items() if s.get('verb') == 'POST'), [])
+    expect(f, 'what each stage asks', {n: (stages[n]['access']['verb'], stages[n]['access']['group'], stages[n]['access']['resource']) for n in ('mayPatchUser', 'mayDeleteUser', 'maySetPassword')},
+           {'mayPatchUser': ('patch', 'basic.authn.krateo.io', 'users'), 'mayDeleteUser': ('delete', 'basic.authn.krateo.io', 'users'), 'maySetPassword': ('patch', '', 'secrets')})
     users = {'items': [user('a', ['devs'])]}
     users['items'][0]['spec']['disabled'] = True
-    allow = {'status': {'allowed': True}}
-    deny = {'status': {'allowed': False}}
+    allow = [{'verb': 'patch', 'allowed': True}]   # an `access` stage answers a LIST of entries, one per iterator element
+    deny = [{'verb': 'patch', 'allowed': False}]
     for label, probes, want in (('all allowed', dict(mayPatchUser=allow, mayDeleteUser=allow, maySetPassword=allow), ('false', 'false', 'false')),
                                 ('delete denied', dict(mayPatchUser=allow, mayDeleteUser=deny, maySetPassword=allow), ('false', 'true', 'false')),
                                 ('probe not evaluated', dict(mayPatchUser='ERROR', mayDeleteUser='ERROR', maySetPassword='ERROR'), ('false', 'false', 'false')),
+                                ('empty answers', dict(mayPatchUser=[], mayDeleteUser=[], maySetPassword=[]), ('false', 'false', 'false')),
+                                ('no answers at all', {}, ('false', 'false', 'false')),
                                 ('all denied', dict(mayPatchUser=deny, mayDeleteUser=deny, maySetPassword=deny), ('true', 'true', 'true'))):
         out = tbi.resolve(CHART, RA, dict({'basicUsers': users, 'grantBindings': {'items': []}}, **probes), {})
         cells = {c['valueKey']: c.get('stringValue') for c in table_cells(out)[0]}
@@ -372,6 +385,29 @@ def check_delete_takes_the_grants():
     expect(f, 'CONTROL: with the bindings first, a run stopped after step 1 leaves the Roles behind for good', simulate(old_order, 1)[:2], ([], [('cyberjoker', 'team-a'), ('cyberjoker', 'team-b')]))
     delete_row = [a for a in wd['rowActions'] if a['actionId'] == 'delete-user'][0]
     expect(f, 'the reason comes from the row', delete_row.get('disabledReasonKeyField'), 'deleteBlocked')
+    return f
+
+
+def check_add_user_local_is_greyed_only_on_a_clear_no():
+    """Add user on a platform with local accounts writes a password Secret and then the User, so it needs create on both. The button is greyed out, with
+    a reason that fits local accounts (never the invitations one), only on an explicit NO to either; no answer, a failed stage and an allowed answer leave it usable."""
+    f = []
+    ra = CHART.get('RESTAction', 'settings-user-local-rights')
+    stages = {st['name']: st['access'] for st in ra['spec']['api']}
+    expect(f, 'two access stages in the release namespace, no POST', {n: (a['verb'], a['group'], a['resource'], a['namespace']) for n, a in stages.items()},
+           {'mayCreateUser': ('create', 'basic.authn.krateo.io', 'users', NS), 'mayCreateSecret': ('create', '', 'secrets', NS)})
+    yes, no = [{'verb': 'create', 'allowed': True}], [{'verb': 'create', 'allowed': False}]
+    def button(user, secret):
+        d = {}
+        if user is not None: d['mayCreateUser'] = user
+        if secret is not None: d['mayCreateSecret'] = secret
+        out = tbi.jq(ra['spec']['filter'], d)
+        w = tbi.resolved_widget(CHART, 'Button', 'settings-user-create-cta', out, {}, 'add user (rights)')['spec']['widgetData']
+        return w['disabled']
+    expect(f, 'greyed only on an explicit no (user, secret, both); allowed, unanswered and a failed stage leave it on',
+           [button(yes, yes), button(no, yes), button(yes, no), button(no, no), button(None, None), button(yes, None), button([], [])], [False, True, True, True, False, False, False])
+    w = CHART.get('Button', 'settings-user-create-cta')['spec']['widgetData']
+    expect(f, 'the reason is the local one, by key', (w['disabledReasonKey'], 'invitation' in w['disabledReason']), ('app.settings.user-create.denied-description', False))
     return f
 
 
@@ -508,6 +544,7 @@ def check_user_account_and_forms():
     pw = CHART.get('Form', 'settings-user-password')['spec']['widgetData']
     p = pw['schema']['properties']['password']
     expect(f, 'password is masked', (p.get('format'), p.get('writeOnly')), ('password', True))
+    expect(f, 'the reset form offers Generate and a confirm field, like Add user: a typing error must not lock the person out', [x for x in pw.get('fieldInputs', []) if x['name'] == 'password'], [{'name': 'password', 'generate': True, 'confirm': True}])
     if 'confirmation' not in pw['actions']['rest'][0]:
         f.append('reset password carries no confirmation')
     return f
@@ -589,6 +626,20 @@ def check_access_page_is_navigable():
     expect(f, 'every capability is keyed', [k for k in keys if not k.startswith('app.settings.preview.cap-')], [])
     title = widget_doc('Paragraph', 'access-detail-title', prev, {'username': 'cyberjoker'})['spec']['widgetData']
     expect(f, 'title', (title['textKey'], title['textParams']), ('app.settings.access.title', {'user': 'cyberjoker'}))
+    expect(f, 'the title stack names the kind of account under the name', [i['resourceRefId'] for i in stack][:3], ['access-back', 'access-detail-title', 'access-account-kind'])
+    sars = {f'sar_{k}': {'status': {'allowed': True}} for k in (
+        'viewCompositions', 'createCompositions', 'deleteCompositions', 'viewBlueprints', 'installBlueprints', 'viewSecrets', 'viewEvents',
+        'registerClusters', 'viewRbac', 'grantAccess')}
+    # The RESTAction's own fold: a refused read of the local accounts is "unread", a served one is not.
+    expect(f, 'a refused read of the local accounts is carried as unread, a served one is not',
+           (tbi.resolve(CHART, 'access-preview', {'userinfo': 'ERROR', **sars}, {'username': 'x'})['userinfoUnread'], tbi.resolve(CHART, 'access-preview', {'userinfo': USERS, **sars}, {'username': 'x'})['userinfoUnread']), (True, False))
+    for label, fold, want in (
+            ('a local account in a group', {'strategy': 'basic', 'groups': ['devs'], 'userinfoUnread': False}, ('app.settings.access.kind-local-groups', {'groups': 'devs'})),
+            ('a local account in no group', {'strategy': 'basic', 'groups': [], 'userinfoUnread': False}, ('app.settings.access.kind-local', {'groups': ''})),
+            ('someone who is not a local account', {'strategy': 'unknown', 'groups': [], 'userinfoUnread': False}, ('app.settings.access.kind-sso', {'groups': ''})),
+            ('the local accounts could not be read', {'strategy': 'unknown', 'groups': [], 'userinfoUnread': True}, ('app.settings.access.kind-unread', {'groups': ''}))):
+        kind = widget_doc('Paragraph', 'access-account-kind', fold, {'username': 'cyberjoker'})['spec']['widgetData']
+        expect(f, f'kind of account: {label}', (kind['textKey'], kind['textParams']), want)
     role = {'name': 'krateo-access-x-team-a', 'namespace': 'team-a', 'rules': [{'apiGroups': ['composition.krateo.io'], 'resources': ['*'], 'verbs': []}]}
     for verbs, want in ((['get', 'list', 'watch'], 'viewer'), (['get', 'list', 'watch', 'create', 'update', 'patch'], 'operator'), (['*'], 'editor'), (['get', 'delete'], 'custom')):
         role['rules'][0]['verbs'] = verbs
@@ -631,8 +682,8 @@ def check_admins_words_follow_the_cluster():
     expect(f, 'the state from the bindings: bound; not bound (wrong role, wrong subject, a Role); empty list; denied; odd shape', [c[1]['state'] for c in cases],
            ['bound', 'notBound', 'notBound', 'unread', 'unread'])
     want = {
-        'bound': ('Make this person a cluster administrator?', 'The admins group is bound to cluster-admin.', 'Full cluster administrator, bound to ClusterRole cluster-admin.',
-                  'app.settings.user-create.admin-confirm-title', 'app.settings.user-create.admin-confirm-body', 'app.settings.user-fields.group-option-admins-description'),
+        'bound': ('Make this person a cluster administrator?', 'The admins group is bound to cluster-admin.', 'Full cluster administrator. Can do everything on the cluster',
+                  'app.settings.user-create.admin-confirm-title', 'app.settings.user-create.admin-confirm-body', 'app.settings.user-fields.group-card-admins-description'),
         'notBound': ('Make this person an administrator?', 'On this platform the admins group isn’t full administrator. Its members get only the rights the platform gives that group.',
                      'Not full administrator on this platform', 'app.settings.user-create.admin-confirm-title-platform', 'app.settings.user-create.admin-confirm-body-scoped',
                      'app.settings.user-fields.group-option-admins-description-scoped'),
@@ -646,9 +697,9 @@ def check_admins_words_follow_the_cluster():
         t, m, o, tk, mk, ok = want[state]
         expect(f, f'{state}: the dialog title, message and keys', (c['title'], m in c['message'], c['titleKey'], c['messageKey']), (t, True, tk, mk))
         expect(f, f'{state}: the reassurance is a plain sentence of the message, no alert box', ('alert' in c, 'take the access back later' in c['message']), (False, True))
-        expect(f, f'{state}: the admins card keeps its name and its description follows the answer', (opt['label'], opt['description'].startswith(o), opt['descriptionKey']), ('Administrator (admins)', True, ok))
+        expect(f, f'{state}: the admins card keeps its name and its description follows the answer', (opt['label'], opt['description'].startswith(o), opt['descriptionKey']), ('Administrator', True, ok))
         expect(f, f'{state}: the Group help is one sentence and no more; the cards say the rest', (g['descriptionKey'], g['description']), ('app.settings.user-fields.group-description', 'Groups decide what this person can do.'))
-        expect(f, f'{state}: the English says nothing the state does not', ('cluster-admin' in c['message'], 'cluster-admin' in opt['description']), (state == 'bound', state == 'bound'))
+        expect(f, f'{state}: the English says nothing the state does not', ('cluster-admin' in c['message'], opt['description'].startswith('Full cluster administrator')), (state == 'bound', state == 'bound'))
     return f
 
 
@@ -719,7 +770,7 @@ def check_result_page_after_add_user():
     survives a reload), says only what it can see, shows no password, and says plainly when the caller may not read the User."""
     f = []
     out = tbi.resolve(CHART, 'settings-user-created', {'user': user('new-person')}, {'username': 'new-person'})
-    expect(f, 'a readable user is found, by display name', (out['state'], out['name'], out['titleKey']), ('found', 'new-person', 'app.settings.user-created.title'))
+    expect(f, 'a readable user is found, by display name', (out['state'], out['name'], out['titleKey']), ('found', 'new-person', 'app.settings.user-created.title-added'))
     named = user('new-person'); named['spec']['displayName'] = 'New Person'
     expect(f, 'with their display name', tbi.resolve(CHART, 'settings-user-created', {'user': named}, {'username': 'new-person'})['name'], 'New Person')
     ra = CHART.get('RESTAction', 'settings-user-created')
@@ -756,7 +807,7 @@ def check_result_page_after_add_user():
             (True, 'app.settings.user-created.give-access-unchecked', 'We couldn’t check whether you may give access.'), (True, 'app.settings.user-created.give-access-unchecked', 'We couldn’t check whether you may give access.')])
     sub = lambda r, b: tbi.jq(ra['spec']['filter'], {'username': 'n', 'user': user('n'), 'mayRole': [{'allowed': r}], 'mayBinding': [{'allowed': b}]})['subtitleKey']
     expect(f, 'a person who may not give access is told so under the title (the disabled button alone shows its reason only on hover)',
-           [sub(True, True), sub(False, True)], ['app.settings.user-created.next', 'app.settings.user-created.next-no-rights'])
+           [sub(True, True), sub(False, True)], ['app.settings.user-created.next-added', 'app.settings.user-created.next-no-rights'])
     subf = lambda m: tbi.jq(ra['spec']['filter'], dict({'username': 'n', 'userError': {'code': 403}}, **m))['subtitleKey']
     expect(f, 'when the page cannot read the user AND the person may not give access, the sentence adds "ask an administrator"; allowed or not checked keeps the plain one',
            [subf({'mayRole': [{'allowed': False}], 'mayBinding': [{'allowed': True}]}), subf({'mayRole': [{'allowed': True}], 'mayBinding': [{'allowed': True}]}), subf({})],
@@ -771,6 +822,19 @@ def check_result_page_after_add_user():
     # "only when ALL ops applied" (frontend, not testable from a chart); here, both actions are `ops` sets, never a single write.
     form = CHART.get('Form', 'settings-user-create')['spec']['widgetData']['actions']['rest']
     expect(f, 'both create actions are two-write sets, the Secret first', [[o['resourceRefId'] for o in a['ops']] for a in form], [['create-secret', 'create-user']] * 2)
+    cases = lambda act, n: [(c.get('status'), c['key']) for c in act['ops'][n].get('errorMessageCases', [])]
+    expect(f, 'each create error is said by which write failed and its status, never by the server words (both actions)',
+           [(cases(a, 0), cases(a, 1)) for a in form],
+           [([('409', 'app.settings.user-create.error-taken'), ('403', 'app.settings.user-create.error-denied')],
+             [('409', 'app.settings.user-create.error-user-taken'), ('403', 'app.settings.user-create.error-user-denied'), (None, 'app.settings.user-create.error-stored')])] * 2)
+    # Two attempts, one after the other: the first stops after the Secret (the last case of the second write), and the second then meets that very
+    # Secret (409 on the first write). Each message must lead the person out of the other: the first says to delete the Secret BEFORE trying
+    # again, and the second explains the 409 may be that halfway attempt and names the same Secret.
+    stored = form[0]['ops'][1]['errorMessageCases'][-1]['fallback']
+    taken = form[0]['ops'][0]['errorMessageCases'][0]['fallback']
+    expect(f, 'the first attempt says to delete the Secret before trying again; the second, meeting it, names it and the halfway attempt',
+           (stored.index('Delete the Secret {username}-password') < stored.index('try again'), 'try again' in taken and '{username}-password' in taken and 'stopped halfway' in taken, 'already taken' in taken),
+           (True, True, False))
     expect(f, 'both create actions navigate to the result page by the form\'s username', [a.get('onSuccessNavigateTo') for a in form], ['/settings/users/created/${username}?created=1'] * 2)
     page = CHART.get('Flex', 'page-settings-user-created')
     expect(f, 'the page is routed by the username', page['metadata']['annotations']['krateo.io/nav-path'], '/settings/users/created/{username}')
@@ -820,7 +884,7 @@ def check_access_grant_names_the_signin_rule():
 
 CHECKS = [check_access_grant_names_the_signin_rule, check_columns_have_floors_not_fixed_widths, check_who_is_listed, check_denied_reads_degrade, check_no_secret_is_read, check_note_above_the_table,
           check_username_is_a_dns_label, check_audit_trail_is_on_audit_page, check_admins_group_asks_a_second_confirmation,
-          check_user_row_actions, check_user_account_and_forms, check_reset_password_never_leaks, check_disable_and_gates, check_delete_takes_the_grants, check_result_page_after_add_user,
+          check_user_row_actions, check_user_account_and_forms, check_reset_password_never_leaks, check_disable_and_gates, check_delete_takes_the_grants, check_add_user_local_is_greyed_only_on_a_clear_no, check_result_page_after_add_user,
           check_last_signin,
           check_unread_lists_are_said, check_revoke_names_who_where_and_what, check_access_page_is_navigable, check_admins_words_follow_the_cluster]
 

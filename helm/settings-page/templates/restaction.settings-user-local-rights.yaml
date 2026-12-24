@@ -1,0 +1,33 @@
+{{- if not (include "settings.identityProvider" $) }}
+{{/* May the caller add a LOCAL user? Add user (accounts: local) writes a password Secret and then the User, so it needs create on both in the release namespace.
+     Two `access` stages (the caller's own RBAC, read-only): the Add user button is greyed out, with its reason, only on an explicit NO to either; no answer
+     (a stage that failed, no rights check) leaves it usable, and the apiserver still refuses a write the caller may not make. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: settings-user-local-rights
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    krateo.io/verbose: "true"
+spec:
+  api:
+    - name: mayCreateUser
+      access:
+        verb: create
+        group: basic.authn.krateo.io
+        resource: users
+        namespace: {{ .Release.Namespace | quote }}
+      continueOnError: true
+      errorKey: mayCreateUserError
+    - name: mayCreateSecret
+      access:
+        verb: create
+        group: ""
+        resource: secrets
+        namespace: {{ .Release.Namespace | quote }}
+      continueOnError: true
+      errorKey: mayCreateSecretError
+  filter: >
+    def answer($s): ([$s | arrays | .[0] | objects | select(has("allowed")) | .allowed] | if length > 0 then .[0] else null end);
+    { mayCreate: (if answer(.mayCreateUser) == false or answer(.mayCreateSecret) == false then false else null end) }
+{{- end }}

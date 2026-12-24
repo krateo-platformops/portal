@@ -20,6 +20,7 @@ spec:
     items:
     - resourceRefId: access-back
     - resourceRefId: access-detail-title
+    - resourceRefId: access-account-kind
     - resourceRefId: access-checked-as
   resourcesRefs:
     items:
@@ -32,6 +33,12 @@ spec:
     - id: access-detail-title
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-detail-title
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: access-account-kind
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-account-kind
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET

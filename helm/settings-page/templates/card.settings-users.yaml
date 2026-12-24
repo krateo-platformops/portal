@@ -30,15 +30,7 @@ spec:
     - resourceRefId: settings-users-unread-slot
     - resourceRefId: settings-users
     - resourceRefId: settings-audit-trail-link
-{{- if include "settings.identityProvider" $ }}
-  {{/* On a platform that invites people: Add user is offered only while the cluster serves the invitation kind (a 404 on the list means it does not): the tab is then exactly the tab of a platform without invitations. */}}
-  apiRef:
-    name: settings-user-invite
-    namespace: {{ $.Values.namespace }}
-  widgetDataTemplate:
-  - forPath: extraRefId
-    expression: '${ if .invitationService == "missing" then "" else "settings-user-create-cta" end }'
-{{- end }}
+{{/* Add user is always drawn. On a platform that invites people the button itself is greyed out, with its reason, when the invitation kind is not served or the caller may not create invitations (button.settings-user-create.yaml); this card does not decide that. */}}
   resourcesRefs:
     items:
     - id: settings-user-create-cta

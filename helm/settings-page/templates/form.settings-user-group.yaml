@@ -39,19 +39,19 @@ spec:
       - name: group
         options:
           - value: none
-            label: None
-            labelKey: app.settings.user-fields.group-option-none
-            description: Can sign in to the portal. No permissions on the cluster.
-            descriptionKey: app.settings.user-fields.group-option-none-description
+            label: Portal access only
+            labelKey: app.settings.user-fields.group-card-none-label
+            description: Signs in and sees what is shared with them. No cluster permissions until you grant access.
+            descriptionKey: app.settings.user-fields.group-card-none-description
           - value: devs
-            label: Developer (devs)
-            labelKey: app.settings.user-fields.group-option-devs
-            description: Can create compositions where the devs group is allowed to.
-            descriptionKey: app.settings.user-fields.group-option-devs-description
+            label: Developer
+            labelKey: app.settings.user-fields.group-card-devs-label
+            description: Can create and change compositions where the devs group is allowed to, and sees the blueprints and pages that go with them. Nothing cluster-wide.
+            descriptionKey: app.settings.user-fields.group-card-devs-description
           - value: admins
-            label: Administrator (admins)
-            labelKey: app.settings.user-fields.group-option-admins
-            description: Full cluster administrator, bound to ClusterRole cluster-admin. Reads and changes everything, including Secrets and other people’s access.
+            label: Administrator
+            labelKey: app.settings.user-fields.group-card-admins-label
+            description: Full cluster administrator. Can do everything on the cluster, including this page. Choose only for someone who runs the platform.
     schema:
       type: object
       required: [group]
@@ -131,7 +131,7 @@ spec:
       expression: '${ .dialogKey }'
     - forPath: optionLabels[0].options[2].description
       expression: >
-        ${ ({ bound: "Full cluster administrator, bound to ClusterRole cluster-admin. Reads and changes everything, including Secrets and other people’s access.",
+        ${ ({ bound: "Full cluster administrator. Can do everything on the cluster, including this page. Choose only for someone who runs the platform.",
               notBound: "Not full administrator on this platform: only the rights the platform gives this group." }[.state])
            // "Administrator access. How far it reaches could not be checked on this installation." }
     - forPath: optionLabels[0].options[2].descriptionKey

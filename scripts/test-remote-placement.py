@@ -515,13 +515,13 @@ def check_the_card_is_mounted_and_drawn(chart):
     cds = [origin, cdobj('payments-api-prod-eu', 'prod-eu')]
     out, _ = resolve_blueprint(chart, origin, cds, [tgt('prod-eu')], {})
     col = tbi.jq(chart.expression('Flex', 'blueprint-detail-col-left', 'items'), out)
-    expect(f, 'the column mounts Deployed on after the running compositions (BPD-1 layout; no contents card when nothing is recorded)', [i['resourceRefId'] for i in col],
-           ['card-blueprint-detail-compositions', 'card-blueprint-detail-deployed-on'])
+    expect(f, 'the column mounts Deployed on after the running compositions, and the Versions card (card-blueprint-detail-info) ends it (the drawing: a page with few inputs has less empty space on the left; no contents card when nothing is recorded)', [i['resourceRefId'] for i in col],
+           ['card-blueprint-detail-compositions', 'card-blueprint-detail-deployed-on', 'card-blueprint-detail-info'])
     declared = {r['id'] for r in chart.get('Flex', 'blueprint-detail-col-left')['spec']['resourcesRefs']['items']}
     expect(f, 'the column declares what it can mount', 'card-blueprint-detail-deployed-on' in declared, True)
     one, _ = resolve_blueprint(chart, cdobj('payments-api'), [cdobj('payments-api')], [], {})
-    expect(f, 'a lone local definition: the column is as before', [i['resourceRefId'] for i in tbi.jq(chart.expression('Flex', 'blueprint-detail-col-left', 'items'), one)],
-           ['card-blueprint-detail-compositions'])
+    expect(f, 'a lone local definition: the column is as before, with the Versions card at its end', [i['resourceRefId'] for i in tbi.jq(chart.expression('Flex', 'blueprint-detail-col-left', 'items'), one)],
+           ['card-blueprint-detail-compositions', 'card-blueprint-detail-info'])
     card = chart.get('Card', 'card-blueprint-detail-deployed-on')['spec']['widgetData']
     expect(f, 'the card is titled Deployed on', card['title'], 'Deployed on')
     listy = tbi.resolved_widget(chart, 'Listy', 'blueprint-detail-deployed-on', out, {}, 'deployed on')['spec']['widgetData']
