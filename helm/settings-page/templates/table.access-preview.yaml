@@ -22,6 +22,8 @@ spec:
     {{/* better than a sideways scroll inside a card. Unset is NOT neutral — it sets */}}
     {{/* scroll.x: max-content, so leaving it out chooses the scrollbar by omission. */}}
     fitContent: true
+    {{/* Export is off: snowplow sends no POST step in an export, and every row of this table comes from the SubjectAccessReview steps, so the file would only say "Preview unavailable". */}}
+    exportable: false
     allowedResources: []
     bordered: false
     size: small

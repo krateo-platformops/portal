@@ -517,6 +517,14 @@ jobs:
             "Every ClickHouse stage reads as the read-only user" "python3 scripts/lint-clickhouse-reader.py" \
             "Every platform-credential read is gated by the caller's own rights" "python3 scripts/lint-credential-gate.py"
 
+      # A Table that reads a RESTAction with a POST step does not offer its export: snowplow sends no POST step in an export, so the file
+      # held only "Preview unavailable" or only the header row (Settings > Access preview, a blueprint's upgrade impact).
+      - name: A table whose rows come from a POST step does not offer its export
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-export-rows-from-post.py
+
       # snowplow never stores or pushes a RESTAction that declares a non-GET stage, so a widget that reads one is never
       # refreshed in place. A permission is asked with an `access` stage (snowplow 1.12.92), which has no POST; this lint
       # fails a non-GET stage in a RESTAction a widget reads (unless listed, with its readers and a reason, in
