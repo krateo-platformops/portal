@@ -19,24 +19,31 @@ spec:
     allowedResources: []
     bordered: false
     size: small
+    {{/* NARROW SCREENS (below 480 px of table): the current value and the default leave the table and are written under the setting as small lines
+         "Current: ..." / "Default: ..." (Table `stackBelow`, frontend 1.8.236), so each is read in full beside the setting it belongs to and a long one wraps.
+         The setting's own column wraps instead of ending in an ellipsis. Wider, the four columns are drawn as ever. */}}
     columns:
       - valueKey: value
         sortable: false
+        wrap: true
         width: '28%'
         title: Value
         titleKey: app.compositions.values.column-value
       - valueKey: type
         sortable: false
+        wrap: true
         width: '20%'
         title: Type
         titleKey: app.compositions.values.column-type
       - valueKey: current
         sortable: false
+        stackBelow: 480
         width: '26%'
         title: Current
         titleKey: app.compositions.values.column-current
       - valueKey: default
         sortable: false
+        stackBelow: 480
         width: '26%'
         title: Default
         titleKey: app.compositions.values.column-default-short

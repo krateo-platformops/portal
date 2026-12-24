@@ -30,10 +30,13 @@ spec:
     size: small
     rowNavigateTo: '{route}'
     columns:
+      {{/* wrap: a long kind or name ("ServiceNetworkPolicy…") is read in full on a phone instead of ending in an ellipsis. */}}
       - valueKey: kind
+        wrap: true
         title: Kind
         titleKey: app.compositions.table.column-kind
       - valueKey: name
+        wrap: true
         title: Name
         titleKey: app.compositions.table.column-name
       - valueKey: state

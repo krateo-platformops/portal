@@ -309,7 +309,9 @@ def main():
     check('every column of the values table has a title and a catalog key', [(c['valueKey'], bool(c.get('title')), bool(c.get('titleKey'))) for c in table['spec']['widgetData']['columns']],
           [(k, True, True) for k in ('value', 'type', 'current', 'default')])
     check('no column sorts (the canvas draws no sort arrows)', [c.get('sortable') for c in table['spec']['widgetData']['columns']], [False] * 4)
-    check('the values table gives its columns 28/20/26/26 percent (the last heading fits at 390)', [c.get('width') for c in table['spec']['widgetData']['columns']], ['28%', '20%', '26%', '26%'])
+    check('the values table: the setting and its type wrap, the current value and the default are stacked under the setting below 480 px (nothing ends in an ellipsis on a phone); widths as before',
+          [(c.get('wrap'), c.get('stackBelow'), c.get('width')) for c in table['spec']['widgetData']['columns']],
+          [(True, None, '28%'), (True, None, '20%'), (None, 480, '26%'), (None, 480, '26%')])
     _items = next(t['expression'] for t in card['spec']['widgetDataTemplate'] if t['forPath'] == 'items').strip().removeprefix('${').removesuffix('}').strip()
     _ids = lambda data: [i['resourceRefId'] for i in json.loads(subprocess.run(_jqprog.argv(JQ, _items), input=json.dumps(data), capture_output=True, text=True, check=True).stdout)]
     check('the source note comes right after the "differ" line and above the table', _ids({'rows': [{}], 'configMap': 'cm'}), ['composition-detail-values-differ', 'composition-detail-values-source', 'table-composition-detail-values'])
