@@ -49,10 +49,10 @@ spec:
       navigate:
         - id: open-alert
           type: navigate
-          path: ${alertRoute}
+          pathValueKey: alertRoute
         - id: investigate
           type: navigate
-          path: ${askHref}
+          pathValueKey: askHref
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource

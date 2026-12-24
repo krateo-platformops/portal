@@ -61,7 +61,7 @@ spec:
       navigate:
       - id: open-tenant
         type: navigate
-        path: ${route}
+        pathValueKey: route
 {{- if (((.Values.tenancy).rename).enabled | default false) }}
       openDrawer:
       - id: rename

@@ -472,12 +472,12 @@ def check_rows_have_a_real_open_link(c):
     """Every list that opens a row on click also has an explicit Open in the row (a button, so keyboard reachable), going where the
     click goes: the Reconciliation full list opens the composition, the Traces list the trace, Components in its row menu."""
     f = []
-    for name, label, want_path, click in (('obs-recon-table', 'app.observability.open.composition-row', '${route}', '{route}'),
+    for name, label, want_path, click in (('obs-recon-table', 'app.observability.open.composition-row', '{route}', '{route}'),
                                          ('obs-traces', 'app.observability.open.trace-row', '/observability/traces/${traceId}', '/observability/traces/{traceId}')):
         w = c.get('Table', name)['spec']['widgetData']
         expect(f, f'{name}: Open is a visible row button', (w.get('rowActionsDisplay'), [(a['actionId'], a['label'], a['labelKey']) for a in w.get('rowActions', [])]),
                ('buttons', [('open-row', 'Open', label)]))
-        expect(f, f'{name}: Open goes where the row click goes', ([a['path'] for a in w['actions']['navigate'] if a['id'] == 'open-row'], w.get('rowNavigateTo')), ([want_path], click))
+        expect(f, f'{name}: Open goes where the row click goes', ([a['path'] if 'path' in a else '{' + a['pathValueKey'] + '}' for a in w['actions']['navigate'] if a['id'] == 'open-row'], w.get('rowNavigateTo')), ([want_path], click))
     # On a narrow table the secondary columns are written under the name, so no name or span is cut: the column that holds the name stays.
     tcols = c.get('Table', 'obs-traces')['spec']['widgetData']['columns']
     expect(f, 'Traces list: what stacks below 520px', [x['valueKey'] for x in tcols if x.get('stackBelow') == 520], ['time', 'service', 'duration', 'user', 'trace'])

@@ -661,8 +661,8 @@ def _():
     tpl = named(DASH, 'Listy', 'dashboard-needs-cards')['spec']['widgetData']
     acts = {a['actionId']: a for a in tpl['itemTemplate']['rowActions']}
     check('the action is the Agentiko entry point and has its own visibility; Edit credentials keeps its own',
-          (acts['ask-why'].get('intent'), acts['ask-why'].get('visibleWhenKey'), acts['edit-credentials'].get('visibleWhenKey'), [n['path'] for n in tpl['actions']['navigate']]),
-          ('agentiko', 'canAsk', 'canEdit', ['${askHref}']))
+          (acts['ask-why'].get('intent'), acts['ask-why'].get('visibleWhenKey'), acts['edit-credentials'].get('visibleWhenKey'), [n['pathValueKey'] for n in tpl['actions']['navigate']]),
+          ('agentiko', 'canAsk', 'canEdit', ['askHref']))
     cl = remote([target('prod-us', conn='Down', ready='False', reason='Unreachable')], [])
     crow = next(r for r in cl['needs']['rows'] if r['source'] == 'clusters')
     check('a Down cluster card shows Edit credentials and not Ask', (crow.get('canEdit'), crow.get('canAsk')), ('true', None))

@@ -720,7 +720,7 @@ def check_awaiting():
            ('buttons', [('open-alert', 'app.incidents.awaiting.action-open-alert', 'default', None),
                         ('investigate', 'app.incidents.awaiting.action-investigate', 'default', 'agentiko')]))
     expect(f, 'Open alert goes to the row\'s own alert page, Investigate opens the rail',
-           [(n['id'], n['path']) for n in lst['actions']['navigate']], [('open-alert', '${alertRoute}'), ('investigate', '${askHref}')])
+           [(n['id'], n['pathValueKey']) for n in lst['actions']['navigate']], [('open-alert', 'alertRoute'), ('investigate', 'askHref')])
     expect(f, 'since-when is a keyed line from the row\'s own fields',
            (tpl['subSecondaryText'], tpl['subSecondaryTextKeyField'], tpl['subSecondaryTextParamsField']),
            ('{sinceText}', 'sinceTextKey', 'sinceTextParams'))
