@@ -98,6 +98,9 @@ OWNED_NAMESPACES = {'krateo-system'}
 # A namespace owned by ANOTHER chart (acmp's blueprint-rollout creates it): its Role is rendered only behind an opt-in value, because the
 # install fails if the namespace is absent. namespace -> (the portal value that opts in, the name suffix of its Role).
 OPT_IN_NAMESPACES = {'krateo-blueprint-records': ('adminWriteBlueprintRecords', 'blueprint-records')}
+# Cluster-wide writes with a SWITCH OF THEIR OWN: derived from the pages like every other, but rendered as a ClusterRole of their
+# own, only when the named value is true beside adminGroupWriteAccess. (group, resource) -> (value, suffix of the role's name).
+SWITCHED = {('', 'namespaces'): ('adminCreateNamespaces', 'create-namespaces')}
 SELF_REVIEWS = ('selfsubjectaccessreviews', 'selfsubjectrulesreviews', 'localsubjectaccessreviews')
 PAIR = re.compile(r'apiVersion:\s*\\*"([^"\\]+)\\*"[^}]{0,160}?resource:\s*\\*"([^"\\]+)\\*"')
 
@@ -226,6 +229,11 @@ def derive(repo=ar.REPO):
                 continue
             add(p[0], p[1], VERB[st['verb'].upper()], None, f'{c}/{d["metadata"]["name"]}/{st.get("name")}', p[2])
     return writes, uncovered, unresolved, actions, nswrites, excluded
+
+
+def split_switched(writes):
+    """(the writes adminGroupWriteAccess grants, {(group, resource): the writes behind a switch of their own})."""
+    return ({k: v for k, v in writes.items() if k not in SWITCHED}, {k: {k: writes[k]} for k in SWITCHED if k in writes})
 
 
 def rules(writes):

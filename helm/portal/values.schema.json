@@ -56,6 +56,11 @@
       "title": "adminGroupWriteAccess",
       "type": "boolean"
     },
+    "adminCreateNamespaces": {
+      "description": "Let the `admins` group create namespaces (create only, no get, list, patch or delete), for the Marketplace's Create namespace button, which prepares the fixed namespace some operators need. It takes effect only with adminGroupWriteAccess, as a ClusterRole of its own. When false or unset, the button is not offered and the page says to ask an administrator. No schema default on purpose: the installer applies schema defaults, so the right ships only where an install turns it on.",
+      "title": "adminCreateNamespaces",
+      "type": "boolean"
+    },
     "enableAdminUser": {
       "default": true,
       "description": "Enable admin user (basic authentication) with cluster-admin permissions",

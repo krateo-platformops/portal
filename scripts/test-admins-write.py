@@ -13,7 +13,10 @@ set and checks what the chart RENDERS:
   5. no unresolved write (a new action the derivation cannot place must be added to DATA_DRIVEN on purpose);
   6. flag off renders nothing; the read role's flag renders nothing of this role;
   7. adminWriteBlueprintRecords stands alone: with adminGroupWriteAccess off it renders exactly the records Role and RoleBinding (no ClusterRole);
-     both flags render the write role plus those two; neither renders nothing.
+     both flags render the write role plus those two; neither renders nothing;
+  8. creating namespaces has a switch of its own, adminCreateNamespaces: without it no rendered role of this chart lets `admins` create
+     a namespace; with it and adminGroupWriteAccess exactly one more ClusterRole (create on namespaces, nothing else) and its binding;
+     with it alone nothing.
 Then ten in-memory mutations of the rendered roles must each produce a finding.
 
 Usage: test-admins-write.py [--repo DIR]   (DIR = another checkout, e.g. main, to see the guard fail there)
@@ -32,6 +35,7 @@ FORBIDDEN_VERBS = {'get', 'list', 'watch', '*', 'escalate', 'bind', 'impersonate
                    'deletecollection'}
 NAME = 'x-admins-write'
 NAME_R = 'x-admins-write-blueprint-records'
+NAME_NS = 'x-admins-create-namespaces'
 RECORDS_NS = 'krateo-blueprint-records'
 
 
@@ -115,6 +119,30 @@ def check_records(docs, nsderived):
     return f
 
 
+def ns_creators(docs):
+    """Every role of this render that lets somebody create a namespace (a wildcard included), whatever its name."""
+    return sorted((d['kind'], d['metadata']['name']) for d in docs if d['kind'] in ('ClusterRole', 'Role') and any(
+        {'namespaces', '*'} & set(r.get('resources') or []) and {'', '*'} & set(r.get('apiGroups') or []) and {'create', '*'} & set(r.get('verbs') or [])
+        for r in d.get('rules') or []))
+
+
+def check_namespaces(docs):
+    """The SWITCHED role: create on namespaces and nothing else, bound to exactly Group admins, and the only role that gives it."""
+    f = []
+    role = next((d for d in docs if d['kind'] == 'ClusterRole' and d['metadata']['name'] == NAME_NS), None)
+    bind = next((d for d in docs if d['kind'] == 'ClusterRoleBinding' and d['metadata']['name'] == NAME_NS), None)
+    if role is None or bind is None:
+        return [f'no ClusterRole/ClusterRoleBinding {NAME_NS} rendered with adminGroupWriteAccess and adminCreateNamespaces']
+    if role.get('rules') != [{'apiGroups': [''], 'resources': ['namespaces'], 'verbs': ['create']}]:
+        f.append(f'{NAME_NS} must be create on namespaces and nothing else: {role.get("rules")}')
+    if bind['roleRef'] != {'kind': 'ClusterRole', 'name': NAME_NS, 'apiGroup': 'rbac.authorization.k8s.io'} or \
+            [(s['kind'], s['name']) for s in bind.get('subjects', [])] != [('Group', 'admins')]:
+        f.append(f'binding for {NAME_NS} must bind exactly Group admins')
+    if ns_creators(docs) != [('ClusterRole', NAME_NS)]:
+        f.append(f'only {NAME_NS} may give create on namespaces, got {ns_creators(docs)}')
+    return f
+
+
 def check_exemptions(writes):
     """The write exemption (see _admin_writes.py): honoured as declared, narrow, and able to fail. Both decision tables of the Access requests page
     (People, and Agent clients with the flag on)."""
@@ -163,6 +191,9 @@ def main():
     fails += [f'bad write exemption: {b}' for b in aw.BAD_EXEMPTIONS]
     fails += check_exemptions(writes)
     owned = {k: v for k, v in nswrites.items() if k in aw.OWNED_NAMESPACES}
+    writes, switched = aw.split_switched(writes)
+    if switched != {('', 'namespaces'): {('', 'namespaces'): {'create': None}}}:
+        fails.append(f'the Create namespace button must derive the switched write (create on namespaces), got {switched}')
 
     on = ar.render('portal', repo, ['adminGroupWriteAccess=true', 'adminGroupReadAccess=false', 'enableAdminUser=false'])
     found = check(on, writes, owned)
@@ -170,6 +201,21 @@ def main():
     rec_on = ar.render('portal', repo, ['adminGroupWriteAccess=true', 'adminWriteBlueprintRecords=true', 'adminGroupReadAccess=false', 'enableAdminUser=false'])
     rec_found = check_records(rec_on, nswrites)
     fails += rec_found
+    # The creation of namespaces has a switch of its own.
+    base = ['adminGroupReadAccess=false', 'enableAdminUser=false']
+    ns_on = ar.render('portal', repo, ['adminGroupWriteAccess=true', 'adminCreateNamespaces=true'] + base)
+    ns_found = check_namespaces(ns_on)
+    fails += ns_found
+    fails += [f'adminCreateNamespaces must not change the write role: {m}' for m in check(ns_on, writes, owned)]
+    names = lambda docs: sorted((d['kind'], d['metadata'].get('namespace', ''), d['metadata']['name']) for d in docs)
+    if names(ns_on) != sorted(names(on) + [('ClusterRole', '', NAME_NS), ('ClusterRoleBinding', '', NAME_NS)]):
+        fails.append('adminCreateNamespaces must add exactly one ClusterRole and its binding')
+    if ns_creators(on):
+        fails.append(f'without adminCreateNamespaces no role may give create on namespaces, got {ns_creators(on)}')
+    ns_alone = ar.render('portal', repo, ['adminGroupWriteAccess=false', 'adminCreateNamespaces=true'] + base)
+    ns_none = ar.render('portal', repo, ['adminGroupWriteAccess=false', 'adminCreateNamespaces=false'] + base)
+    if ns_creators(ns_alone) or names(ns_alone) != names(ns_none):
+        fails.append('adminCreateNamespaces without adminGroupWriteAccess must render nothing')
     if any(d['metadata']['name'] == NAME_R for d in on):
         fails.append('the records Role must not render unless adminWriteBlueprintRecords is on (its namespace belongs to another chart)')
     # The records grant stands ALONE (adminWriteBlueprintRecords, no adminGroupWriteAccess): exactly its Role and RoleBinding, nothing of
@@ -233,6 +279,22 @@ def main():
             for label, fn in rec_controls.items():
                 if not mut_rec(fn):
                     fails.append(f'CONTROL FAILED: the guard did not notice: {label}')
+        if not ns_found:
+            def mut_ns(fn):
+                docs = copy.deepcopy(ns_on)
+                fn(docs, next(d for d in docs if d['kind'] == 'ClusterRole' and d['metadata']['name'] == NAME_NS))
+                return check_namespaces(docs)
+            ns_controls = {
+                'namespaces: add delete': lambda docs, r: r['rules'][0]['verbs'].append('delete'),
+                'namespaces: grant another resource': lambda docs, r: r['rules'][0]['resources'].append('nodes'),
+                'namespaces: no role': lambda docs, r: docs.remove(r),
+                'namespaces: bound to another group': lambda docs, r: next(d for d in docs if d['kind'] == 'ClusterRoleBinding' and d['metadata']['name'] == NAME_NS)['subjects'][0].update(name='devs'),
+                'namespaces: the write role gives it too': lambda docs, r: pick(docs, 'ClusterRole')['rules'].append({'apiGroups': [''], 'resources': ['namespaces'], 'verbs': ['create']}),
+            }
+            for label, fn in ns_controls.items():
+                if not mut_ns(fn):
+                    fails.append(f'CONTROL FAILED: the guard did not notice: {label}')
+            controls.update(ns_controls)
         if not any(x.startswith('CONTROL') for x in fails):
             print(f'controls: {len(controls)}/{len(controls)} mutations caught')
 
