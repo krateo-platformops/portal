@@ -169,7 +169,7 @@ spec:
     | ($cAskedName != "" and ($fromComposition | not)) as $compositionUnread
     # A FIXED CASE: the topic key names one of these, and the sentence is the page's own.
     | ({ "another-namespace": { subject: "Access to another namespace",
-                                description: "I need to see the audit records of another namespace. The namespace is: ",
+                                description: "I need access to another namespace. The namespace is: ",
                                 kind: "FeatureRequest" } }[(.topic | str)] // null) as $topicCase
     | (if $fromIncident then ($inc.metadata.namespace // $askedNs) else "" end) as $ins
     | (if $fromIncident then $inc.metadata.name else "" end) as $in

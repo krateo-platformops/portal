@@ -315,6 +315,8 @@ check('the empty card offers the way to ask where nothing is shared or no namesp
       (emptyids(none=True), emptyids(noNamespace=True), emptyids(readFailed=True)),
       (['dashboard-first-visit-empty-result', 'dashboard-first-visit-empty-ask'], ['dashboard-first-visit-empty-result', 'dashboard-first-visit-empty-ask'], ['dashboard-first-visit-empty-result']))
 askids = lambda **d: [i['resourceRefId'] for i in resolved('Flex', 'dashboard-first-visit-empty-ask', d)['items']]  # noqa: E731
+check('the way to ask is centred under the centred empty state, with the button and with the note alike',
+      [resolved('Flex', 'dashboard-first-visit-empty-ask', d)['justify'] for d in ({'canRaiseRequest': True}, {'canRaiseRequest': False})], ['center', 'center'])
 check('the button is drawn only when Raise a request is in the caller\'s menu (restaction.dashboard-request-page); otherwise the sentence naming whom to ask: no link to a refusal',
       (askids(canRaiseRequest=True), askids(canRaiseRequest=False), askids()), (['dashboard-first-visit-ask-team'], ['dashboard-first-visit-ask-admin'], ['dashboard-first-visit-ask-admin']))
 rp = named('RESTAction', 'dashboard-request-page')['spec']

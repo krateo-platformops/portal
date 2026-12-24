@@ -91,6 +91,8 @@ spec:
     - buttons
     - paragraphs
     vertical: false
+    {{/* The empty state above is centred (title and text); the way to ask sits under it, centred too. */}}
+    justify: center
     items: []
   widgetDataTemplate:
   - forPath: items

@@ -914,7 +914,11 @@ def check_raised_for_a_topic(chart):
     out, dialled = resolve(chart, 'request-raise-context', {'configs': cfg}, ex)
     form = widget(chart, 'Form', 'request-new', out, ex, 'form (topic)')
     expect(f, 'the topic key writes the page\'s own sentence', form['initialValues'],
-           {'subject': 'Access to another namespace', 'description': 'I need to see the audit records of another namespace. The namespace is: ', 'kind': 'FeatureRequest'})
+           {'subject': 'Access to another namespace', 'description': 'I need access to another namespace. The namespace is: ', 'kind': 'FeatureRequest'})
+    # A topic's sentence is the same wherever the link is drawn (the audit page, the dashboard's first visit): it names no page.
+    PAGE_WORDS = ('audit', 'dashboard', 'page', 'compositions', 'blueprint')
+    texts = [form['initialValues'].get('subject', ''), form['initialValues'].get('description', '')]
+    expect(f, 'no topic text names a page', [(t, w) for t in texts for w in PAGE_WORDS if w in t.lower()], [])
     expect(f, 'nothing is read for a topic', [p for p in dialled if 'zendeskrequestconfigurations' not in p], [])
     for bad in ('nope', '', 'ANOTHER-NAMESPACE', '../x'):
         o, _ = resolve(chart, 'request-raise-context', {'configs': cfg}, {'username': 'x', 'topic': bad})
