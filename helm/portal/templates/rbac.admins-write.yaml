@@ -11,9 +11,7 @@
      provisioned elsewhere. Secrets: `create` only, for the two actions that create one; RBAC cannot name a Secret that
      does not exist yet, so that rule has no resourceNames. Creating roles and rolebindings is subject to the apiserver's
      escalation check: an admin can grant only what they hold themselves (no `escalate` or `bind` here).
-     Namespaces: `create` only (no delete, no patch), for the Marketplace's Create namespace button: an operator that fixes its
-     installation namespace needs it to exist, and the button is greyed with "ask an administrator" for a person without the right.
-     The namespace it makes carries no tenant label, so it counts as the platform's (test-marketplace-operator-detail). */}}
+     Creating namespaces has a switch and a ClusterRole of its own (adminCreateNamespaces, at the end of this block). */}}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -23,7 +21,6 @@ rules:
   - apiGroups:
     - ''
     resources:
-    - namespaces
     - secrets
     verbs:
     - create
@@ -210,6 +207,41 @@ roleRef:
   kind: Role
   name: {{ .Release.Name }}-admins-write
   apiGroup: rbac.authorization.k8s.io
+{{- if .Values.adminCreateNamespaces }}
+{{/* Creating namespaces: `create` only (no delete, no patch), for the Marketplace's Create namespace button: an operator that fixes
+     its installation namespace needs it to exist. OFF by default and separate from the role above, so an installation can give the
+     other writes without this one: the button is then not offered and the page says to ask an administrator. The namespace the button
+     makes carries no tenant label, so it counts as the platform's (test-marketplace-operator-detail). */}}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Name }}-admins-create-namespaces
+# BEGIN GENERATED NAMESPACE CREATION RULES (scripts/derive-admin-writes.py --write)
+rules:
+  - apiGroups:
+    - ''
+    resources:
+    - namespaces
+    verbs:
+    - create
+# END GENERATED NAMESPACE CREATION RULES
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ .Release.Name }}-admins-create-namespaces
+subjects:
+{{- range $.Values.groups.admins }}
+- kind: Group
+  name: {{ . }}
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}
+roleRef:
+  kind: ClusterRole
+  name: {{ .Release.Name }}-admins-create-namespaces
+  apiGroup: rbac.authorization.k8s.io
+{{- end }}
 {{- end }}
 {{- if .Values.adminWriteBlueprintRecords }}
 {{/* The onboarding records (S10): `blueprint-record-<name>` ConfigMaps in the namespace acmp's blueprint-rollout chart creates and guards.

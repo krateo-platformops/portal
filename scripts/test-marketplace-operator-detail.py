@@ -253,7 +253,7 @@ def checks(chart):
     expect('missing, ask: ONE notice, nothing filled but the grey button stays the primary look', left(dict(gone, mayCreateNs=no)), (['alert-marketplace-operator-ns-ask'], 'primary'))
     expect('the namespace is there: the setup sentence only, no fixed-namespace notice on the page', left(dict(ok_ns, mayCreateComp=yes)), (['alert-marketplace-operator-notsetup'], 'primary'))
     # What Create namespace makes: a plain Namespace, named as the operator asks, with NO labels. A namespace without the tenant label counts as the platform's, which is what an operator's namespace is;
-    # and the right it needs is `create` on namespaces and nothing else (granted to administrators by the portal chart's admins-write role, derived from this button).
+    # and the right it needs is `create` on namespaces and nothing else (granted to administrators by the portal chart's admins-create-namespaces role, behind adminCreateNamespaces, derived from this button).
     cn = chart.get('Button', 'marketplace-operator-create-ns')['spec']
     body = tbi.widget(chart, 'Button', 'marketplace-operator-create-ns', 'actions.rest[0].payload', {'opNs': {'name': 'ack-system'}}, {})
     # The way to the definitions: a Definitions part that is not installed offers its own install page (definitions are not cards); an installed one and the operator row offer nothing.
