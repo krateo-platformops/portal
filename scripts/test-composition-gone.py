@@ -174,7 +174,7 @@ def main():
     check('no extras: the title stays the old word', jq(template(header, 'title'), walk), 'composition')
     check('every pill word carries its catalog key, and Created by its name as a parameter',
           ([t.get('labelKey') for t in jq(template(header, 'tags'), present)], [(t.get('labelKey'), t.get('labelParams')) for t in jq(template(header, 'tags'), dict(present, detail=dict(present['detail'], metadata=dict(present['detail'].get('metadata', {}), labels={'krateo.io/created-by': 'autopilot'}))))]),
-          (['app.compositions.rollout.ready'], [('app.compositions.rollout.ready', None), ('app.compositions.pill.created-by', {'name': 'autopilot'})]))
+          (['app.shared.composition-state.healthy'], [('app.shared.composition-state.healthy', None), ('app.compositions.pill.created-by', {'name': 'autopilot'})]))
     check('no extras: the tag stays Unknown', plain(jq(template(header, 'tags'), walk)), [{'label': 'Unknown', 'color': 'gray'}])
     check('no extras: the actions stay', jq(template(header, 'items'), walk), [{'resourceRefId': 'composition-detail-actions'}])
 
@@ -406,6 +406,16 @@ def main():
     bf = rows(built(both), 'descriptions-composition-detail-built-from')
     check('built from card: Blueprint with the catalog\'s description, Version, Certification (Krateo certified)', (bf['Blueprint']['note'], bf['Version']['value'], bf['Certification']['value']), ('A web app', '1.0.0', 'Krateo certified'))
     check('built from card: an uncertified blueprint has no Certification row (Community is not said here)', 'Certification' in rows(built([{'version': '1.0.0'}]), 'descriptions-composition-detail-built-from'), False)
+    # A read that failed leaves the Cluster row (and a Blueprint row of an unlabelled composition) empty; an empty row is left out, so the card would look as if there were nothing to show. It says Not readable instead.
+    def failed_rows(errs, with_cds=False):
+        o = dict(labelled(), status={'helmChartVersion': '1.0.0'})
+        d = {'crds': [], 'targets': [], 'found': [o], 'name': 'demo-1125', 'namespace': 'tenant-bob', 'cds': [], **errs}
+        r = jq(cprog, d)
+        return r['readFailed'], {x['label']: x for x in jq(template(named(docs, 'Descriptions', 'descriptions-composition-detail-built-from'), 'items'), r)}
+    rf, fr = failed_rows({'cdsError': [{'message': 'timeout'}]})
+    check('built from card: a failed read of the definitions says Not readable on the Cluster row (the one the definition feeds), with its catalog key', (rf, fr.get('Cluster', {}).get('value'), fr.get('Cluster', {}).get('valueKey')), (True, 'Not readable', 'app.compositions.pill.not-readable'))
+    rf, fr = failed_rows({})
+    check('CONTROL built from card: with no failed read the empty Cluster row stays left out (no invented text)', (rf, 'Cluster' in fr), (False, False))
     dt = rows(built(both, prog=program), 'descriptions-composition-detail-details')
     check('details card: the chart, the kind and when it was created', (dt['Chart']['value'], dt['Kind']['value'], dt['Created']['format']), ('oci://registry.example/charts/web-chart:1.0.0', 'K', 'moment'))
     check('details card: First ready is a row only once it happened', ('First ready' in dt, 'First ready' in rows(dict(built(both, prog=program), detail=dict(built(both, prog=program)['detail'], status={'firstReadyTime': '2026-12-03T10:19:00Z'})), 'descriptions-composition-detail-details')), (False, True))

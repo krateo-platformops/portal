@@ -68,7 +68,8 @@ CASES = [
     ('False', 'CreateWithheldByPolicy', None, 'NotReady', 'red'),
     ('False', 'RecoveryWithheldByPolicy', None, 'NotReady', 'red'),
     ('True', 'UpdateWithheldByPolicy', None, 'Ready', 'green'),
-    ('False', 'Unavailable', False, 'Unhealthy', 'red'),
+    # Ready False with an unhealthy workload is Not ready, as the list and the Status card say (one state ladder: compositionVerdict); Unhealthy is only the reason of the Workload condition.
+    ('False', 'Unavailable', False, 'NotReady', 'red'),
     ('Unknown', 'ZeroEvidence', None, 'Unknown', 'gray'),
     ('Unknown', 'ChildrenForbidden', None, 'NotReady', 'red'),
     # core-provider #821: the RBAC grant is not in place (COMPOSITION_CONTROLLER_RBAC_GRANT=wait). Gray Unknown, never red, never Creating;
@@ -231,7 +232,7 @@ def main():
         return json.loads(out.stdout) if out.returncode == 0 else out.stderr
     FU = {'phase': 'ready', 'headline': 'The last change failed', 'headlineKey': 'app.compositions.rollout.last-change-failed', 'syncFailed': True}
     for label, got, want in [
-            ('Ready beside a failed change', [(t['label'], t['color'], t.get('labelKey')) for t in tags(FU)], [('Ready', 'green', 'app.compositions.rollout.ready'), ('The last change failed', 'red', 'app.compositions.rollout.last-change-failed')]),
+            ('Ready beside a failed change', [(t['label'], t['color'], t.get('labelKey')) for t in tags(FU)], [('Ready', 'green', 'app.shared.composition-state.healthy'), ('The last change failed', 'red', 'app.compositions.rollout.last-change-failed')]),
             ('a healthy composition has the one pill', [t['label'] for t in tags({'phase': 'ready', 'headline': 'Ready', 'headlineKey': 'app.compositions.rollout.ready'})], ['Ready']),
             ('a failed phase does not repeat itself', [t['label'] for t in tags({**FU, 'phase': 'failed'}, ready='False')], ['NotReady'])]:
         if got != want:

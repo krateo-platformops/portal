@@ -202,6 +202,8 @@ spec:
     | {
         detail: {metadata: {labels: $lbl}},
         ownerKnown: $ownerKnown,
+        {{/* A read that failed leaves the rows it feeds empty, and an empty row is left out: say so (the Blueprint and Cluster rows read Not readable), never a card that looks like there is nothing to show. */}}
+        readFailed: ([.cdsError, .foundError, .crdsError, .targetsError] | any(. != null and . != [] and . != "" and . != {})),
         cluster: $cluster,
         placement: $placement,
         marketplace: (([ (.cds // [])[]? | select(.name == $cdn and .ns == $cdns) ][0] // {}) as $cr
