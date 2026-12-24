@@ -2139,6 +2139,15 @@ jobs:
           set -euo pipefail
           python3 scripts/lint-jq-snowplow.py
 
+      # The three Marketplace detail RESTActions merge only their own blueprint's catalogue entries (withLiveOne). The test runs the OLD whole merge
+      # (the grid's withLive) and the NEW one over the same inputs, in snowplow's jq and in jq, and fails on any difference, with controls that must differ.
+      - name: The detail pages merge one entry and answer as the whole merge did
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          jq --version
+          python3 scripts/test-detail-merge-one-entry.py
+
   # The root-pages overviews (slices 1 and 3a) and the filter helper every filtered
   # overview page shares. portal.facets: the copies of _facets.tpl are byte-identical and its counts,
   # visibility and hrefs follow decisions Q1 and Q2. The inbox: a source whose page the caller cannot

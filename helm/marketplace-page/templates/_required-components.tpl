@@ -36,7 +36,7 @@ def helmVersion: (.metadata.labels // {}) as $l
   | (([ ($l["helm.sh/chart"] // "") | tostring | capture("-(?<v>v?[0-9]+\\.[0-9]+\\.[0-9]+[^ ]*)$").v ] | first) // "") as $fromChart
   | if $fromChart != "" then $fromChart else (($l["app.kubernetes.io/version"] // "") | tostring) end;
 def requiredComponents:
-  withLive
+  withLiveOne
   | ((.name // "") | tostring) as $id
   | (($id | split("~")[0]) // "") as $n
   | (if $n == "" then [] else (((.catalog // {}).entries[$id]) // ((.operators // {}).entries[$id]) // [] | [ .[] | objects ]) end) as $vers
