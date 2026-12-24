@@ -25,7 +25,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [from, name, namespace]
+  keyExtras: [from, name, namespace, projects]
   apiRef:
     name: blueprint-formdef
     namespace: {{ $.Values.namespace }}
@@ -133,6 +133,13 @@ spec:
     {{/* (portal.inferredInputsDefs). Needs the Form's `notices`, frontend-crds >= 1.8.68. */}}
     - forPath: notices
       expression: '${ .notices // [] }'
+    {{/* The namespace choice (the formdef's `optionLabels` and `fieldHelp`): the words for each namespace, the heading it is listed under, */}}
+    {{/* a namespace the caller may not create in disabled with its reason, and what the form did under the field. Needs the Form's `group` on an */}}
+    {{/* option and a one-option choice said as text. */}}
+    - forPath: optionLabels
+      expression: '${ .optionLabels // [] }'
+    - forPath: fieldHelp
+      expression: '${ .fieldHelp // [] }'
     {{/* The caller may create this blueprint in NO namespace (the formdef's `noNamespace`, with the */}}
     {{/* info notice saying so): the primary button is disabled. Needs the Form's `submitDisabled`. */}}
     - forPath: submitDisabled

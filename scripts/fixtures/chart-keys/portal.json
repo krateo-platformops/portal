@@ -258,7 +258,10 @@
       "app.shared.reason-composition.synced-unknown-not-observed"
     ],
     "RESTAction/projects": [
-      "app.portal.namespaces.platform"
+      "app.portal.namespaces.platform",
+      "app.portal.namespaces.platform-hint",
+      "app.portal.namespaces.tenants-heading",
+      "app.portal.namespaces.tenants-note"
     ]
   },
   "emittedPrefixes": [
@@ -272,8 +275,14 @@
     },
     "Select/project-select": {
       "label": "app.portal.namespaces.label",
-      "panelFooter": "app.portal.namespaces.panel-footer",
-      "placeholder": "app.portal.namespaces.all"
+      "panelFooter": "app.portal.namespaces.panel-footer-sentence",
+      "placeholder": [
+        "app.portal.namespaces.all-tenants",
+        "app.portal.namespaces.everything"
+      ],
+      "searchPlaceholder": "app.portal.namespaces.search",
+      "summary": "app.portal.namespaces.summary-tenants",
+      "summaryWith": "app.portal.namespaces.summary-with"
     }
   },
   "keyPrefix": "app.portal.",

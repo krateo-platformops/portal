@@ -60,7 +60,7 @@ spec:
        tenancy.platformNamespaces: names and prefixes, preset kube-system, kube-public, kube-node-lease and krateo-*). A tenant is listed by its
        name (the annotation krateo.io/display-name, which somebody set on purpose, else the krateo.io/tenant-user label the onboarding policy writes
        (the owner's username), else the namespace's own name), the namespace muted beside it when the two differ; the value is always the namespace, so ?projects= and saved links are unchanged.
-       ONE more entry, Platform (value `~platform`, which no namespace name can be), is offered only to a caller for whom at least one platform
+       ONE more entry, Platform (value `~platform`, which no namespace name can be; `standalone`: the Select pins it below the scrolling list), is offered only to a caller for whom at least one platform
        namespace is in this very list, i.e. who may read one. A tenant's user has none in it, so gets no Platform; and an address that names
        `~platform` anyway reads, in every RESTAction that takes ?projects=, only the rows that person's own reads returned (tenancy.platformDefs). */}}
   filter: >
@@ -76,8 +76,9 @@ spec:
     | ([ $all[] | select(.ns | isPlatformNs(.)) ]) as $platform
     | {
         options: (
-          ($tenants | map(if .name != "" and .name != .ns then { label: .name, hint: .ns, value: .ns, group: "Tenants" }
-                          else { label: .ns, value: .ns, group: "Tenants" } end))
-          + (if ($platform | length) > 0 then [ { label: "Platform", labelKey: "app.portal.namespaces.platform", value: "~platform", group: "Platform" } ] else [] end)
+          ($tenants | map(if .name != "" and .name != .ns then { label: .name, hint: .ns, value: .ns, group: "{{ include "portal.tenancyText" (list $ "Tenants" "Organizations") }}", groupKey: "{{ include "portal.tenancyKey" (list $ "app.portal.namespaces.tenants-heading") }}" }
+                          else { label: .ns, value: .ns, group: "{{ include "portal.tenancyText" (list $ "Tenants" "Organizations") }}", groupKey: "{{ include "portal.tenancyKey" (list $ "app.portal.namespaces.tenants-heading") }}" } end)
+           | if length > 0 then .[0] += { groupNote: "{{ include "portal.tenancyText" (list $ "Each tenant is a namespace." "Each organization is a namespace.") }}", groupNoteKey: "{{ include "portal.tenancyKey" (list $ "app.portal.namespaces.tenants-note") }}" } else . end)
+          + (if ($platform | length) > 0 then [ { label: "Platform", labelKey: "app.portal.namespaces.platform", hint: "The platform\u2019s own namespaces", hintKey: "app.portal.namespaces.platform-hint", value: "~platform", standalone: true } ] else [] end)
         )
       }

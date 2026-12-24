@@ -114,7 +114,7 @@ if not CONTROLS:
     calls = all_calls()
     check('one meaning of empty: every call passes krateo.io/tenant=true', sorted({d for _, _, d in calls}), [WANT])
     check('one meaning of empty: the calls are found in every chart that has the helper', sorted({c for c, _, _ in calls}),
-          ['alerts-page', 'blueprint-onboarding-page', 'dashboard-page', 'incidents-page', 'observability-page', 'portal'])
+          ['alerts-page', 'blueprint-onboarding-page', 'blueprints-page', 'dashboard-page', 'incidents-page', 'observability-page', 'portal'])
     for chart in ('portal', 'blueprint-onboarding-page'):
         try:
             render(chart, 'tenancy.label=not a label')

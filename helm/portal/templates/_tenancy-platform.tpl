@@ -6,7 +6,7 @@
   Namespaces a cluster and the platform keep for themselves. `default` is NOT in it (an install may keep customers there). Every other Namespace a
   person may read is a tenant's. Each entry is held to what a Namespace name may hold, plus the closing `*`: anything else fails the render, and so
   does a bare `*` (it would call every Namespace the platform's).
-  This file is the source; dashboard-page, incidents-page, alerts-page and observability-page carry a COPIED FROM copy (scripts/test-copied-helpers.py), and so do they of _tenancy-label.tpl, which it uses.
+  This file is the source; dashboard-page, incidents-page, alerts-page, observability-page and blueprints-page carry a COPIED FROM copy (scripts/test-copied-helpers.py), and so do they of _tenancy-label.tpl, which it uses.
 
   `tenancy.tenantsBy` (chart value) says what makes a Namespace a tenant's: `namespace` (the preset: every readable Namespace outside the list above) or `label` (only a
   Namespace that carries `tenancy.label` is; every other readable one is the platform's, and the list above is then optional: what it names is the platform's even

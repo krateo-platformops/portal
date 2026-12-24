@@ -80,28 +80,42 @@ docs = tbi.render(CHART)
 named = {(d.get('kind'), d['metadata']['name']): d for d in docs if d}
 expr = named[('RESTAction', 'projects')]['spec']['filter']
 
+TK = 'app.portal.namespaces.tenants-heading'
+NOTE = {'groupNote': 'Each tenant is a namespace.', 'groupNoteKey': 'app.portal.namespaces.tenants-note'}
+PLATFORM = {'label': 'Platform', 'labelKey': 'app.portal.namespaces.platform', 'hint': 'The platform\u2019s own namespaces', 'hintKey': 'app.portal.namespaces.platform-hint', 'value': '~platform', 'standalone': True}
 # A namespace outside the platform's is a tenant's, named by its label, else by itself; the platform's own become one entry Platform.
 check('namespaces with no name label: listed by themselves under Tenants, alphabetical, and Platform after them',
       options(expr, [ns('krateo-system'), ns('cert-manager'), ns('shop')]),
-      [{'label': 'cert-manager', 'value': 'cert-manager', 'group': 'Tenants'}, {'label': 'shop', 'value': 'shop', 'group': 'Tenants'},
-       {'label': 'Platform', 'labelKey': 'app.portal.namespaces.platform', 'value': '~platform', 'group': 'Platform'}])
+      [{'label': 'cert-manager', 'value': 'cert-manager', 'group': 'Tenants', 'groupKey': TK, **NOTE}, {'label': 'shop', 'value': 'shop', 'group': 'Tenants', 'groupKey': TK}, PLATFORM])
 got = options(expr, [ns('krateo-system'), ns('tenant-zeta', 'zeta'), ns('tenant-acme', 'acme'), ns('cert-manager')])
 check('tenants by name, the namespace muted; Platform last', got, [
-    {'label': 'acme', 'hint': 'tenant-acme', 'value': 'tenant-acme', 'group': 'Tenants'},
-    {'label': 'cert-manager', 'value': 'cert-manager', 'group': 'Tenants'},
-    {'label': 'zeta', 'hint': 'tenant-zeta', 'value': 'tenant-zeta', 'group': 'Tenants'},
-    {'label': 'Platform', 'labelKey': 'app.portal.namespaces.platform', 'value': '~platform', 'group': 'Platform'}])
+    {'label': 'acme', 'hint': 'tenant-acme', 'value': 'tenant-acme', 'group': 'Tenants', 'groupKey': TK, **NOTE},
+    {'label': 'cert-manager', 'value': 'cert-manager', 'group': 'Tenants', 'groupKey': TK},
+    {'label': 'zeta', 'hint': 'tenant-zeta', 'value': 'tenant-zeta', 'group': 'Tenants', 'groupKey': TK},
+    PLATFORM])
 check('a tenant with no name label shows the namespace alone',
-      options(expr, [ns('tenant-x', ''), ns('a')])[1], {'label': 'tenant-x', 'value': 'tenant-x', 'group': 'Tenants'})
+      options(expr, [ns('tenant-x', ''), ns('a')])[1], {'label': 'tenant-x', 'value': 'tenant-x', 'group': 'Tenants', 'groupKey': TK})
 old = "{ options: ([ .namespaces.items[]? | { label: .metadata.name, value: .metadata.name } ] | sort_by(.value)) }"
 check('control: the old filter names no tenant', 'Tenants' in json.dumps(options(old, [ns('tenant-acme', 'acme')])), False)
 
 select = named[('Select', 'project-select')]['spec']['widgetData']
 check('the panel says namespaces, never project',
       (select['label'], select['placeholder'], select['summary'], select['panelFooter']),
-      ('Namespaces', 'All namespaces', '{count} namespaces', 'kept from page to page'))
+      ('Namespaces', 'All tenants', '{count} tenants', 'Kept from page to page'))
+check('the closed control and the panel, as drawn: Everything with the Platform entry, pinned, a search from 12, "Platform and 2 tenants"',
+      (select['summaryWith'], select['panelHeading'], select['searchFrom'], select['searchPlaceholder']), ('{standalone} and {rest}', False, 12, 'Search {count} tenants'))
 check('no word "project" on screen (name and queryParam are the URL\'s, not words)',
       'roject' in json.dumps({k: v for k, v in select.items() if k not in ('name', 'queryParam')}), False)
+
+orgs = {(d.get('kind'), d['metadata']['name']): d for d in docs_with('tenancy.word=organization') if d}
+osel = orgs[('Select', 'project-select')]['spec']['widgetData']
+check('tenancy.word=organization: the menu says organizations, by its own keys (the tenant keys stay for the tenant word)',
+      (osel['placeholder'], osel['placeholderKey'], osel['summary'], osel['summaryKey'], osel['searchPlaceholder'], osel['searchPlaceholderKey']),
+      ('All organizations', 'app.portal.namespaces.all-tenants-organization', '{count} organizations', 'app.portal.namespaces.summary-tenants-organization',
+       'Search {count} organizations', 'app.portal.namespaces.search-organization'))
+oopts = options(orgs[('RESTAction', 'projects')]['spec']['filter'], [ns('shop')])
+check('tenancy.word=organization: the group and its note', (oopts[0]['group'], oopts[0]['groupKey'], oopts[0]['groupNote'], oopts[0]['groupNoteKey']),
+      ('Organizations', 'app.portal.namespaces.tenants-heading-organization', 'Each organization is a namespace.', 'app.portal.namespaces.tenants-note-organization'))
 
 flex = named[('Flex', 'header-context')]['spec']
 check('no platformName: no chip, no ref', (('Tag', 'tenant-chip') in named, [i['resourceRefId'] for i in flex['widgetData']['items']],
@@ -112,14 +126,15 @@ check('platformName: the chip says it, before the switcher',
       ('⬡ demo-platform', ['tenant-chip', 'project-select']))
 
 # The options are computed, so lint-pinned-crds cannot see their fields: hold them, with the widget's own
-# fields, against the Select CRD at the chart's declared floor. Control: 1.8.91, before frontend#790.
+# fields, against the Select CRD at the chart's declared floor (FRONTEND_CRDS_DIR: an unpacked frontend-crds chart from a frontend checkout stands in for the pulled floor, before that release is published; the control always pulls). Control: 1.8.91, before frontend#790.
 sample = dict(select, options=got)
-def refused(version):
-    spec = pinned.schemas(pinned.unpack(version))['Select'][named[('Select', 'project-select')]['apiVersion'].split('/', 1)[1]]
+def refused(version, crds_dir=None):
+    spec = pinned.schemas(crds_dir or pinned.unpack(version))['Select'][named[('Select', 'project-select')]['apiVersion'].split('/', 1)[1]]
     return sorted({p.rsplit('.', 1)[-1] for p in pinned.undeclared(sample, spec['properties']['widgetData'])})
 floor, floor_error = pinned.floor_of('portal')
-check(f'the Select CRD at the floor ({floor}) declares every field', (floor_error, refused(floor)), (None, []) if floor_error is None else ('', []))
+check(f'the Select CRD at the floor ({floor}) declares every field', (floor_error, refused(floor, os.environ.get('FRONTEND_CRDS_DIR'))), (None, []) if floor_error is None else ('', []))
 # The Key siblings (labelKey, panelFooterKey, placeholderKey, X2 step 3) are among what 1.8.91 does not declare.
-check('control: 1.8.91 refuses the new fields', refused('1.8.91'), ['group', 'hint', 'labelKey', 'panelFooterKey', 'placeholderKey', 'summary'])
+check('control: 1.8.91 refuses the new fields', refused('1.8.91'), ['group', 'groupKey', 'groupNote', 'groupNoteKey', 'hint', 'hintKey', 'labelKey', 'panelFooterKey', 'panelHeading', 'placeholderKey', 'searchFrom', 'searchPlaceholder',
+                                                 'searchPlaceholderKey', 'standalone', 'summary', 'summaryKey', 'summaryWith', 'summaryWithKey'])
 print(f'namespace switcher: {failures} failure(s)')
 sys.exit(failures)

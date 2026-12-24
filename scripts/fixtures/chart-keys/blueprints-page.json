@@ -358,6 +358,24 @@
       "app.shared.target-health.why-notready-reason",
       "app.shared.target-health.why-unprobed"
     ],
+    "RESTAction/blueprint-formdef": [
+      "app.blueprints.create.identity-name-help",
+      "app.blueprints.create.identity-name-title",
+      "app.blueprints.create.identity-namespace-help",
+      "app.blueprints.create.identity-namespace-title",
+      "app.blueprints.create.namespace-choose",
+      "app.blueprints.create.namespace-denied",
+      "app.blueprints.create.namespace-denied-reason",
+      "app.blueprints.create.namespace-denied-title",
+      "app.blueprints.create.namespace-kind-tenant",
+      "app.blueprints.create.namespace-none",
+      "app.blueprints.create.namespace-none-title",
+      "app.blueprints.create.namespace-only",
+      "app.blueprints.create.namespace-started",
+      "app.blueprints.create.namespace-started-platform",
+      "app.portal.namespaces.platform",
+      "app.portal.namespaces.tenants-heading"
+    ],
     "RESTAction/fleet-rollout-formdef": [
       "app.blueprints.fleet.field-chart-description",
       "app.blueprints.fleet.field-chart-repo",
@@ -402,7 +420,8 @@
     ]
   },
   "emittedPrefixes": [
-    "app.compositions."
+    "app.compositions.",
+    "app.portal."
   ],
   "fields": {
     "Alert/alert-blueprint-detail-definition-failed": {
