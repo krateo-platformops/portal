@@ -63,12 +63,29 @@ def projectsView($sel): ($sel | map(select(. != "~platform"))) as $n | (($sel | 
   tenant label (tenancy.label) as `.platformNs`. Indent it with nindent to the list's own indentation.
 */}}
 {{- define "tenancy.platformStage" -}}
-{{- if eq (include "tenancy.tenantsBy" .) "label" }}
+{{- include "tenancy.platformStageAfter" (list . "") -}}
+{{- end -}}
+
+{{/*
+  tenancy.platformStageAfter: the same steps, for a RESTAction whose own step reads `.platformNs` (in its path, its iterator or its filter). Call it with
+  (list ctx "stepName"): the first step then waits for the step named, so the chain is stepName, platformCrds, platformNs, and the step that reads `.platformNs`
+  lists `platformNs` as ITS dependsOn. snowplow runs the steps that depend on nothing first and the others as they become ready, so a step that reads `.platformNs`
+  without waiting for it may run before it is there. Only the filter that closes a RESTAction runs after every step; a step must wait. An empty name is
+  tenancy.platformStage.
+*/}}
+{{- define "tenancy.platformStageAfter" -}}
+{{- $ctx := index . 0 -}}
+{{- $after := index . 1 -}}
+{{- if eq (include "tenancy.tenantsBy" $ctx) "label" }}
 - name: platformCrds
   path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
   verb: GET
   headers:
     - 'Accept: application/json'
+{{- if $after }}
+  dependsOn:
+    name: {{ $after }}
+{{- end }}
   userAccessFilter:
     verb: list
     group: core.krateo.io
@@ -91,6 +108,6 @@ def projectsView($sel): ($sel | map(select(. != "~platform"))) as $n | (($sel | 
     group: composition.krateo.io
     resourcesFrom: "[ (.platformCrds // [])[] ]"
     namespaceFrom: .metadata.name
-  filter: '[ (.platformNs.items // [])[] | select(({{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant=true") }}) | not) | .metadata.name ]'
+  filter: '[ (.platformNs.items // [])[] | select(({{ include "tenancy.labelSelect" (dict "ctx" $ctx "default" "krateo.io/tenant=true") }}) | not) | .metadata.name ]'
 {{- end -}}
 {{- end -}}
