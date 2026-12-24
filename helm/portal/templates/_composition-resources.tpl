@@ -572,6 +572,7 @@ def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then (
          exactly one has no signal, else this composition's page narrowed to them. The buckets are the evidence line's (no readiness, Ready Unknown, not observed, no Ready set), and the same four the graph draws as unknown. */}}
     noSignal: (($rows | map(select(.state == "noReadiness" or .state == "unknown" or .state == "notObserved" or .state == "readyNotSet"))) as $ns2
       | { count: ($ns2 | length),
+          kinds: ($ns2 | map((.kind // "") | tostring) | map(select(. != "")) | unique),
           allHref: (if $meta == null then "" else ("/compositions/" + $meta._cns + "/" + $meta._cn + "?apiVersion=" + (($meta._capi // "") | @uri) + "&kind=" + (($meta._ckind // "") | @uri)) end),
           href: (if ($ns2 | length) == 1 and (($ns2[0].navHref // "") != "") then $ns2[0].navHref
                  elif $meta == null then ""

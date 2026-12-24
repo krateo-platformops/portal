@@ -106,6 +106,13 @@ def main():
     count = doc('Paragraph', 'composition-detail-relations-count')
     check('the count line says it is narrowed, with the number', (jq(tpl(count, 'textKey'), {'show': 'no-signal'}), jq(tpl(count, 'textParams'), {'show': 'no-signal', 'noSignal': {'count': 2}}), jq(tpl(count, 'textKey'), {})),
           ('app.compositions.relations.filtered', {'count': 2}, 'app.compositions.relations.count'))
+    nsig = doc('Paragraph', 'composition-detail-status-no-signal')
+    ONE = {'noReadinessCount': 1, 'noSignal': {'count': 1, 'kinds': ['Secret']}}
+    check('the no-signal line names the kind of the resource, by its own catalog key', (jq(tpl(nsig, 'textKey'), ONE), jq(tpl(nsig, 'textParams'), ONE)), ('app.compositions.status.no-signal-kinds', {'count': 1, 'kinds': 'Secret'}))
+    TWO = {'noReadinessCount': 2, 'noSignal': {'count': 2, 'kinds': ['ConfigMap', 'Secret']}}
+    check('two kinds are both named, in order', jq(tpl(nsig, 'textParams'), TWO), {'count': 2, 'kinds': 'ConfigMap, Secret'})
+    check('CONTROL: more than three kinds, or none known, say it in general words (never a long list, never an empty name)',
+          [jq(tpl(nsig, 'textKey'), dict(ONE, noSignal={'count': 4, 'kinds': k})) for k in (['A', 'B', 'C', 'D'], [])], ['app.compositions.status.no-signal'] * 2)
     which = doc('Button', 'composition-detail-status-which')
     SIG = {'noSignal': {'count': 1, 'href': '/resources/ns/g/v/K/n'}}
     check('Which one? goes to the address composition-resources built, and says one or several', (jq(tpl(which, 'actions'), SIG)['navigate'][0]['path'], jq(tpl(which, 'labelParams'), SIG)), ('/resources/ns/g/v/K/n', {'count': 1}))

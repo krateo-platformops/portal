@@ -295,7 +295,14 @@ def main():
           [ev('textKey', d) for d in (allhealthy(4, 4), allhealthy(1, 1), allhealthy(4, 3), allhealthy(4, 3, noReadinessCount=1), allhealthy(4, 4, noReadinessCount=1), allhealthy(0, 0))],
           ['app.compositions.status.evidence-all', 'app.compositions.status.evidence-all', 'app.compositions.status.evidence', 'app.compositions.status.evidence', 'app.compositions.status.evidence', 'app.compositions.status.evidence'])
     check('evidence: the count rides as total, for the one-resource form', ev('textParams', allhealthy(1, 1))['total'], 1)
-    check('evidence: the no-signal note counts every bucket nothing can judge', ns('textParams', dict(ready10, noReadinessCount=1, unknownCount=1, notObservedCount=1, readyNotSetCount=1)), {'count': 4})
+    check('evidence: the no-signal note counts every bucket nothing can judge', ns('textParams', dict(ready10, noReadinessCount=1, unknownCount=1, notObservedCount=1, readyNotSetCount=1)), {'count': 4, 'kinds': ''})
+    ns_in = dict(ready10, noReadinessCount=2)
+    check('evidence: up to three kinds with no signal are named, in the sentence that names them',
+          (ns('textKey', dict(ns_in, noSignal={'kinds': ['Bucket', 'Queue']})), ns('textParams', dict(ns_in, noSignal={'kinds': ['Bucket', 'Queue']}))),
+          ('app.compositions.status.no-signal-kinds', {'count': 2, 'kinds': 'Bucket, Queue'}))
+    check('evidence: with more than three kinds the plain sentence is kept (CONTROL), and with none known too',
+          [ns('textKey', dict(ns_in, noSignal={'kinds': ['A', 'B', 'C', 'D']})), ns('textKey', ns_in)],
+          ['app.compositions.status.no-signal', 'app.compositions.status.no-signal'])
     # A READY COMPOSITION: the headline ("Ready", running since the date), then the resource count once, no stages.
     line = program(docs, 'Flex', 'composition-detail-rollout-line', 'items')
     def expand(d, items):

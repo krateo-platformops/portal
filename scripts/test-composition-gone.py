@@ -399,7 +399,15 @@ def main():
     dt = rows(built(both, prog=program), 'descriptions-composition-detail-details')
     check('details card: the chart, the kind and when it was created', (dt['Chart']['value'], dt['Kind']['value'], dt['Created']['format']), ('oci://registry.example/charts/web-chart:1.0.0', 'K', 'moment'))
     check('details card: First ready is a row only once it happened', ('First ready' in dt, 'First ready' in rows(dict(built(both, prog=program), detail=dict(built(both, prog=program)['detail'], status={'firstReadyTime': '2026-12-03T10:19:00Z'})), 'descriptions-composition-detail-details')), (False, True))
-    check('details card: no Created by, Helm release or Written by row (the platform records none of them)', sorted(set(dt) & {'Created by', 'Helm release', 'Written by'}), [])
+    check('details card: no Created by row, and no Helm release or Written by row while the status carries neither', sorted(set(dt) & {'Created by', 'Helm release', 'Written by'}), [])
+    wst = lambda status: rows(dict(built(both, prog=program), detail=dict(built(both, prog=program)['detail'], status=status)), 'descriptions-composition-detail-details')  # noqa: E731
+    full = wst({'releaseName': 'demo-1125', 'writtenBy': {'name': 'composition-dynamic-controller', 'version': '2.13.135', 'commit': '0123456789abcdef'}})
+    check('details card: Helm release is status.releaseName and Written by is status.writtenBy (name, version, short commit), with their keys',
+          (full['Helm release']['value'], full['Helm release']['labelKey'], full['Written by']['value'], full['Written by']['labelKey']),
+          ('demo-1125', 'app.compositions.details.helm-release', 'composition-dynamic-controller 2.13.135 · 0123456', 'app.compositions.details.written-by'))
+    part = wst({'writtenBy': {'name': 'composition-dynamic-controller'}, 'releaseName': ''})
+    check('details card: a stamp with only a name is the name, an empty release name is no row', (part['Written by']['value'], 'Helm release' in part), ('composition-dynamic-controller', False))
+    check('details card: a label or annotation named like them is never read', sorted(set(rows(dict(built(both, prog=program), detail=dict(built(both, prog=program)['detail'], metadata={'labels': {'helmRelease': 'x', 'writtenBy': 'y'}, 'annotations': {'writtenBy': 'z'}})), 'descriptions-composition-detail-details')) & {'Helm release', 'Written by'}), [])
     # THE RESOURCE COUNT LINE and the Workload row.
     cnt = lambda **kw: jq(template(named(docs, 'Paragraph', 'composition-detail-relations-count'), 'textParams'), dict(kw))  # noqa: E731
     check('count line: ten resources, one without a health signal', cnt(total=10, healthyCount=9, noReadinessCount=1), {'total': 10, 'evaluated': 9, 'healthy': 9, 'nosignal': 1, 'failed': 0, 'unread': 0, 'all': 10})
