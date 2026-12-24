@@ -137,7 +137,9 @@ spec:
     {{/* Whether THIS caller may open the Marketplace (its pages are read by a group in the marketplace chart's namespace): an `access` stage (snowplow #1730), the caller's
          own RBAC for `list` on the page widgets there, no SelfSubjectAccessReview and no POST (a RESTAction that declares a non-GET stage is never stored or pushed, and
          this one carries the live composition). It answers from RBAC only: no where an authorizer other than RBAC would say yes, never the other way. No answer (the stage
-         failed) is "no": the Marketplace entry is then plain text, never a link to a page that would refuse. */}}
+         failed) is "no": the Marketplace entry is then plain text, never a link to a page that would refuse. With the value EMPTY the stage is left out (an empty
+         namespace would ask about every namespace): no answer, so plain text as well. */}}
+    {{- if $.Values.marketplacePageNamespace }}
     - name: mayMarketplace
       continueOnError: true
       errorKey: mayMarketplaceError
@@ -146,6 +148,7 @@ spec:
         group: widgets.templates.krateo.io
         resource: flexes
         namespace: {{ $.Values.marketplacePageNamespace | quote }}
+    {{- end }}
   filter: >
     {{- include "portal.accessAnswerDefs" . | nindent 4 }}
     {{- include "portal.placementDefs" . | nindent 4 }}
