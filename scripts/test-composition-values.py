@@ -3,7 +3,7 @@
 
 restaction.composition-values turns the blueprint's values schema and the composition's spec into one row per setting: title, type,
 current value, the blueprint's default, and whether they differ. This runs that filter exactly as it ships over: scalar, enum, list and
-nested settings; a default equal to the current value (not changed), a different one (changed), no default (never changed); the
+nested settings; a default equal to the current value (not changed), a different one (changed), no default (never changed, but counted as set when the composition holds a value); the
 controller's own spec.global keys (left out); a missing schema (no rows, so the card falls back). A control widens the injected-key list
 to nothing and requires the global keys to appear, so the case is known to look at the filter.
 """
@@ -111,13 +111,65 @@ def main():
     check('required', (by['name']['required'], by['tier']['required']), (True, False))
     check('changed: only where a default exists and differs', {k: by[k]['changed'] for k in ('name', 'tier', 'region', 'storageGb', 'ha', 'nets', 'db.engine')},
           {'name': False, 'tier': True, 'region': False, 'storageGb': True, 'ha': True, 'nets': True, 'db.engine': False})
-    check('no default: no default shown, never changed', (by['name']['hasDefault'], by['name']['default']), (False, ''))
+    check('no default: no default shown, never changed, but set', (by['name']['hasDefault'], by['name']['default'], by['name']['set']), (False, '', True))
     check('values are shown as text, a list joined', (by['nets']['current'], by['nets']['default'], by['ha']['current'], by['ha']['default'], by['storageGb']['current']),
           ('10.0.0.0/16, 10.1.0.0/16', '', 'true', 'false', '100'))
-    check('the counts', (out['total'], out['changed']), (8, 4))
+    check('the counts: the settings with a default are the ones compared', (out['total'], out['changed'], out['comparable'], out['set']), (8, 4, 6, 1))
     check('the schema ConfigMap the rows were read from is named, and is empty when no schema was read (CONTROL)', (out['configMap'], run(prog, None)['configMap']), ('dbs-v1-jsonschema-configmap', ''))
     check('an empty list is flagged empty', {r['key']: r for r in run(prog, SCHEMA, dict(SPEC, nets=[]))['rows']}['nets']['empty'], True)
     check('no schema: no rows', run(prog, None)['rows'], [])
+
+    # A VALUE THAT IS NOT ITS DEFAULT IS COUNTED, wherever it sits: a boolean two levels down whose default is false, a list whose default has three entries of which one name was
+    # changed; and a list the API server filled in below its items is NOT changed. A value with no default is not "different": it is SET, and said apart.
+    S2 = {'type': 'object', 'required': ['instanceName'], 'properties': {
+        'instanceName': {'type': 'string'},
+        'childKrateo': {'type': 'object', 'properties': {'openstackSso': {'type': 'object', 'properties': {'enabled': {'type': 'boolean', 'default': False}}}}},
+        'nodes': {'type': 'array', 'default': [{'name': 'a'}, {'name': 'b'}, {'name': 'c'}],
+                  'items': {'type': 'object', 'properties': {'name': {'type': 'string'}, 'size': {'type': 'string', 'default': 'm'}}}}}}
+    FILLED = [{'name': 'a', 'size': 'm'}, {'name': 'b', 'size': 'm'}, {'name': 'c', 'size': 'm'}]  # the defaults as the API server stores them
+    rows2 = lambda spec, p=prog: run(p, S2, spec)  # noqa: E731
+    ch = lambda spec: {r['key']: (r['changed'], r['set']) for r in rows2(spec)['rows']}  # noqa: E731
+    check('untouched: nothing differs, the filled item defaults do not make the list changed, nothing is set',
+          ch({'childKrateo': {'openstackSso': {'enabled': False}}, 'nodes': FILLED}),
+          {'instanceName': (False, False), 'childKrateo.openstackSso.enabled': (False, False), 'nodes': (False, False)})
+    full = {'instanceName': 'openstack', 'childKrateo': {'openstackSso': {'enabled': True}}, 'nodes': [dict(FILLED[0], name='x')] + FILLED[1:]}
+    check('a boolean turned on two levels down and one name in a list changed both differ; the required value with no default is set, not "changed"',
+          ch(full), {'instanceName': (False, True), 'childKrateo.openstackSso.enabled': (True, False), 'nodes': (True, False)})
+    check('the counts over those: 2 of 2 compared differ, 1 set', (rows2(full)['changed'], rows2(full)['comparable'], rows2(full)['set']), (2, 2, 1))
+    check('false is a default like any other: turned off again, it is not changed', ch({'childKrateo': {'openstackSso': {'enabled': False}}})['childKrateo.openstackSso.enabled'], (False, False))
+    check('a list with one entry more counts', ch({'nodes': FILLED + [{'name': 'd', 'size': 'm'}]})['nodes'], (True, False))
+    # CONTROL: a comparison that does not fill the item defaults calls the untouched list changed, so the case above looks at the fill
+    nofill = prog.replace('(($cur | fill($l.schema)) != ($def | fill($l.schema)))', '($cur != $def)')
+    check('CONTROL: without the fill the untouched list looks changed', {r['key']: r['changed'] for r in run(nofill, S2, {'nodes': FILLED})['rows']}['nodes'], True)
+    # THE REAL SHAPE (a blueprint with 70 settings, 13 with a default in the schema, 57 without; the defaults of the rest live in values.yaml only): one changed setting with a default,
+    # a boolean turned on that has no default, a required string with no default. The sentence may only speak about what can be compared.
+    props = {f'p{i}': {'type': 'string', 'default': 'd'} for i in range(13)}
+    props.update({f'q{i}': {'type': 'string'} for i in range(55)})
+    props['sso'] = {'type': 'object', 'properties': {'enabled': {'type': 'boolean'}}}
+    props['instanceName'] = {'type': 'string'}
+    S70 = {'type': 'object', 'required': ['instanceName'], 'properties': props}
+    spec70 = {'p0': 'other', 'sso': {'enabled': True}, 'instanceName': 'openstack'}
+    o70 = run(prog, S70, spec70)
+    check('70 settings, 13 with a default: counted over the 13, the two without a default are set', (o70['total'], o70['comparable'], o70['changed'], o70['set']), (70, 13, 1, 2))
+    r70 = {r['key']: r for r in o70['rows']}
+    check('the changed boolean without a default is set, not changed; the required string likewise', [(r70[k]['changed'], r70[k]['set'], r70[k]['hasDefault']) for k in ('sso.enabled', 'instanceName')], [(False, True, False)] * 2)
+    # the paragraph picks the sentence from those counts
+    pg = next(d for d in docs if d['kind'] == 'Paragraph' and d['metadata']['name'] == 'composition-detail-values-differ')['spec']['widgetDataTemplate']
+    key_expr = next(x['expression'] for x in pg if x['forPath'] == 'textKey')
+    key_for = lambda o: subprocess.run([JQ, '-r', key_expr.strip()[3:-1]], input=json.dumps(o), capture_output=True, text=True, check=True).stdout.strip()  # noqa: E731
+    check('the sentence: both parts, only the comparison, only the set ones',
+          [key_for(o70), key_for({'comparable': 5, 'changed': 1, 'set': 0}), key_for({'comparable': 0, 'changed': 0, 'set': 4})],
+          ['app.compositions.values.differ-and-set', 'app.compositions.values.differ', 'app.compositions.values.set-only'])
+    # the Default column says "Not declared" for a setting that is set without a known default, "none" for one that is not set
+    tbl = next(d for d in docs if d['kind'] == 'Table' and d['metadata']['name'] == 'table-composition-detail-values')['spec']['widgetDataTemplate'][0]['expression']
+    cells = subprocess.run([JQ, '-c', tbl.strip()[3:-1]], input=json.dumps({'rows': [r70['instanceName'], r70['q0']]}), capture_output=True, text=True, check=True).stdout
+    dflt = [[c for c in row if c['valueKey'] == 'default'][0].get('stringValueKey') for row in json.loads(cells)]
+    check('Default column: set without a default is "Not declared", not set is "none"', dflt, ['app.compositions.values.not-declared', 'app.compositions.values.none'])
+    # THE COMPOSITION WAS NOT READ: no count (null), never "0 of N differ"
+    nf = subprocess.run([JQ, '-c', prog], input=json.dumps({'name': 'orders', 'namespace': 'shop', 'found': [],
+                        'jsonschema': {'metadata': {'name': 'x'}, 'data': {'values.schema.json': json.dumps(S2)}}}), capture_output=True, text=True, check=False)
+    nfo = json.loads(nf.stdout) if nf.returncode == 0 else {}
+    check('composition not read: the count is null, the rows are the schema\'s', (nfo.get('changed'), nfo.get('set'), nfo.get('total')), (None, None, 3))
 
     control = re.sub(r'\["compositionApiVersion".*?\] as \$injected', '[] as $injected', prog, count=1, flags=re.S)
     if '[] as $injected' not in control:
@@ -314,8 +366,11 @@ def main():
           [(True, None, '28%'), (True, None, '20%'), (None, 480, '26%'), (None, 480, '26%')])
     _items = next(t['expression'] for t in card['spec']['widgetDataTemplate'] if t['forPath'] == 'items').strip().removeprefix('${').removesuffix('}').strip()
     _ids = lambda data: [i['resourceRefId'] for i in json.loads(subprocess.run(_jqprog.argv(JQ, _items), input=json.dumps(data), capture_output=True, text=True, check=True).stdout)]
-    check('the source note comes right after the "differ" line and above the table', _ids({'rows': [{}], 'configMap': 'cm'}), ['composition-detail-values-differ', 'composition-detail-values-source', 'table-composition-detail-values'])
-    check('no schema read: no source note (CONTROL)', _ids({'rows': [{}], 'configMap': ''}), ['composition-detail-values-differ', 'table-composition-detail-values'])
+    check('the source note comes right after the "differ" line and above the table', _ids({'rows': [{}], 'configMap': 'cm', 'changed': 0, 'comparable': 1, 'set': 0}), ['composition-detail-values-differ', 'composition-detail-values-source', 'table-composition-detail-values'])
+    check('no schema read: no source note (CONTROL)', _ids({'rows': [{}], 'configMap': '', 'changed': 0, 'comparable': 1, 'set': 0}), ['composition-detail-values-differ', 'table-composition-detail-values'])
+    check('the summary line is left out when the composition was not read (no count) or nothing is comparable and nothing is set',
+          [_ids({'rows': [{}], 'configMap': '', 'changed': None, 'comparable': 1, 'set': None}), _ids({'rows': [{}], 'configMap': '', 'changed': 0, 'comparable': 0, 'set': 0})],
+          [['table-composition-detail-values']] * 2)
     _ds = next(t['expression'] for t in table['spec']['widgetDataTemplate'] if t['forPath'] == 'dataSource').strip().removeprefix('${').removesuffix('}').strip()
     _row = json.loads(subprocess.run(_jqprog.argv(JQ, _ds), input=json.dumps({'rows': [{'key': 'db.tier', 'title': 'Tier', 'kind': 'string', 'required': False, 'empty': False, 'current': 'big', 'hasDefault': True, 'default': 'small', 'changed': True}]}), capture_output=True, text=True, check=True).stdout)[0]
     _rows2 = json.loads(subprocess.run(_jqprog.argv(JQ, _ds), input=json.dumps({'rows': [{'key': 'name', 'title': 'Name', 'kind': 'string', 'required': True, 'empty': False, 'current': 'x', 'hasDefault': False, 'default': '', 'changed': False}, {'key': 'n', 'title': 'N', 'kind': 'string', 'required': False, 'empty': False, 'current': 'a', 'hasDefault': False, 'default': '', 'changed': False}]}), capture_output=True, text=True, check=True).stdout)

@@ -1016,6 +1016,8 @@ def _signal_case(n, ready=False, **extra):
 _one, _sig, _many = _signal_case(1), _signal_case(1, ready=True), _signal_case(2)
 check('no health signal: exactly one is counted, and Which one? leads straight to its page', (_one['noSignal']['count'], _one['noSignal']['href'].startswith('/resources/')), (1, True))
 check('CONTROL: a resource that reports its health is not counted', _sig['noSignal']['count'], 0)
+check('no health signal: the kinds of those resources are listed once each, none when every resource reports', (_one['noSignal']['kinds'], _many['noSignal']['kinds'] == sorted(set(_many['noSignal']['kinds'])), _sig['noSignal']['kinds']), (_one['noSignal']['kinds'], True, []))
+check('no health signal: one resource gives one kind, and it is a non-empty name', (len(_one['noSignal']['kinds']), all(k for k in _one['noSignal']['kinds'])), (1, True))
 check('several without a signal: the address is the composition page narrowed to them, and the unnarrowed address is the same without it',
       (_many['noSignal']['count'], _many['noSignal']['href'].startswith('/compositions/ns/comp?'), _many['noSignal']['href'].endswith('&show=no-signal'), _many['noSignal']['allHref'] + '&show=no-signal' == _many['noSignal']['href']), (2, True, True, True))
 check('the query does not read ?show= (every widget on it would have to declare it): the rows carry the flag instead, and a ?show= given changes nothing',

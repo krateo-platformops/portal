@@ -1,4 +1,6 @@
-{{/* "5 of 9 differ from the default": the Values card's one-line summary, from composition-values' own counts. */}}
+{{/* "5 of 9 differ from the default": the Values card's one-line summary, from composition-values' own counts. The 9 are the settings that HAVE a default in the schema; the
+     settings without one are said apart ("· 3 set with no default to compare"), and with none that has a default only that is said. Never "0 of N" about settings nothing was
+     compared for. */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -16,8 +18,8 @@ spec:
     type: secondary
   widgetDataTemplate:
     - forPath: textKey
-      expression: '${ "app.compositions.values.differ" }'
+      expression: '${ if (.comparable // 0) > 0 and (.set // 0) > 0 then "app.compositions.values.differ-and-set" elif (.comparable // 0) > 0 then "app.compositions.values.differ" else "app.compositions.values.set-only" end }'
     - forPath: textParams
-      expression: '${ { changed: (.changed // 0), total: (.total // 0) } }'
+      expression: '${ { changed: (.changed // 0), total: (.comparable // 0), set: (.set // 0) } }'
   resourcesRefs:
     items: []

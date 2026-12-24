@@ -166,6 +166,28 @@ for label, expression, record, want_finding, want_eval in [
     if not ok or stats.get('evaluated', 0) != want_eval or stats.get('not_evaluated', 0) != 1 - want_eval:
         expr_bad += 1
         print(f'FAIL {label}: findings = {found!r}, stats = {stats!r}')
+# A jq call that prints RAW text (-r) is not JSON: the tracer must neither crash the test nor record it; a -c call beside it still records.
+RAWBODY = ('PROGRAM = "\\"app.x.y\\""\n'
+           'p = subprocess.run(["jq", "-r", PROGRAM], input="{}", capture_output=True, text=True, check=True)\n'
+           'assert p.stdout.strip() == "app.x.y"\n'
+           'q = subprocess.run(["jq", "-cr", PROGRAM], input="{}", capture_output=True, text=True, check=True)\n'
+           'r = subprocess.run(["jq", "-c", PROGRAM], input="{}", capture_output=True, text=True, check=True)\n')
+tmp = tempfile.mkdtemp()
+script = os.path.join(tmp, 'test-planted.py')
+open(script, 'w').write('import json, subprocess\n' + RAWBODY)
+recs, notes = lint.trace_tests(['"app.x.y"'], scripts=[script])
+if notes or [r['value'] for r in recs] != ['app.x.y']:
+    expr_bad += 1
+    print(f'FAIL raw-output jq calls under the tracer: problems = {notes!r}, records = {recs!r}')
+# CONTROL: the tracer without the raw-output guard (a copy with that condition removed) crashes that very test, as it did to test-composition-values.py
+unguarded = os.path.join(tmp, '_jqtrace.py')
+text = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '_jqtrace.py'), encoding='utf-8').read()
+open(unguarded, 'w', encoding='utf-8').write(text.replace('\n                and not raw_output(args)):', '):'))
+open(os.path.join(tmp, 'wanted.json'), 'w').write('["\\"app.x.y\\""]')
+ctl = subprocess.run([sys.executable, unguarded, os.path.join(tmp, 'wanted.json'), os.path.join(tmp, 'o.jsonl'), script], capture_output=True, text=True)
+if text == open(unguarded, encoding='utf-8').read() or ctl.returncode == 0 or 'JSONDecodeError' not in ctl.stderr:
+    expr_bad += 1
+    print(f'FAIL CONTROL: without the guard the raw call should crash the test: rc={ctl.returncode} {ctl.stderr[-200:]!r}')
 # A test that exits non-zero under the tracer is a problem the lint fails on, with its name and exit code;
 # a clean one is not. Values recorded before the failure still count.
 for label, body, want in [('a test that exits 3', RUN.replace('p = ', 'p = ') + 'sys.exit(3)\n', 'test-planted.py exited 3'),

@@ -7,7 +7,7 @@ RESOLVED to. Used by lint-pinned-crds.py; not a test or a lint itself.
 <wanted.json> is a JSON list of jq programs (the text inside `${ … }` of a widgetDataTemplate
 expression, normalised by normalise()). The test script then runs unchanged, with subprocess.run
 wrapped: every jq (or gojq) call whose program equals a wanted one has its stdout appended to
-<out.jsonl> as {"program": …, "value": …, "charts": […]}. The test's own fixtures and its own jq wrapper
+<out.jsonl> as {"program": …, "value": …, "charts": […]}. A call that prints raw text (-r, -j) is not recorded: its stdout is not JSON. The test's own fixtures and its own jq wrapper
 decide the input, so this evaluates the expression exactly as that test already does; it models nothing itself.
 
 `charts` names the charts the script had rendered (`helm template <release> <dir>`, by the `name` in that
@@ -53,6 +53,17 @@ def jq_program(args):
     return None
 
 
+def raw_output(args):
+    """True when the jq call prints raw text (-r, -j, --raw-output, --join-output, or a short-option group holding r or j, e.g. -cr):
+    its stdout is then not JSON, so it says nothing about the value the expression resolves to."""
+    for a in map(str, args[1:]):
+        if a in ('--raw-output', '--join-output', '--raw-output0'):
+            return True
+        if a.startswith('-') and not a.startswith('--') and set(a[1:]) & {'r', 'j'}:
+            return True
+    return False
+
+
 def charts_of(args):
     """The names of the charts a `helm template` command line renders ([] for any other command)."""
     words = [str(a) for a in args]
@@ -82,7 +93,8 @@ def install(wanted, out_path):
         if isinstance(args, (list, tuple)) and args and os.path.basename(str(args[0])) in ('jq', 'gojq'):
             program = jq_program(args)         # read BEFORE the call: the test deletes its -f file after
         proc = real(*popenargs, **kwargs)
-        if program is not None and proc.returncode == 0 and normalise(program) in wanted:
+        if (program is not None and proc.returncode == 0 and normalise(program) in wanted
+                and not raw_output(args)):
             lines = [ln for ln in (proc.stdout or '').splitlines() if ln.strip()]
             if len(lines) == 1:
                 with open(out_path, 'a', encoding='utf-8') as fh:

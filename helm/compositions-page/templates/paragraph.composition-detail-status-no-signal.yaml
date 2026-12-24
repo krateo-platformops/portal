@@ -1,5 +1,5 @@
 {{/* Under the evidence line, only when some resources have no health signal: they are counted as present, not as healthy (a
-     Kubernetes Secret has no Ready condition). Same buckets as composition-detail-status-evidence. */}}
+     Kubernetes Secret has no Ready condition). Same buckets as composition-detail-status-evidence. With at most three kinds among them it names them ("the connection Secret" of the drawing, said by kind: a Secret); with more it says it in general. */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -17,8 +17,8 @@ spec:
     type: secondary
   widgetDataTemplate:
     - forPath: textKey
-      expression: '${ "app.compositions.status.no-signal" }'
+      expression: '${ if ((.noSignal.kinds // []) | length) > 0 and ((.noSignal.kinds // []) | length) <= 3 then "app.compositions.status.no-signal-kinds" else "app.compositions.status.no-signal" end }'
     - forPath: textParams
-      expression: '${ { count: ((.noReadinessCount // 0) + (.unknownCount // 0) + (.notObservedCount // 0) + (.readyNotSetCount // 0)) } }'
+      expression: '${ { count: ((.noReadinessCount // 0) + (.unknownCount // 0) + (.notObservedCount // 0) + (.readyNotSetCount // 0)), kinds: ((.noSignal.kinds // []) | join(", ")) } }'
   resourcesRefs:
     items: []

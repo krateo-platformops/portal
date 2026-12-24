@@ -127,22 +127,38 @@ spec:
                 elif type == "string" then . else tojson end;
       {{/* A SECRET SETTING is shown masked, never as typed (portal.secretMask: format password or writeOnly, a oneOf/anyOf/allOf branch, an array or a map of them, anything below that holds one, a `$ref` followed; and a value whose schema does not describe all of its text). The value never leaves the filter; `secret` tells the card to say so. */}}
       def masked($s; $v): if $s and $v != null and $v != "" and $v != [] then "\u2022\u2022\u2022\u2022\u2022\u2022" else ($v | show) end;
+      {{/* THE DEFAULTS THE API SERVER FILLS IN. The composition's spec comes back with every nested default written into it (a list item's own defaults, an object's), the schema's
+           default for a list does not carry them: comparing the two as they are calls an untouched list changed. `fill` writes the schema's defaults into a value the way the
+           API server does, so both sides are compared in the same form. A missing key with a default is added, a present key is filled in below it, a list is filled item by item. */}}
+      def fill($s):
+        if ($s | type) != "object" then .
+        elif type == "object" then
+          reduce (($s.properties // {}) | if type == "object" then to_entries else [] end)[] as $e (.;
+            if has($e.key) then .[$e.key] |= fill($e.value)
+            elif ($e.value | type) == "object" and ($e.value | has("default")) and $e.value.default != null then .[$e.key] = ($e.value.default | fill($e.value))
+            else . end)
+        elif type == "array" and (($s.items // null) | type) == "object" then map(fill($s.items))
+        else . end;
       [ leaves($schema; [])
         | . as $l | (try ($spec | getpath($l.path)) catch null) as $cur | ($l.schema | if has("default") then .default else null end) as $def
         | ($l.schema | has("default") and .default != null) as $hasDef
         | ($schema | descsAt($l.path; $schema)) as $ds
         | (secretDeepL($ds; $schema; 0) or (($cur != null) and (($cur | maskL($ds; $schema)) != $cur))) as $sec
-        | (($cur != null) and ($hasDef) and ($cur != $def)) as $changed
+        {{/* TWO DIFFERENT STATEMENTS, never one. `changed`: the setting has a default in the schema and the composition holds something else (false is a default like any other).
+             `set`: the setting has NO default in the schema and the composition holds a value: nothing to compare it with, so it is said to be set, not to differ. A blueprint that
+             keeps its defaults only in values.yaml has no default here, and "0 of N differ" would then be false. */}}
+        | (($cur != null) and $hasDef and (($cur | fill($l.schema)) != ($def | fill($l.schema)))) as $changed
+        | (($cur != null) and ($cur != "") and ($cur != []) and ($cur != {}) and ($hasDef | not)) as $isSet
         | (if ($l.schema.enum | type) == "array" then "enum" elif $l.schema.type == "array" then "list" else (($l.schema.type // "string") | if type == "array" then (map(select(. != "null")) | .[0] // "string") else . end) end) as $kind
         | { key: ($l.path | join(".")), title: (($l.schema.title // "") | if . == "" then ($l.path | last) else . end),
             kind: $kind, items: (if $kind == "list" then ($l.schema.items.type // "string" | tostring) else "" end),
             required: $l.required,
             current: masked($sec; $cur), default: (if $hasDef then masked($sec; $def) else "" end), hasDefault: $hasDef, secret: $sec,
-            empty: ($cur != null and ($cur | type) == "array" and ($cur | length) == 0), changed: $changed } ] as $rows
+            empty: ($cur != null and ($cur | type) == "array" and ($cur | length) == 0), changed: $changed, set: $isSet } ] as $rows
     {{/* THE MANIFEST DRAWER reads this answer too, so the object it shows is masked by the same schema: the object as the composition-detail answer gives it
          (managedFields and last-applied removed), its spec walked with the schema and every secret setting replaced by the mask. A schema that could not be read
          tells nothing about which setting is secret, so then EVERY non-empty scalar of the spec is masked (no guessing by name), and the Values card says why. */}}
     | (($schema | length) > 0) as $known
     | ($d | if type == "object" then del(.metadata.managedFields, .metadata.annotations["kubectl.kubernetes.io/last-applied-configuration"]) else {} end
           | if has("spec") then .spec |= (if $known then maskBy($schema) else maskAll end) else . end) as $manifest
-    | { manifest: $manifest, schemaRead: $known, masked: ((($d.spec // null) != ($manifest.spec // null))), rows: $rows, total: ($rows | length), changed: ($rows | map(select(.changed)) | length), configMap: (((.jsonschema // {}) | if type == "object" then (.metadata.name // "") else "" end) | tostring) }
+    | { manifest: $manifest, schemaRead: $known, masked: ((($d.spec // null) != ($manifest.spec // null))), rows: $rows, total: ($rows | length), changed: (if ($d | length) == 0 then null else ($rows | map(select(.changed)) | length) end), comparable: ($rows | map(select(.hasDefault)) | length), set: (if ($d | length) == 0 then null else ($rows | map(select(.set)) | length) end), configMap: (((.jsonschema // {}) | if type == "object" then (.metadata.name // "") else "" end) | tostring) }
