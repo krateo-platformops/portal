@@ -7,7 +7,7 @@ WHAT IT GUARDS:
   - obs-alerts reads the Incidents too, through a stage filter that keeps only each incident's
     alert label, state and trigger time (an Incident is ~26 KB), for each alert's unresolved incidents and
     the incidents opened in the range;
-  - the five figures over every alert: Firing (of N, red above 0), Not evaluated (orange above 0),
+  - the five figures over every alert: Firing (of N, red above 0), Not evaluated (gray above 0),
     Pending (blue above 0), OK (neutral), With unresolved incidents (red above 0, and how many
     incidents); the colour and the highlighted border are the data's (portal.tileDefs): a 0 is
     neutral and plain, a figure above 0 coloured and highlighted; with the incidents unread that
@@ -266,7 +266,9 @@ def check_layout():
     # No alert at all (not a filter that finds none): the header and the one card, with no figures, range, search, charts, chips, view switch or New alert.
     none = resolve({}, [], incidents=[], create=['krateo-system'], read=['krateo-system'])
     expect(f, 'no alert at all: the page is the header, the scope line and the one card', items('Flex', 'page-alerts', none), ['alerts-page-header', 'alerts-scope', 'alerts-list-card'])
-    expect(f, 'no alert at all: the header holds no button (the card has both)', items('PageHeader', 'alerts-page-header', none), [])
+    expect(f, 'no alert at all: the header keeps its actions, as the frame draws it', items('PageHeader', 'alerts-page-header', none), ['alerts-ask-agentiko', 'alerts-drafts', 'alerts-new'])
+    nh = w('PageHeader', 'alerts-page-header', none)
+    expect(f, 'no alert at all: the header says "0 alerts" (the count line)', (nh.get('subtitleKey'), nh.get('subtitleParams')), ('app.alerts.header.line', {'total': 0, 'firing': 0}))
     expect(f, 'no alert at all: the card has no chips and no view switch', (items('Card', 'alerts-list-card', none), w('Card', 'alerts-list-card', none)['extraRefId']),
            (['alerts-empty-intro', 'alerts-empty-actions', 'alerts-empty-services'], ''))
     bar = w('Row', 'alerts-toolbar', out)
@@ -361,7 +363,7 @@ def check_header_and_asks():
     base = resolve({})
     hl = base.get('headerLine')
     expect(f, 'header: the line is the catalog message with the total and the firing count', (hdr.get('subtitleKey', ''), hdr.get('subtitleParams', {})),
-           ('', {}) if hl is None or hl['total'] == 0 else ('app.alerts.header.line', {'total': hl['total'], 'firing': hl['firing']}))
+           ('', {}) if hl is None else ('app.alerts.header.line', {'total': hl['total'], 'firing': hl['firing']}))
     expect(f, 'header: a search or a state chip does not change it', resolve({'q': 'zzz-no-such-alert', 'status': 'ok'}).get('headerLine'), hl)
     ex = {'projects': 'krateo-system', 'status': 'ok', 'range': '30d', 'view': 'table'}
     out = resolve(ex)
@@ -417,7 +419,7 @@ def check_tile_routes():
     out = resolve(ex)
     chip = {c['label']: c['route'] for c in out['chips']}
     expect(f, 'each figure routes as its chip (q, view, range, projects kept)', [(s['title'], s['route']) for s in out['stats']],
-           [(t, chip[t]) for t in ('Firing', 'Not evaluated', 'Pending', 'OK', 'With unresolved incidents')])
+           [(t, chip[c]) for t, c in (('Firing', 'Firing'), ('Not evaluated', 'Not evaluated'), ('Pending', 'Pending'), ('OK', 'OK'), ('With unresolved incidents', 'With unresolved incidents'))])
     expect(f, 'Firing is the Summary default, not the Full list one: it is named in the table view; With unresolved incidents is a status value',
            (out['stats'][0]['route'], out['stats'][4]['route']),
            ('/alerts?projects=krateo-system&status=alert&range=30d&view=table&q=o', '/alerts?projects=krateo-system&status=open-incidents&range=30d&view=table&q=o'))
@@ -575,8 +577,25 @@ def check_scope_from_the_read_set():
     expect(f, 'with alerts: the read set is counted, not the rows', out['scope'], {'kind': 'many', 'namespace': '', 'count': 3})
     return f
 
+def check_incident_count():
+    """The Incidents column is the count of unresolved incidents, gray at 0, "—" unread,
+    with the reason an alert opens none in the tooltip."""
+    f = []
+    def cells(out, ex=None):
+        rows = w('Table', 'obs-alerts', out, ex or {'status': 'all'})['dataSource']
+        return {next(c for c in r if c['valueKey'] == 'name')['stringValue']: {c['valueKey']: c for c in r}['incidents'] for r in rows}
+    got = cells(resolve({'status': 'all'}))
+    expect(f, 'five unresolved incidents: "5", plain', (got['Probe']['stringValue'], got['Probe'].get('color')), ('5', None))
+    expect(f, 'none: "0" in gray', (got['Quiet Trace']['stringValue'], got['Quiet Trace'].get('color')), ('0', 'gray'))
+    expect(f, 'an alert that opens none says why in the tooltip, by key', (got['Oom']['stringValue'], got['Oom'].get('tooltip'), got['Oom'].get('tooltipKey')),
+           ('1', 'No · metric', 'app.alerts.incidents.no'))
+    expect(f, 'CONTROL: an alert that opens incidents has no tooltip', 'tooltip' in got['Probe'], False)
+    unread = cells(resolve({'status': 'all'}, incidents='ERROR'))
+    expect(f, 'incidents unread: a dash, never 0', {v['stringValue'] for v in unread.values()}, {'—'})
+    return f
 
-CHECKS = [check_scope_from_the_read_set, check_tenant_and_admin_namespaces, check_maintenance_on_the_alert_page, check_maintenance_and_unknown_reasons, check_incidents_read, check_figures, check_full_list_shows_all, check_tile_routes, check_charts, check_search, check_layout, check_cards, check_header_and_asks, check_filter_keys]
+
+CHECKS = [check_scope_from_the_read_set, check_tenant_and_admin_namespaces, check_maintenance_on_the_alert_page, check_maintenance_and_unknown_reasons, check_incidents_read, check_figures, check_full_list_shows_all, check_tile_routes, check_charts, check_search, check_layout, check_cards, check_header_and_asks, check_incident_count, check_filter_keys]
 
 
 def main():

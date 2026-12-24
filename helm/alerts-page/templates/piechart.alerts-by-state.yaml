@@ -16,8 +16,8 @@ spec:
     colorField: state
     colorMap:
       Firing: red
-      Not evaluated: orange
-      Pending: blue
+      Not evaluated: gray
+      Pending: orange
       OK: green
     innerRadius: 60
     legend: true
@@ -28,7 +28,7 @@ spec:
   widgetDataTemplate:
   {{/* Only the entries the donut draws: a legend naming a kind no alert has is noise. */}}
   - forPath: colorMap
-    expression: '${ (.byState // []) as $d | { "Firing": "red", "Not evaluated": "orange", "Pending": "blue", "OK": "green" } | with_entries(select(.key as $k | $d | any(.state == $k))) }'
+    expression: '${ (.byState // []) as $d | { "Firing": "red", "Not evaluated": "gray", "Pending": "orange", "OK": "green" } | with_entries(select(.key as $k | $d | any(.state == $k))) }'
   - forPath: legendLabels
     expression: '${ (.byState // []) as $d | [ { value: "Firing", label: "Firing", labelKey: "app.alerts.state.firing-plural" }, { value: "Not evaluated", label: "Not evaluated", labelKey: "app.alerts.state.not-evaluated" }, { value: "Pending", label: "Pending", labelKey: "app.alerts.state.pending" }, { value: "OK", label: "OK", labelKey: "app.alerts.state.ok" } ] | map(select(.value as $v | $d | any(.state == $v))) }'
   - forPath: data

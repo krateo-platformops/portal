@@ -18,7 +18,7 @@ spec:
     color: orange
   widgetDataTemplate:
     - forPath: labelKey
-      expression: '${ ({ alert: "app.alerts.state.firing", pending: "app.alerts.state.pending", ok: "app.alerts.state.ok", "not-evaluated": "app.alerts.state.not-evaluated", paused: "app.alerts.detail.tag-paused" }[.alertStateWord // ""] // "") }'
+      expression: '${ ({ alert: "app.alerts.state.firing", pending: "app.alerts.state.pending", ok: "app.alerts.state.ok", "not-evaluated": "app.alerts.state.not-evaluated-one", paused: "app.alerts.detail.tag-paused" }[.alertStateWord // ""] // "") }'
     - forPath: color
       expression: '${ .alertStateColor // "gray" }'
   resourcesRefs:
@@ -96,5 +96,31 @@ spec:
       expression: '${ .startedKey // "app.incidents.detail.started" }'
     - forPath: textParams
       expression: '${ .startedParams // { when: "" } }'
+  resourcesRefs:
+    items: []
+---
+{{/* When the analysis finished, after "Started" in the line under the title, for the states that do not say it in their progress line:
+     a time token the browser writes in the viewer's language and time zone ("Analyzed 12 Nov, 14:26"). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-analyzed
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: incident-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ' '
+  widgetDataTemplate:
+    - forPath: text
+      expression: '${ .analyzedLabel // " " }'
+    - forPath: textKey
+      expression: '${ .analyzedKey // "app.incidents.detail.analyzed" }'
+    - forPath: textParams
+      expression: '${ .analyzedParams // { when: "" } }'
   resourcesRefs:
     items: []

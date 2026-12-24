@@ -26,6 +26,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ if .health then [ .health ] else [] end }'
+    expression: '${ if .health then [ .health ] else [ ({ title: "Compositions not ready", titleKey: "app.observability.health.compositions-title" } + { value: "—", detail: "could not be read", detailKey: "app.observability.health.unread", color: "orange", highlight: true, route: "" }) ] end }'
   resourcesRefs:
     items: []

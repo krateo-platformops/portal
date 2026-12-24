@@ -30,6 +30,7 @@ spec:
     titleKey: app.incidents.tickets.requests-title
     titleVariant: eyebrow
     variant: outlined
+    headerLeft: ' '
     allowedResources:
     - listies
     - buttons
@@ -40,9 +41,17 @@ spec:
     - forPath: items
       expression: >-
         ${ (if ((.sections // {}).proposal // false) then [ { resourceRefId: "incident-ticket-proposal" } ] else [] end)
+        + (if ((.sections // {}).proposalDismissed // false) then [ { resourceRefId: "incident-ticket-proposal-restore" } ] else [] end)
         + (if ((.sections // {}).ticketRows // false) then [ { resourceRefId: "incident-tickets-list" } ] else [] end) }
+    {{/* One entry to the form: while the proposal row offers "Review and raise" the header's own raise is not drawn. */}}
+    - forPath: extraRefId
+      expression: '${ if ((.sections // {}).proposal // false) then "" else "incident-raise-ticket" end }'
     - forPath: headerLeft
       expression: '${ .ticketsNote // "" }'
+    - forPath: headerLeftKey
+      expression: '${ .ticketsNoteKey // "app.incidents.requests.none" }'
+    - forPath: headerLeftParams
+      expression: '${ .ticketsNoteParams // {} }'
   resourcesRefs:
     items:
     - id: incident-ticket-proposal
@@ -50,6 +59,12 @@ spec:
       name: incident-ticket-proposal
       namespace: {{ $.Values.namespace }}
       resource: flexes
+      verb: GET
+    - id: incident-ticket-proposal-restore
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-ticket-proposal-restore
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
       verb: GET
     - id: incident-tickets-list
       apiVersion: widgets.templates.krateo.io/v1beta1
@@ -90,10 +105,15 @@ spec:
     itemTemplate:
       primaryText: '{subject}'
       subPrimaryText: '{zendesk}'
+      subPrimaryTextKeyField: zendeskKey
       subPrimaryTextMono: true
       secondaryText: '{label}'
       secondaryTextAsTag: true
-      subSecondaryText: '{updated}'
+      secondaryTextKeyField: labelKey
+      {{/* The row's ISO time, drawn by the browser in the viewer's language and time zone ("22 Dec, 14:10", the full date on hover). */}}
+      subSecondaryText: '{updatedAt}'
+      formats:
+        subSecondaryText: moment
       navigateTo: /service-desk/{namespace}/{name}
       {{/* The colour is already chosen (_zendesk.tpl); this map only hands each palette name through. */}}
       color:
@@ -128,6 +148,8 @@ spec:
     name: incident-tickets
     namespace: {{ $.Values.namespace }}
   widgetData:
+    disabledReason: 'You can’t raise a service desk request: that needs access to the service desk. Ask an administrator.'
+    disabledReasonKey: app.incidents.tickets.cant-raise
     label: Raise a service desk request
     labelKey: app.incidents.tickets.raise-request
     icon: fa-plus
@@ -140,6 +162,9 @@ spec:
           type: navigate
           path: /service-desk/new
   widgetDataTemplate:
+    {{/* Only a clear "no" greys it; the reason names what is missing: the right to open the service desk's raise form. */}}
+    - forPath: disabled
+      expression: '${ (.raiseAccess // "unchecked") == "no" }'
     - forPath: actions
       expression: '${ { navigate: [ { id: "raise", type: "navigate", path: (if (.raiseHref // "") != "" then .raiseHref else "/service-desk/new" end) } ] } }'
   resourcesRefs:

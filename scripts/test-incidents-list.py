@@ -280,12 +280,34 @@ def check_empty_and_failed():
                {(s['value'], s['detail'], s['tone']) for s in out['stats']}, {('', 'could not be read', 'unread')})
         expect(f, f'failed read ({label}): every figure orange and highlighted',
                {(s['color'], s['highlight']) for s in out['stats']}, {('orange', True)})
-        para = widget_data('Paragraph', 'incidents-empty', out)
-        expect(f, f'failed read ({label}): said, as a warning', (para['text'], para['type']),
-               ('The incidents could not be read (' + said + '), so nothing on this page counts them.', 'warning'))
+        al = widget_data('Alert', 'incidents-read-failed', out)
+        slug = {'access was denied': 'denied', 'the read timed out': 'unreachable'}[said]
+        expect(f, f'failed read ({label}): the card shows the alert, not the empty line',
+               items_of('Card', 'incidents-list-card', out), ['incidents-read-failed'])
+        expect(f, f'failed read ({label}): said in a warning, its cause by class behind Details, never the backend\'s words',
+               (al['type'], al['titleKey'], al['detailsKey'], 'forbidden' in json.dumps(al), 'timeout' in json.dumps(al)),
+               ('warning', 'app.incidents.read-failed.title', 'app.incidents.read-failed.' + slug, False, False))
+        expect(f, f'failed read ({label}): Retry unless the read was refused (nobody can retry a refusal)',
+               [a['resourceRefId'] for a in al['actions']], [] if slug == 'denied' else ['incidents-retry'])
         expect(f, f'failed read ({label}): no chart drawn from it',
                [widget_data(k, n, out)['data'] for k, n in (('PieChart', 'incidents-by-state'), ('BarChart', 'incidents-trend'),
                                                              ('LineChart', 'incidents-ttr'))], [[], [], []])
+        # Nothing was read: no chip carries a count, the awaiting card does not claim whether its alerts are investigated, and an empty
+        # "opened vs resolved" card is not drawn (the notice above already says it).
+        aw = widget_data('Card', 'incidents-awaiting-unread-card', out)
+        expect(f, f'failed read ({label}): the row draws that card, not the one that claims they are not investigated',
+               items_of('Row', 'incidents-awaiting-row', out), ['incidents-awaiting-unread-card'])
+        expect(f, f'failed read ({label}): the awaiting card says only that the alerts fire',
+               (aw['title'], aw['titleKey']), ('Firing', 'app.incidents.cards.awaiting-unread'))
+        expect(f, f'failed read ({label}): no opened-vs-resolved card', widget_data('Row', 'incidents-charts', out)['items'], [])
+    btn = tbi.resolved_widget(CH, 'Button', 'incidents-retry', resolve(responses(incidents=['dial tcp: i/o timeout']), {}), {}, 'retry')['spec']
+    expect(f, 'Retry reads incidents-list again', (btn['widgetData']['label'], btn['widgetData']['labelKey'], btn['resourcesRefs']['items'][0]['name']),
+           ('Retry', 'app.incidents.read-failed.retry', 'incidents-list'))
+    ok = resolve(responses(), {})
+    expect(f, 'CONTROL: a read that worked keeps its chips, the awaiting title and the opened-vs-resolved card',
+           ('incidents-status-chips' in items_of('Card', 'incidents-list-card', ok), widget_data('Card', 'incidents-awaiting-card', ok)['titleKey'],
+            'incidents-trend-card' in items_of('Row', 'incidents-charts', ok)), (True, 'app.incidents.cards.awaiting', True))
+    expect(f, 'CONTROL: a read that worked is never the alert', items_of('Card', 'incidents-list-card', ok)[-1], 'incidents-cards')
     out = resolve(responses(alerts=['dial tcp: i/o timeout']), {'status': 'all'})
     _, prompt = ask(out['askHref'])
     expect(f, 'alerts unread: never "no alert firing"', 'no alert firing' in prompt, False)
@@ -533,7 +555,7 @@ def check_layout():
     expect(f, '?view=table: the table instead', items_of('Card', 'incidents-list-card', tbl, {'view': 'table'}),
            ['incidents-status-chips', 'incidents-table'])
     for kind, name in (('Flex', 'incidents-range-group'), ('Paragraph', 'incidents-range-label'), ('Listy', 'incidents-stats'),
-                       ('Card', 'incidents-by-state-card'), ('Card', 'incidents-trend-card'), ('Card', 'incidents-awaiting-card'),
+                       ('Card', 'incidents-by-state-card'), ('Card', 'incidents-trend-card'), ('Card', 'incidents-awaiting-card'), ('Card', 'incidents-awaiting-unread-card'),
                        ('Listy', 'incidents-awaiting')):
         widget_data(kind, name, out)
     hdr = widget_data('PageHeader', 'incidents-page-header', out)
@@ -605,9 +627,9 @@ def check_severity_is_text_and_absent_when_unknown():
     out = resolve(responses(incidents={'items': [with_sev('a', 'critical'), with_sev('b', 'High'), with_sev('c', 'MEDIUM'),
                                                  with_sev('d', 'low'), with_sev('e', None), with_sev('f', 'urgent')]}), {'view': 'table'})
     table = widget_data('Table', 'incidents-table', out, {'view': 'table'})
-    expect(f, 'the column says Severity', (table['columns'][1]['title'], table['columns'][1]['titleKey']),
+    expect(f, 'the column says Severity', (table['columns'][0]['title'], table['columns'][0]['titleKey']),
            ('Severity', 'app.incidents.table.column-severity'))
-    expect(f, 'with a severity in the list the column follows the incident (the first column) and every row has its cell', ([c['valueKey'] for c in table['columns']][:2], {row[1]['valueKey'] for row in table['dataSource']}), (['title', 'sev'], {'sev'}))
+    expect(f, 'with a severity in the list the column follows the incident (the first column) and every row has its cell', ([c['valueKey'] for c in table['columns']][:2], {row[0]['valueKey'] for row in table['dataSource']}), (['sev', 'title'], {'sev'}))
     got = []
     for row in table['dataSource']:
         cells = {c['valueKey']: c for c in row}
@@ -958,6 +980,7 @@ def check_admin_reads_every_namespace():
     expect(f, 'the read set unreadable: the rows decide', fb['scope'], {'kind': 'one', 'namespace': 'team-a', 'count': 1})
     expect(f, 'the read set unreadable and no rows: no line', resolve({'incidents': {'items': []}, 'alerts': {'items': []}}, {}, read='ERROR')['scope']['kind'], 'none')
     return f
+
 
 CHECKS = [check_tenant_reads_its_namespace_only, check_admin_reads_every_namespace, check_default_is_open, check_full_list_shows_all, check_no_model_analysis, check_status_param, check_empty_and_failed, check_figures_and_charts, check_resolved_in_range, check_closed_in_range, check_tile_routes, check_routes,
           check_search, check_layout, check_cards_and_table, check_ordinal, check_awaiting, check_severity_is_text_and_absent_when_unknown, check_columns_without_values_are_absent, check_display_names, check_filter_keys]

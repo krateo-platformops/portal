@@ -136,6 +136,9 @@ def check_rules(c):
     ]:
         _, out = resolve(c, {}, dict(WEEK, apiLat=ch([r])))
         expect(p, label, (out['latency'][0]['state'], out['latency'][0]['p95']), want)
+        words = want[1].split(' ')
+        expect(p, label + ': the sentence by its params (the English is only the fallback)', out['latency'][0]['p95Params'],
+               {'kind': 'above', 'hi': ' '.join(words[1:])} if words[0] == 'above' else {'kind': 'between', 'lo': ' '.join(words[1:3]), 'hi': ' '.join(words[4:])})
     _, out = resolve(c, {}, dict(WEEK, avail=ch([{'sli_service': 'snowplow', 'calls': 0, 'sli_errors': 0, 'availability': None}]), burn=ch([])))
     av = {a['key']: a for a in out['availability']}
     expect(p, 'no calls is no samples, not 100 %', (av['snowplow']['value'], av['snowplow']['detail']), ('—', 'No calls in this window.'))
@@ -148,6 +151,7 @@ def check_rules(c):
     expect(p, 'an unreadable statement says so', ([a['detail'] for a in out['availability']][0], out['latency'][0]['p95']),
            ('Couldn’t read this from ClickHouse.', 'Couldn’t read this from ClickHouse.'))
     expect(p, 'an unreadable API latency is not a layout change', out['layoutChanged'], False)
+    expect(p, 'an unreadable statement says so by params', out['latency'][0]['p95Params'], {'kind': 'error'})
     return p
 
 
@@ -316,6 +320,13 @@ def check_widgets(c):
     expect(p, 'a met row has no colour', 'color' in cell['API · every snowplow request']['p95'], False)
     expect(p, 'every row shows its samples', cell['API · every snowplow request']['samples']['stringValue'], '1614')
     expect(p, 'no samples is gray', cell['UI · publish a page']['p95'].get('color'), 'gray')
+    pc = cell['UI · publish a page']
+    expect(p, 'a row says its objective, its p95 and its samples by key, with the figures as params (the table is keyed cell by cell)',
+           ((pc['objective']['stringValueKey'], pc['p95']['stringValueKey'], pc['p95']['stringValueParams'], pc['samples']['stringValueKey'], pc['samples']['stringValueParams'])),
+           ('app.observability.slo-objective.page-publish', 'app.observability.slo-p95.cell', {'kind': 'none', 'state': 'noSamples'}, 'app.observability.slo-samples.count', {'n': 0}))
+    api = cell['API · every snowplow request']
+    expect(p, 'a figure row: the interval is {lo}/{hi}, the samples are a number the message formats',
+           (api['p95']['stringValueParams'], api['samples']['stringValueParams']), ({'kind': 'between', 'lo': '100 ms', 'hi': '250 ms', 'state': 'met'}, {'n': 1614}))
     stat = tbi.resolved_widget(c, 'Statistic', 'obs-slo-avail-api-value', week, {'range': 'x'}, 'api value')['spec']['widgetData']
     expect(p, 'the tile value', (stat['value'], stat.get('valueStyle')), ('99.9845 %', {}))
     full = fx('30d-1-two-classes')

@@ -17,7 +17,7 @@ spec:
   widgetData:
     type: warning
     showIcon: true
-    title: Components can't be read right now
+    title: Components can’t be read right now
     titleKey: app.observability.components-state.title
     description: This tab could not be read.
     actions:

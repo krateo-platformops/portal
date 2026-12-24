@@ -15,7 +15,7 @@
       "app.blueprints.stage.selected-line"
     ],
     "RESTAction/compositions-list": [
-      "app.compositions.by-kind.count",
+      "app.compositions.by-kind.summary",
       "app.compositions.card.cluster-down-reason",
       "app.compositions.card.foot",
       "app.compositions.cluster.all",

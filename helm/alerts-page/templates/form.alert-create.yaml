@@ -45,15 +45,17 @@ spec:
     {{/* into initialValues, never rendered/validated). draftActionId only ENABLES the button. */}}
     draftActionId: save-draft
     stringSchema: ''
-    {{/* The rows, in the order a person answers: the name; what to watch; the log lines or the metric (each shown by the first answer);
-         the condition on ONE row (comparison, number, interval); where it is created; then the optional ones. */}}
+    {{/* The rows, in the order of the approved frame: the name, where it is created, the display name; what to watch; the log lines or the metric
+         (each shown by the first answer); how often it is checked; the condition on ONE row (comparison, number); then the optional ones. */}}
     fieldLayout:
       - fields: [__alert_name__]
+      - fields: [__alert_namespace__]
+      - fields: [displayName]
       - fields: [__watch__]
       - fields: [where]
       - fields: [__metric_name__, aggregation]
-      - fields: [thresholdType, threshold, interval]
-      - fields: [__alert_namespace__]
+      - fields: [interval]
+      - fields: [thresholdType, threshold]
     {{/* What a log alert counts and what a metric alert follows show by the first answer. */}}
     displayingDependencies:
       - name: where

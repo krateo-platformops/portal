@@ -16,7 +16,7 @@ spec:
     items:
     - resourceRefId: obs-state-retry-slos
     - resourceRefId: obs-state-incidents-slos
-    - resourceRefId: observability-ask-agentiko
+    - resourceRefId: observability-ask-agentiko-secondary
   resourcesRefs:
     items:
     - id: obs-state-retry-slos
@@ -31,9 +31,9 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET
-    - id: observability-ask-agentiko
+    - id: observability-ask-agentiko-secondary
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: observability-ask-agentiko
+      name: observability-ask-agentiko-secondary
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET

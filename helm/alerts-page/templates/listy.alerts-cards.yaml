@@ -45,8 +45,8 @@ spec:
         value: '{tone}'
         map:
           alert: red
-          not-evaluated: orange
-          pending: blue
+          not-evaluated: gray
+          pending: orange
           ok: green
           paused: gray
         default: gray

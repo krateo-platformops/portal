@@ -136,9 +136,11 @@ def check_delete_not_while_the_alert_fires(chart):
         expect(f, f'{label}: canDiscard', out['canDiscard'], want)
         ex = {'name': 'del-1', 'namespace': NS}
         menu = tbi.resolved_widget(chart, 'Dropdown', 'incident-detail-more', out, ex, f'{label}: menu')['spec']['widgetData']['items']
-        expect(f, f'{label}: the menu', [i['resourceRefId'] for i in menu], ['incident-detail-discard'] if want else [])
+        # The menu also holds "Close without verifying" while the incident has not verified (Open, Verifying), so it is there for those.
+        unverified = kw.get('state') in ('Open', 'Verifying')
+        expect(f, f'{label}: the menu', [i['resourceRefId'] for i in menu], (['incident-detail-close'] if unverified else []) + (['incident-detail-discard'] if want else []))
         acts = tbi.resolved_widget(chart, 'Flex', 'incident-detail-actions', out, ex, f'{label}: actions')['spec']['widgetData']['items']
-        expect(f, f'{label}: the "⋯" button', 'incident-detail-more' in [i['resourceRefId'] for i in acts], want)
+        expect(f, f'{label}: the "⋯" button', 'incident-detail-more' in [i['resourceRefId'] for i in acts], want or unverified)
     return f
 
 
@@ -163,16 +165,38 @@ def check_delete_says_what_it_does(chart):
     return f
 
 
-def check_close_is_offered_until_closed(chart):
-    """The board's "Verified: Close": a Resolved incident can be closed; a Closed one cannot."""
+def check_close_is_a_step_of_its_own(chart):
+    """Close is the step after Verify in How to fix, with its button once the verify script has passed (the incident is Resolved).
+    An incident that never verified can still be closed, from the "⋯" menu, as "Close without verifying"; a Closed one cannot be
+    closed again. Close is never in the header row."""
     f = []
-    for label, kw, want in (('Open', dict(state='Open'), True), ('Verifying', dict(state='Verifying'), True),
-                            ('Resolved', dict(state='Resolved'), True), ('Closed', dict(state='Closed'), False)):
+    # (label, state, in the step, in the menu)
+    for label, kw, in_step, in_menu in (('Open', dict(state='Open'), False, True), ('Verifying', dict(state='Verifying'), False, True),
+                                        ('Resolved', dict(state='Resolved'), True, False), ('Closed', dict(state='Closed'), False, False)):
         inc, al = build('cl-1', **kw)
         out = run(chart, inc, al, label)
-        expect(f, f'{label}: canClose', out['canClose'], want)
-        acts = tbi.resolved_widget(chart, 'Flex', 'incident-detail-actions', out, {'name': 'cl-1', 'namespace': NS}, f'{label}: actions')['spec']['widgetData']['items']
-        expect(f, f'{label}: the Close button', 'incident-detail-close' in [i['resourceRefId'] for i in acts], want)
+        ex = {'name': 'cl-1', 'namespace': NS}
+        expect(f, f'{label}: canClose (applies unless Closed)', out['canClose'], kw['state'] != 'Closed')
+        expect(f, f'{label}: verified closes in the step, unverified from the menu, never both', (out['canCloseVerified'], out['canCloseUnverified']), (in_step, in_menu))
+        acts = tbi.resolved_widget(chart, 'Flex', 'incident-detail-actions', out, ex, f'{label}: actions')['spec']['widgetData']['items']
+        expect(f, f'{label}: no Close in the header row', [i['resourceRefId'] for i in acts if i['resourceRefId'] in ('incident-detail-close', 'incident-rem-close')], [])
+        menu = tbi.resolved_widget(chart, 'Dropdown', 'incident-detail-more', out, ex, f'{label}: menu')['spec']['widgetData']['items']
+        expect(f, f'{label}: "Close without verifying" in the menu', 'incident-detail-close' in [i['resourceRefId'] for i in menu], in_menu)
+        step = tbi.resolved_widget(chart, 'Flex', 'incident-rem-step-3', out, ex, f'{label}: close step')['spec']['widgetData']['items']
+        expect(f, f'{label}: the Close step shows its sentence, and its button only once verified', [i['resourceRefId'] for i in step],
+               ['incident-rem-step-md-3'] + (['incident-rem-close'] if in_step else []))
+        md = tbi.resolved_widget(chart, 'Markdown', 'incident-rem-step-md-3', out, ex, f'{label}: close step text')['spec']['widgetData']
+        expect(f, f'{label}: the step says where the incident is', (md['markdownKey'], md['markdownParams']),
+               ('app.incidents.fix-step.close-body', {'state': {'Resolved': 'resolved', 'Closed': 'closed'}.get(kw['state'], 'other')}))
+        expect(f, f'{label}: no claim of an automatic close in the sentence', 'on its own' in md['markdown'] or 'after 24' in md['markdown'], False)
+    # The two buttons are the same write and the same role (dismiss: it closes, deletes nothing); only the label says whether it verified.
+    step_btn = next(d for d in chart.docs if d['kind'] == 'Button' and d['metadata']['name'] == 'incident-rem-close')['spec']['widgetData']
+    menu_btn = next(d for d in chart.docs if d['kind'] == 'Button' and d['metadata']['name'] == 'incident-detail-close')['spec']['widgetData']
+    expect(f, 'the step\'s button is Close, a dismiss outline like the menu\'s, which says it closes without verifying',
+           ((step_btn['label'], step_btn['labelKey'], step_btn.get('intent'), step_btn.get('type')), (menu_btn['label'], menu_btn['labelKey'], menu_btn.get('intent'), menu_btn.get('type'))),
+           (('Close', 'app.incidents.detail.close', 'dismiss', None), ('Close without verifying', 'app.incidents.detail.close-unverified', 'dismiss', None)))
+    expect(f, 'both write the same patch and ask first, in the same words', (step_btn['actions']['rest'][0]['payload'], step_btn['actions']['rest'][0]['confirmation']),
+           (menu_btn['actions']['rest'][0]['payload'], menu_btn['actions']['rest'][0]['confirmation']))
     return f
 
 
@@ -199,7 +223,7 @@ def check_severity_in_the_header(chart):
 
 
 CHECKS = [check_next_step_per_state, check_every_key_has_its_widget, check_delete_not_while_the_alert_fires,
-          check_delete_says_what_it_does, check_close_is_offered_until_closed, check_severity_in_the_header]
+          check_delete_says_what_it_does, check_close_is_a_step_of_its_own, check_severity_in_the_header]
 
 
 def main():

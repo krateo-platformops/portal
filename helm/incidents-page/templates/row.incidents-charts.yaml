@@ -26,7 +26,7 @@ spec:
   - forPath: items
     expression: >-
       ${ ((if ((.byState // []) | length) > 1 then [ "incidents-by-state-card" ] else [] end)
-          + [ "incidents-trend-card" ]
+          + (if (.failed // false) then [] else [ "incidents-trend-card" ] end)
           + (if (.hasTtrWeeks // false) then [ "incidents-ttr-card" ] else [] end)) as $ids
          | ($ids | length) as $n
          | [ $ids[] | { resourceRefId: ., xs: 24,

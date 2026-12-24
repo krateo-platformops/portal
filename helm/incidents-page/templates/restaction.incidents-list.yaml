@@ -254,6 +254,7 @@ spec:
     # a quiet platform, so the failure is carried out.
     | ($err != "") as $failed
     | ((.incidentsError // null) | errCause) as $readCause
+    | ((.incidentsError // null) | readCauseSlug) as $readCauseSlug
     | ($states | map(. as $k | { key: $k, value: ([ $rows[] | select(instate($k)) ] | length) }) | from_entries
        + { all: ($rows | length) }) as $counts
     # TIME TO RESOLVE: triggered to resolved, in minutes, for each Resolved incident that says when.
@@ -445,5 +446,6 @@ spec:
         failed: $failed,
         readError: $err,
         readCause: $readCause,
+        readCauseSlug: $readCauseSlug,
         askHref: (href($sel; $range; $tableView) as $h | $h + (if ($h | contains("?")) then "&" else "?" end) + "ask=" + ($prompt | @uri))
       }

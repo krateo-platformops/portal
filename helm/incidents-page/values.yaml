@@ -13,6 +13,12 @@ readerGroups:
   - admins
 
 # @schema
+# description: The namespace the service-desk page chart installs into (its `namespace` value), where the Raise a request page's root lives. The two buttons that open /service-desk/new (Review and raise, Raise a service desk request) are drawn greyed, with the reason, for a caller who is clearly not allowed to `get` that root there (the page is not in their menu); a check that gives no answer leaves them usable. A namespace name only; anything else fails the render. No schema default: the default lives here.
+# type: string
+# @schema
+serviceDeskNamespace: krateo-service-desk
+
+# @schema
 # description: Which Namespaces are the platform's and which are tenants'. `platformNamespaces`: The Namespaces that are the platform's, not a tenant's: names, and prefixes with a closing `*` (`krateo-*` is every Namespace starting with `krateo-`). Every other Namespace a person may read is a tenant's. The namespace menu lists the tenants and, for a person who may read at least one of these, one entry Platform; `?projects=~platform` stands for them, cut to what the person may read. Empty or unset: kube-system, kube-public, kube-node-lease and krateo-* (`default` is not in it). No schema default: unset means that list.
 # type: object
 # @schema

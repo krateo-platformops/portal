@@ -18,6 +18,8 @@ spec:
     text: ""
     type: secondary
   widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ .eventsNoteKey // "" }'
     - forPath: text
       expression: '${ if (.eventsFailed // false) then "The events could not be read, so none are listed here. Your account may not be allowed to list events in this namespace." else "No recent events for this component. Kubernetes keeps events for about an hour, so a component that has been quiet for a while shows none." end }'
     - forPath: type

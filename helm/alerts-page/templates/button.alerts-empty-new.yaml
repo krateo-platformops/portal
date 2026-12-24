@@ -15,7 +15,7 @@ spec:
     label: New alert
     labelKey: app.alerts.header.new
     icon: fa-plus
-    type: primary
+    type: default
     size: middle
     disabledReason: You cannot create alerts in any namespace. Ask an admin for access.
     disabledReasonKey: app.alerts.header.new-denied

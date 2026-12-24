@@ -17,7 +17,7 @@ spec:
   widgetData:
     type: warning
     showIcon: true
-    title: Traces can't be read right now
+    title: Traces can’t be read right now
     titleKey: app.observability.traces-state.title
     description: This tab could not be read.
     actions:

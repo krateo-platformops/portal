@@ -45,27 +45,33 @@ spec:
     - valueKey: time
       title: Time (UTC)
       titleKey: app.observability.columns.time-utc
+      stackBelow: 520
     - valueKey: service
       title: Service
       titleKey: app.observability.columns.service
+      stackBelow: 520
     - valueKey: span
       title: Span
       titleKey: app.observability.columns.span
+      wrap: true
     - valueKey: duration
       title: Duration
       titleKey: app.observability.columns.duration
+      stackBelow: 520
     - valueKey: user
       title: User (AI calls)
       titleKey: app.observability.columns.user
+      stackBelow: 520
     - valueKey: status
       title: Status
       titleKey: app.observability.columns.status
     - valueKey: trace
       title: Trace
       titleKey: app.observability.columns.trace
+      stackBelow: 520
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ {{ include "obs.traces.format" . }} [ (.rows // [])[] | (.status | traceStatusTag) as $st | [ {valueKey:"time",kind:"jsonSchemaType",type:"string",stringValue:(.tsMs | traceUtc)}, {valueKey:"service",kind:"jsonSchemaType",type:"string",stringValue:(if .service == "" then "—" else .service end)}, {valueKey:"span",kind:"jsonSchemaType",type:"string",stringValue:.span}, {valueKey:"duration",kind:"jsonSchemaType",type:"string",stringValue:(.durationNs | traceDuration)}, {valueKey:"user",kind:"jsonSchemaType",type:"string",stringValue:(if .user == "" then "—" else .user end)}, {valueKey:"status",kind:"tag",stringValue:$st.label,color:$st.color}, {valueKey:"trace",kind:"jsonSchemaType",type:"string",stringValue:(.traceId | traceShort)}, {valueKey:"traceId",kind:"jsonSchemaType",type:"string",stringValue:.traceId} ] ] }'
+    expression: '${ {{ include "obs.traces.format" . }} [ (.rows // [])[] | (.status | traceStatusTag) as $st | [ {valueKey:"time",kind:"jsonSchemaType",type:"string",stringValue:(.tsMs | traceUtc)}, {valueKey:"service",kind:"jsonSchemaType",type:"string",stringValue:(if .service == "" then "—" else .service end)}, {valueKey:"span",kind:"jsonSchemaType",type:"string",stringValue:.span}, {valueKey:"duration",kind:"jsonSchemaType",type:"string",stringValue:(.durationNs | traceDuration)}, {valueKey:"user",kind:"jsonSchemaType",type:"string",stringValue:(if .user == "" then "—" else .user end)}, {valueKey:"status",kind:"tag",stringValue:$st.label,color:$st.color}, {valueKey:"trace",kind:"jsonSchemaType",type:"string",stringValue:(.traceId | traceShort),href:("/observability/traces/" + (.traceId | @uri))}, {valueKey:"traceId",kind:"jsonSchemaType",type:"string",stringValue:.traceId} ] ] }'
   resourcesRefs:
     items: []

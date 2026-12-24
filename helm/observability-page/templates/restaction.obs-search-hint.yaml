@@ -1,0 +1,16 @@
+{{/* Which tab the search box above the tabs is on, so it can say what that tab searches (input.obs-search names the words, one
+     catalog key per tab). The page has one search for every tab, and what it matches differs per tab. It reads only ?tab= and
+     calls nothing: the tab is the label or the stable key (any case), none meaning the first tab; a tab the search does not
+     apply to (SLOs, the snowplow tabs) is "other". */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: obs-search-hint
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  filter: |
+    ((.tab // "") | tostring | ascii_downcase) as $t
+    | (if $t == "" then "reconciliation" else $t end) as $tab
+    | { tab: (if ($tab | IN("reconciliation", "telemetry", "components", "traces")) then $tab else "other" end) }

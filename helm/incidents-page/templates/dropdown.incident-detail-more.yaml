@@ -25,9 +25,16 @@ spec:
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ if (.canDiscard // false) then [ { resourceRefId: "incident-detail-discard" } ] else [] end }
+        ${ (if (.canCloseUnverified // false) then [ { resourceRefId: "incident-detail-close" } ] else [] end)
+        + (if (.canDiscard // false) then [ { resourceRefId: "incident-detail-discard" } ] else [] end) }
   resourcesRefs:
     items:
+      - id: incident-detail-close
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: incident-detail-close
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
       - id: incident-detail-discard
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: incident-detail-discard

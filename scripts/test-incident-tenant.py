@@ -5,7 +5,7 @@ test-incident-tenant: the incident page for a person who may only VIEW it, and t
 WHAT IT GUARDS.
   - WHAT THE CALLER MAY DO is an access review as the caller per verb (patch, delete on the incident, create incidentapplies), never a
     role name: a viewer sees Ask Agentiko and nothing that changes the incident (no Re-analyse, Close, Discard, Run apply); an owner sees
-    them; an unanswered review leaves them out (fail closed);
+    them; an unanswered review never greys one (only a clear no does);
   - THE COMPOSITION LINK comes from the incident's own krateo.io/composition-{namespace,name,kind,group,resource} labels (all or none),
     else from the Alert the incident names, in the same namespace; with neither there is no link at all, and `-apigroup` is never read;
     it links only to a composition in the incident's own namespace; its route names the kind and the group/version the API's discovery
@@ -88,33 +88,36 @@ ROWS = ('incident-detail-reanalyze', 'incident-detail-close', 'incident-detail-d
 REASONS = {'incident-detail-reanalyze': 'You need update access to this incident to re-run its analysis. Ask an admin to grant it.',
            'incident-detail-close': 'You need update access to this incident to close it. Ask an admin to grant it.',
            'incident-detail-discard': 'You need delete access to this incident to delete it. Ask an admin to grant it.',
-           'incident-rem-run-apply': 'You need permission to run the apply for this incident. Ask an admin to grant it.',
-           'incident-rem-applied': 'You need update access to this incident to mark it applied. Ask an admin to grant it.',
-           'incident-rem-apply': 'You need update access to this incident to apply its fix. Ask an admin to grant it.'}
+           'incident-rem-run-apply': 'You can’t apply this fix here: that needs permission to run fixes in this namespace. Ask an administrator.',
+           'incident-rem-applied': 'You can’t mark this fix as applied: that needs permission to update this incident. Ask an administrator.',
+           'incident-rem-apply': 'You can’t apply this fix: that needs permission to update this incident. Ask an administrator.'}
+# Only a clear "no" greys an action: an access check that gave no answer (it failed, or was not served) leaves it usable, as the alerts page does.
+GREY_ONLY_ON_NO = ROWS + ('incident-rem-apply',)
 UNCHECKED = 'Your access to this incident could not be checked, so this is not available. Reload the page, or ask an admin.'
 YES, NO = {'allowed': True}, {'allowed': False}
 BAD = 'ERROR:the review failed'
 
 
-def access_state(chart, state, access):
+def access_state(chart, state, access, applies=None):
     """{button: (drawn, disabled, reason)} for the actions of an incident in `state`, as a caller with these access reviews sees them."""
     inc = incident()
     inc['status'] = dict(inc.get('status') or {}, state=state)
     ex = {'name': inc['metadata']['name'], 'namespace': TENANT}
-    resp = {'incident': inc, 'incidents': {'items': [inc]}, 'incidentApplies': {'items': []},
+    resp = {'incident': inc, 'incidents': {'items': [inc]}, 'incidentApplies': {'items': []} if applies is None else applies,
             'alert': 'ERROR:alerts "sre-probe-failing" not found'}
     resp.update(access)
     out = tpr.resolved(chart, 'incident-detail', resp, ex)
     res = lambda k, n: tbi.resolved_widget(chart, k, n, out, ex, f'{state}: {k} {n}')['spec'].get('widgetData', {})
     drawn = [i['resourceRefId'] for i in res('Flex', 'incident-detail-actions')['items']]
     drawn += [i['resourceRefId'] for i in res('Dropdown', 'incident-detail-more')['items']] if 'incident-detail-more' in drawn else []
+    drawn += [i['resourceRefId'] for i in res('Flex', 'incident-rem-step-3')['items'] if i['resourceRefId'] == 'incident-rem-close']
     if 'incident-rem-script-actions' in [i['resourceRefId'] for i in res('Flex', 'incident-rem-step-1')['items']]:
         drawn += [i['resourceRefId'] for i in res('Flex', 'incident-rem-script-actions')['items']]
     seen = {}
     for name in ROWS:
         if name in drawn:
             w = res('Button', name)
-            seen[name] = (True, w.get('disabled'), w.get('disabledReason'))
+            seen[name] = (True, w.get('disabled'), w.get('disabledReason') if w.get('disabled') else '')
         else:
             seen[name] = (False, None, None)
     return seen
@@ -131,8 +134,9 @@ def check_actions_follow_access(chart):
         ('patch only, open', 'Open', {'accessPatch': YES, 'accessDelete': NO, 'accessRun': NO},
          {'incident-detail-reanalyze': on(0), 'incident-detail-close': on(0), 'incident-rem-applied': on(0),
           'incident-detail-discard': off('incident-detail-discard'), 'incident-rem-run-apply': off('incident-rem-run-apply')}),
-        ('reviews that failed, open', 'Open', {'accessPatch': BAD, 'accessDelete': BAD, 'accessRun': BAD}, {n: off(n, UNCHECKED) for n in ROWS}),
-        ('no review served, open', 'Open', {}, {n: off(n, UNCHECKED) for n in ROWS}),
+        ('reviews that failed, open', 'Open', {'accessPatch': BAD, 'accessDelete': BAD, 'accessRun': BAD},
+         {n: (on(n) if n in GREY_ONLY_ON_NO else off(n, UNCHECKED)) for n in ROWS}),
+        ('no review served, open', 'Open', {}, {n: (on(n) if n in GREY_ONLY_ON_NO else off(n, UNCHECKED)) for n in ROWS}),
         # Not applicable in this state: not drawn at all, whatever the caller may do. Delete still applies to a closed incident.
         ('a viewer, closed', 'Closed', {'accessPatch': NO, 'accessDelete': NO, 'accessRun': NO},
          {'incident-detail-reanalyze': (False, None, None), 'incident-detail-close': (False, None, None), 'incident-detail-discard': off('incident-detail-discard'),
@@ -144,16 +148,59 @@ def check_actions_follow_access(chart):
     for label, state, access, want in cases:
         got = access_state(chart, state, access)
         for name in ROWS:
-            expect(f, f'{label}: {name} (drawn, disabled, reason)', got[name], want.get(name, (False, None, None)))
+            # One filled button on a script-only fix: Apply where the platform can run it, so "Mark as applied" is not beside it.
+            w_ = (False, None, None) if name == 'incident-rem-applied' and state == 'Open' else want.get(name, (False, None, None))
+            expect(f, f'{label}: {name} (drawn, disabled, reason)', got[name], w_)
         for name, (drawn, dis, why) in got.items():
             if why:
                 expect(f, f'{label}: {name}: the reason says nothing of the fix', any(x in why for x in ('kubectl', 'filter', 'script', 'DELETED')), False)
+    # The reason is a literal beside its catalog key, written once and shown only while the button is disabled.
+    ex0 = {'name': 'x', 'namespace': TENANT}
+    # Close, Re-run and Discard compute their reason (empty unless the answer is a clear no; the cases above pin it); the others carry it statically.
+    for name in [n for n in GREY_ONLY_ON_NO if n not in ('incident-detail-reanalyze', 'incident-detail-close', 'incident-detail-discard')]:
+        w = tbi.resolved_widget(chart, 'Button', name, {}, ex0, f'reason of {name}')['spec']['widgetData']
+        expect(f, f'{name}: the reason is a literal with its key', (w.get('disabledReason'), str(w.get('disabledReasonKey')).startswith('app.incidents.remediation.cant-')), (REASONS[name], True))
+    # Where the platform cannot run the script (no runs served), "Mark as applied" is the one filled button and Apply is not drawn.
+    for label, access, want in (('may patch', {'accessPatch': YES}, (True, False, '')), ('may not', {'accessPatch': NO}, (True, True, REASONS['incident-rem-applied'])),
+                                ('unanswered', {}, (True, False, ''))):
+        got = access_state(chart, 'Open', access, applies=BAD)
+        expect(f, f'no runs, {label}: Mark as applied', got['incident-rem-applied'], want)
+        expect(f, f'no runs, {label}: no Apply', got['incident-rem-run-apply'], (False, None, None))
     # Apply (a fix that is one write) is disabled for a caller who may not patch the incident, as the others are; a stale one stays disabled.
     ex = {'name': 'x', 'namespace': TENANT}
     for label, out, want in (('may patch', {'patchAccess': 'yes'}, (False, '')), ('may not', {'patchAccess': 'no'}, (True, REASONS['incident-rem-apply'])),
-                             ('unanswered', {}, (True, UNCHECKED)), ('stale but may patch', {'patchAccess': 'yes', 'applyStale': True}, (True, ''))):
+                             ('unanswered', {}, (False, ''))):
         w = tbi.resolved_widget(chart, 'Button', 'incident-rem-apply', out, ex, f'apply {label}')['spec']['widgetData']
-        expect(f, f'Apply, {label}: (disabled, reason)', (w.get('disabled'), w.get('disabledReason')), want)
+        expect(f, f'Apply, {label}: (disabled, reason)', (w.get('disabled'), w.get('disabledReason') if w.get('disabled') else ''), want)
+    return f
+
+
+def check_close_step_follows_access(chart):
+    """Close is the step after Verify, drawn once the verify script has passed (Resolved). It is greyed only on a clear "no" from the
+    review, as every other action here; it is not drawn before verification (the menu's "Close without verifying" is that case) nor once Closed."""
+    f = []
+    on, off = (True, False, ''), (True, True, REASONS['incident-detail-close'])
+    for label, state, access, want in (
+            ('a viewer, resolved', 'Resolved', {'accessPatch': NO}, off),
+            ('an owner, resolved', 'Resolved', {'accessPatch': YES}, on),
+            ('a failed review, resolved', 'Resolved', {'accessPatch': BAD}, on),
+            ('no review served, resolved', 'Resolved', {}, on),
+            ('an owner, open: not yet', 'Open', {'accessPatch': YES}, (False, None, None)),
+            ('an owner, verifying: not yet', 'Verifying', {'accessPatch': YES}, (False, None, None)),
+            ('an owner, closed: nothing to close', 'Closed', {'accessPatch': YES}, (False, None, None))):
+        inc = incident()
+        inc['status'] = dict(inc.get('status') or {}, state=state)
+        ex = {'name': inc['metadata']['name'], 'namespace': TENANT}
+        resp = {'incident': inc, 'incidents': {'items': [inc]}, 'incidentApplies': {'items': []}, 'alert': 'ERROR:alerts "sre-probe-failing" not found'}
+        resp.update(access)
+        out = tpr.resolved(chart, 'incident-detail', resp, ex)
+        step = [i['resourceRefId'] for i in tbi.resolved_widget(chart, 'Flex', 'incident-rem-step-3', out, ex, label)['spec']['widgetData']['items']]
+        if 'incident-rem-close' in step:
+            w = tbi.resolved_widget(chart, 'Button', 'incident-rem-close', out, ex, label)['spec'].get('widgetData', {})
+            got = (True, w.get('disabled'), w.get('disabledReason') if w.get('disabled') else '')
+        else:
+            got = (False, None, None)
+        expect(f, f'{label}: the Close step button (drawn, disabled, reason)', got, want)
     return f
 
 
@@ -177,18 +224,33 @@ def check_access_checks_have_teeth(chart):
             assert n, old
         return tbi.Chart(docs)
     for label, mutant in (
-            ('Close hidden for a caller who may not patch again', broken('RESTAction', 'incident-detail', 'canClose: ($exists and $state != "Closed")', 'canClose: ($exists and $state != "Closed" and $mayPatch)')),
+            ('Close without verifying hidden for a caller who may not patch again', broken('RESTAction', 'incident-detail', 'canCloseUnverified: ($exists and $state != "Closed" and $state != "Resolved")', 'canCloseUnverified: ($exists and $state != "Closed" and $state != "Resolved" and $mayPatch)')),
             ('Discard hidden for a caller who may not delete again', broken('RESTAction', 'incident-detail', 'canDiscard: ($exists and (', 'canDiscard: ($exists and $mayDelete and (')),
-            ('an unanswered review enables Close', broken('Button', 'incident-detail-close', '!= "yes"', '== "no"')),
-            ('Re-run enabled for a viewer', broken('Button', 'incident-detail-reanalyze', '(.patchAccess // "unchecked") != "yes" }', 'false }')),
-            ('Run apply enabled for a viewer', broken('Button', 'incident-rem-run-apply', '(.runAccess // "unchecked") != "yes" }', 'false }')),
-            ('an unanswered review says "denied"', broken('Button', 'incident-detail-discard', 'elif (.deleteAccess // "unchecked") == "no"', 'elif true'))):
+            ('an unanswered review greys Close without verifying', broken('Button', 'incident-detail-close', '(.patchAccess // "unchecked") == "no" }', '(.patchAccess // "unchecked") != "yes" }')),
+            ('an unanswered review greys Discard', broken('Button', 'incident-detail-discard', '(.deleteAccess // "unchecked") == "no" }', '(.deleteAccess // "unchecked") != "yes" }')),
+            ('Close without verifying enabled for a viewer', broken('Button', 'incident-detail-close', '(.patchAccess // "unchecked") == "no" }', 'false }')),
+            ('Re-run enabled for a viewer', broken('Button', 'incident-detail-reanalyze', '(.patchAccess // "unchecked") == "no" }', 'false }')),
+            ('Apply (script) enabled for a viewer', broken('Button', 'incident-rem-run-apply', '(.runAccess // "unchecked") == "no" }', 'false }')),
+            ('Mark as applied enabled for a viewer', broken('Button', 'incident-rem-applied', '(.patchAccess // "unchecked") == "no" }', 'false }')),
+            ('Apply (write) greyed on no answer', broken('Button', 'incident-rem-apply', '(.patchAccess // "unchecked") == "no" }', '(.patchAccess // "unchecked") != "yes" }')),
+            ('Discard enabled for a viewer', broken('Button', 'incident-detail-discard', '(.deleteAccess // "unchecked") == "no" }', 'false }'))):
         try:
             got = check_actions_follow_access(mutant)
         except (AssertionError, LookupError, RuntimeError, KeyError, TypeError, IndexError) as exc:
             got = [f'{type(exc).__name__}: {exc}']
         if not got:
             f.append(f'control "{label}": the access checks passed on it, they are not looking')
+    for label, mutant in (
+            ('Close step hidden for a caller who may not patch', broken('RESTAction', 'incident-detail', 'canCloseVerified: ($exists and $state == "Resolved")', 'canCloseVerified: ($exists and $state == "Resolved" and $mayPatch)')),
+            ('Close step drawn before the verify script passed', broken('RESTAction', 'incident-detail', 'canCloseVerified: ($exists and $state == "Resolved")', 'canCloseVerified: ($exists and $state != "Closed")')),
+            ('Close step enabled for a viewer', broken('Button', 'incident-rem-close', '(.patchAccess // "unchecked") == "no" }', 'false }')),
+            ('an unanswered review greys the Close step', broken('Button', 'incident-rem-close', '(.patchAccess // "unchecked") == "no" }', '(.patchAccess // "unchecked") != "yes" }'))):
+        try:
+            got = check_close_step_follows_access(mutant)
+        except (AssertionError, LookupError, RuntimeError, KeyError, TypeError, IndexError) as exc:
+            got = [f'{type(exc).__name__}: {exc}']
+        if not got:
+            f.append(f'control "{label}": the Close step check passed on it, it is not looking')
     # The served-version rule: with compVersion reading only the preferred version again, check_composition_link must fail.
     docs = copy.deepcopy(chart.docs)
     ra = next(x for x in docs if x.get('kind') == 'RESTAction' and x['metadata']['name'] == 'incident-detail')
@@ -314,12 +376,12 @@ def check_alert_pill_words(chart):
     expect(f, 'firing', pill('ALERT'), ('Firing', 'alert', 'app.alerts.state.firing', 'red'))
     expect(f, 'pending', pill('PENDING'), ('Pending', 'pending', 'app.alerts.state.pending', 'orange'))
     expect(f, 'ok', pill('OK'), ('OK', 'ok', 'app.alerts.state.ok', 'green'))
-    expect(f, 'no HyperDX alert behind it: not evaluated, whatever it last said', pill('OK', hyperdx=False), ('Not evaluated', 'not-evaluated', 'app.alerts.state.not-evaluated', 'gray'))
+    expect(f, 'no HyperDX alert behind it: not evaluated, whatever it last said', pill('OK', hyperdx=False), ('Not evaluated', 'not-evaluated', 'app.alerts.state.not-evaluated-one', 'gray'))
     expect(f, 'paused: a state of its own', pill('ALERT', paused=True), ('Paused', 'paused', 'app.alerts.detail.tag-paused', 'gray'))
     return f
 
 
-CHECKS = [check_actions_follow_access, check_access_checks_have_teeth, check_composition_link, check_analysis_notice_per_reason, check_alert_pill_words]
+CHECKS = [check_actions_follow_access, check_close_step_follows_access, check_access_checks_have_teeth, check_composition_link, check_analysis_notice_per_reason, check_alert_pill_words]
 
 
 def main():

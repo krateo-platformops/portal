@@ -1,0 +1,36 @@
+{{/* Retry, in the alert that says the incidents could not be read: it runs the incidents-list read again (the PUT the engine
+     sends is the read itself), and the page's widgets refetch, as the Observability page's Retry does. snowplow has no per-request
+     force-refresh, so a widget still inside its external-cache-ttl cell can serve the same answer once more. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incidents-retry
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, status, range, view, q]
+  apiRef:
+    name: incidents-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Retry
+    labelKey: app.incidents.read-failed.retry
+    type: primary
+    size: middle
+    icon: fa-rotate-right
+    clickActionId: retry
+    actions:
+      rest:
+        - id: retry
+          type: rest
+          resourceRefId: read
+          headers: []
+  resourcesRefs:
+    items:
+      - id: read
+        apiVersion: templates.krateo.io/v1
+        name: incidents-list
+        namespace: {{ $.Values.namespace }}
+        resource: restactions
+        verb: GET

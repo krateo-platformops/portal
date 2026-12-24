@@ -1,7 +1,7 @@
 {{/* Close: sets spec.closed on the Incident (a merge-patch with the user's token). The controller */}}
 {{/* then moves it to Closed, even while its scripts say it still holds. Closing cannot be undone */}}
-{{/* (the CRD rejects unsetting it), so the click asks for confirmation. The action Flex hides this */}}
-{{/* button only once the incident is Closed; on a Resolved one it is "Verified: Close". */}}
+{{/* (the CRD rejects unsetting it), so the click asks for confirmation. This is the "⋯" menu entry for an incident that never */}}
+{{/* verified; once the verify script has passed, Close is the step after Verify (incident-rem-close). */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -16,8 +16,8 @@ spec:
     name: incident-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: Close
-    labelKey: app.incidents.detail.close
+    label: Close without verifying
+    labelKey: app.incidents.detail.close-unverified
     icon: fa-circle-xmark
     {{/* C26: Close dismisses without deleting anything: the dismiss role, the neutral outline (amber until the revision of 2026-11-25). */}}
     intent: dismiss
@@ -34,16 +34,23 @@ spec:
             spec:
               closed: true
           requireConfirmation: true
+          confirmation:
+            title: Close this incident?
+            titleKey: app.incidents.close-confirm.title
+            message: Closing cannot be undone. The incident stays in the list as Closed, with its analysis. To remove it, use Delete incident instead.
+            messageKey: app.incidents.close-confirm.message
+            okLabel: Close incident
+            okLabelKey: app.incidents.close-confirm.ok
           successMessage: Incident closed
           successMessageKey: app.incidents.detail.closed
           loading:
             display: true
   widgetDataTemplate:
     - forPath: disabled
-      expression: '${ (.patchAccess // "unchecked") != "yes" }'
+      expression: '${ (.patchAccess // "unchecked") == "no" }'
     - forPath: disabledReason
       expression: >-
-        ${ if (.patchAccess // "unchecked") == "yes" then "" elif (.patchAccess // "unchecked") == "no" then "You need update access to this incident to close it. Ask an admin to grant it." else "Your access to this incident could not be checked, so this is not available. Reload the page, or ask an admin." end }
+        ${ if (.patchAccess // "unchecked") == "no" then "You need update access to this incident to close it. Ask an admin to grant it." else "" end }
   resourcesRefs:
     items: []
   resourcesRefsTemplate:

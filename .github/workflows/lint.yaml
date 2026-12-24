@@ -102,6 +102,10 @@ jobs:
         run: python3 scripts/test-fetch.py
       - name: The rule's controls (an in-memory release history)
         run: python3 scripts/test-chart-keys-floor.py
+      - name: The access-stage floors rule's controls (in-memory charts)
+        run: python3 scripts/test-access-stage-floors.py
+      - name: A chart with an access stage declares both snowplow floors, at 1.12.92 or above
+        run: python3 scripts/lint-access-stage-floors.py
       - name: Every pinned key exists in the chart's floor release
         run: python3 scripts/lint-chart-keys-floor.py
       - name: No chart sets a picture, script or font address of an outside service as a default

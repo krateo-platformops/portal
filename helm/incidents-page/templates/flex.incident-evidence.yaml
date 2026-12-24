@@ -26,11 +26,20 @@ spec:
     - forPath: items
       expression: >-
         ${ (.sections // {}) as $s
+        | (.evidenceCounts // {}) as $n
+        | ((($n.logs // 0) + ($n.metrics // 0) + ($n.resources // 0)) > 0) as $captioned
         | (($s.evidenceLogs // false) and ($s.evidenceResources // false)) as $both
-        | (if ($s.evidenceLogs // false) then (if $both then [ { resourceRefId: "incident-evidence-logs-title" } ] else [] end) + [ { resourceRefId: "incident-evidence-logs" } ] else [] end)
+        | (if $captioned then [ { resourceRefId: "incident-evidence-caption" } ] else [] end)
+        + (if ($s.evidenceLogs // false) then (if $both then [ { resourceRefId: "incident-evidence-logs-title" } ] else [] end) + [ { resourceRefId: "incident-evidence-logs" } ] else [] end)
         + (if ($s.evidenceResources // false) then (if $both then [ { resourceRefId: "incident-evidence-resources-title" } ] else [] end) + [ { resourceRefId: (if ($s.evidenceResourceFacts // false) then "incident-evidence-resource-facts" else "incident-evidence-resources" end) } ] else [] end) }
   resourcesRefs:
     items:
+    - id: incident-evidence-caption
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-evidence-caption
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
     - id: incident-evidence-logs-title
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incident-evidence-logs-title
@@ -91,5 +100,35 @@ spec:
     text: Resources
     textKey: app.incidents.evidence.resources-title
     variant: eyebrow
+  resourcesRefs:
+    items: []
+---
+{{/* The line over the evidence: how many log and metric excerpts back the analysis and how many resources were read.
+     Counted from the evidence rows (evidenceCounts), a kind with none left out; no line when there is no evidence. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-evidence-caption
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: incident-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: The evidence behind this analysis.
+    textKey: app.incidents.evidence.caption
+    type: secondary
+  widgetDataTemplate:
+  - forPath: textParams
+    expression: >-
+      ${ (.evidenceCounts // {}) as $n
+      | (($n.logs // 0) > 0) as $l | (($n.metrics // 0) > 0) as $m | (($n.resources // 0) > 0) as $r
+      | { logs: ($n.logs // 0), metrics: ($n.metrics // 0), resources: ($n.resources // 0),
+          hasSources: (if $l or $m then "yes" else "no" end), both: (if $l and $m then "yes" else "no" end),
+          total: (($n.logs // 0) + ($n.metrics // 0)), hasResources: (if $r then "yes" else "no" end),
+          joiner: (if ($l or $m) and $r then "yes" else "no" end) } }
   resourcesRefs:
     items: []

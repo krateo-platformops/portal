@@ -148,6 +148,9 @@ def main():
             continue
         if b['spec'].get('apiRef', {}).get('name') != 'obs-alerts':
             f.append(f'{name}: apiRef is not obs-alerts')
+        want_type = 'primary' if name == 'alerts-new' else 'default'
+        if b['spec']['widgetData'].get('type') != want_type:
+            f.append(f'{name}: type is {b["spec"]["widgetData"].get("type")}, want {want_type} (the page header keeps the one filled button)')
         for flag, want in [(False, True), (True, False), (None, False)]:
             got = jq(t['disabled'], {} if flag is None else {'canCreate': flag})
             if got is not want:

@@ -1,7 +1,7 @@
 {{/* The incidents, two thirds of the row: "Summary | Full list" top right, then the state
      chips (the page's filter, Open by default), then one card per incident in that state, or with
-     ?view=table the full table. When there is nothing to list, or the read failed, a line says so
-     instead of an empty list. */}}
+     ?view=table the full table. When there is nothing to list a line says so, and when the read
+     failed an alert says it, with Retry. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -24,13 +24,14 @@ spec:
     - listies
     - tables
     - paragraphs
+    - alerts
     - segmenteds
     items:
     - resourceRefId: incidents-status-chips
     - resourceRefId: incidents-cards
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "incidents-status-chips" } ] + (if .failed or (.matched // 0) == 0 then [ { resourceRefId: "incidents-empty" } ] elif .view == "table" then [ { resourceRefId: "incidents-table" } ] else [ { resourceRefId: "incidents-cards" } ] end) }'
+    expression: '${ (if .failed then [] else [ { resourceRefId: "incidents-status-chips" } ] end) + (if .failed then [ { resourceRefId: "incidents-read-failed" } ] elif (.matched // 0) == 0 then [ { resourceRefId: "incidents-empty" } ] elif .view == "table" then [ { resourceRefId: "incidents-table" } ] else [ { resourceRefId: "incidents-cards" } ] end) }'
   resourcesRefs:
     items:
     - id: incidents-view
@@ -62,4 +63,10 @@ spec:
       name: incidents-empty
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
+      verb: GET
+    - id: incidents-read-failed
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incidents-read-failed
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
       verb: GET
