@@ -32,7 +32,7 @@
 
   Input of compositionVerdict: an object with `conditions` (status.conditions) and `wh`
   (status.workloadHealthy, null when the engine does not project it). Output: the facts the rule
-  reads, and `state`. compositionStateName maps a state to the word every page prints.
+  reads, and `state`. compositionStateName maps a state to the word every page prints. compositionStateWord($state; $ready) is the word the header pill and the Compositions list's Status cell lead with: the state's word, finer only for a converging reason (Creating, Deleting, Pending) and Unknown when Ready is absent or Unknown and nothing failed; it needs readyFalseConverging (portal.readyReasonDefs) before it.
   Needs portal.readyReasonDefs before it (isConvergingFalse). Defs only, no single quote and no `#`,
   so it can open a jq program in a folded or literal block.
 */}}
@@ -51,6 +51,7 @@ def compositionVerdict: ((.conditions // []) | if type == "array" then . else []
       state: (if $paused then "paused" elif $notready then "failed" elif $degraded then "degraded"
               elif $ready and ($unsynced | not) then "healthy" elif $ready and $unsynced then "drift"
               elif $silent then "unknown" else "pending" end) };
+def compositionStateWord($state; $ready): if $state == "paused" then "Paused" elif $state == "failed" then "NotReady" elif $state == "degraded" then "Degraded" elif $state == "healthy" or $state == "drift" then "Ready" elif $state == "unknown" then "Unknown" elif ($ready == null or ($ready.status // "") == "Unknown") then "Unknown" else (readyFalseConverging[($ready.reason // "")] // "Pending") end;
 def compositionNeedsAttention: IN("failed", "degraded", "drift");
 def compositionStateName: {healthy: "Ready", paused: "Paused", degraded: "Degraded", drift: "Drift", failed: "Not ready", unknown: "Unknown", pending: "Pending"}[.] // .;
 def compositionStateKey: ({healthy: "app.shared.composition-state.healthy", paused: "app.shared.composition-state.paused", degraded: "app.shared.composition-state.degraded", drift: "app.shared.composition-state.drift", failed: "app.shared.composition-state.failed", unknown: "app.shared.composition-state.unknown", pending: "app.shared.composition-state.pending"}[.] // "");

@@ -33,6 +33,7 @@
     installed   the status.managed KEY is present, even as []. It is written only after a successful install or upgrade.
                 Ready reason Creating is NOT a sign of it: core-provider writes it after failed attempts too.
     ready       Ready=True.
+  Degraded (Ready False, reason Degraded) means it was Ready before, so it counts as installed even with no status.managed key; a Creating one with no key says "Creating" and nothing about whether installation has started (core-provider writes Creating after failed attempts too).
   A failure shows over the stage it hit: Ready=False with InstallFailing, HooksMayNotHaveRun or CreateWithheldByPolicy marks
   `installing` failed (on an upgrade `installed` stays done, `upgrade` is true); any other failed state (portal.compositionStateDefs)
   marks `ready` failed. An in-progress reason shows over Installed the same way. Paused wins over everything.
@@ -69,7 +70,7 @@ def compositionRollout($res): . as $o | ($o.status // {}) as $st
   | ($ready.reason // "") as $reason
   | ($reason == "HelmOperationInProgress" or $reason == "PendingHelmOperation") as $installing
   | (($st | type) == "object" and ($st | has("managed"))) as $managedKey
-  | ($v.ready or $managedKey) as $installed
+  | ($v.ready or $managedKey or $v.degraded) as $installed
   | (($v.state == "failed") and (($ready.status // "") == "False") and (roInstallReasons | any(. == $reason))) as $override
   | ($v.state == "failed") as $failed
   | ($v.paused) as $paused
@@ -97,10 +98,10 @@ def compositionRollout($res): . as $o | ($o.status // {}) as $st
      elif $phase == "installing" then (if $managedKey then ["app.compositions.rollout.upgrading", "Upgrading", {}] else ["app.compositions.rollout.installing", "Installing", {}] end)
      elif $syncFailed then ["app.compositions.rollout.last-change-failed", "The last change failed", {}]
      elif $phase == "submitted" then ["app.compositions.rollout.submitted", "Waiting for Krateo to accept it", {}]
-     elif $phase == "accepted" then ["app.compositions.rollout.accepted", "Accepted, installation has not started", {}]
+     elif $phase == "accepted" then (if $reason == "Creating" then ["app.shared.composition-state.creating", "Creating", {}] else ["app.compositions.rollout.accepted", "Accepted, installation has not started", {}] end)
      elif $phase == "unknown" then ["app.compositions.rollout.unknown", "Ready cannot be assessed", {}]
      elif $phase == "converging" then (if $resources != null then ["app.compositions.rollout.converging", "Installed, " + ($resources.ready | tostring) + " of " + ($resources.total | tostring) + " resources ready", {ready: $resources.ready, total: $resources.total}] else ["app.compositions.rollout.converging-unknown", "Installed, waiting for its resources to be ready", {}] end)
-     elif $v.state == "degraded" then ["app.compositions.rollout.ready-degraded", "Ready, but a workload is not healthy", {}]
+     elif $v.state == "degraded" then ["app.compositions.rollout.ready-degraded", "Degraded: ready, but a workload is not healthy", {}]
      elif $v.state == "drift" then ["app.compositions.rollout.ready-drift", "Ready, but out of sync", {}]
      else ["app.compositions.rollout.ready", "Ready", {}] end) as $hl
   | (if $hl[0] == "app.compositions.rollout.converging" then ["app.compositions.rollout.compact-converging", ($resources.ready | tostring) + " of " + ($resources.total | tostring) + " ready"]

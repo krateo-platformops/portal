@@ -29,7 +29,7 @@ spec:
     {{- include "dashboard.reasonKeyDefs" . | nindent 4 }}
     {{- include "portal.compositionRolloutDefs" . | nindent 4 }}
     def tag($r): if $r.ro.state == "failed" then {label: "Not ready", key: "app.compositions.rollout.not-ready", color: "red"}
-        elif $r.ro.state == "degraded" then {label: "Ready, but a workload is not healthy", key: "app.compositions.rollout.ready-degraded", color: "orange"}
+        elif $r.ro.state == "degraded" then {label: "Degraded: ready, but a workload is not healthy", key: "app.compositions.rollout.ready-degraded", color: "orange"}
         elif $r.ro.state == "drift" then {label: "Ready, but out of sync", key: "app.compositions.rollout.ready-drift", color: "orange"}
         elif $r.ro.phase == "paused" then {label: "Paused", key: "app.compositions.rollout.paused", color: "gray"}
         elif ($r.ro.phase | IN("submitted", "accepted", "installing", "converging")) then {label: $r.ro.compact, key: $r.ro.compactKey, params: $r.ro.headlineParams, color: "orange"}

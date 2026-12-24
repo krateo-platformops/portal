@@ -208,9 +208,11 @@ check('unavailable is still NotReady',
 check('unknown is still gray',
       pills([{'reason': 'ZeroEvidence', 'status': 'Unknown', 'type': 'Ready'}], 'pending'),
       ([('Unknown', 'gray')], ('Pending', 'orange')))
-check('children forbidden reads Failed, red, in the reconcile tag',
+# The Status cell leads with the shared state's word (compositionStateWord), as the page header's pill does: a Ready=Unknown that the ladder calls failed is Not ready, red,
+# the same word as the reconcile tag beside it (it read the raw condition, Unknown gray, before).
+check('children forbidden reads Failed, red, in the reconcile tag, and Not ready, red, in the Status cell',
       pills([{'reason': 'ChildrenForbidden', 'status': 'Unknown', 'type': 'Ready'}], 'failed'),
-      ([('Unknown', 'gray')], ('Failed', 'red')))
+      ([('Not ready', 'red')], ('Failed', 'red')))
 
 # --- the Cluster cell (remote-deploy frame 10): the hub is text, a remote cluster a Tag coloured by its
 # connection, and a Down cluster turns the Status cell into one gray Unknown pill (the conditions are a

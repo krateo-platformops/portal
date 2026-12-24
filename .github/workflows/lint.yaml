@@ -1499,6 +1499,7 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-header-pill.py
+          python3 scripts/test-composition-state-words.py
 
       # The composition detail Status card (approved redesign): the verdict, the counts and the
       # problems list all read composition-resources and must agree. Runs the chart's own jq, with a

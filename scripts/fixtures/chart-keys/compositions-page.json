@@ -59,7 +59,8 @@
       "app.compositions.built-from.marketplace",
       "app.compositions.built-from.version",
       "app.compositions.built-from.versions-behind",
-      "app.compositions.cluster.this-platform"
+      "app.compositions.cluster.this-platform",
+      "app.compositions.pill.not-readable"
     ],
     "Descriptions/descriptions-composition-detail-details items": [
       "app.compositions.details.chart",
@@ -89,17 +90,17 @@
     ],
     "PageHeader/composition-detail-page-header tags": [
       "app.compositions.pill.created-by",
-      "app.compositions.pill.creating",
-      "app.compositions.pill.degraded",
-      "app.compositions.pill.deleting",
       "app.compositions.pill.not-found",
       "app.compositions.pill.not-readable",
-      "app.compositions.pill.pending",
-      "app.compositions.pill.unhealthy",
-      "app.compositions.pill.unknown",
-      "app.compositions.rollout.not-ready",
-      "app.compositions.rollout.paused",
-      "app.compositions.rollout.ready"
+      "app.shared.composition-state.creating",
+      "app.shared.composition-state.degraded",
+      "app.shared.composition-state.deleting",
+      "app.shared.composition-state.drift",
+      "app.shared.composition-state.failed",
+      "app.shared.composition-state.healthy",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending",
+      "app.shared.composition-state.unknown"
     ],
     "Paragraph/composition-detail-rollout-headline textParams": [
       "app.compositions.rollout.failed-install",
@@ -175,6 +176,7 @@
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
       "app.compositions.rollout.upgrading",
+      "app.shared.composition-state.creating",
       "app.shared.composition-state.degraded",
       "app.shared.composition-state.drift",
       "app.shared.composition-state.failed",
@@ -395,6 +397,7 @@
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
       "app.compositions.rollout.upgrading",
+      "app.shared.composition-state.creating",
       "app.shared.composition-state.degraded",
       "app.shared.composition-state.drift",
       "app.shared.composition-state.failed",
@@ -1021,6 +1024,7 @@
         "app.compositions.rollout.failed-upgrade",
         "app.compositions.rollout.ready",
         "app.compositions.rollout.ready-since",
+        "app.compositions.rollout.unknown",
         "app.compositions.rollout.upgrade-stopped"
       ]
     },
