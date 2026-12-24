@@ -162,6 +162,7 @@ spec:
       titleKey: app.settings.users-columns.groups
       sizeToContent: true
       dimEmpty: true
+      stackBelow: 640
     - valueKey: signin
 {{- if include "settings.identityProvider" $ }}
       title: State
@@ -171,16 +172,19 @@ spec:
       titleKey: app.settings.users-columns.signin
 {{- end }}
       sizeToContent: true
+      stackBelow: 640
     - valueKey: lastSignin
       title: Last sign-in
       titleKey: app.settings.users-columns.last-signin
       sizeToContent: true
       dimEmpty: true
+      stackBelow: 640
     - valueKey: grants
       title: Access grants
       titleKey: app.settings.users-columns.access-grants
       sizeToContent: true
       minWidth: 170
+      stackBelow: 640
     dataSource: []
     actions:
       navigate:

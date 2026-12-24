@@ -88,7 +88,7 @@
       }
     },
     "readerGroups": {
-      "description": "WHOEVER IS LISTED HERE SEES EVERY USER'S LAST SIGN-IN, UNFILTERED, because the page reads ClickHouse with the platform's own credential and no row is narrowed to the person. Groups granted read of these pages in `namespace`. A group listed here sees /settings in the sidebar and can open it; a group absent cannot list the page roots, so the entry never renders. `devs` is deliberately NOT a default — keeping it out is the point of the split (#261). No schema default: the installer applies schema defaults, so one here would silently re-assert itself over a group set through componentValues. The chart default lives in values.yaml instead.",
+      "description": "WHOEVER IS LISTED HERE SEES EVERY USER'S LAST SIGN-IN, UNFILTERED, because the page reads ClickHouse with the platform's own credential and no row is narrowed to the person. Being able to share compositions is no reason to add a group here: these pages show far more than the share form. Groups granted read of these pages in `namespace`. A group listed here sees /settings in the sidebar and can open it; a group absent cannot list the page roots, so the entry never renders. `devs` is deliberately NOT a default — keeping it out is the point of the split (#261). No schema default: the installer applies schema defaults, so one here would silently re-assert itself over a group set through componentValues. The chart default lives in values.yaml instead.",
       "items": {
         "type": "string"
       },
