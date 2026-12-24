@@ -299,7 +299,14 @@ def main():
           [ev('textKey', d) for d in (allhealthy(4, 4), allhealthy(1, 1), allhealthy(4, 3), allhealthy(4, 3, noReadinessCount=1), allhealthy(4, 4, noReadinessCount=1), allhealthy(0, 0))],
           ['app.compositions.status.evidence-all', 'app.compositions.status.evidence-all', 'app.compositions.status.evidence', 'app.compositions.status.evidence', 'app.compositions.status.evidence', 'app.compositions.status.evidence'])
     check('evidence: the count rides as total, for the one-resource form', ev('textParams', allhealthy(1, 1))['total'], 1)
-    check('evidence: the no-signal note counts every bucket nothing can judge', ns('textParams', dict(ready10, noReadinessCount=1, unknownCount=1, notObservedCount=1, readyNotSetCount=1)), {'count': 4})
+    check('evidence: the no-signal note counts every bucket nothing can judge', ns('textParams', dict(ready10, noReadinessCount=1, unknownCount=1, notObservedCount=1, readyNotSetCount=1)), {'count': 4, 'kinds': ''})
+    ns_in = dict(ready10, noReadinessCount=2)
+    check('evidence: up to three kinds with no signal are named, in the sentence that names them',
+          (ns('textKey', dict(ns_in, noSignal={'kinds': ['Bucket', 'Queue']})), ns('textParams', dict(ns_in, noSignal={'kinds': ['Bucket', 'Queue']}))),
+          ('app.compositions.status.no-signal-kinds', {'count': 2, 'kinds': 'Bucket, Queue'}))
+    check('evidence: with more than three kinds the plain sentence is kept (CONTROL), and with none known too',
+          [ns('textKey', dict(ns_in, noSignal={'kinds': ['A', 'B', 'C', 'D']})), ns('textKey', ns_in)],
+          ['app.compositions.status.no-signal', 'app.compositions.status.no-signal'])
     # A READY COMPOSITION: the headline ("Ready", running since the date), then the resource count once, no stages.
     line = program(docs, 'Flex', 'composition-detail-rollout-line', 'items')
     def expand(d, items):
@@ -371,6 +378,14 @@ def main():
     check('headline: a degraded or converging one keeps its own words, never "running since"', hlk(dict(ready_h, rollout={'headlineKey': 'app.compositions.rollout.ready-degraded', 'headlineParams': {}})), 'app.compositions.rollout.ready-degraded')
     check('headline: while converging it says how many are NOT ready, of how many, once; secondary tone', (hl('textKey', {'rollout': {'phase': 'converging', 'headlineKey': 'app.compositions.rollout.converging', 'headlineParams': {'ready': 1, 'total': 2}}}), hl('textParams', {'rollout': {'phase': 'converging', 'headlineKey': 'app.compositions.rollout.converging', 'headlineParams': {'ready': 1, 'total': 2}}}),
           next(d for d in docs if d['metadata']['name'] == 'composition-detail-rollout-headline')['spec']['widgetData']['type']), ('app.compositions.rollout.converging-pending', {'pending': 1, 'total': 2}, 'secondary'))
+    # A composition whose resources are ALL healthy but has not yet reported Ready: the tag says Creating (the controller's word), and the count sentence must not say "0 of 4 aren't ready".
+    conv = lambda ready, total: {'rollout': {'phase': 'converging', 'headlineKey': 'app.compositions.rollout.converging', 'headlineParams': {'ready': ready, 'total': total}, 'stages': [{'key': 'installed', 'at': '2026-12-23T09:00:00Z'}]}}  # noqa: E731
+    check('headline: converging with nothing pending never asks for the pending count', hlk(conv(4, 4)), 'app.compositions.rollout.converging')
+    check('headline: converging with some pending still says how many are not ready (control)', (hlk(conv(3, 4)), hlp(conv(3, 4))), ('app.compositions.rollout.converging-pending', {'pending': 1, 'total': 4}))
+    ids_of = lambda d: [x['resourceRefId'] for x in run(line, d)]  # noqa: E731
+    check('line: converging, all healthy, no Ready yet: no count sentence and no lone time', ids_of(conv(4, 4)), [])
+    check('line: converging with one pending keeps the sentence and the time (control)', ids_of(conv(3, 4)), ['composition-detail-rollout-headline', 'composition-detail-rollout-time'])
+    check('line: converging with the counts unknown keeps its sentence (control)', 'composition-detail-rollout-headline' in ids_of({'rollout': {'phase': 'converging', 'headlineParams': {}}}), True)
     # P2 is for a FAILED verdict only: while it is being created, one calm line, never the failure styling.
     ipb = dict(base, failure={'sentence': 'Wait: it clears.'}, detail={'status': {'conditions': [{'type': 'Ready', 'status': 'False', 'reason': 'Creating', 'message': 'Creating the composition parts.'}]}})
     check('card, in progress: no failure sentence and no Ready message (the Ready condition is False while it is created)', [i for i in ids(items, dict(ipb, rollout={'phase': 'converging'})) if i in ('failure', 'ready-failure')], [])

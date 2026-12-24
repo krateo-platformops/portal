@@ -66,9 +66,11 @@
       "app.compositions.details.chart",
       "app.compositions.details.created",
       "app.compositions.details.first-ready",
+      "app.compositions.details.helm-release",
       "app.compositions.details.kind",
       "app.compositions.details.managed-by",
-      "app.compositions.details.uid"
+      "app.compositions.details.uid",
+      "app.compositions.details.written-by"
     ],
     "Listy/compositions-scope-chips dataSource": [
       "app.compositions.scope.chip-all",
@@ -602,7 +604,8 @@
       "app.compositions.table.column-created",
       "app.compositions.table.column-kind",
       "app.compositions.table.column-name",
-      "app.compositions.table.column-namespace"
+      "app.compositions.table.column-namespace",
+      "app.compositions.table.column-status-changed"
     ],
     "Table/compositions-table dataSource": [
       "app.compositions.cluster.this-platform",
@@ -614,6 +617,7 @@
       "app.compositions.pill.synced",
       "app.compositions.pill.synced-unknown",
       "app.compositions.pill.unhealthy",
+      "app.compositions.table.column-status-changed-tooltip",
       "app.compositions.table.owner-not-recorded-cell",
       "app.shared.composition-state.creating",
       "app.shared.composition-state.degraded",
@@ -640,6 +644,7 @@
       "app.compositions.values.changed",
       "app.compositions.values.empty",
       "app.compositions.values.none",
+      "app.compositions.values.not-declared",
       "app.compositions.values.required",
       "app.compositions.values.type",
       "app.compositions.values.type-list"
@@ -702,7 +707,10 @@
       "label": "app.compositions.detail.view-cluster"
     },
     "Button/composition-detail-delete": {
-      "actions.rest[0].confirmation.message": "app.compositions.detail.delete-confirm-message",
+      "actions.rest[0].confirmation.message": [
+        "app.compositions.detail.delete-confirm-message",
+        "app.compositions.detail.delete-confirm-message-managed"
+      ],
       "actions.rest[0].confirmation.okLabel": "app.compositions.detail.delete-confirm-ok",
       "actions.rest[0].confirmation.title": "app.compositions.detail.delete-confirm-title",
       "actions.rest[0].successMessage": "app.compositions.detail.deleted",
@@ -1051,7 +1059,8 @@
     },
     "Paragraph/composition-detail-status-no-signal": {
       "text": [
-        "app.compositions.status.no-signal"
+        "app.compositions.status.no-signal",
+        "app.compositions.status.no-signal-kinds"
       ]
     },
     "Paragraph/composition-detail-status-verdict": {
@@ -1088,7 +1097,9 @@
     },
     "Paragraph/composition-detail-values-differ": {
       "text": [
-        "app.compositions.values.differ"
+        "app.compositions.values.differ",
+        "app.compositions.values.differ-and-set",
+        "app.compositions.values.set-only"
       ]
     },
     "Paragraph/composition-detail-values-hidden": {
@@ -1193,6 +1204,7 @@
       "columns[5].title": "app.compositions.table.column-coverage",
       "columns[6].title": "app.compositions.reconcile.title",
       "columns[7].title": "app.compositions.table.column-created",
+      "columns[8].title": "app.compositions.table.column-status-changed",
       "rowActions[0].label": "app.compositions.menu.pause",
       "rowActions[1].label": "app.compositions.menu.pause",
       "rowActions[2].label": "app.compositions.menu.resume",

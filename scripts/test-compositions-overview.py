@@ -447,6 +447,15 @@ def check_table_view():
            ['compositions-state-chips', 'compositions-table'])
     rows = w('Table', 'compositions-table', dict(out, slice={'page': 1, 'perPage': 50, 'offset': 0}), ex)['dataSource']
     expect(f, '?view=table: the server-paged table holds what the state matches', sorted({c['valueKey']: c['stringValue'] for c in r}['name'] for r in rows), ['locked', 'orders', 'web'])
+    cells = {{c['valueKey']: c for c in r}['name']['stringValue']: {c['valueKey']: c for c in r} for r in rows}
+    expect(f, 'Status changed: the Ready condition\'s own time, relative, with the tooltip key',
+           (cells['orders']['statusChanged']['stringValue'] == ago(0.25), cells['orders']['statusChanged'].get('format'), cells['orders']['statusChanged'].get('tooltipKey')),
+           (True, 'relative', 'app.compositions.table.column-status-changed-tooltip'))
+    expect(f, 'Status changed: a composition whose Ready carries no time shows none, and no tooltip',
+           (cells['locked']['statusChanged']['stringValue'], 'tooltipKey' in cells['locked']['statusChanged']), ('', False))
+    expect(f, 'Status changed: a composition with no dated condition shows none',
+           cells['web']['statusChanged']['stringValue'], '')
+    expect(f, 'Status changed: a column after Created', [c['valueKey'] for c in w('Table', 'compositions-table', out, ex)['columns']][-2:], ['age', 'statusChanged'])
     view = w('Segmented', 'compositions-view', out, ex)
     expect(f, 'Summary | Full list: ?view=, Summary when absent (the frontend keeps every other param)',
            (view['queryParam'], [(o['value'], o['label']) for o in view['options']], view['defaultValue']),
