@@ -16,10 +16,13 @@ spec:
   widgetData:
     type: warning
     showIcon: true
-    title: "{which, select, ra {Version {version} wasn’t rejected. {by} had approved it a moment earlier, at {at}.} rr {Version {version} was already rejected. {by} rejected it a moment earlier, at {at}.} aa {Version {version} was already approved. {by} approved it a moment earlier, at {at}.} other {Version {version} wasn’t approved. {by} had rejected it a moment earlier, at {at}.}}"
+    title: "{which, select, ra {Version {version} wasn’t rejected. {by} had approved it a moment earlier, on {at}.} rr {Version {version} was already rejected. {by} rejected it a moment earlier, on {at}.} aa {Version {version} was already approved. {by} approved it a moment earlier, on {at}.} other {Version {version} wasn’t approved. {by} had rejected it a moment earlier, on {at}.}}"
     titleKey: app.blueprint-onboarding.reject.lost
   widgetDataTemplate:
+  {{/* A decision whose time the record does not hold says it without one: its own message (the same four sentences, no time), and no `at`, so the line never shows a raw "{moment:}". */}}
+  - forPath: titleKey
+    expression: '${ if ((.lost.at // "") == "") then "app.blueprint-onboarding.reject.lost-no-time" else "app.blueprint-onboarding.reject.lost" end }'
   - forPath: titleParams
-    expression: '${ { which: (.lost.which // ""), version: (.lost.version // ""), by: (.lost.by // ""), at: ("{moment:" + (.lost.at // "") + "}") } }'
+    expression: '${ { which: (.lost.which // ""), version: (.lost.version // ""), by: (.lost.by // "") } + (if (.lost.at // "") == "" then {} else { at: ("{moment:" + .lost.at + "}") } end) }'
   resourcesRefs:
     items: []

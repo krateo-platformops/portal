@@ -333,7 +333,10 @@
       "title": "app.blueprint-onboarding.newversion.stays"
     },
     "Alert/blueprint-reject-lost": {
-      "title": "app.blueprint-onboarding.reject.lost"
+      "title": [
+        "app.blueprint-onboarding.reject.lost",
+        "app.blueprint-onboarding.reject.lost-no-time"
+      ]
     },
     "Alert/blueprint-rejected": {
       "title": "app.blueprint-onboarding.reject.rejected-title"
