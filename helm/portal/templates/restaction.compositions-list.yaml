@@ -18,7 +18,7 @@ spec:
   {{/* #72 / #70-migration SHAPE: list core.krateo.io CompositionDefinitions cluster-wide UNDER a */}}
   {{/* userAccessFilter on `compositiondefinitions`. snowplow lists as its SA (which holds the cluster- */}}
   {{/* wide grant), then REFILTERS to the CDs in namespaces where the CALLER can list them. So a tenant */}}
-  {{/* discovers types in EVERY namespace it is granted (krateo-system, krateo-blueprints per acmp#53, */}}
+  {{/* discovers types in EVERY namespace it is granted (krateo-system, krateo-blueprints, */}}
   {{/* its own ns, …) — with NO hardcoded namespaces and NO tenant ClusterRole (the cluster read is the */}}
   {{/* SA's; the tenant needs only its plain namespaced CD-list Roles). This SUPERSEDES the earlier */}}
   {{/* namespaced-enumeration shape (crds=release-ns + crdsBlueprints=blueprint-ns union), which covered */}}
@@ -67,7 +67,7 @@ spec:
     continueOnError: true
     errorKey: targetsError
   {{- include "portal.allCompositionsStage" . | nindent 2 }}
-  {{- include "portal.sharedKindsStages" . | nindent 2 }}
+  {{- include "portal.sharedKindsStages" (dict "ctx" . "after" "allCompositions") | nindent 2 }}
   {{- include "portal.sharedCompositionsStage" . | nindent 2 }}
   {{- include "portal.labelServedStage" . | nindent 2 }}
   {{/* Final shape. `list` stays the FULL (ns-scoped) set — the dashboard stat/donut/delta */}}
@@ -151,7 +151,8 @@ spec:
     def compRoute: "/compositions/" + .ns + "/" + .name + (if (.av // "") != "" and (.kind // "") != "" then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end);
     def why: if .state == "failed" then "failed" elif .state == "degraded" then "degraded" else "drifted" end;
     def unhealthy($order): [ .[] | select(.railState | compositionNeedsAttention) ] | sort_by((.railState as $r | $order | index($r)), .kind, .name) | .[0:8] | to_entries | map(((.key + 1) | tostring) + ". " + (.value | (.kind // "") + "/" + (.name // "") + " · " + (.ns // "") + " — " + why)) | join(" ");
-    (([.crdsError, .allCompositionsError] + {{ include "portal.sharedReadErrors" . }}) | map(select(. != null and . != [] and . != "")) | errCause) as $readError
+    {{/* ~platform needs the platform's namespaces (tenancy.platformStage): when the read that tells them failed, the selection is not known, so it is a failed read, not a quiet list. Only when ~platform is chosen. */}}
+    (([.crdsError, .allCompositionsError] + {{ include "portal.sharedReadErrors" . }} + {{ if eq (include "tenancy.tenantsBy" .) "label" }}(if ((((.projects // "") | tostring | split(",")) | index("~platform")) != null) then [ .platformCrdsError, .platformNsError ] else [] end){{ else }}[]{{ end }}) | map(select(. != null and . != [] and . != "")) | errCause) as $readError
     | $readError as $readCause
     | (((.projects // "") | split(",") | map(select(. != ""))) as $projSel
      | (.namespace // "") as $proj

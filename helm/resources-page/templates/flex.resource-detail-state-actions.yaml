@@ -22,12 +22,18 @@ spec:
       - resourceRefId: resource-detail-back
   widgetDataTemplate:
     - forPath: items
-      expression: '${ (if (.owningComposition // null) != null then [ { resourceRefId: "resource-detail-owning-composition" } ] else [] end) + [ { resourceRefId: "resource-detail-back" } ] }'
+      expression: '${ (if (.state // "") == "unread" then [ { resourceRefId: "resource-detail-retry" } ] else [] end) + (if (.owningComposition // null) != null then [ { resourceRefId: "resource-detail-owning-composition" } ] else [] end) + [ { resourceRefId: "resource-detail-back" } ] }'
   resourcesRefs:
     items:
       - id: resource-detail-owning-composition
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: resource-detail-owning-composition
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: resource-detail-retry
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: resource-detail-retry
         namespace: {{ $.Values.namespace }}
         resource: buttons
         verb: GET

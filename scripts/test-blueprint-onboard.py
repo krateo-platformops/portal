@@ -10,12 +10,12 @@ WHAT IT PINS, because each is a way the page could mislead or register something
     not pulled again on every view).
   - Register writes the record `blueprint-record-<name>` in the records namespace, a POST of a ConfigMap carrying chart.url, chart.version,
     chart.digest and registered.by; `registered.by` is the caller's username EXACTLY as the dict gave it (no trimming, no case change) because
-    acmp's guard compares it with the admission user. `registered.at` is stamped at click time. Register is offered only for a resolved chart
+    the rollout guard compares it with the admission user. `registered.at` is stamped at click time. Register is offered only for a resolved chart
     and a caller with a username; the page offers nothing it cannot back (no Continue to validate: step 2 does not exist yet).
   - The page is admin-only by RBAC (own namespace, the admins group is the only reader).
-WHAT THIS CANNOT TEST: the render service, the apiserver, acmp's record guard, and how the frontend draws a Form with no field.
+WHAT THIS CANNOT TEST: the render service, the apiserver, the record guard, and how the frontend draws a Form with no field.
 
-FOR A LIVE RENDER (what to type into /blueprints/onboard; acmp publishes both publicly, anonymous pull verified 2026-12-03):
+FOR A LIVE RENDER (what to type into /blueprints/onboard; both are published publicly, anonymous pull verified 2026-12-03):
   oci://ghcr.io/krateo-blueprints/charts/fixture-valid-blueprint, version 0.2.88
       closed schema (`message` string required, `replicas` integer >= 1), valid defaults, renders one ConfigMap: Register pins its digest; Validate passes.
   oci://ghcr.io/krateo-blueprints/charts/fixture-invalid-defaults, version 0.2.88
@@ -404,6 +404,12 @@ def main():
     check('rail: registered', st(state({'name': 'blueprint-a'}, record=record())), ['finish', 'wait', 'wait', 'wait', 'wait'])
     check('rail: failed', st(state({'url': URL, 'version': '9'}, resolve={'error': 'x'}))[0], 'error')
     check('rail: typing', st(state({}))[0], 'process')
+    ask = DOCS[('Button', 'blueprint-onboard-ask-agentiko')]
+    ah = lambda s: tpl(ask, s, 'actions')['navigate'][0]['path']  # noqa: E731
+    check('Ask Agentiko in the header: this page, with a seed in the person\u0027s own words, the blueprint named when one is chosen', (ask['spec']['widgetData']['intent'], ask['spec']['widgetData']['labelKey'], ah(state({'name': 'blueprint-a'}, record=record())).startswith('/blueprints/onboard?name=blueprint-a&ask='), ah(state({})).startswith('/blueprints/onboard?ask=')), ('agentiko', 'app.blueprint-onboarding.header.ask-agentiko', True, True))
+    hdr = DOCS[('PageHeader', 'blueprint-onboard-header')]['spec']
+    check('the header mounts it, declared', ([i['resourceRefId'] for i in hdr['widgetData']['items']], [r['id'] for r in hdr['resourcesRefs']['items']]), (['blueprint-onboard-ask-agentiko'], ['blueprint-onboard-ask-agentiko']))
+    check('the start page footer: one paragraph, keyed', DOCS[('Paragraph', 'blueprint-start-gives-evidence')]['spec']['widgetData']['textKey'], 'app.blueprint-onboarding.start.gives-evidence')
     fail = DOCS[('Alert', 'blueprint-onboard-failed')]
     fs = state({'url': URL, 'version': '0.3.9'}, resolve={'error': 'unauthorized'})
     check('the failure alert says private and shows the details', (tpl(fail, fs, 'description'), tpl(fail, fs, 'rows')),
@@ -436,7 +442,7 @@ def main():
     check('registered.at is stamped at click time: present, and an ISO time', (any(o.get('name') == 'data["registered.at"]' for o in over), iso(pay['data'].get('registered.at'))), (True, True))
     check('chart.at is stamped at click time too: present, and an ISO time', (any(o.get('name') == 'data["chart.at"]' for o in over), iso(pay['data'].get('chart.at'))), (True, True))
     check('the overrides write data (the pin, and the opt-in when the box is on), then registered.at and chart.at', [o['name'] for o in over], ['data', 'data["registered.at"]', 'data["chart.at"]'])
-    # acmp's record guard refusals on create, each shown in full from the prefix on (the Register action cuts them like the stage actions do)
+    # the record guard refusals on create, each shown in full from the prefix on (the Register action cuts them like the stage actions do)
     refuse = lambda m: jq(expr(rg['spec']['widgetData']['actions']['rest'][0]['errorMessage']), {'response': {'message': m}})  # noqa: E731
     for m in ('blueprint-rollout: blueprint-a: chart.by must be the username of the person registering, as registered.by is.',
               'blueprint-rollout: blueprint-a: chart.at is required when a blueprint is registered.',
@@ -651,7 +657,7 @@ def main():
     # A Card's widgetData requires `items` (Card.crd.yaml at the declared floor, and Card.tsx maps it): the Stage 1 card once had none,
     # which the apiserver refuses and the widget cannot draw. Every Card this chart renders carries the list.
     check('every Card carries items', sorted(k[1] for k, d in DOCS.items() if k[0] == 'Card' and not isinstance(at(d, 'spec', 'widgetData', 'items'), list)), [])
-    check('the buttons are exactly the ones that lead somewhere (no back button: the breadcrumb is the way back)', sorted(k[1] for k in DOCS if k[0] == 'Button'), ['blueprint-approve-again', 'blueprint-approve-continue-expose', 'blueprint-approve-go-sandbox', 'blueprint-contract-disabled', 'blueprint-contract-disabled-off', 'blueprint-contract-off', 'blueprint-contract-optin', 'blueprint-contract-rerun', 'blueprint-contract-rerun-off', 'blueprint-expose-enable-all', 'blueprint-newversion-cancel', 'blueprint-onboard-continue-approve', 'blueprint-onboard-continue-sandbox', 'blueprint-onboard-continue-validate', 'blueprint-reject-open', 'blueprint-reject-self', 'blueprint-rejected-again', 'blueprint-sandbox-run', 'blueprint-sandbox-run-off', 'blueprint-start-retry', 'blueprint-validate-again'])
+    check('the buttons are exactly the ones that lead somewhere (no back button: the breadcrumb is the way back)', sorted(k[1] for k in DOCS if k[0] == 'Button'), ['blueprint-approve-again', 'blueprint-approve-continue-expose', 'blueprint-approve-go-sandbox', 'blueprint-contract-disabled', 'blueprint-contract-disabled-off', 'blueprint-contract-off', 'blueprint-contract-optin', 'blueprint-contract-rerun', 'blueprint-contract-rerun-off', 'blueprint-expose-enable-all', 'blueprint-newversion-cancel', 'blueprint-onboard-ask-agentiko', 'blueprint-onboard-continue-approve', 'blueprint-onboard-continue-sandbox', 'blueprint-onboard-continue-validate', 'blueprint-reject-open', 'blueprint-reject-self', 'blueprint-rejected-again', 'blueprint-sandbox-run', 'blueprint-sandbox-run-off', 'blueprint-start-retry', 'blueprint-validate-again'])
 
     # --- two RESTActions from one definition: the GETs the page watches, and the same plus the render-service calls
     # an `access` stage (the caller's own access review, as the admin-access helpers declare it) has no verb and no endpoint: it is not a request at all

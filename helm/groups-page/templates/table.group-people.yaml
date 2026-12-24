@@ -73,6 +73,10 @@ spec:
         successMessageKey: app.groups.group-people.remove-success
         errorMessage: The person could not be removed.
         errorMessageKey: app.groups.group-people.remove-error
+        # A removal refused because this person's membership was changed meanwhile (membership_changed): the page rereads, so the row that was shown is not left
+        # standing with a state it no longer has. Any other refusal sets nothing (a null is not a value: nothing is handed to the page).
+        onErrorSetExtras:
+          refused: '${ (.response.message // "") | if startswith("membership_changed:") then "membership_changed@" + (now | tostring) else null end }'
         loading:
           display: true
         # A removal refused because the installation declares the membership names the declaring objects in its causes (reason = their kind, field = namespace/name):

@@ -244,7 +244,7 @@ def main():
     check('cluster: the warning is declared by the page', 'composition-detail-cluster-down' in declared, True)
     alert = named(docs, 'Alert', 'composition-detail-cluster-down')
     check('cluster: the Alert is a warning with frame 11\'s words, no time',
-          (alert['spec']['widgetData']['type'], jq(template(alert, 'title'), down), alert['spec']['widgetData']['description']),
+          (alert['spec']['widgetData']['type'], down['placement']['title'], down['placement']['text']),
           ('warning', 'prod-us is unreachable', 'This status was copied from the cluster before it went down and may be out of date.'))
     check('cluster: the warning shows no number', any(ch.isdigit() for ch in alert['spec']['widgetData']['description']), False)
     meta = template(named(docs, 'Descriptions', 'descriptions-composition-detail-built-from'), 'items')
@@ -254,7 +254,7 @@ def main():
           [['This platform'], ['prod-eu · Healthy'], ['prod-us · Down'], []])
     # The Cluster value is catalog text on the hub ("This platform" read English in Italian); a remote cluster's own name is data and carries no key.
     cvk = lambda out: [i.get('valueKey', '') for i in jq(meta, out) if i['label'] == 'Cluster']
-    check('cluster: only the hub\'s "This platform" has a catalog key', [cvk(o) for o in (hub, healthy, down, nocd)], [['app.compositions.cluster.this-platform'], [''], [''], []])
+    check('cluster: the hub\'s "This platform" and a named cluster\'s "<name> · <state>" have a catalog key (the state through a parameter, test-composition-remote-status pins the parameters); none without a cluster', [cvk(o) for o in (hub, healthy, down, nocd)], [['app.compositions.cluster.this-platform'], ['app.compositions.cluster.named-state'], ['app.compositions.cluster.named-state'], []])
     # Events: the two empty sentences are catalog text, not English in every language.
     evp = template(named(docs, 'Listy', 'list-composition-detail-events'), 'dataSource')
     ev = lambda cid: jq(evp, {'list': [], 'compositionId': cid})[0]
@@ -397,8 +397,8 @@ def main():
     items = lambda o: [i['resourceRefId'] for i in jq(template(drop, 'items'), o)]  # noqa: E731
     check('support entry: between Pin and Pause when the kind is served; left out when it is not',
           (items(sp(acc(True))), items(sp(acc(True), kind=None, kind_err=[gone404]))),
-          (['composition-detail-blueprint', 'composition-detail-pin', 'composition-detail-support', 'composition-detail-pause', 'composition-detail-delete'],
-           ['composition-detail-blueprint', 'composition-detail-pin', 'composition-detail-pause', 'composition-detail-delete']))
+          (['composition-detail-blueprint', 'composition-detail-pin', 'composition-detail-share', 'composition-detail-support', 'composition-detail-pause', 'composition-detail-delete'],
+           ['composition-detail-blueprint', 'composition-detail-pin', 'composition-detail-share', 'composition-detail-pause', 'composition-detail-delete']))
     check('support entry: the dropdown can reach the button', 'composition-detail-support' in [r['id'] for r in drop['spec']['resourcesRefs']['items']], True)
     sk, ms = steps['supportKind'], steps['maySupport']
     check('support: discovery of the Zendesk group version (a GET, the caller\'s own, continueOnError) and an access stage for get on the Raise a request page\'s root',
@@ -495,7 +495,7 @@ def main():
     check('conditions: none reported (null), or already synthesized unhealthy, adds no row of its own', (wl(conditions=[{'type': 'Ready', 'status': 'True'}], workloadHealthy=None), wl(conditions=[{'type': 'Workload', 'status': 'False'}], workloadHealthy=False)), ([('Ready', 'True')], [('Workload', 'False')]))
     check('upgrade: a definition the caller cannot list is never behind', (up('0.1.9', [])['target'], up('0.1.9', [])['behind']), ('', False))
     check('cluster: the menu keeps its other items in order', acts(open_bp),
-          ['composition-detail-blueprint', 'composition-detail-cluster', 'composition-detail-pin', 'composition-detail-support',
+          ['composition-detail-blueprint', 'composition-detail-cluster', 'composition-detail-pin', 'composition-detail-share', 'composition-detail-support',
            'composition-detail-pause', 'composition-detail-delete'])
     check('cluster: every item it can mount is declared', all(a in {r['id'] for r in actions['spec']['resourcesRefs']['items']} for o in (hub, down) for a in acts(o)), True)
     button = named(docs, 'Button', 'composition-detail-cluster')

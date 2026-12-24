@@ -17,6 +17,10 @@ spec:
     titleKey: app.blueprint-onboarding.header.title
     subtitle: {{ include "portal.tenancyText" (list $ "Register a blueprint’s chart, validate and test it, approve it, then expose it to tenants in stages." "Register a blueprint’s chart, validate and test it, approve it, then expose it to organizations in stages.") | quote }}
     subtitleKey: {{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.header.subtitle") }}
+    allowedResources:
+    - buttons
+    items:
+    - resourceRefId: blueprint-onboard-ask-agentiko
   widgetDataTemplate:
   {{/* Once a blueprint is chosen the header names it and its version: "postgres-cloudsql 1.4.0" before the sentence. The tenancy word follows the platform's setting in both forms. */}}
   - forPath: subtitleKey
@@ -24,4 +28,10 @@ spec:
   - forPath: subtitleParams
     expression: '${ { name: (.name // ""), version: (.version // "") } }'
   resourcesRefs:
-    items: []
+    items:
+    - id: blueprint-onboard-ask-agentiko
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-onboard-ask-agentiko
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

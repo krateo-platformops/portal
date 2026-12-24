@@ -10,6 +10,9 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group, from, to]
+  apiRef:
+    name: agents-cost
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - paragraphs
@@ -23,6 +26,9 @@ spec:
     - resourceRefId: agents-cost-active-search
     - resourceRefId: agents-cost-stats
     - resourceRefId: agents-cost-main
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ { resourceRefId: "agents-cost-notice" } ] + (if .access == "gateway" then [ { resourceRefId: "agents-cost-toolbar" }, { resourceRefId: "agents-cost-active-search" } ] else [] end) + [ { resourceRefId: "agents-cost-stats" } ] + (if .access == "gateway" then [ { resourceRefId: "agents-cost-main" } ] else [] end) }'
   resourcesRefs:
     items:
     - id: agents-cost-notice

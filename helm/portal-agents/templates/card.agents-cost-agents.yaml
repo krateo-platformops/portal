@@ -11,8 +11,8 @@ spec:
     title: By agent
     titleKey: app.agents.usage.by-agent-title
     titleVariant: eyebrow
-    tooltip: Each agent's model calls, matched to the agent gateway's record of the same call, for the agents you can read. Incident comparison is the one call the alert provider makes per alert firing, without an agent, to match it with an open incident. Other calls are the rest of the gateway's calls.
-    tooltipKey: app.agents.usage.by-agent-tooltip
+    tooltip: Each agent's model calls, matched to the agent gateway's record of the same call, for the agents you can read. Incident comparison is the one call the alert provider makes per alert firing, without an agent, to match it with an open incident. Other calls are the rest of the gateway's calls. Tokens are in thousands (k).
+    tooltipKey: app.agents.cost.tooltip-agents
     variant: outlined
     allowedResources:
     - tables

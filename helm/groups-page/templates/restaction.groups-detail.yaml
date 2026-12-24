@@ -155,6 +155,7 @@ spec:
     | ((.people // {}) | if type == "array" then (.[0] // {}) else . end | if type == "object" then . else {} end) as $p
     | ((.all // {}) | if type == "array" then (.[0] // {}) else . end | if type == "object" then . else {} end) as $all
     | (.groupError // null) as $e
+    | (.peopleError // null) as $pe
     | ($e | codes) as $c
     | ({{ if $configured }}false{{ else }}true{{ end }}) as $unset
     | ($unset or ($e | says("not_configured")) or (($c | index(501)) != null)) as $notConfigured
@@ -262,6 +263,10 @@ spec:
               okLabel: "Add person", okLabelKey: "app.groups.group-add.submit" }
             + (if $other and ($ruled | not) then { alert: { type: "warning", message: "A rule of another kind applies to this group at every sign-in. It may take this person out again at their next sign-in.", messageKey: "app.groups.group-add.rule-maybe" } }
                elif $ruled then { alert: { type: "warning", message: "A rule applies to this group at every sign-in. If this person’s sign-in doesn’t carry what the rule asks for, the rule removes them again at their next sign-in.", messageKey: "app.groups.group-add.rule-warning" } } else {} end)),
+        # THE PEOPLE READ FAILED IS NOT "NO ONE IS IN THIS GROUP": the people list and the group are two reads, and the group (with its count) can be read while the list is not.
+        # `peopleUnread` is true when the people read failed and the group itself was read; the card then says so instead of "No one is in this group yet".
+        peopleUnread: ((($pe | errCause) != "") and ($failed | not)),
+        peopleUnreadCause: ($pe | readCauseSlug),
         peopleShown: (($p.items // []) | length),
         peopleCut: ((($p.next // "") | tostring) != ""),
         peopleMore: ((($g.peopleMore // $p.peopleMore // false))),

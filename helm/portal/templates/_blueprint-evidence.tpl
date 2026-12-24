@@ -16,6 +16,7 @@ def blueprintEvidenceOf($bpName; $e; $want):
          Not shown when the caller may read neither the record nor the rollout (a refusal), only when it is known or none. */}}
     ((.recordError // null) | if . == null then [] else [ [.] | flatten[] | objects | (.code // empty) ] end) as $recCodes
     | ((.record // null) | if type == "object" and .kind == "ConfigMap" then . else null end) as $rec
+    | (($recCodes | length) > 0 and all($recCodes[]; . == 403)) as $recDenied
     | (if $rec != null then "found" elif ($recCodes | index(404)) != null then "none" elif ((.recordError // null) | errCause) != "" then "unreadable" else "none" end) as $recState
     | (($rec.data // {}) | if type == "object" then . else {} end) as $rd
     | ((.rollout // {}) | if type == "object" then . else {} end) as $ro
@@ -30,8 +31,13 @@ def blueprintEvidenceOf($bpName; $e; $want):
     | ($apb != "" and $apd != "" and $ed != "" and $apd == $ed) as $atApproval
     | (if $atApproval then $apd else $chd end) as $cd
     | (($rd["chart.by"] // "") | tostring) as $cby
+    {{/* REJECTED at THIS version: all five rejected.* keys present and rejected.digest equal to the digest of the entry shown (the onboarding page's own rule). A new submission removes the keys, so
+         a version submitted again shows nothing; a rejection of another digest says nothing here. Only the date is shown: the name and the reason stay on the onboarding page. */}}
+    | (([ "rejected.by", "rejected.at", "rejected.version", "rejected.digest", "rejected.reason" ] | all(.[]; (($rd[.] // "") | tostring) != "")) and $ed != "" and (($rd["rejected.digest"] // "") | tostring) == $ed) as $rejected
     | ((.rolloutError // null) | if . == null then [] else [ [.] | flatten[] | objects | (.code // empty) ] end) as $roCodes
     | ((($roCodes | index(401)) != null) or (($roCodes | index(403)) != null)) as $rolloutHidden
+    {{/* The rollout was asked for and failed for a reason other than permission or "not found" (a 404 is "no test yet"): what only it can say is unread, never "none" or "not". */}}
+    | (((.rolloutError // null) != null) and ($rolloutHidden | not) and (($roCodes | length) == 0 or any($roCodes[]; . != 404))) as $roFailed
     | (($ro[$bpName + ".last-test"] // "") | tostring) as $lt
     | (($ro[$bpName + ".tested-digest"] // "") | tostring) as $td
     {{/* A time in a sentence is a token the browser writes in the viewer's zone ("5 Dec"), never a date cut from the ISO text; a value
@@ -42,6 +48,7 @@ def blueprintEvidenceOf($bpName; $e; $want):
         + ({ met: { label: "Met", labelKey: "app.blueprints.detail.evidence-met", color: "green", icon: "fa-check" },
              not: { label: "Not met", labelKey: "app.blueprints.detail.evidence-not-met", color: "red", icon: "fa-xmark" },
              none: { label: "No evidence", labelKey: "app.blueprints.detail.evidence-none", color: "gray", icon: "fa-question" },
+             unread: { label: "Could not be read", labelKey: "app.blueprints.detail.evidence-unread", color: "gray", icon: "fa-question" },
              hidden: { label: "Admins only", labelKey: "app.blueprints.detail.evidence-admins-only", color: "gray", icon: "fa-lock" } }[$st]);
       (if $recState != "found" then [ evRow("app.blueprints.detail.evidence-validated"; "Validated"; "none"; "app.blueprints.detail.evidence-norecord"; "No onboarding record."; {}; "blueprint-record-" + $bpName; false),
                                       evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "none"; "app.blueprints.detail.evidence-norecord"; "No onboarding record."; {}; "blueprint-rollout: last-test, tested-digest"; false),
@@ -53,14 +60,16 @@ def blueprintEvidenceOf($bpName; $e; $want):
             elif $vd != "" and $vd == $cd then evRow("app.blueprints.detail.evidence-validated"; "Validated"; "met"; "app.blueprints.detail.evidence-validated-met"; ("Digest pinned and the chart renders. " + (($rd["validated.by"] // "") | tostring) + ", " + (($rd["validated.at"] // "") | tostring | dateTok)); { by: (($rd["validated.by"] // "") | tostring), at: (($rd["validated.at"] // "") | tostring | dateTok) }; "blueprint-record-" + $bpName + ": validated.*"; false)
             elif $vd != "" then evRow("app.blueprints.detail.evidence-validated"; "Validated"; "not"; "app.blueprints.detail.evidence-validated-moved"; "It was validated at another digest."; {}; "blueprint-record-" + $bpName + ": validated.digest"; false)
             else evRow("app.blueprints.detail.evidence-validated"; "Validated"; "none"; "app.blueprints.detail.evidence-validated-none"; "Not validated yet."; {}; "blueprint-record-" + $bpName + ": validated.*"; false) end),
-         (if $rolloutHidden then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "hidden"; "app.blueprints.detail.evidence-sandbox-admins"; "Visible to platform admins."; {}; "blueprint-rollout: last-test, tested-digest"; false)
-          elif $atApproval and ($lt == "" or $td != $cd) then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "met"; "app.blueprints.detail.evidence-before-approval"; "Checked before the approval."; {}; "blueprint-record-" + $bpName + ": approved.*"; false)
+         (if $atApproval and ($lt == "" or $td != $cd) then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "met"; "app.blueprints.detail.evidence-before-approval"; "Checked before the approval."; {}; "blueprint-record-" + $bpName + ": approved.*"; false)
+          elif $roFailed then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "unread"; "app.blueprints.detail.evidence-sandbox-unread"; "The sandbox test could not be checked right now: the rollout record could not be read."; {}; "blueprint-rollout: last-test, tested-digest"; false)
+          elif $rolloutHidden then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "hidden"; "app.blueprints.detail.evidence-sandbox-admins"; "Visible to platform admins."; {}; "blueprint-rollout: last-test, tested-digest"; false)
           elif ($lt | startswith("Passed")) and $td == $cd and $cd != "" then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "met"; "app.blueprints.detail.evidence-sandbox-met"; "The sandbox install passed at this digest."; {}; "blueprint-rollout: last-test · tested-digest"; false)
           elif ($lt | startswith("Passed")) and $td != "" and $td != $cd then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "not"; "app.blueprints.detail.evidence-sandbox-moved"; "The sandbox test was made at another digest."; {}; "blueprint-rollout: last-test · tested-digest"; false)
           elif $lt != "" then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "not"; "app.blueprints.detail.evidence-sandbox-not"; "The last sandbox test did not pass at this digest."; {}; "blueprint-rollout: last-test · tested-digest"; false)
           else evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "none"; "app.blueprints.detail.evidence-sandbox-none"; "Not sandbox-tested yet."; {}; "blueprint-rollout: last-test · tested-digest"; false) end),
          ((($rd["approved.by"] // "") | tostring) as $ab | (($rd["approved.digest"] // "") | tostring) as $ad
           | if $atApproval and $ab != $cby and (($rd["approved.at"] // "") | tostring) != "" then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "met"; "app.blueprints.detail.evidence-second-approved"; ("Approved by " + $ab + ", " + (($rd["approved.at"] // "") | tostring | dateTok) + "."); { by: $ab, at: (($rd["approved.at"] // "") | tostring | dateTok) }; "blueprint-record-" + $bpName + ": approved.*"; false)
+            elif $rejected then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "not"; "app.blueprints.detail.evidence-second-rejected"; ("Rejected on " + (($rd["rejected.at"] // "") | tostring | dateTok) + "."); { date: (($rd["rejected.at"] // "") | tostring | dateTok) }; "blueprint-record-" + $bpName + ": rejected.*"; false)
             elif $ab != "" and $ad == $cd and $cby == "" then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "met"; ""; ""; {}; "blueprint-record-" + $bpName + ": approved.by"; false)
             elif $ab != "" and $ad == $cd and $ab != $cby then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "met"; "app.blueprints.detail.evidence-second-met"; ("Approved by " + $ab + ", submitted by " + $cby + "."); { by: $ab, submitter: $cby }; "blueprint-record-" + $bpName + ": approved.by"; false)
             elif $ab != "" and $ad != $cd then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "not"; "app.blueprints.detail.evidence-second-moved"; "It was approved at another digest."; {}; "blueprint-record-" + $bpName + ": approved.by"; false)
@@ -79,21 +88,25 @@ def blueprintEvidenceOf($bpName; $e; $want):
     {{/* The panel is GROUPED as the canvas draws it: a head per badge with its criteria, the blueprint contract apart, the rule under it. Krateo certified is the
          catalog entry's `certified` (R8: earned by the install test, read from the entry, no support window), so its one criterion is that test; criteria whose data does
          not exist (a test report link, who owns the repository) are not drawn. */}}
-    | (((($ro | has($bpName + ".tested-contract")) and (($ro[$bpName + ".tested-contract"] // "") | tostring) == "v2" and $td == $cd and $cd != "") as $v2
-         | { title: "Blueprint contract", titleKey: "app.blueprints.detail.evidence-contract", color: (if $v2 then "green" else "gray" end), icon: (if $v2 then "fa-check" else "fa-minus" end),
-             label: (if $v2 then "Follows contract v2" else "Does not follow the contract" end),
-             labelKey: (if $v2 then "app.blueprints.detail.evidence-contract-v2" else "app.blueprints.detail.evidence-contract-not-followed" end),
-             detail: (if $v2 then "Proven for this digest. Separate from certification." else "No contract version is recorded for this blueprint. This is neutral: adherence is optional." end),
-             detailKey: (if $v2 then "app.blueprints.detail.evidence-contract-v2-detail" else "app.blueprints.detail.evidence-contract-not-followed-detail" end),
+    | (((if $cd != "" then $cd else $ed end) as $cmpD
+         | (($ro | has($bpName + ".tested-contract")) and (($ro[$bpName + ".tested-contract"] // "") | tostring) == "v2") as $v2rec
+         | (($v2rec and $td == $cmpD and $cmpD != "")) as $v2
+         | ($roFailed or ($v2rec and $cmpD == "")) as $cUnread
+         | { title: "Blueprint contract", titleKey: "app.blueprints.detail.evidence-contract", color: (if $v2 then "green" else "gray" end), icon: (if $v2 then "fa-check" elif $cUnread then "fa-question" else "fa-minus" end),
+             label: (if $v2 then "Follows contract v2" elif $cUnread then "Could not be read" else "Does not follow the contract" end),
+             labelKey: (if $v2 then "app.blueprints.detail.evidence-contract-v2" elif $cUnread then "app.blueprints.detail.evidence-contract-unread" else "app.blueprints.detail.evidence-contract-not-followed" end),
+             detail: (if $v2 then "Proven for this digest. Separate from certification." elif $cUnread then "The contract could not be checked right now: a record it needs could not be read." else "No contract version is recorded for this blueprint. This is neutral: adherence is optional." end),
+             detailKey: (if $v2 then "app.blueprints.detail.evidence-contract-v2-detail" elif $cUnread then "app.blueprints.detail.evidence-contract-unread-detail" else "app.blueprints.detail.evidence-contract-not-followed-detail" end),
              source: ("blueprint-rollout: " + $bpName + ".tested-contract") })) as $contractRow
     | { krateo: (if $certified then { head: { titleKey: "app.blueprints.detail.evidence-head-krateo", params: { met: 1, total: 1 }, color: "green" }, rows: $krateoRows }
                  else { head: { titleKey: "app.blueprints.detail.evidence-head-krateo-not", params: {}, color: "gray" }, rows: [] } end),
-        approved: (if $recState == "unreadable" then null
+        approved: (if $recState == "unreadable" then (if $recDenied then null else { head: { titleKey: "app.blueprints.detail.evidence-record-unread", params: {}, color: "gray" }, rows: [] } end)
                    elif $approvedHere then { head: { titleKey: "app.blueprints.detail.evidence-head-approved", params: { met: 3, total: 3 }, color: "green" }, rows: $approvedRows }
-                   elif $levelHidden then { head: { titleKey: "app.blueprints.detail.evidence-level-hidden", params: {}, color: "gray" }, rows: $approvedRows }
+                   elif $roFailed and $recState == "found" then { head: { titleKey: "app.blueprints.detail.evidence-head-approved-unread", params: {}, color: "gray" }, rows: $approvedRows }
+                   elif $levelHidden then { head: { titleKey: "app.blueprints.detail.evidence-head-approved-not-known", params: {}, color: "gray" }, rows: $approvedRows }
                    else { head: { titleKey: "app.blueprints.detail.evidence-head-approved-not", params: { met: $approvedMet, total: 3 }, color: "gray" }, rows: $approvedRows } end),
-        contract: $contractRow } as $evGroups
-    | { groups: $evGroups, rows: ($krateoRows + (if $recState == "unreadable" then [] else $approvedRows end) + [ $contractRow ]), recState: $recState, cd: $cd, approvedHere: $approvedHere, levelHidden: $levelHidden, certified: $certified, rd: $rd, apd: $apd, apb: $apb };
+        contract: (if $rolloutHidden then null else $contractRow end) } as $evGroups
+    | { groups: $evGroups, rows: ($krateoRows + (if $recState == "unreadable" then [] else $approvedRows end) + (if $rolloutHidden then [] else [ $contractRow ] end)), recState: $recState, recDenied: $recDenied, cd: $cd, approvedHere: $approvedHere, rejected: $rejected, levelHidden: $levelHidden, certified: $certified, rd: $rd, apd: $apd, apb: $apb };
 {{- end -}}
 {{/*
   portal.blueprintEvidenceWidgets: the certification evidence PANEL (a Card, three heads, three lists, the rule), the same eight widgets for the blueprint page and the
@@ -135,11 +148,11 @@ spec:
   widgetDataTemplate:
     - forPath: items
       expression: '${ [ { resourceRefId: "paragraph-{{ $p }}-evidence-head-krateo" } ] + (if ((.evidence.groups.krateo.rows // []) | length) > 0 then [ { resourceRefId: "listy-{{ $p }}-evidence-krateo" } ] else [] end)
-        + (if (.evidence.groups.approved // null) != null then [ { resourceRefId: "paragraph-{{ $p }}-evidence-head-approved" }, { resourceRefId: "listy-{{ $p }}-evidence-approved" } ] else [] end)
+        + (if (.evidence.groups.approved // null) != null then [ { resourceRefId: "paragraph-{{ $p }}-evidence-head-approved" } ] + (if ((.evidence.groups.approved.rows // []) | length) > 0 then [ { resourceRefId: "listy-{{ $p }}-evidence-approved" } ] else [] end) else [] end)
 {{- if $note }}
         + (if ({{ $noteHideWhen }}) then [] else [ { resourceRefId: "{{ $note }}" } ] end)
 {{- end }}
-        + [ { resourceRefId: "paragraph-{{ $p }}-evidence-contract-head" }, { resourceRefId: "listy-{{ $p }}-evidence-contract" }, { resourceRefId: "paragraph-{{ $p }}-evidence-rule" } ]
+        + (if (.evidence.groups.contract // null) != null then [ { resourceRefId: "paragraph-{{ $p }}-evidence-contract-head" }, { resourceRefId: "listy-{{ $p }}-evidence-contract" } ] else [] end) + [ { resourceRefId: "paragraph-{{ $p }}-evidence-rule" } ]
 {{- if $onboard }}
         + (if (.onboard.show // false) then [ { resourceRefId: "blueprint-detail-onboard" } ] else [] end) }'
 {{- else }} }'
@@ -381,7 +394,7 @@ spec:
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ [ .evidence.groups.contract ] }'
+      expression: '${ [ .evidence.groups.contract // empty ] }'
   resourcesRefs:
     items: []
 ---

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""/blueprints/onboard, step 4 (Approve), over the chart's OWN jq. Admin-only; the record's guard (acmp blueprint-rollout >= 0.2.91) is the authority.
+"""/blueprints/onboard, step 4 (Approve), over the chart's OWN jq. Admin-only; the record's guard (blueprint-rollout >= 0.2.91) is the authority.
 
 WHAT IT PINS, because each is a way the page could hand out a button the guard refuses, or write an approval the guard cannot trust:
   - Approve is ONE UPDATE of the record `blueprint-record-<name>` that writes approved.by, approved.at, approved.version, approved.digest and approved.metering
@@ -8,12 +8,12 @@ WHAT IT PINS, because each is a way the page could hand out a button the guard r
   - The button is enabled only when every check the guard makes (rules 16 to 18) holds: the viewer is not chart.by (and chart.by exists), the validated
     version and digest are the chart's, the sandbox test passed for THIS digest (last-test starts with Passed and tested-digest is chart.digest). The first
     unmet check, in the guard's order, is what the page says.
-  - A viewer who is not in the approver groups gets no button, only a line naming the groups. The groups come from the settings ConfigMap acmp publishes,
+  - A viewer who is not in the approver groups gets no button, only a line naming the groups. The groups come from the settings ConfigMap the blueprint-rollout chart publishes,
     never from the page; when they cannot be read (absent, not JSON, empty) nothing is offered and the page says so.
   - The viewer's username AND groups come from snowplow (a widget that declares identityContext [username, groups]), never from the browser.
   - The guard's refusal is shown from its `blueprint-rollout:` prefix on, verbatim.
   - Approved: a quiet summary of what was approved, and the way on to Expose. A newer, unapproved version is a new approval, and the page says the old one stays.
-WHAT THIS CANNOT TEST: snowplow's injection of the groups, the apiserver, acmp's record guard, and how the frontend draws a disabled button.
+WHAT THIS CANNOT TEST: snowplow's injection of the groups, the apiserver, the record guard, and how the frontend draws a disabled button.
 Usage: test-blueprint-approve.py. Exit code = failed checks.
 """
 if __name__ == '__main__':
@@ -190,7 +190,9 @@ def main():
     # --- the widgets per view
     card = DOCS[('Card', 'blueprint-onboard-approve')]
     ids = lambda st: [i['resourceRefId'] for i in tpl(card, st, 'items')]  # noqa: E731
-    check('card, all met: facts, the ticks and the form; no success banner (the ticks say it)', ids(state()), ['blueprint-approve-facts', 'blueprint-approve-checks', 'blueprint-approve-happens-title', 'blueprint-approve-happens', 'blueprint-approve-form'])
+    check('card, all met: facts, the ticks and the form; no success banner (the ticks say it)', ids(state()), ['blueprint-approve-facts', 'blueprint-approve-checks', 'blueprint-approve-happens-title', 'blueprint-approve-happens', 'blueprint-approve-form', 'blueprint-approve-confirm-hint'])
+    hint = DOCS[('Paragraph', 'blueprint-approve-confirm-hint')]['spec']['widgetData']
+    check('the hint beside Approve is one catalog key and is not drawn when Approve is not offered (next check)', (hint['text'], hint['textKey']), ('Asks you to confirm.', 'app.blueprint-onboarding.approve.asks-confirm'))
     fbar = DOCS[('Form', 'blueprint-approve-form')]['spec']
     check('Check again is a referenced Button in the form bar, declared on the form, and Reject follows it (test-blueprint-reject.py)', (fbar['widgetData']['buttonConfig'].get('extraRefIds'), [r['id'] for r in fbar['resourcesRefs']['items']]), (['blueprint-approve-again', 'blueprint-reject-open', 'blueprint-reject-self'], ['blueprint-approve-again']))
     check('card, a check unmet but the gate open: no "Approve is available"; the same form, Approve disabled in it, and no second line (the unmet check\'s line says it)', ids(state(username=SUBMITTER)),
@@ -213,7 +215,7 @@ def main():
     check('the line when the groups are unknown', tpl(wait, state(settings={}), 'description'), 'The groups that can approve could not be read, so approving is not offered here.')
     facts = DOCS[('Descriptions', 'blueprint-approve-facts')]
     check('the facts: blueprint, version, digest as the mockup writes it, metering, who submitted and validated, the last sandbox test', [(i['label'], i['value']) for i in tpl(facts, state(record=rec(metering='adapter')), 'items')],
-          [('Blueprint', 'openstack-vm'), ('Version', '1.4.2'), ('Digest', 'sha256:7f3c…7f3c'), ('Contract', 'Not opted in'), ('Metering', 'Blueprint reports its own usage'), ('Usage', 'None declared'), ('Submitted', 'by ada, {moment:2026-12-05T09:12:00Z}'),
+          [('Blueprint', 'openstack-vm'), ('Version', '1.4.2'), ('Chart', 'oci://ghcr.io/example/charts/openstack-vm'), ('Digest', 'sha256:7f3c…7f3c'), ('Contract', 'Not opted in'), ('Metering', 'Blueprint reports its own usage'), ('Usage', 'None declared'), ('Submitted', 'by ada, {moment:2026-12-05T09:12:00Z}'),
            ('Validated', 'by ada, {moment:2026-12-05T09:20:00Z}'), ('Last sandbox test', 'Passed on sha256:7f3c…7f3c at {moment:2026-12-05T09:41:00Z}')])
     check('the facts say what you are approving', facts['spec']['widgetData']['title'], 'What you are approving')
     chk = DOCS[('Listy', 'blueprint-approve-checks')]

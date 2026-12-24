@@ -11,8 +11,8 @@ spec:
     title: By user
     titleKey: app.agents.usage.by-user-title
     titleVariant: eyebrow
-    tooltip: Who the agent gateway saw make each call. A service is an automated caller, such as the alert provider asking an agent for an analysis.
-    tooltipKey: app.agents.usage.by-user-tooltip
+    tooltip: Who the agent gateway saw make each call. A service is an automated caller, such as the alert provider asking an agent for an analysis. Tokens are in thousands (k).
+    tooltipKey: app.agents.cost.tooltip-users
     variant: outlined
     allowedResources:
     - tables

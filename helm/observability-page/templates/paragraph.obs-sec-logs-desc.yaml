@@ -9,7 +9,7 @@ metadata:
 spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
-    text: 'Error logs, the live error & warning stream and pod resource usage — from the OTel → ClickHouse pipeline.'
+    text: 'Error logs, the live error & warning stream and pod resource usage — from the OTel → log and trace store pipeline.'
     textKey: app.observability.logs.description
     type: secondary
   resourcesRefs:

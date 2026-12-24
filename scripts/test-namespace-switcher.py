@@ -117,6 +117,17 @@ oopts = options(orgs[('RESTAction', 'projects')]['spec']['filter'], [ns('shop')]
 check('tenancy.word=organization: the group and its note', (oopts[0]['group'], oopts[0]['groupKey'], oopts[0]['groupNote'], oopts[0]['groupNoteKey']),
       ('Organizations', 'app.portal.namespaces.tenants-heading-organization', 'Each organization is a namespace.', 'app.portal.namespaces.tenants-note-organization'))
 
+# THE NOTE UNDER "Tenants" IS ONLY TRUE WHEN IT IS: a tenant with several readable Namespaces makes it false, so the list says that instead.
+SEVERAL = {'groupNote': 'A tenant can have several namespaces.', 'groupNoteKey': 'app.portal.namespaces.tenants-note-several'}
+two = options(expr, [ns('pay-dev', 'pay'), ns('pay-prod', 'pay'), ns('shop', 'shop')])
+check('one tenant with two Namespaces: the note says a tenant can have several', (two[0]['value'], {k: two[0].get(k) for k in SEVERAL}), ('pay-dev', SEVERAL))
+check('one tenant with two Namespaces: only the first row carries a note', [o.get('groupNoteKey') for o in two], ['app.portal.namespaces.tenants-note-several', None, None])
+check('control: one Namespace each keeps "Each tenant is a namespace."', {k: options(expr, [ns('pay-dev', 'pay'), ns('pay-prod', 'pay2')])[0].get(k) for k in NOTE}, NOTE)
+check('control: a tenant whose second Namespace is not readable keeps "Each tenant is a namespace."', {k: options(expr, [ns('pay-prod', 'pay')])[0].get(k) for k in NOTE}, NOTE)
+check('control: Namespaces with no owner label are not one tenant', {k: options(expr, [ns('a'), ns('b')])[0].get(k) for k in NOTE}, NOTE)
+check('control: the platform\'s Namespaces of one owner do not count as a tenant with several', {k: options(expr, [ns('krateo-system', 'pay'), ns('krateo-other', 'pay'), ns('shop', 'shop')])[0].get(k) for k in NOTE}, NOTE)
+two_o = options(orgs[('RESTAction', 'projects')]['spec']['filter'], [ns('pay-dev', 'pay'), ns('pay-prod', 'pay')])
+check('tenancy.word=organization: several Namespaces of one organization', (two_o[0]['groupNote'], two_o[0]['groupNoteKey']), ('An organization can have several namespaces.', 'app.portal.namespaces.tenants-note-several-organization'))
 flex = named[('Flex', 'header-context')]['spec']
 check('no platformName: no chip, no ref', (('Tag', 'tenant-chip') in named, [i['resourceRefId'] for i in flex['widgetData']['items']],
       [r['id'] for r in flex['resourcesRefs']['items']]), (False, ['project-select'], ['project-select']))

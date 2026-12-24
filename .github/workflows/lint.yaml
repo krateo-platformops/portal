@@ -519,7 +519,7 @@ jobs:
       # answered whatever the caller may read, so what it is asked, and whether, is the only limit. Every such stage must
       # wait for a stage asked AS THE CALLER and read it in its iterator; no answer means no call. Exceptions are a short
       # list in the script, each with its reason, and only for administrators-only charts or data that is the same for everyone.
-      - name: The six rendering lints, side by side
+      - name: The seven rendering lints, side by side
         run: |
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
@@ -530,7 +530,8 @@ jobs:
             "No chart renders an unquoted YAML 1.1 boolean word" "python3 scripts/lint-yaml11-booleans.py" \
             "No rendered chart repeats a mapping key" "python3 scripts/lint-duplicate-keys.py" \
             "Every ClickHouse stage reads as the read-only user" "python3 scripts/lint-clickhouse-reader.py" \
-            "Every platform-credential read is gated by the caller's own rights" "python3 scripts/lint-credential-gate.py"
+            "Every platform-credential read is gated by the caller's own rights" "python3 scripts/lint-credential-gate.py" \
+            "Every RESTAction's steps run in an order that loses none and waits for what they read" "python3 scripts/lint-restaction-step-order.py"
 
       # A Table that reads a RESTAction with a POST step does not offer its export: snowplow sends no POST step in an export, so the file
       # held only "Preview unavailable" or only the header row (Settings > Access preview, a blueprint's upgrade impact).
@@ -693,6 +694,8 @@ jobs:
           # RestDefinitions -> credentials) on demo-cluster-shaped fixtures, and the page's alignment with
           # /blueprint-builder, widget for widget; the Configure form under the frontend's rules.
           python3 scripts/test-controller-builder.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+          # Every Form notice carries a type the Form CRD lists: snowplow refuses the whole form otherwise.
+          python3 scripts/test-form-notice-types.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           # The three builder pages as dashboards (mockup A4): each row's lifecycle state, the
           # chips, the figures, the cards and the charts, over the overview RESTActions' own jq.
           python3 scripts/test-builders-overview.py --crds "$RUNNER_TEMP/crds/frontend-crds"
@@ -794,6 +797,8 @@ jobs:
           # Settings > Marketplace registries: the list, the Add page's test result states, Save, and the typed-name Remove
           # (the confirmation's typeToConfirm is in the frontend-crds floor in Chart.yaml).
           python3 scripts/test-settings-registries.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+          # Settings: a read that failed is never shown as none, 0 or no grant (access, credentials, registries, sign-in length, preview).
+          python3 scripts/test-settings-read-failures.py
           # Settings > Platform: the Theme form (create or update, reset, the failed state), the
           # install-time cards and their RBAC. Needs the frontend-crds that carries ColorPicker,
           # ThemePreview and confirmation.changes (the chart's declared floor), so it is red until that
@@ -803,7 +808,12 @@ jobs:
           # the levels offered, the shared list. Needs the frontend-crds that carries `when` on ops (the chart's declared floor, 1.8.237), so it is red
           # until that is released: the same signal lint-pinned-crds gives.
           python3 scripts/test-access-share.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+          # Who gave a share: the Kyverno stamp on the labelled Roles and RoleBindings (render checks; the run is proved on kind).
+          python3 scripts/test-share-created-by.py
           python3 scripts/test-no-secret-reads.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+          # The user list keeps working where the telemetry store is not installed: the ClickHouse stage runs last, is skipped only on a positive empty
+          # answer of the store's Service, and the page's filter does not need its entry; the four right probes are `access` stages.
+          python3 scripts/test-telemetry-order.py
 
   # /reviews and its proposal and run pages: three RESTActions and ~50 widgets of jq over the
   # nightly review's Proposals and ReviewRuns. This resolves them on fixtures shaped like the demo cluster
@@ -864,6 +874,12 @@ jobs:
       - name: Alerts and incidents follow ?projects=
         run: python3 scripts/test-tenant-projects-scope.py
 
+      # A failed read of the platform's namespaces (tenancy.tenantsBy=label) is not a quiet list: ~platform chosen and the read refused or failed
+      # says so on the four row pages (compositions, alerts, incidents, reconciliation); a read that worked and found nothing, and a failed read
+      # with ~platform not chosen, stay as before (controls).
+      - name: A failed read of the platform's namespaces is said, not shown as none
+        run: python3 scripts/test-platform-ns-unread.py
+
       # A tenant is named the same everywhere (the annotation, else the owner's label, else the namespace): the scope lines of /alerts and /incidents
       # say the name, "name (namespace)" when two namespaces read share a name, and "Platform" for the platform selection; then each rule broken
       # one at a time, and the case that guards it must fail (--controls).
@@ -873,6 +889,8 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-tenant-display-names.py
           python3 scripts/test-tenant-display-names.py --controls
+          python3 scripts/test-tenant-owner-names.py
+          python3 scripts/test-tenant-owner-names.py --controls
 
       # The dashboard inbox, a composition's incidents and the global search list every namespace the caller may read (a
       # userAccessFilter, no namespace written): a two-tenant fixture and an unfiltered control for each.
@@ -1121,7 +1139,7 @@ jobs:
 
   # /blueprints/onboard, step 5 (Expose to tenants) over the chart's own jq, raise-only: the state, when a raise is offered, the tenants a blueprint can be
   # offered to (a SelfserviceKrateo each, stored under their owner label), that no write lowers a stage or takes a tenant off, the one ref every write
-  # goes through, and acmp's nine blueprint-rollout: refusals shown from their prefix. Pure helm + jq + python.
+  # goes through, and the nine blueprint-rollout: refusals shown from their prefix. Pure helm + jq + python.
   blueprint-expose:
     runs-on: ubuntu-latest
     steps:
@@ -1142,7 +1160,7 @@ jobs:
           jq --version
           python3 scripts/test-blueprint-expose.py
 
-  # The tenant's progress guide (S10 G1) over the chart's own jq, against the ConfigMap acmp generates: which objects
+  # The tenant's progress guide (S10 G1) over the chart's own jq, against the ConfigMap the platform generates: which objects
   # are read, and a step ticked only from an answer's own coordinates for every shape an iterator stage can leave.
   dashboard-guide:
     runs-on: ubuntu-latest
@@ -1185,6 +1203,7 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           jq --version
           python3 scripts/test-createable-blueprints.py
+          CREATEABLE_CHART=compositions-page python3 scripts/test-createable-blueprints.py
 
   # The /clusters/{namespace}/{name} detail page over the chart's own jq (the diagnosis for each Ready.reason and
   # for an older core-provider, the prerequisites, the compositions read from the hub, Retire in use and empty,
@@ -1492,7 +1511,7 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-stages-shared.py
 
-      # The dashboard's first visit and its default guide: the guide's four steps for each phase of a person's compositions, acmp's guide
+      # The dashboard's first visit and its default guide: the guide's four steps for each phase of a person's compositions, the platform's guide
       # replacing them, Hide this guide, the first-visit page and its empty states, the Agentiko help buttons (locked where Agentiko is off).
       - name: dashboard first visit and default guide, over the charts' own jq
         run: |
@@ -1500,6 +1519,13 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-dashboard-first-visit.py
           python3 scripts/test-dashboard-first-composition-health-order.py
+
+      # The steps that read another step's result wait for it: any order that respects the dependsOn gives the same result (the queue order is no contract).
+      - name: steps wait for the steps they read, in any order
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-step-order-stated.py
 
       # The announcements slot (an optional strip of Alerts under a page header, bound to the RESTAction an install names): off by default and absent,
       # on when named, the first three as Alerts and the rest folded, severity as the type, a catalog key beside each literal, a failed read draws nothing.
@@ -1543,6 +1569,7 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-header-pill.py
           python3 scripts/test-composition-state-words.py
+          python3 scripts/test-composition-remote-status.py
 
       # The composition detail Status card (approved redesign): the verdict, the counts and the
       # problems list all read composition-resources and must agree. Runs the chart's own jq, with a
@@ -1738,6 +1765,13 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-nav-label-key.py
+
+      # A list row's message key must be a field the frontend does not translate in place (the 1.8.239 tile footer was English
+      # on an Italian page for that reason). Reads the frontend's translatable names from its main.
+      - name: List row message keys do not clash with translatable names
+        run: |
+          set -euo pipefail
+          python3 scripts/lint-translatable-key-clash.py
 
       # The namespace switcher: tenants by name under their own heading, no "project", the platform's chip
       # only when the install names itself; its computed fields held against the Select CRD at the floor.
@@ -1940,6 +1974,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-tenant-trial.py
 
+      # The dashboard's AI budget notice: the 80 % warning from `notice`, "used up" from `state` alone, usedUsd for display, one notice at a time, no banner and no
+      # error without the right, and the one-ConfigMap Role in krateo-system. Over the chart's own jq and templates.
+      - name: Dashboard AI budget notice, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-ai-budget.py
+
       # The dashboard's "Since your previous sign-in" line, read-only: the person's login-times ConfigMap (get-only, stamped by authn), what arrived and cleared after
       # previousLogin counted from the records' own timestamps, and what each state draws, every sentence by catalog key.
       - name: Dashboard since your previous sign-in, over the chart's own jq
@@ -2004,6 +2046,7 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-edit-hidden-text.py
+          python3 scripts/test-composition-values-openapi-route.py
 
       # No RESTAction of the portal answers with a composition's password, and none with its text to a person who holds it by name and has no readable values schema
       # (the manifest, the generic resource page, the form, the lists, the search, the dashboard): every answer is searched for recognisable values, for three people.
@@ -2281,8 +2324,14 @@ jobs:
       - name: Share a composition, then see it (what the Access page writes is what the composition pages read)
         run: python3 scripts/test-share-then-see.py
 
+      - name: The Share drawer writes what the Access page writes (one definition, two charts)
+        run: python3 scripts/test-share-drawer.py
+
       - name: Composition detail pages for a person who holds one composition by name
         run: python3 scripts/test-composition-shared-detail.py
+
+      - name: The reconcile tiles show a dash, not 0, for a read that did not happen
+        run: python3 scripts/test-composition-reconcile-unread.py
 
       # The groups the portal's bindings grant to are values, and an object named from a group (a path like /acme/dev) never carries
       # a character an object name cannot hold; a plain name keeps its bytes. scripts/render-diff.py is the run-it-yourself half.

@@ -1,0 +1,26 @@
+{{/* The existing-grants section when the grants could not be read: the same Card frame (title, outline), no "choose a row" hint (there are
+     no rows) and the warning in place of the table. page-access-detail picks this one by access-grants' readState. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-grants-unread-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [username, ns]
+  widgetData:
+    title: Existing grants
+    titleKey: app.settings.access-grants.title
+    titleVariant: eyebrow
+    variant: outlined
+    items:
+    - resourceRefId: access-grants-unread
+  resourcesRefs:
+    items:
+    - id: access-grants-unread
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-grants-unread
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET

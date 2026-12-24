@@ -34,10 +34,15 @@ spec:
     type: warning
     showIcon: true
   widgetDataTemplate:
-    - forPath: title
-      expression: '${ .placement.title // "A cluster is unreachable" }'
-    - forPath: description
-      expression: '${ .placement.text // "" }'
+    {{/* The words are the catalog's: a key per placement state and the cluster, the message and the state as parameters (the controller's own message is verbatim). The literals above stay the fallback. */}}
+    - forPath: titleKey
+      expression: '${ if (.placement.known // false) then ({"TargetNotFound": "app.compositions.placement.title-not-found", "TargetUnreachable": "app.compositions.placement.title-unreachable", "TargetNotSeeded": "app.compositions.placement.title-not-seeded", "MirrorFailing": "app.compositions.placement.title-mirror-failing"}[.placement.state // ""] // "app.compositions.placement.title-state") else "app.compositions.placement.cluster-down-title" end }'
+    - forPath: titleParams
+      expression: '${ .placement.params // {} }'
+    - forPath: descriptionKey
+      expression: '${ if (.placement.known // false) then ({"TargetNotFound": "app.compositions.placement.text-not-found", "TargetUnreachable": "app.compositions.placement.text-unreachable", "TargetNotSeeded": "app.compositions.placement.text-not-seeded", "MirrorFailing": "app.compositions.placement.text-mirror-failing"}[.placement.state // ""] // "app.compositions.placement.text-state") else "app.compositions.placement.cluster-down-text" end }'
+    - forPath: descriptionParams
+      expression: '${ .placement.params // {} }'
     - forPath: type
       expression: '${ .placement.type // "warning" }'
   resourcesRefs:

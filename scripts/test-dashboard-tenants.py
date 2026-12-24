@@ -64,20 +64,20 @@ MUTATIONS = [
     ('namespaces read for everyone', 'restaction.dashboard-tenants.yaml',
      '''name: namespaces
       dependsOn:
-        name: ""
+        name: allCompositions
         iterator: '[ {{ include "portal.adminAccessGate" . }} | {admin: true} ]\'''',
      '''name: namespaces
       dependsOn:
-        name: ""
+        name: allCompositions
         iterator: '[ {admin: true} ]\'''', ['not an admin']),
     ('quotas read for everyone', 'restaction.dashboard-tenants.yaml',
      '''name: quotas
       dependsOn:
-        name: ""
+        name: allCompositions
         iterator: '[ {{ include "portal.adminAccessGate" . }} | {admin: true} ]\'''',
      '''name: quotas
       dependsOn:
-        name: ""
+        name: allCompositions
         iterator: '[ {admin: true} ]\'''', ['not an admin']),
     ('anything but false is admin', '_admin-access.tpl',
      'def isAdmin: ((((.admin // [])[0] // {}).allowed // false) == true);', 'def isAdmin: ((((.admin // [])[0] // {}).allowed // true) == true);', ['not an admin']),

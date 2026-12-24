@@ -8,7 +8,7 @@ may be none, an Agentiko help card whose buttons stay LOCKED where Agentiko is o
 the jq it ships with, over the answers of the RESTActions it binds.
 
   1. THE GUIDE (P3): the default four steps for each phase of a person's compositions (none, creating, failed, ready); a step is Done only when what
-     it says has happened; acmp's guide, when configured, replaces them; a failed read of the compositions draws no default guide at all.
+     it says has happened; the platform's guide, when configured, replaces them; a failed read of the compositions draws no default guide at all.
   2. HIDE THIS GUIDE: writes the `guide` section of the person's own layout hidden, keeping everything else, and Undo puts the layout back.
   3. THE FIRST VISIT: placed only while nothing is owned; its header, its blueprint cards, its empty states (nothing shared, no namespace, a failed read
      said apart), its help buttons (intent agentiko, ask seeds) and its scope card.
@@ -113,8 +113,8 @@ CREATING = [cond('Ready', 'False', 'Creating')]
 FAILING = [cond('Ready', 'False', 'InstallFailing', 'boom')]
 
 
-def guide(items, acmp=None, **extra):
-    return jq(ra('dashboard-guide'), {'username': 'alex', 'guide': acmp, 'allCompositions': items, **extra})
+def guide(items, platform=None, **extra):
+    return jq(ra('dashboard-guide'), {'username': 'alex', 'guide': platform, 'allCompositions': items, **extra})
 
 
 def statuses(g):
@@ -136,6 +136,8 @@ g = guide([comp('web', FAILING, '2026-12-14T10:00:00Z')])
 check('a failed one: step 3 is an error, and the guide says it needs attention', (g['defaultGuide']['phase'], statuses(g), g['defaultGuide']['titleKey']),
       ('failed', ['finish', 'finish', 'error', 'wait'], 'app.dashboard.guide-default.title-failed-named'))
 g = guide([comp('web', READY, '2026-12-14T10:00:00Z', managed=[])])
+check('once it is created, step 3 says nothing more (no released key for a finished step, and the old "usually 1-3 minutes" no longer applies)', (g['defaultGuide']['items'][2]['description'], g['defaultGuide']['items'][2]['descriptionKey'], g['defaultGuide']['items'][2]['status']), ('', '', 'finish'))
+check('once it is Ready, step 4 says nothing either (its title is the composition\'s name and its link is all that is left); before that its sentence stays', (g['defaultGuide']['items'][3]['description'], g['defaultGuide']['items'][3]['descriptionKey'], guide([comp('web', CREATING, '2026-12-14T10:00:00Z', managed=[])])['defaultGuide']['items'][3]['descriptionKey']), ('', '', 'app.dashboard.guide-default.step4-creating'))
 check('ready: the guide names the composition ("web is ready"), step 4 (the person\'s own act) is still the one to do, never ticked without an address that opens',
       (g['defaultGuide']['phase'], statuses(g), g['defaultGuide']['titleKey'], g['defaultGuide']['done']), ('ready', ['finish', 'finish', 'finish', 'process'], 'app.dashboard.guide-default.title-ready-named', 3))
 check('ready: the heading carries the name as its parameter, with the English beside it', (g['defaultGuide']['titleParams'], g['defaultGuide']['title']), ({'name': 'web'}, 'web is ready'))
@@ -155,31 +157,45 @@ check('any ready composition makes the guide ready, even when the newest failed'
 g = guide([comp('a', CREATING, '2026-12-01T10:00:00Z'), comp('b', FAILING, '2026-12-14T10:00:00Z')])
 check('the phase is the NEWEST composition\'s when none is ready', g['defaultGuide']['phase'], 'failed')
 
-acmp = {'steps': [{'id': 'signin', 'title': 'Sign in', 'actor': 'tenant', 'description': 'd', 'doneWhen': {'authenticated': True}}]}  # the guide stage's own filtered answer
-g = guide([], acmp=acmp)
-check('acmp configured with something to check: its guide, not the default four', (g['source'], g['counts']['checkable'], g['failed']), ('acmp', 1, False))
-g = guide([], acmp=None)
-check('no acmp ConfigMap: the default four (a person without one used to get no guide)', (g['source'], g['failed']), ('default', True))
-g = guide([], acmp={'steps': [{'id': 'm', 'title': 'Manual', 'actor': 'tenant', 'description': '', 'doneWhen': {'manual': True}}]})
-check('acmp whose steps cannot be checked: the default four', g['source'], 'default')
+platform_guide = {'steps': [{'id': 'signin', 'title': 'Sign in', 'actor': 'tenant', 'description': 'd', 'doneWhen': {'authenticated': True}}]}  # the guide stage's own filtered answer
+g = guide([], platform=platform_guide)
+check('the platform guide configured with something to check: its guide, not the default four', (g['source'], g['counts']['checkable'], g['failed']), ('acmp', 1, False))
+g = guide([], platform=None)
+check('no platform guide ConfigMap: the default four (a person without one used to get no guide)', (g['source'], g['failed']), ('default', True))
+g = guide([], platform={'steps': [{'id': 'm', 'title': 'Manual', 'actor': 'tenant', 'description': '', 'doneWhen': {'manual': True}}]})
+check('a platform guide whose steps cannot be checked: the default four', g['source'], 'default')
 g = guide([], allCompositionsError=[{'code': 500}])
 check('a failed read of the compositions is said, and the default guide is not drawn over it', g['compositionsFailed'], True)
 
 gate = lambda **d: [] if resolved('Card', 'dashboard-guide-card', d).get('hidden', False) else ['dashboard-guide-card']  # noqa: E731  (the card says for itself whether it is drawn)
-check('the card is drawn for the default guide, for acmp\'s with steps to check, never for an admin, never over a failed read',
+check('the card is drawn for the default guide, for the platform\'s with steps to check, never for an admin, never over a failed read',
       (gate(source='default'), gate(source='acmp', counts={'checkable': 2}), gate(source='acmp', counts={'checkable': 0}), gate(source='default', isAdmin=True), gate(source='default', compositionsFailed=True)),
       (['dashboard-guide-card'], ['dashboard-guide-card'], [], [], []))
 card = lambda **d: resolved('Card', 'dashboard-guide-card', d)  # noqa: E731
 check('the card names its progress (a key and its numbers, no English sentence) and the pieces of the default guide', ((lambda c: (c['extraKey'], c['extraParams']))(card(source='default', defaultGuide={'done': 2, 'total': 4})), [i['resourceRefId'] for i in card(source='default', defaultGuide={'intro': 'x'})['items']]),
       (('app.dashboard.guide.progress', {'done': 2, 'total': 4}), ['dashboard-guide-heading', 'dashboard-guide-intro', 'dashboard-guide-default-steps']))
 check('no intro line while it is being created (step 3 says it, once): the paragraph is not placed', [i['resourceRefId'] for i in card(source='default', defaultGuide={'intro': ''})['items']], ['dashboard-guide-heading', 'dashboard-guide-default-steps'])
-check('acmp\'s steps are the card\'s only body', [i['resourceRefId'] for i in card(source='acmp', counts={'done': 1, 'checkable': 3})['items']], ['dashboard-guide-steps'])
+check('the platform\'s steps are the card\'s only body', [i['resourceRefId'] for i in card(source='acmp', counts={'done': 1, 'checkable': 3})['items']], ['dashboard-guide-steps'])
 check('the Hide button is the card\'s extra', named('Card', 'dashboard-guide-card')['spec']['widgetData']['extraRefId'], 'dashboard-guide-hide')
 dg = {'defaultGuide': {'items': [{'who': 'w', 'whoKey': 'wk', 'title': 't', 'titleKey': 'tk', 'description': 'd', 'descriptionKey': 'dk', 'status': s} for s in ('finish', 'process', 'wait', 'wait')]}}
 st = resolved('Steps', 'dashboard-guide-default-steps', dg)
 check('the steps are drawn as bars, the current one is the first not done', (st['variant'], st['current'], [i['status'] for i in st['items']]), ('bars', 1, ['finish', 'process', 'wait', 'wait']))
 check('the Steps widget is given who and its key (the shared message), and no eyebrow of ours: the actor is drawn between "Step N" and "Now"',
       ([(i.get('who'), i.get('whoKey')) for i in st['items']][:2], any('eyebrow' in i for i in st['items'])), ([('w', 'wk'), ('w', 'wk')], False))
+LINKS = lambda items: [i.get('link') for i in items]  # noqa: E731
+BP = {'label': 'Browse blueprints', 'labelKey': 'app.dashboard.guide-default.step1-link', 'navigateTo': '/blueprints'}
+check('a step\'s link reaches the Steps widget when the guide gives one, and no key appears otherwise',
+      (LINKS(resolved('Steps', 'dashboard-guide-default-steps', {'defaultGuide': {'items': [{**dg['defaultGuide']['items'][0], 'link': BP}, dg['defaultGuide']['items'][1]]}})['items']),
+       ['link' in i for i in st['items']]), ([BP, None], [False] * 4))
+g0 = guide([])['defaultGuide']['items']
+check('no composition yet: step 1, the one the person does now, links to the blueprints; no other step has a link', LINKS(g0), [BP, None, None, None])
+gc = guide([comp('web', CREATING, '2026-12-14T10:00:00Z', managed=[])])['defaultGuide']['items']
+check('CONTROL: once a composition exists step 1 is done and has no link', LINKS(gc), [None] * 4)
+rdy = {**comp('web', READY, '2026-12-14T10:00:00Z', managed=[]), 'kind': 'WebApp', 'av': 'composition.krateo.io/v1-0-0'}
+gr = guide([rdy])['defaultGuide']['items']
+check('Ready: step 4 links to the composition\'s own page with the existing Open composition text',
+      LINKS(gr), [None, None, None, {'label': 'Open composition', 'labelKey': 'app.dashboard.first-composition.open', 'navigateTo': '/compositions/alex/web'}])
+check('CONTROL: failed or still being created gives step 4 no link', [LINKS(guide([comp('web', FAILING, '2026-12-14T10:00:00Z')])['defaultGuide']['items'])[3], LINKS(gc)[3]], [None, None])
 check('heading and paragraph take their key from the phase', (resolved('Paragraph', 'dashboard-guide-heading', {'defaultGuide': {'titleKey': 'app.dashboard.guide-default.title-ready'}})['textKey'],
                                                             resolved('Paragraph', 'dashboard-guide-intro', {'defaultGuide': {}})['textKey']),
       ('app.dashboard.guide-default.title-ready', 'app.dashboard.guide-default.intro-first'))
@@ -259,7 +275,7 @@ flex = lambda name, **d: [i['resourceRefId'] for i in resolved('Flex', name, d)[
 # the empty card; each says for itself, from the blueprint read it carries, whether it is drawn (`hidden`).
 check('the first visit: header, trial, the guide, the columns and the card that says why (the last waits quietly: it is usually hidden)',
       [(i['resourceRefId'], i.get('skeleton', True)) for i in resolved('Flex', 'page-dashboard', {'available': True, 'sections': [], 'firstVisit': True})['items']],
-      [('dashboard-first-visit-header', True), ('dashboard-trial', True), ('dashboard-first-visit-guide', True), ('dashboard-first-visit-columns', True), ('dashboard-first-visit-empty', False)])
+      [('dashboard-first-visit-header', True), ('dashboard-trial', True), ('dashboard-ai-budget-slot', True), ('dashboard-first-visit-guide', True), ('dashboard-first-visit-columns', True), ('dashboard-first-visit-empty', False)])
 hid = lambda kind, name, **d: resolved(kind, name, d).get('hidden', False)  # noqa: E731
 drawn = lambda **d: [n for n, k in (('dashboard-first-visit-guide', 'Flex'), ('dashboard-first-visit-columns', 'Row'), ('dashboard-first-visit-empty', 'Card')) if not hid(k, n, **d)]  # noqa: E731
 check('blueprints and the guide not hidden: the guide, then the columns', drawn(blueprints=BP, guideHidden=False), ['dashboard-first-visit-guide', 'dashboard-first-visit-columns'])
@@ -326,6 +342,7 @@ check('the menu check reads the service desk page root AS THE CALLER (a GET filt
       (True, 'get', 'flexes', True))
 check('the filter answers true only for the root itself, false for a missing or other object', (jq(step['filter'], {'raisePage': {'metadata': {'name': 'page-request-new'}}}), jq(step['filter'], {'raisePage': {}}), jq(step['filter'], {'raisePage': {'metadata': {'name': 'other'}}})), (True, False, False))
 adm = named('Paragraph', 'dashboard-first-visit-ask-admin')['spec']['widgetData']
+check('the way to ask is centred under the empty state, and its sentence is the same quiet text', (named('Flex', 'dashboard-first-visit-empty-ask')['spec']['widgetData'].get('justify'), adm.get('type')), ('center', 'secondary'))
 check('the no-service-desk sentence is the audit page\'s catalog message', (adm['textKey'], adm['text']), ('app.audit.scope.ask-administrator', 'An administrator can grant you another namespace.'))
 check('the RESTAction\'s answer is canRaiseRequest, and false when the read was refused', (jq(rp['filter'], {'raisePage': True}), jq(rp['filter'], {})), ({'canRaiseRequest': True}, {'canRaiseRequest': False}))
 ask = named('Button', 'dashboard-first-visit-ask-team')['spec']['widgetData']
@@ -383,6 +400,24 @@ check('failed: the card, with the platform\'s own words (P2) and its retries', (
 g = guide([compx('web', [cond('Ready', 'False', 'InstallFailing', SCHEMA_MSG)], '2026-12-14T10:00:00Z')])
 check('failed on the schema: each refused value as the controller worded it, the root one with no field of the person\'s',
       g['first']['failure']['fields'], [{'field': '', 'message': 'Additional property global is not allowed'}, {'field': 'replicas', 'message': 'Must be greater than or equal to 1'}])
+# core-provider writes the helm text in status.installFailures.lastError (cut at 1,024 bytes, "..." after the cut), the retry counts in installRecovery and
+# installFailures, and Ready InstallFailing with its own sentence, all together from the 3rd failed install: the refused fields come from lastError.
+RETRY_MSG = 'the first install has failed 3 times (3 automatic retries so far)'
+FAILED_RT = lambda last, msg=RETRY_MSG + '; last error: ' + SCHEMA_MSG, filt=None: (jq(filt or ra('dashboard-guide'), {'username': 'alex', 'guide': None, 'allCompositions': [compx('web', [cond('Ready', 'False', 'InstallFailing', msg)], '2026-12-14T10:00:00Z', installRecovery={'count': 3, 'reason': 'Failed'}, installFailures={'count': 3, 'lastError': last})]})['first']['failure'])  # noqa: E731
+WANT_FIELDS = [{'field': '', 'message': 'Additional property global is not allowed'}, {'field': 'replicas', 'message': 'Must be greater than or equal to 1'}]
+fr = FAILED_RT(SCHEMA_MSG)
+check('failed with installFailures and installRecovery both written (helm text in lastError): the refused fields are named and the attempts are shown',
+      (fr['fields'], fr['retries']['count']), (WANT_FIELDS, 3))
+fr = FAILED_RT(SCHEMA_MSG, RETRY_MSG)
+check('the fields come from lastError alone when the Ready message is only the retry sentence', (fr['fields'], fr['retries']['count']), (WANT_FIELDS, 3))
+no_last = ra('dashboard-guide').replace('schemaFields($f.lastError)', '[]')
+check('control: the lastError read is in the file (the replace changes it)', no_last != ra('dashboard-guide'), True)
+check('control (red without the lastError read): the retry sentence alone then names no field', FAILED_RT(SCHEMA_MSG, RETRY_MSG, no_last)['fields'], [])
+HEAD = SCHEMA_MSG + '\n- image: Must be a string'
+for what, cut in (('in a field name', HEAD[:HEAD.index('- image') + 4] + '...'), ('in a message', HEAD[:HEAD.index('Must be a') + 7] + '...')):
+    fr = FAILED_RT(cut, RETRY_MSG)
+    check(f'lastError cut {what} at 1,024 bytes: the whole lines only, no half a name, no field that was not written, no half message',
+          fr['fields'], WANT_FIELDS)
 g = guide([compx('web', FAILING, '2026-12-14T10:00:00Z')])
 check('failed for another reason: no field is made up', g['first']['failure']['fields'], [])
 g = guide([compx('web', FAILING, '2026-12-14T10:00:00Z', installRecovery={'count': 3, 'reason': 'Failed'}, installFailures={'count': 3, 'lastError': 'values do not match the schema'})])
@@ -398,8 +433,11 @@ FAILED_FIRST = lambda fields: {**FIRST, 'card': 'failed', 'ro': {**FIRST['ro'], 
 refused = lambda fields: [i['resourceRefId'] for i in resolved('Card', 'dashboard-fc-card', {'first': FAILED_FIRST(fields)})['items'] if i['resourceRefId'] == 'dashboard-fc-refused']  # noqa: E731
 check('the refused values are drawn only when the controller named some', (refused([{'field': 'replicas', 'message': 'Must be greater than or equal to 1'}]), refused([])), (['dashboard-fc-refused'], []))
 rp = resolved('Paragraph', 'dashboard-fc-refused', {'first': FAILED_FIRST([{'field': 'replicas', 'message': 'Must be greater than or equal to 1'}, {'field': '', 'message': 'Additional property global is not allowed'}])})
-check('each refused value is the controller\'s own words, the root one without a field', (rp['textKey'], rp['textParams']),
-      ('app.dashboard.first-composition.refused', {'count': 2, 'list': 'replicas: Must be greater than or equal to 1; Additional property global is not allowed'}))
+check('each refused value is named in the sentence (the reasons stay in the block below), the root one by the property it names', (rp['textKey'], rp['textParams']),
+      ('app.dashboard.first-composition.refused', {'count': 2, 'list': 'replicas, global'}))
+check('the sentence holds field names only, in the order read, each once, and no English reason; a root line that names no property adds nothing',
+      [resolved('Paragraph', 'dashboard-fc-refused', {'first': FAILED_FIRST(fl)})['textParams'] for fl in ([{'field': 'a', 'message': 'Must be x'}, {'field': 'a', 'message': 'Must be y'}, {'field': '', 'message': 'Something else'}], [{'field': '', 'message': 'Additional property g is not allowed'}], [])],
+      [{'count': 3, 'list': 'a'}, {'count': 1, 'list': 'g'}, {'count': 0, 'list': ''}])
 # THE HEALTH OF THE COMPOSITION THAT IS ON ITS WAY (the lagging line): its own RESTAction, so dashboard-guide, which everybody reads on every visit, stays small.
 steps = {st['name']: st for st in named('RESTAction', 'dashboard-first-composition-health')['spec']['api']}
 guide_ra = named('RESTAction', 'dashboard-guide')
@@ -449,7 +487,7 @@ check('failed: the sentence when the table has one, the fallback when it has non
 foot = lambda card, **f: resolved('Flex', 'dashboard-fc-foot', {'first': {**FIRST, 'card': card, 'failure': f}})  # noqa: E731
 check('the foot is one line: the sentence at the left (creating: the note; failed with attempts: how many), the buttons at the right, alone at the right without a sentence',
       [([i['resourceRefId'].removeprefix('dashboard-fc-') for i in foot(c, **f)['items']], foot(c, **f)['justify']) for c, f in (('creating', {}), ('failed', {'retries': {'count': 3}}), ('failed', {}), ('ready', {}))],
-      [(['note', 'actions'], 'space-between'), (['retry', 'actions'], 'space-between'), (['actions'], 'flex-end'), (['actions'], 'flex-end')])
+      [(['note', 'actions'], 'space-between'), (['retry', 'actions'], 'space-between'), (['actions'], 'flex-end'), ([], 'flex-end')])
 check('the stages go across (the widget takes them down on a phone)', named('Steps', 'dashboard-fc-stages')['spec']['widgetData']['orientation'], 'horizontal')
 tt = resolved('Card', 'dashboard-fc-card', {'first': FIRST})
 check('the title is the composition\'s name alone; the kind, the namespace and the age are the line under it (a Card title cannot carry a time token, a Paragraph can)', (tt['titleKey'], tt['titleParams']),
@@ -458,10 +496,10 @@ mt = lambda **f: resolved('Paragraph', 'dashboard-fc-meta', {'first': {**FIRST, 
 check('the meta line: kind, namespace and, when the creation time is known, "created {when}" with the browser\'s own wording of the token; with none, it ends at the namespace (never a made-up time)',
       ((mt()['textKey'], mt()['textParams']), mt(ts='')['textParams']),
       (('app.dashboard.fc.meta', {'kind': 'WebApp', 'namespace': 'alex', 'hasWhen': 'yes', 'when': '{ago:2026-12-14T10:00:00Z}'}), {'kind': 'WebApp', 'namespace': 'alex', 'hasWhen': 'no', 'when': ''}))
-check('ready: the card body is the meta line and the foot when there is an address; with none the button stands in the header and the body is the meta line alone',
+check('ready: the card body is the meta line and the foot when there is an address; with none the body is the meta line alone (Open composition is step 4 of the guide, directly above, so the card does not repeat it)',
       (ids_of(fc('ready', ro={'address': {'url': 'https://a.example.com', 'open': True, 'label': 'Open'}})), ids_of(fc('ready')),
        [fc('ready', ro={'address': {'url': 'https://a.example.com'}}).get('extraRefId'), fc('ready').get('extraRefId'), fc('creating').get('extraRefId')]),
-      (['meta', 'foot'], ['meta'], ['', 'dashboard-fc-actions', '']))
+      (['meta', 'foot'], ['meta'], [None, None, None]))
 check('the badge says where it is, as a catalog message (singular, not the chips\' plural): creating, not ready (error), ready (success)', [(fc(c)['extraKey'], fc(c)['extraStatus']) for c in ('creating', 'failed', 'ready')],
       [('app.dashboard.fc.badge-creating', 'processing'), ('app.dashboard.fc.badge-not-ready', 'error'), ('app.dashboard.fc.badge-ready', 'success')])
 check('its English fallback is true for every state (a literal cannot follow the state: lint-chart-keys keeps a keyed literal static)', [fc(c)['extra'] for c in ('creating', 'failed', 'ready')], ['Status'] * 3)
@@ -484,14 +522,14 @@ check('the failure sentence is a catalog key when the guide has one (the shared 
       ('app.shared.reason-composition.ready-false-install-failing', ''))
 check('the platform\'s words, verbatim: the message, then the chart\'s last error', (txt('dashboard-fc-said', failure={'message': 'Helm install failed', 'lastError': 'values do not match'}), txt('dashboard-fc-failure', failure={'sentence': 'Fix it.'})),
       ('Helm install failed · values do not match', 'Fix it.'))
-check('ready: the address is at the left of the foot line with Open composition at the right; without an address the button is alone at the right',
+check('ready: the address is at the left of the foot line and nothing else (Open composition is in the guide step 4); the foot is not drawn without an address',
       [([i['resourceRefId'].removeprefix('dashboard-fc-') for i in foot('ready', **{})['items']], foot('ready')['justify'])] + [([i['resourceRefId'].removeprefix('dashboard-fc-') for i in resolved('Flex', 'dashboard-fc-foot', {'first': {**FIRST, 'card': 'ready', 'ro': {**FIRST['ro'], 'address': {'url': 'https://a.example.com'}}}})['items']], resolved('Flex', 'dashboard-fc-foot', {'first': {**FIRST, 'card': 'ready', 'ro': {**FIRST['ro'], 'address': {'url': 'https://a.example.com'}}}})['justify'])],
-      [(['actions'], 'flex-end'), (['address-row', 'actions'], 'space-between')])
+      [([], 'flex-end'), (['address-row'], 'space-between')])
 check('the address is one copyable line', (named('Paragraph', 'dashboard-fc-address')['spec']['widgetData']['copyable'], txt('dashboard-fc-address', ro={'address': {'url': 'https://a.example.com'}})), (True, 'https://a.example.com'))
 acts = lambda card, **ro: [i['resourceRefId'].removeprefix('dashboard-fc-') for i in resolved('Flex', 'dashboard-fc-actions', {'first': {**FIRST, 'card': card, 'ro': {**FIRST['ro'], **ro}}})['items']]  # noqa: E731
-check('actions: the composition\'s page, Agentiko\'s question while creating or stopped',
+check('actions: the composition\'s page and Agentiko\'s question while creating or stopped; none when Ready (step 4 of the guide opens it)',
       (acts('creating'), acts('failed'), acts('ready'), acts('ready', address={'url': 'https://a', 'open': True, 'label': 'Open'})),
-      (['open', 'ask-creating', 'create-another'], ['open', 'delete', 'ask-failed'], ['open'], ['open']))
+      (['open', 'ask-creating', 'create-another'], ['edit', 'ask-failed', 'open', 'delete'], [], []))
 btn = lambda name: resolved('Button', name, {'first': {**FIRST, 'ro': {'address': {'url': 'https://a.example.com', 'label': 'Open orders'}}}})  # noqa: E731
 check('Create another composition → is a link to the blueprints the person can create from', (btn('dashboard-fc-create-another')['type'], btn('dashboard-fc-create-another')['label'], btn('dashboard-fc-create-another')['actions']['navigate'][0]['path']), ('link', 'Create another composition →', '/blueprints'))
 check('Open composition goes to its page', btn('dashboard-fc-open')['actions']['navigate'][0]['path'], '/compositions/alex/web')
@@ -499,7 +537,16 @@ for n in ('dashboard-fc-ask-creating', 'dashboard-fc-ask-failed'):
     w = btn(n)
     path = w['actions']['navigate'][0]['path']
     check(f'{n}: a SECONDARY Agentiko button (locked where Agentiko is off) whose question names the composition', (w['intent'], w['type'], urlparse(path).path, 'web' in parse_qs(urlparse(path).query)['ask'][0] and 'alex' in parse_qs(urlparse(path).query)['ask'][0]), ('agentiko', 'default', '/dashboard', True))
-# The failed card has no "Edit values" of its own: the composition page, behind Open composition, carries the edit form.
+# EDIT VALUES on the failed card: the composition page's edit form, handed the composition's identity as values the SERVER wrote (no row on a card)
+ed = btn('dashboard-fc-edit')
+drawer = ed['actions']['openDrawer'][0]
+check('Edit values opens the composition page\'s edit form in a drawer, with the composition\'s identity as server-written values',
+      (drawer['resourceRefId'], drawer['extrasValues'], ed['labelKey'], ed['type']),
+      ('edit-form', {'name': 'web', 'namespace': 'alex', 'apiVersion': 'composition.krateo.io/v1-0-0', 'kind': 'WebApp'}, 'app.compositions.detail.edit-values', 'primary'))
+edit_ref = next(d for d in DOCS if d.get('kind') == 'Button' and d['metadata']['name'] == 'dashboard-fc-edit')['spec']['resourcesRefs']['items'][0]
+check('the form it opens is composition-edit, a Form, in the compositions page\'s namespace', (edit_ref['name'], edit_ref['resource'], edit_ref['namespace']), ('composition-edit', 'forms', 'krateo-compositions'))
+check('CONTROL: a composition with no apiVersion read leaves the value empty (the client then leaves the key out), never the word null',
+      resolved('Button', 'dashboard-fc-edit', {'first': {**FIRST, 'av': None}})['actions']['openDrawer'][0]['extrasValues']['apiVersion'], '')
 # DELETE on the failed card: the composition page's own destructive action, its target from the definition that serves the kind and version
 dl = btn('dashboard-fc-delete')
 check('Delete asks for confirmation, is the danger button, and names the composition as the DELETE target from the guide\'s data',
@@ -509,7 +556,7 @@ check('the DELETE target is the composition\'s apiVersion, plural, name and name
       ({k: jq(unwrap(v), {'first': FIRST}) for k, v in tpl.items() if k in ('apiVersion', 'resource', 'name', 'namespace')}, tpl['verb']),
       ({'apiVersion': 'composition.krateo.io/v1-0-0', 'resource': 'webapps', 'name': 'web', 'namespace': 'alex'}, 'DELETE'))
 check('CONTROL: with no plural resource known, there is no Delete (never a name made up)',
-      [i['resourceRefId'] for i in resolved('Flex', 'dashboard-fc-actions', {'first': {**FAILED_FIRST([]), 'plural': ''}})['items']], ['dashboard-fc-open', 'dashboard-fc-ask-failed'])
+      [i['resourceRefId'] for i in resolved('Flex', 'dashboard-fc-actions', {'first': {**FAILED_FIRST([]), 'plural': ''}})['items']], ['dashboard-fc-edit', 'dashboard-fc-ask-failed', 'dashboard-fc-open'])
 SERVED = [{'plural': 'webapps', 'version': 'v1-0-0', 'kind': 'WebApp'}, {'plural': 'webapps-old', 'version': 'v0-9-0', 'kind': 'WebApp'}, {'plural': 'dbs', 'version': 'v1-0-0', 'kind': 'Db'}]
 mine = {**comp('web', FAILING, '2026-12-14T10:00:00Z', managed=[]), 'kind': 'WebApp', 'av': 'composition.krateo.io/v1-0-0'}
 check('the plural is the definition that serves THIS kind at THIS version', guide([mine], crds=SERVED)['first']['plural'], 'webapps')
@@ -523,7 +570,50 @@ check('the Delete address: a label whose version is not served for the kind, the
       guide([behind], crds=SERVED, labelServed=[{'servedVersion': 'v0-9-0', 'kind': 'Db'}])['first']['writeAv'], 'composition.krateo.io/v1-0-0')
 check('CONTROL: the same kind at another version, an unserved kind, an empty crds list or none read: no plural', 
       [guide([{**mine, 'av': 'composition.krateo.io/v2-0-0'}], crds=SERVED)['first']['plural'], guide([{**mine, 'kind': 'Nope'}], crds=SERVED)['first']['plural'], guide([mine], crds=[])['first']['plural'], guide([mine])['first']['plural']], ['', '', '', ''])
-check('no button of the card is a primary: the page has one, Create composition', [d['metadata']['name'] for d in DOCS if d.get('kind') == 'Button' and d['metadata']['name'].startswith('dashboard-fc-') and d['spec']['widgetData'].get('type') not in ('default', 'link')], [])
+# MAY THE CALLER CHANGE OR DELETE IT: an access stage per verb inside dashboard-guide (no extra round), greyed only on an explicit no
+STAGES = {a['name']: a for a in named('RESTAction', 'dashboard-guide')['spec']['api']}
+ITER = lambda stage, d: jq(STAGES[stage]['dependsOn']['iterator'], d)  # noqa: E731
+old = {**comp('old', READY, '2026-12-01T10:00:00Z'), 'kind': 'WebApp', 'av': 'composition.krateo.io/v1-0-0'}
+new = {**comp('new', FAILING, '2026-12-14T10:00:00Z'), 'kind': 'WebApp', 'av': 'composition.krateo.io/v1-0-0'}
+mid = {**comp('mid', READY, '2026-12-10T10:00:00Z'), 'kind': 'WebApp', 'av': 'composition.krateo.io/v1-0-0'}
+check('the two access stages ask the caller\'s own RBAC for patch and delete on the composition by name, both inside the guide, after the compositions are read',
+      [(STAGES[n]['access']['verb'], STAGES[n]['access']['group'], STAGES[n]['access']['resource'], STAGES[n]['access']['namespace'], STAGES[n]['access']['name'], STAGES[n]['dependsOn']['name'], STAGES[n].get('continueOnError'), 'path' in STAGES[n]) for n in ('mayPatchFirst', 'mayDeleteFirst')],
+      [('patch', 'composition.krateo.io', '${ .plural }', '${ .namespace }', '${ .name }', 'sharedCompositions', True, False), ('delete', 'composition.krateo.io', '${ .plural }', '${ .namespace }', '${ .name }', 'sharedCompositions', True, False)])
+check('they name the two compositions the card can be about: the newest, and the newest that is Ready, with the plural of their own kind and version',
+      sorted((x['name'], x['plural'], x['namespace']) for x in ITER('mayPatchFirst', {'allCompositions': [old, new, mid], 'crds': SERVED})),
+      [('mid', 'webapps', 'alex'), ('new', 'webapps', 'alex')])
+# A caller with no list right who holds ONE composition by name: it is among the two the stages ask about (portal.compositionRows), as the list and the counts show it.
+check('a composition shared by name is asked about, for a caller who may not list',
+      sorted((x['name'], x['plural'], x['namespace']) for x in ITER('mayPatchFirst', {'allCompositions': [], 'sharedCompositions': [new], 'crds': SERVED})), [('new', 'webapps', 'alex')])
+check('CONTROL: the same caller without the share has nothing to ask about',
+      (ITER('mayPatchFirst', {'allCompositions': [], 'crds': SERVED}), ITER('mayPatchFirst', {'allCompositions': [], 'sharedCompositions': [], 'crds': SERVED})), ([], []))
+check('CONTROL: no served definition for the kind, or no compositions: nothing to ask',
+      (ITER('mayDeleteFirst', {'allCompositions': [new], 'crds': []}), ITER('mayDeleteFirst', {'allCompositions': [], 'crds': SERVED}), ITER('mayDeleteFirst', {})), ([], [], []))
+ans = lambda verb, name, allowed: {'verb': verb, 'group': 'composition.krateo.io', 'resource': 'webapps', 'namespace': 'alex', 'name': name, 'allowed': allowed}  # noqa: E731
+may = lambda **a: guide([new], crds=SERVED, **a)['first']['may']  # noqa: E731
+check('each verb has its own answer: yes and yes, no and no, yes and no',
+      (may(mayPatchFirst=[ans('patch', 'new', True)], mayDeleteFirst=[ans('delete', 'new', True)]), may(mayPatchFirst=[ans('patch', 'new', False)], mayDeleteFirst=[ans('delete', 'new', False)]),
+       may(mayPatchFirst=[ans('patch', 'new', True)], mayDeleteFirst=[ans('delete', 'new', False)])),
+      ({'patch': True, 'delete': True}, {'patch': False, 'delete': False}, {'patch': True, 'delete': False}))
+check('CONTROL: no answer, a failed stage, an answer for another composition: unknown (null), never a no',
+      (may(), may(mayPatchFirstError=[{'message': 'x'}], mayDeleteFirstError=[{'message': 'x'}]), may(mayPatchFirst=[ans('patch', 'other', False)], mayDeleteFirst=[ans('delete', 'other', False)])),
+      ({'patch': None, 'delete': None},) * 3)
+check('an answer that is one object, not a list, is read the same', may(mayPatchFirst=ans('patch', 'new', False))['patch'], False)
+
+
+def fc(btn_name, may_value):
+    return resolved('Button', btn_name, {'first': {**FIRST, 'may': may_value}})
+
+
+for b, verb in (('dashboard-fc-edit', 'patch'), ('dashboard-fc-delete', 'delete')):
+    no, yes, unk = fc(b, {verb: False}), fc(b, {verb: True}), fc(b, {verb: None})
+    check(f'{b}: greyed out with the reason key only on a clear no; yes, unknown and no answer at all leave it usable',
+          ((no['disabled'], no['disabledReasonKey']), (yes['disabled'], yes['disabledReasonKey']), (unk['disabled'], unk['disabledReasonKey']), fc(b, None)['disabled'], resolved('Button', b, {'first': FIRST})['disabled']),
+          ((True, 'app.compositions.edit.denied'), (False, ''), (False, ''), False, False))
+    check(f'{b}: carries the English reason beside its key', no.get('disabledReason'), 'You don’t have permission to change this composition.')
+check('CONTROL: the right to change does not grey Delete, nor the right to delete grey Edit',
+      (fc('dashboard-fc-delete', {'patch': False, 'delete': True})['disabled'], fc('dashboard-fc-edit', {'patch': True, 'delete': False})['disabled']), (False, False))
+check('no button of the card is a primary but Edit values (the one next step of a failed card, drawn filled and first): the page\'s other primary is Create composition', [d['metadata']['name'] for d in DOCS if d.get('kind') == 'Button' and d['metadata']['name'].startswith('dashboard-fc-') and d['spec']['widgetData'].get('type') not in ('default', 'link')], ['dashboard-fc-edit'])
 
 # --- THE LAYOUT BELOW THE GUIDE, THE NEXT STEPS AND THE ADDRESS ROW -----------------------------------------------
 below = lambda **d: [i['resourceRefId'] for i in resolved('Row', 'dashboard-returning-below', d)['items']]  # noqa: E731
@@ -548,8 +638,8 @@ check('Open goes to the address itself (a new tab, as the composition page does 
       ('https://a.example.com', 'Open orders', 'app.dashboard.first-composition.open-address'))
 fh = lambda **d: resolved('Flex', 'dashboard-fc-foot', {'first': {**FIRST, 'card': 'ready', 'ro': {**FIRST['ro'], **d}}})  # noqa: E731
 check('the foot places the address row (not the bare line) when there is an address, and the old bare address line is no longer a direct child',
-      [i['resourceRefId'] for i in fh(address={'url': 'https://a.example.com'})['items']], ['dashboard-fc-address-row', 'dashboard-fc-actions'])
-check('no button of the card is a primary: the page has one, Create composition', [d['metadata']['name'] for d in DOCS if d.get('kind') == 'Button' and d['metadata']['name'].startswith('dashboard-fc-') and d['spec']['widgetData'].get('type') not in ('default', 'link')], [])
+      [i['resourceRefId'] for i in fh(address={'url': 'https://a.example.com'})['items']], ['dashboard-fc-address-row'])
+check('no button of the card is a primary but Edit values (the one next step of a failed card, drawn filled and first): the page\'s other primary is Create composition', [d['metadata']['name'] for d in DOCS if d.get('kind') == 'Button' and d['metadata']['name'].startswith('dashboard-fc-') and d['spec']['widgetData'].get('type') not in ('default', 'link')], ['dashboard-fc-edit'])
 
 # the Welcome tiles are gone: no widget points at the Marketplace from here
 check('no first-visit widget sends a newcomer to the Marketplace', [d['metadata']['name'] for d in DOCS if 'spec' in d and d['metadata']['name'].startswith(('dashboard-first-visit', 'dashboard-help', 'dashboard-blueprints', 'dashboard-scope')) and '/marketplace' in json.dumps(d['spec'])], [])

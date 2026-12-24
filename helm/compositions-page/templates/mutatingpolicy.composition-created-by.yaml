@@ -20,6 +20,13 @@ metadata:
       carried. On an UPDATE it puts back the value the stored object had, and removes one that was typed when the stored object had none.
 spec:
   failurePolicy: Ignore
+  {{/* Admission only. The policy reads request.userInfo, which exists only in an admission request, and Kyverno's own schema says background evaluation "must be
+       set to false" for a rule that uses such a variable. It also keeps the policy Ready: with background on, Kyverno asks its reports controller for get/list/watch
+       on every composition kind and reports the policy "not ready for reporting" without them (policystatus/controller.go, reconcileRBACPermissionsCondition: the
+       check is skipped when background scanning is disabled). No right is added for anybody. */}}
+  evaluation:
+    background:
+      enabled: false
   matchConstraints:
     resourceRules:
       - apiGroups: [composition.krateo.io]

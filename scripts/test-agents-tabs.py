@@ -27,7 +27,7 @@ JARGON = re.compile(r'x-kagent-host|HTTPRoute|componentValues|extraSubAgents|sub
 failures = []
 
 
-def render(chart):
+def render(chart, *extra):
     with tempfile.TemporaryDirectory() as tmp:
         copy = os.path.join(tmp, 'chart')
         subprocess.run(['cp', '-r', chart, copy], check=True)
@@ -38,7 +38,7 @@ def render(chart):
             text = text.replace(ph, '0.0.0-test')
         with open(meta, 'w', encoding='utf-8') as fh:
             fh.write(text)
-        proc = subprocess.run(['helm', 'template', 'a', copy, '--namespace', NS],
+        proc = subprocess.run(['helm', 'template', 'a', copy, '--namespace', NS, *extra],
                               capture_output=True, text=True, check=False)
         if proc.returncode != 0:
             raise RuntimeError(f'helm template failed:\n{proc.stderr.strip()}')
@@ -135,16 +135,36 @@ S = lambda name, acc, tools=('a', 'b'): {'metadata': {'name': name, 'namespace':
     'status': {'discoveredTools': [{'name': t, 'description': 'd'} for t in tools], 'conditions': [{'type': 'Accepted', 'status': 'True' if acc else 'False', 'message': 'dial failed'}]}}
 ag = {'metadata': {'name': 'k8s-agent', 'namespace': NS}, 'spec': {'declarative': {'tools': [{'type': 'McpServer', 'mcpServer': {'name': 'kubectl-mcp', 'toolNames': ['a'], 'requireApproval': ['a']}}]}}}
 base = {'servers': {'items': [S('kubectl-mcp', True), S('broken-mcp', False)]}, 'agents': {'items': [ag]}, 'backends': {'items': []}, 'routes': {'items': []}}
+det = named(docs, 'RESTAction', 'agents-server-detail')['spec']['filter']
 out = jq(srv, base)
-check('servers: no row picked, no drawer content', out['detail'], None)
-d = jq(srv, dict(base, rowServer='kubectl-mcp', rowNamespace=NS))['detail']
+check('servers: no row picked, no drawer content', jq(det, base)['detail'], None)
+check('servers: the page\'s RESTAction no longer carries the drawer, and reads no row extra', ('detail' in out, 'rowServer' in srv, 'rowNamespace' in srv), (False, False, False))
+d = jq(det, dict(base, rowServer='kubectl-mcp', rowNamespace=NS))['detail']
 check('drawer: the picked server, its state and who binds each tool', (d['name'], d['state'], [(t['name'], t['boundBy']) for t in d['tools']], d['consumers']),
       ('kubectl-mcp', 'Accepted', [('a', 1), ('b', 0)], [{'agent': 'k8s-agent', 'namespace': NS, 'tools': 1, 'needsApproval': 1}]))
-d = jq(srv, dict(base, rowServer='broken-mcp', rowNamespace=NS))['detail']
+d = jq(det, dict(base, rowServer='broken-mcp', rowNamespace=NS))['detail']
 check('drawer: a refused server says what to do, in one plain sentence, and keeps the server text apart', (d['state'], d['fix'].startswith('kagent does not accept'), d['reason']), ('Not accepted', True, 'dial failed'))
 fx = named(docs, 'Paragraph', 'agents-server-detail-fix')
-check('drawer: the fix is a catalog key, per case', [jq(template(fx, 'textKey'), {'detail': {'fixCase': jq(srv, dict(base, rowServer=n, rowNamespace=NS))['detail']['fixCase']}}) for n in ('kubectl-mcp', 'broken-mcp')], ['app.agents.server-fix.' + k for k in ('none', 'refused')])
-check('drawer: a name from another namespace picks nothing', jq(srv, dict(base, rowServer='kubectl-mcp', rowNamespace='other'))['detail'], None)
+check('drawer: the fix is a catalog key, per case', [jq(template(fx, 'textKey'), {'detail': {'fixCase': jq(det, dict(base, rowServer=n, rowNamespace=NS))['detail']['fixCase']}}) for n in ('kubectl-mcp', 'broken-mcp')], ['app.agents.server-fix.' + k for k in ('none', 'refused')])
+check('drawer: a name from another namespace picks nothing', jq(det, dict(base, rowServer='kubectl-mcp', rowNamespace='other'))['detail'], None)
+# the drawer is a RESTAction of its own, and shares the four reads with the page's
+ra = lambda n: named(docs, 'RESTAction', n)['spec']
+check('drawer: the same four reads as the page, each the caller\'s own (userAccessFilter) and tolerant of a failure', (ra('agents-server-detail')['api'] == ra('agents-servers')['api'], [(a['name'], a['userAccessFilter']['verb'], a['continueOnError'], a['errorKey']) for a in ra('agents-server-detail')['api']]),
+      (True, [('servers', 'list', True, 'serversError'), ('agents', 'list', True, 'agentsError'), ('backends', 'list', True, 'backendsError'), ('routes', 'list', True, 'routesError')]))
+check('drawer: the four reads carry no dependsOn, so no step relies on the order of another', ['dependsOn' in a for a in ra('agents-server-detail')['api']], [False] * 4)
+dd = lambda **kw: jq(det, dict(base, rowServer='kubectl-mcp', rowNamespace=NS, **kw))['detail']
+check('drawer: the agent list unreadable says null for who binds a tool and who uses the server, never 0 or an empty list',
+      (lambda d: (d['consumers'], [t['boundBy'] for t in d['tools']]))(dd(agents={}, agentsError=[{'code': 403}])), (None, [None, None]))
+check('drawer: the server list unreadable gives no drawer, not an empty one', jq(det, dict(base, servers={}, serversError=[{'code': 403}], rowServer='kubectl-mcp', rowNamespace=NS))['detail'], None)
+GWB = lambda host: {'items': [{'metadata': {'name': 'gw', 'namespace': NS}, 'spec': {'mcp': {'targets': [{'static': {'host': host}}]}}}]}
+GWR = {'items': [{'metadata': {'name': 'r', 'namespace': NS}, 'spec': {'rules': [{'backendRefs': [{'kind': 'AgentgatewayBackend', 'name': 'gw'}]}]}}]}
+check('drawer: the gateway word follows the same join as the page: routed says nothing to fix, unrouted says no route, a join that is not known says nothing',
+      [dd(backends=GWB(f'kubectl-mcp.{NS}.svc:80'), routes=GWR)['fixCase'], dd(backends=GWB(f'other.{NS}.svc:80'), routes=GWR)['fixCase'], dd(backends={'items': []}, routes=GWR)['fixCase']],
+      ['none', 'no-route', 'none'])
+check('drawer and page agree: the server the page calls unrouted is the one whose drawer says so',
+      ([r['statusLabel'] for r in jq(srv, dict(base, backends=GWB(f'other.{NS}.svc:80'), routes=GWR))['servers'] if r['rawName'] == 'kubectl-mcp'], dd(backends=GWB(f'other.{NS}.svc:80'), routes=GWR)['fixCase']),
+      (['no gateway route'], 'no-route'))
+
 row = named(docs, 'Table', 'agents-servers-list')['spec']['widgetData']
 check('servers table: a row opens the drawer with its name and namespace as extras', (row['actions']['openDrawer'][0]['extras'], row['rowActions'][0]['actionId']),
       ({'rowServer': 'serverName', 'rowNamespace': 'serverNs'}, 'open-server'))
@@ -180,7 +200,21 @@ jn = named(docs, 'Steps', 'agent-detail-journey')
 item = lambda o: jq(template(jn, 'items'), o)[0]
 check('journey: Created says by whom when it is known', (item({'namespace': NSX, 'journey': {'createdBy': 'sam'}})['description'], item({'namespace': NSX, 'journey': {'createdBy': 'sam'}})['descriptionKey']), ('In namespace krateo-system, by sam.', 'app.agents.journey.created-detail-by'))
 check('journey: and does not when it is not', item({'namespace': NSX, 'journey': {}})['descriptionKey'], 'app.agents.journey.created-detail')
-check('the creator policy is off unless enabled', has(docs, 'ClusterPolicy', 'krateo-agent-created-by'), False)
+check('the creator policy is off unless enabled', has(docs, 'MutatingPolicy', 'krateo-agent-created-by'), False)
+on = render(CHART, '--set', 'creatorStamp.enabled=true')
+mp = named(on, 'MutatingPolicy', 'krateo-agent-created-by')
+check('enabled: a policies.kyverno.io/v1 MutatingPolicy, no legacy ClusterPolicy (Kyverno 1.20 does not run it)',
+      (mp['apiVersion'], has(on, 'ClusterPolicy', 'krateo-agent-created-by')), ('policies.kyverno.io/v1', False))
+check('enabled: it matches only CREATE of kagent.dev agents and never overwrites a stamp',
+      (mp['spec']['matchConstraints']['resourceRules'][0]['operations'], mp['spec']['matchConstraints']['resourceRules'][0]['resources'],
+       'created-by' in mp['spec']['matchConditions'][0]['expression']), (['CREATE'], ['agents'], True))
+check('enabled: it does not fail closed: the stamp is information, so a Kyverno outage must not stop an Agent being created', mp['spec']['failurePolicy'], 'Ignore')
+import copy
+closed = copy.deepcopy(mp); closed['spec']['failurePolicy'] = 'Fail'
+check('control: the same check on a policy that fails closed is not satisfied', closed['spec']['failurePolicy'] == 'Ignore', False)
+check('enabled: admission only, so Kyverno does not ask for a read right on agents', mp['spec'].get('evaluation'), {'background': {'enabled': False}})
+roles = lambda ds: sorted((d['kind'], d['metadata']['name']) for d in ds if d and d.get('kind') in ('ClusterRole', 'ClusterRoleBinding', 'Role', 'RoleBinding'))
+check('enabled: the stamp policy adds no role of any kind (admission only, it needs no right)', roles(on), roles(docs))
 
 # --- the manifest hides literal environment values (a valueFrom is a reference and stays) -----------------------------
 MASKV = '\u2022' * 6

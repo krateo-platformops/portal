@@ -1,6 +1,7 @@
 {{/* What the trail does not hold yet. Changes made with kubectl or any client that talks to the
      Kubernetes API directly never pass through snowplow, so no audit record is written for them;
-     This sentence is the page's honest limit; it names no internal reference (AUD-2). */}}
+     This sentence is the page's honest limit; it names no internal reference (AUD-2). The identity provider's records hold what a person does to their own account and sign-ins,
+     not what an administrator does to links and accounts there, so the line says so. */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -12,8 +13,8 @@ spec:
   {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
   keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view]
   widgetData:
-    text: 'Changes made directly against the Kubernetes API, bypassing the portal, are not in this trail.'
-    textKey: app.audit.records.completeness-plain
+    text: 'Changes made directly against the Kubernetes API, bypassing the portal, are not in this trail. Neither are an administrator’s changes to sign-in links and accounts made at the identity provider itself.'
+    textKey: app.audit.records.completeness-identity
     type: secondary
   resourcesRefs:
     items: []

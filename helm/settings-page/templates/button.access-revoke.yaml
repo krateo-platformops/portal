@@ -57,14 +57,14 @@ spec:
         ${ (.current // {}) as $c | ((.username // "") | tostring) as $u | (($c.namespace // .ns // "") | tostring) as $n
         | ($c.rulesSummary // "") as $r
         | (($r != "role missing or empty") and (($r | split(" · ") | map(select(. != "" and . != " on ")) | length) > 0)) as $known
-        | { title: ("Revoke " + $u + "’s access in " + $n + "?"),
+        | { title: ("Revoke " + $u + "’s grant in " + $n + "?"),
             titleKey: "app.settings.access-revoke.confirm-title",
             titleParams: { user: $u, namespace: $n },
             message: (if $known then ("This removes the grant that lets " + $u + " do this in " + $n + ": " + $r + ". They keep what they have through a group or another grant.")
                       else ("This removes " + $u + "’s grant in " + $n + ". What it allows couldn’t be read.") end),
-            messageKey: (if $known then "app.settings.access-revoke.confirm-message" else "app.settings.access-revoke.confirm-message-unread" end),
-            messageParams: (if $known then { user: $u, namespace: $n, permissions: $r } else { user: $u, namespace: $n } end),
-            okLabel: "Revoke access",
+            messageKey: (if $known then "app.settings.access-revoke.confirm-message-rules" else "app.settings.access-revoke.confirm-message-unread" end),
+            messageParams: (if $known then ({ user: $u, namespace: $n } + (($c.rules // []) as $rl | { count: ($rl | length), v1: ($rl[0].verbs // ""), r1: ($rl[0].resources // ""), v2: (($rl[1] // {}).verbs // ""), r2: (($rl[1] // {}).resources // ""), v3: (($rl[2] // {}).verbs // ""), r3: (($rl[2] // {}).resources // ""), rest: (($rl | length) - 3) })) else { user: $u, namespace: $n } end),
+            okLabel: "Revoke grant",
             okLabelKey: "app.settings.access-revoke.confirm-ok" } }
     {{/* The label names the namespace: the catalog message takes it as `namespace` (the key's own text, in the person's language); the literal beside it is the plain English fallback. */}}
     - forPath: labelParams

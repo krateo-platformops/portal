@@ -1,5 +1,6 @@
 {{/* Who spent it on the left two thirds, the charts on the right third; both full width when the */}}
-{{/* page is narrow. */}}
+{{/* page is narrow. When the gateway's call log could not be read there are no charts and no user or group tables, */}}
+{{/* so the agents table takes the whole width. */}}
 kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -9,6 +10,9 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group, from, to]
+  apiRef:
+    name: agents-cost
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - flexes
@@ -22,6 +26,9 @@ spec:
       size: 8
       xs: 24
       lg: 8
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if .gatewayUnread == true then [ { resourceRefId: "agents-cost-tables", size: 24, xs: 24, lg: 24 } ] else [ { resourceRefId: "agents-cost-tables", size: 16, xs: 24, lg: 16 }, { resourceRefId: "agents-cost-side", size: 8, xs: 24, lg: 8 } ] end }'
   resourcesRefs:
     items:
     - id: agents-cost-tables

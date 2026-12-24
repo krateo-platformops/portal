@@ -37,8 +37,9 @@ spec:
       expression: '${ if (.definitionAlert // null) != null then "" elif .updateAvailable then "app.blueprints.detail.versions-update-available" elif (.latestVersion // "") != "" then "app.blueprints.detail.versions-uptodate" else "" end }'
     - forPath: extraParams
       expression: '${ { latest: (.latestVersion // "") } }'
+    {{/* A value of the Card CRD's extraStatus list ("orange" is not in it, and a value outside it has the whole card refused). */}}
     - forPath: extraStatus
-      expression: '${ if .updateAvailable then "orange" else "green" end }'
+      expression: '${ if .updateAvailable then "warning" else "green" end }'
   resourcesRefs:
     items:
       - id: blueprint-detail-update-actions

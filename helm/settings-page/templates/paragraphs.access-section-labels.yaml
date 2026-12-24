@@ -87,6 +87,6 @@ spec:
            else "app.settings.access.checked-as-user" end }
     - forPath: textParams
       expression: >
-        ${ { user: (.username // "?"), groups: (((.groups // []) + ["system:authenticated"]) | join(", ")), scope: (.ns // "") } }
+        ${ { user: (.username // "?"), groups: ((.groups // []) | join(", ")), scope: (.ns // "") } }
   resourcesRefs:
     items: []

@@ -70,7 +70,7 @@ spec:
       filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [(.found // {} | if type == \"object\" then .items else null end) // [] | .[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false)) | . as $it | (try ($it | del(.metadata.managedFields, .metadata.annotations[\"kubectl.kubernetes.io/last-applied-configuration\"])) catch $it)]"
     - name: foundShared
       dependsOn:
-        name: namedkind
+        name: found
         iterator: 'if (.namespace // "") == "" or (.name // "") == "" then [] else [ ((.crds | arrays | .[] | objects), (.namedkind | arrays | .[] | objects)) ] | unique_by([.version, .plural]) end'
       path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural }
       verb: GET
@@ -167,31 +167,7 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: jsonschemaError
-    {{/* THE FORM SCHEMA FROM KUBERNETES' OWN OPENAPI, only when the ConfigMap above gave none. A person who holds `get` on one composition by name cannot list the
-         CompositionDefinitions, so the stage above never ran for them (or the ConfigMap is not theirs to read). The apiserver publishes every
-         served CRD schema to every signed-in caller (/openapi/v3/apis/<group>/<version>, system:discovery): the composition kind's own schema,
-         generated from the blueprint's values.schema.json. Read as the caller, no extra right. The iterator is empty (the step makes no call) when
-         the ConfigMap was read, or no composition was found. */}}
-    - name: openapi
-      dependsOn:
-        name: jsonschema
-        iterator: |
-          {{- include "compositions.pickItem" . | nindent 10 }}
-          .name as $n | .namespace as $ns
-          | (pickItem([ {{ include "compositions.foundRows" . }}[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false))
-                        | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace,
-                           paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
-                      (.apiVersion // ""); (.kind // "")) | map(.v)[0] // {}) as $d
-          | ((try (.jsonschema | if type == "object" then .data else null end | if type == "object" then .["values.schema.json"] else null end) catch null) // null) as $raw
-          | (($d.apiVersion // "") | split("/")) as $gv
-          | if $raw != null or ($gv | length) != 2 or $gv[0] != "composition.krateo.io" or ($gv[1] | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$") | not) then []
-            else [ { group: $gv[0], version: $gv[1] } ] end
-      path: ${ "/openapi/v3/apis/" + .group + "/" + .version }
-      verb: GET
-      headers:
-        - 'Accept: application/json'
-      continueOnError: true
-      errorKey: openapiError
+    {{- include "compositions.openapiStage" . | nindent 4 }}
   {{/* LITERAL block (|), NOT folded (>): the filter carries `#` comments, and folding joins lines with */}}
   {{/* spaces so a `#` would swallow the jq after it (the composition-events filter shipped broken this */}}
   {{/* way once). `|` preserves newlines so comments terminate. */}}
@@ -242,17 +218,16 @@ spec:
     # schema still degrades to {} (no crash path reintroduced).
     | {{- include "portal.secretMask" . | nindent 4 }}
     {{- include "compositions.hideTextDefs" . | nindent 4 }}
+    {{- include "compositions.schemaRouteDefs" . | nindent 4 }}
     # No ConfigMap (a person who may only get this one composition): the composition kind's schema from the apiserver's own OpenAPI (stage openapi), its
     # spec. It is the blueprint's schema as the CRD carries it: types, required, enums, defaults, titles and descriptions are there; the form's own
     # keywords (x-krateo-options) and conditionals (if/then, which the CRD enforces at save instead) are not.
-    (if $raw != null then null
-       else ([ ((.openapi // {}) | if type == "object" then (.components // {}) else {} end | if type == "object" then (.schemas // {}) else {} end | if type == "object" then .[] else empty end)
-              | select((try (.["x-kubernetes-group-version-kind"] | any(.group == ($av | split("/")[0]) and .version == ($av | split("/")[1]) and .kind == $d.kind)) catch false))
-              | .properties.spec? | select(type == "object") ][0] // null) end) as $fromOpenapi
-    | ($raw == null) as $fromOa
-    | (if $raw != null then (try ($raw | fromjson | walk(if type == "number" then . + 0 else . end)) catch {})
-       elif $fromOpenapi != null then (try ($fromOpenapi | walk(if type == "number" then . + 0 else . end)) catch {})
-       else {} end) as $parsed
+    routeSchema($raw; .openapi; $av; $d.kind) as $route
+    | $route.fromOa as $fromOa
+    | $route.parsed as $parsed
+    # THE OPEN CASE: neither the ConfigMap nor the OpenAPI document gave a schema (both refused, both timed out, or both empty) for a composition that WAS read. The form would
+    # have no field to draw and nothing to say why, with Save still on: it says so and turns Save off, as for a composition that could not be read.
+    | ((($parsed | type) != "object" or ($parsed | length) == 0) and (($d.metadata // null) != null) and ($unread | not)) as $noSchema
     | (if $fromOa and ($parsed | type) == "object" then ($parsed | sanitize(($own.spec // null); []))
        elif ($parsed | type) == "object" then { schema: ($parsed | relaxSecrets($own.spec)), hidden: 0,
               left: (($own.spec // {}) | if type == "object" then (. as $sp | ($sp | formValues($raw)) as $vs | [ keys[] | select(. as $k | (($vs | has($k)) | not) and ((($parsed.properties // {}) | has($k)) | not)) ]) else [] end) }
@@ -350,7 +325,10 @@ spec:
         # warning naming its refused fields, the cap notice when it may be among more than are named,
         # or an info line when it could not be checked. Approved mockup:
         # https://claude.ai/artifact/MbNWkNtpomFXsWJPArjk3U. Needs the Form's notices[].type (1.8.71).
-        notices: (if $unread then [ { type: "error", title: "This composition couldn’t be read at the version it is on",
+        notices: (if $noSchema then [ { type: "warning", title: "The settings of this composition can’t be shown", titleKey: "app.compositions.edit.schema-unread-title",
+                 paragraphs: [ { text: "Neither the blueprint’s description of its fields nor the cluster’s copy of it could be read, so there is nothing safe to edit or save. Try again in a moment, or ask someone who can read the blueprint.",
+                                 textKey: "app.compositions.edit.schema-unread" } ] } ]
+          elif $unread then [ { type: "warning", title: "This composition couldn’t be read at the version it is on",
                  description: [ "Its values are shown only as that version holds them, and that read got no answer, so there is nothing safe to edit or save. Try again in a moment." ] } ]
           else ((if $fromOa and $san.hidden > 0 then [ { type: "info", titleKey: "app.compositions.edit.text-hidden",
                    title: "Text values are hidden, because some may be passwords and you can’t read this blueprint’s description of its fields. Leave a field empty to keep its value." } ] else [] end)
@@ -363,7 +341,7 @@ spec:
         autocomplete: $fieldLists.autocomplete,
         dependencies: $fieldLists.dependencies,
         values: (($own.spec // {}) | if type == "object" then (if $fromOa then redact($parsed) else formValues($raw) end) else {} end),
-        submitDisabled: $unread,
+        submitDisabled: ($unread or $noSchema),
         propertiesToHide: $hidden,
         gvr: {
           apiVersion: $wav,

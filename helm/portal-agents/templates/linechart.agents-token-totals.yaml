@@ -20,9 +20,20 @@ spec:
     colorField: series
     slotField: slot
     colorMap:
-      "input": cyan
+      "input": blue
       "cached": orange
-      "output": green
+      "output": magenta
+    {{/* The series names in the viewer's language: the data and colorMap keep the raw values. */}}
+    legendLabels:
+      - value: input
+        label: input
+        labelKey: app.agents.token.series-input
+      - value: cached
+        label: cached
+        labelKey: app.agents.token.series-cached
+      - value: output
+        label: output
+        labelKey: app.agents.token.series-output
     area: false
     legend: true
     height: 160

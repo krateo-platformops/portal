@@ -36,10 +36,13 @@ spec:
     - valueKey: scope
       title: Scope
       titleKey: app.settings.preview-columns.scope
+      {{/* At phone width Capability names the row and Scope and Access fold under it (Table stackBelow, frontend 1.8.236); before, three columns were squeezed into 358 px and the Capability header ran into its sort arrow. */}}
+      stackBelow: 640
       minWidth: 110
     - valueKey: allowed
       title: Access
       titleKey: app.settings.preview-columns.access
+      stackBelow: 640
       minWidth: 140
     dataSource: []
   widgetDataTemplate:

@@ -1,7 +1,7 @@
 {{/* THE STATE OF A BLUEPRINT'S ROLLOUT, for step 5 (Expose to tenants) of /blueprints/onboard?name=&step=expose. Everything the step says is computed here.
 
      INPUT: the page's extra `name`. READS, as the caller (an admin: the page is admin-only by RBAC): the onboarding record `blueprint-record-<name>`, the
-     ConfigMap `blueprint-rollout` in krateo-system (acmp's guard chart creates and guards it) and the tenants (see blueprint.tenantStages). Both ConfigMaps are
+     ConfigMap `blueprint-rollout` in krateo-system (the rollout guard chart creates and guards it) and the tenants (see blueprint.tenantStages). Both ConfigMaps are
      read by LITERAL core paths, which the `admins` read role (every resource, read-only) covers.
 
      WHAT IT SAYS
@@ -12,7 +12,7 @@
        approved       the record carries approved.digest: the blueprint was approved at a digest (Approve writes approved.by/at/version/digest together)
        lastTest       the run's result, "Not tested for the approved version" once the platform's `<name>.tested-digest` is not the approved digest
        tested         `<name>.last-test` starts with "Passed" AND `<name>.tested-digest` equals the record's approved.digest: the only state a stage can be raised from. It is
-                      acmp's guard rule, mirrored, so the guard rarely has to refuse; an unapproved record therefore cannot be raised. Registering a newer version does NOT change the
+                      the rollout guard rule, mirrored, so the guard rarely has to refuse; an unapproved record therefore cannot be raised. Registering a newer version does NOT change the
                       approved digest, so the raise stays (the approved one is what was tested); APPROVING the newer one moves approved.digest, and the test then points at the old
                       digest: no raise until the newer approved version is tested. (There is NO resourceVersion comparison: approving patches the record and would deadlock it.)
        canStage2/3    which raise is offered: Stage 2 from Stage 1 when tested, Stage 3 from Stage 2 when tested. A stage is never lowered here.

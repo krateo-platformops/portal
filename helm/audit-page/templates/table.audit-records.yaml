@@ -48,10 +48,12 @@ spec:
       titleKey: app.audit.table.column-user
       minWidth: 120
       wrap: true
+      stackBelow: 640
     - valueKey: action
       title: Action
       titleKey: app.audit.table.column-action
       sizeToContent: true
+      stackBelow: 640
     - valueKey: object
       title: Object
       titleKey: app.audit.table.column-object
@@ -59,6 +61,7 @@ spec:
       wrap: true
       # The screen folds the resource under the name; the file an auditor takes away carries each as a column of its own (the two below), in the order it always had.
       notExported: true
+      stackBelow: 640
     - valueKey: resource
       title: Resource
       titleKey: app.audit.table.column-resource
@@ -71,15 +74,18 @@ spec:
       title: Namespace
       titleKey: app.audit.table.column-namespace
       sizeToContent: true
+      stackBelow: 640
     - valueKey: outcome
       title: Outcome
       titleKey: app.audit.table.column-outcome
       sizeToContent: true
+      stackBelow: 640
     - valueKey: trace
       title: Trace
       titleKey: app.audit.table.column-trace
       minWidth: 110
       sizeToContent: true
+      stackBelow: 640
     dataSource: []
     actions:
       openDrawer:

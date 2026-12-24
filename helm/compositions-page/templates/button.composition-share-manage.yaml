@@ -1,0 +1,33 @@
+{{/* The Share drawer's link to where shares are managed: Settings, Access. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-share-manage
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-share-gate
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    disabledReason: You don’t have access to Settings, where shares are managed.
+    label: Manage access ›
+    labelKey: app.compositions.share.manage
+    type: link
+    size: middle
+    clickActionId: manage
+    actions:
+      navigate:
+        - id: manage
+          type: navigate
+          path: /settings/access
+  widgetDataTemplate:
+    {{/* Greyed with its reason only on an explicit no; no answer leaves the link usable. */}}
+    - forPath: disabled
+      expression: '${ .maySettings == false }'
+    - forPath: disabledReasonKey
+      expression: '${ if .maySettings == false then "app.compositions.share.manage-denied" else "" end }'
+  resourcesRefs:
+    items: []

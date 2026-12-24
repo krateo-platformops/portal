@@ -1,0 +1,26 @@
+{{/* The people of the group could not be read (the group itself was). Said in place of "No one is in this group yet": a list that was not read is never an empty one. The group's own
+     count, when it has one, is on the page already; nothing here guesses a number. */}}
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-people-unread
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id, pageSize, refused]
+  identityContext:
+    - username
+  apiRef:
+    name: groups-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    status: warning
+    title: The people of this group couldn’t be read
+    titleKey: app.groups.group-people.unread-title
+    subTitle: ""
+  widgetDataTemplate:
+    - forPath: subTitleKey
+      expression: '${ if (.peopleUnreadCause // "") == "unreachable" then "app.groups.group-people.unread-body-unreachable" else "app.groups.group-people.unread-body" end }'
+  resourcesRefs:
+    items: []

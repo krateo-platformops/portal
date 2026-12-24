@@ -1,0 +1,16 @@
+{{/* The heading of the list of who already has access (drawn only when the list may be read). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-share-who-title
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  widgetData:
+    text: Who already has access
+    textKey: app.compositions.share.who-title
+    level: 4
+  resourcesRefs:
+    items: []

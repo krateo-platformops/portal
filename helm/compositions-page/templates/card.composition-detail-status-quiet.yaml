@@ -1,0 +1,45 @@
+{{/* THE STATUS CARD OF A COMPOSITION THAT IS SIMPLY FINE (the approved drawing: one status card, a headline, one evidence line). It used to be two loose lines under the header, while every other
+     state and a composition on a remote cluster had the boxed card; the drawing has the box in all of them. The same card as card.composition-detail-status, with the three things a quiet
+     composition has to say: the headline (Ready, running since, bold), the evidence line, and the incidents strip (which hides itself when empty). Mounted by flex.composition-detail-status-slot. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-composition-detail-status-quiet
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell, as the full Status card has them. */}}
+  keyExtras: [name, namespace, apiVersion, kind]
+  widgetData:
+    title: Status
+    titleKey: app.compositions.status.title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - paragraphs
+    - listies
+    items:
+    - resourceRefId: composition-detail-rollout-headline
+    - resourceRefId: composition-detail-status-evidence
+    - resourceRefId: composition-incidents
+  resourcesRefs:
+    items:
+    - id: composition-detail-rollout-headline
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-detail-rollout-headline
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: composition-detail-status-evidence
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-detail-status-evidence
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: composition-incidents
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-incidents
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET

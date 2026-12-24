@@ -53,4 +53,6 @@ spec:
                  route: (if (.pod // "") == "" then "" else ($x | obsHref({ serviceName: $r.pod, q: "", view: "table" }; "Telemetry")) end) } ],
       cpu:  (((.totals.data) // [])[0].cpu_cores // 0),
       mem:  (((.totals.data) // [])[0].mem_gib // 0),
-      pods: (((.totals.data) // [])[0].pods // 0) }
+      pods: (((.totals.data) // [])[0].pods // 0),
+      failed: (((.podsError // null) != null) or ((.totalsError // null) != null)),
+      extraKey: (if (((.podsError // null) != null) or ((.totalsError // null) != null)) then "app.observability.health.unread" else "" end) }

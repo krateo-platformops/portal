@@ -197,17 +197,22 @@ def check_the_ladder():
          ('Registered', 'green', '', f'/blueprints/{NS}/pet')),
         ('installed, kinds not ready yet', {'cds': items(cd('pet', ready='True')), 'installs': items(claim('pets', 'pet')),
                                             'restdefs': items(restdef('pets-pet', 'pets', ready='Unknown'))},
-         ('Installed', 'orange', '', '/compositions/team-a/pets')),
+         ('Installed', 'green', '', '/compositions/team-a/pets')),
         ('installed, a kind still Creating', {'cds': items(cd('pet', ready='True')), 'installs': items(claim('pets', 'pet')),
                                               'restdefs': items(restdef('pets-pet', 'pets'), restdef('pets-store', 'pets', ready='False', gen='Store', synced='True'))},
-         ('Installed', 'orange', '', '/compositions/team-a/pets')),
+         ('Installed', 'green', '', '/compositions/team-a/pets')),
         ('installed, a kind Unavailable', {'cds': items(cd('pet', ready='True')), 'installs': items(claim('pets', 'pet')),
                                            'restdefs': items(restdef('pets-pet', 'pets', ready='False', reason='Unavailable'))},
-         ('Installed', 'orange', '', '/compositions/team-a/pets')),
+         ('Installed', 'green', '', '/compositions/team-a/pets')),
         ('install failed', {'cds': items(cd('pet', ready='True')), 'installs': items(claim('pets', 'pet', synced='False'))},
          ('Failed', 'red', '', '/compositions/team-a/pets')),
         ('installed, nothing rendered yet', {'cds': items(cd('pet', ready='True')), 'installs': items(claim('pets', 'pet'))},
-         ('Installed', 'orange', '', '/compositions/team-a/pets')),
+         ('Installed', 'green', '', '/compositions/team-a/pets')),
+        # A failed read of the RestDefinitions is not "none yet": the row says it cannot be read (the control above, read and empty, is Installed).
+        ('installed, definitions unreadable', {'cds': items(cd('pet', ready='True')), 'installs': items(claim('pets', 'pet')), 'restdefs': None},
+         ('Not readable', 'gray', '', '/compositions/team-a/pets')),
+        ('install failed, definitions unreadable: the failure still shows', {'cds': items(cd('pet', ready='True')), 'installs': items(claim('pets', 'pet', synced='False')), 'restdefs': None},
+         ('Failed', 'red', '', '/compositions/team-a/pets')),
         ('ready', {'cds': items(cd('pet', ready='True')), 'installs': items(claim('pets', 'pet')),
                    'restdefs': items(restdef('pets-pet', 'pets'), restdef('pets-store', 'pets', gen='Store'))},
          ('Ready', 'green', '', '/compositions/team-a/pets')),
@@ -215,7 +220,7 @@ def check_the_ladder():
         # share a namespace and name. A failed install's link names it too.
         ('installed, the claim names its kind', {'cds': items(cd('pet', ready='True')),
                                                  'installs': items({**claim('pets', 'pet'), 'apiVersion': 'composition.krateo.io/v1-0-0', 'kind': 'Pet'})},
-         ('Installed', 'orange', '', '/compositions/team-a/pets?apiVersion=composition.krateo.io%2Fv1-0-0&kind=Pet')),
+         ('Installed', 'green', '', '/compositions/team-a/pets?apiVersion=composition.krateo.io%2Fv1-0-0&kind=Pet')),
         ('install failed, the claim names its kind', {'cds': items(cd('pet', ready='True')),
                                                       'installs': items({**claim('pets', 'pet', synced='False'), 'apiVersion': 'composition.krateo.io/v1-0-0', 'kind': 'Pet'})},
          ('Failed', 'red', '', '/compositions/team-a/pets?apiVersion=composition.krateo.io%2Fv1-0-0&kind=Pet')),
@@ -269,6 +274,13 @@ def check_the_ladder():
         expect(f, f'{label}: status, colour, next step, destination', (row['status'], row['statusColor'], row['next'], row['rowHref']),
                (status, color, nxt, href))
         tbi.resolved_widget(CHART, 'Table', RA, out, {}, f'{RA} ({label})')
+        # Every status word of the ladder is a keyed word (Italian says it in Italian), Ready alone stays as written.
+        words = {'Publishing': 'publishing', 'Publish failed': 'publish-failed', 'Pushed': 'pushed', 'Failed': 'failed', 'Registered': 'registered', 'Merged': 'merged', 'Closed': 'closed',
+                 'Installed': 'installed', 'Registering': 'registering', 'Configure credentials': 'configure-credentials', 'Change request open': 'change-request-open', 'Not readable': 'not-readable'}
+        expect(f, f'{label}: the status word is keyed', row['statusKey'], ('app.builders.state.' + words[status]) if status in words else '')
+        if label == 'installed, definitions unreadable':
+            cell = {c['valueKey']: c for c in tbi.resolved_widget(CHART, 'Table', RA, out, {}, f'{RA} ({label})')['spec']['widgetData']['dataSource'][0]}['status']
+            expect(f, 'the unreadable status is a translated word, gray', (cell.get('stringValueKey'), cell.get('color')), ('app.builders.state.not-readable', 'gray'))
 
     # The credential evidence, in the row and in its Next step cell.
     creds = dict(base, cds=items(cd('pet', ready='True')), installs=items(claim('pets', 'pet')),
@@ -678,8 +690,67 @@ def check_merged_is_the_providers_word():
     return f
 
 
+
+def _status(code, reason='Forbidden'):
+    """A non-2xx answer as snowplow records it under the errorKey."""
+    return {'__status__': {'kind': 'Status', 'code': code, 'reason': reason, 'message': 'x'}}
+
+
+def check_failed_reads_say_so():
+    """A read that failed never becomes "none", "0" or a calm state: the registry, the unowned drafts and the configure form say it could
+    not be read; read and really empty reads differently; a 404 on a list (the kind is not served) stays a calm "none"."""
+    f = []
+    # kog-restdefinitions: the registry table, its card.
+    for label, resp, failed in (('read, one RestDefinition', {'restdefs': items(restdef('pets-pet', 'pets'))}, False),
+                                ('read, really empty', {'restdefs': items()}, False),
+                                ('refused (403)', {'restdefs': _status(403)}, True),
+                                ('server error (500)', {'restdefs': _status(500, 'InternalError')}, True),
+                                ('kind not served (404)', {'restdefs': _status(404, 'NotFound')}, False)):
+        _, _, out = gates.resolve(CHART.get('RESTAction', 'kog-restdefinitions'), {}, resp)
+        expect(f, f'registry, {label}: readFailed', out['readFailed'], failed)
+        wd = tbi.resolved_widget(CHART, 'Table', 'kog-restdefinitions', out, {}, f'registry table ({label})')['spec']['widgetData']
+        expect(f, f'registry table, {label}: the empty sentence', (wd.get('emptyTextKey'), 'could not be read' in (wd.get('emptyText') or '')), ('app.builders.registry.unread', True) if failed else ('', False))
+        extra = tbi.resolved_widget(CHART, 'Card', 'controller-builder-groups-card', out, {}, f'registry card ({label})')['spec']['widgetData']['extra']
+        expect(f, f'registry card, {label}: the figure', extra, 'could not be read' if failed else ('1 RestDefinition' if resp['restdefs'].get('items') else '0 RestDefinitions'))
+    # The status words have their keys (the Italian page says them in Italian); an unkeyed word (Ready, Registering) stays as written.
+    ra = CHART.get('RESTAction', 'controller-builder-deliverables')
+    base = {'publishes': items(*files('publish-pet')), 'prs': items(), 'cds': items(cd('pet', ready='True')), 'installs': items(claim('pets', 'pet')), 'restdefs': items(), 'configs': items()}
+    for label, resp, want in (('installed', {}, ('Installed', 'app.builders.state.installed')),
+                              ('unreadable', {'restdefs': _status(500, 'InternalError')}, ('Not readable', 'app.builders.state.not-readable')),
+                              ('failed install', {'installs': items(claim('pets', 'pet', synced='False'))}, ('Failed', 'app.builders.state.failed')),
+                              ('registered', {'installs': items()}, ('Registered', 'app.builders.state.registered')),
+                              ('registering', {'cds': items(cd('pet', ready='False', synced='True')), 'installs': items()}, ('Registering', 'app.builders.state.registering')),
+                              ('change request open', {'cds': items(), 'installs': items(), 'prs': items(pr('publish-pet'))}, ('Change request open', 'app.builders.state.change-request-open')),
+                              ('publishing', {'cds': items(), 'installs': items(), 'publishes': items(*files('publish-pet', synced='False', reason='Creating'))}, ('Publishing', 'app.builders.state.publishing'))):
+        _, _, out = gates.resolve(ra, {}, {**base, **resp})
+        r = the_row(out)
+        expect(f, f'status word and key, {label}', (r['status'], r['statusKey']), want)
+    # unowned-drafts.
+    ra = CHART.get('RESTAction', 'unowned-drafts')
+    for label, resp, failed, extra_want in (('read, none', {'roots': items()}, False, 'none left'),
+                                            ('refused (403)', {'roots': _status(403)}, True, 'could not be read'),
+                                            ('kind not served (404)', {'roots': _status(404, 'NotFound')}, False, 'none left')):
+        _, _, out = gates.resolve(ra, {}, resp)
+        expect(f, f'unowned drafts, {label}', (out['readFailed'], tbi.resolved_widget(CHART, 'Card', 'unowned-drafts-card', out, {}, f'unowned card ({label})')['spec']['widgetData']['extra']), (failed, extra_want))
+    # controller-configure-formdef.
+    ra = CHART.get('RESTAction', 'controller-configure-formdef')
+    ex = {'namespace': 'team-a', 'name': 'pets-pet'}
+    rd = restdef('pets-pet', 'pets', auth=True)
+    for label, resp, title, desc_has in (
+            ('RestDefinition refused', {'rd': _status(403), 'crd': config_crd()}, 'The RestDefinition could not be read', 'Your role cannot read it'),
+            ('RestDefinition failed', {'rd': _status(500, 'InternalError'), 'crd': config_crd()}, 'The RestDefinition could not be read', 'could not be read right now'),
+            ('CRD refused', {'rd': rd, 'crd': _status(403)}, 'The Configuration kind could not be read', 'Your role cannot read it'),
+            ('RestDefinition not there (404): its own sentence', {'rd': _status(404, 'NotFound'), 'crd': config_crd()}, 'No controller kind selected', 'Open this page'),
+            ('CRD not there (404): its own sentence', {'rd': rd, 'crd': _status(404, 'NotFound')}, "This kind's configuration is still being generated", 'oasgen has not served')):
+        _, _, out = gates.resolve(ra, ex, resp)
+        expect(f, f'configure form, {label}', (out['schemaSpec']['title'], desc_has in out['schemaSpec']['description'], out['ready']), (title, True, False))
+    _, _, ok = gates.resolve(ra, ex, {'rd': rd, 'crd': config_crd()})
+    expect(f, 'configure form, both read: the form', ok['ready'], True)
+    return f
+
+
 CHECKS = [check_the_ladder, check_merged_is_the_providers_word, check_only_controller_publishes, check_iterators_request_what_they_need,
-          check_registry_groups_by_api, check_mirrors_the_blueprint_builder, check_configure_credentials]
+          check_registry_groups_by_api, check_mirrors_the_blueprint_builder, check_configure_credentials, check_failed_reads_say_so]
 CHART = None
 
 

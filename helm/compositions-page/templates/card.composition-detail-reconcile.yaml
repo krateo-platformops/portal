@@ -11,7 +11,13 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-reconcile-perf
+    namespace: {{ $.Values.namespace }}
   widgetData:
+    allowedResources:
+      - flexes
+      - paragraphs
     title: Reconcile activity
     titleKey: app.compositions.reconcile.activity-title
     titleVariant: eyebrow
@@ -20,6 +26,10 @@ spec:
     extraKey: app.compositions.reconcile.activity-extra
     items:
       - resourceRefId: composition-detail-reconcile-row
+  widgetDataTemplate:
+    {{/* A read that did not happen: one small line under the dashes says so, and why. */}}
+    - forPath: items
+      expression: '${ [ { resourceRefId: "composition-detail-reconcile-row" } ] + (if (.read // false) then [] else [ { resourceRefId: "composition-detail-reconcile-unread" } ] end) }'
   resourcesRefs:
     items:
       - id: composition-detail-reconcile-row
@@ -27,4 +37,10 @@ spec:
         name: composition-detail-reconcile-row
         namespace: {{ $.Values.namespace }}
         resource: flexes
+        verb: GET
+      - id: composition-detail-reconcile-unread
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-reconcile-unread
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
         verb: GET

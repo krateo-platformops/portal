@@ -1,10 +1,10 @@
 {{/* Register: writes the onboarding record `blueprint-record-<name>` (a ConfigMap in recordsNamespace) with the pin the render service resolved
-     and who registered it. acmp's record guard (A1) compares `registered.by` with the admission user and refuses a record whose pin it
+     and who registered it. the record guard (A1) compares `registered.by` with the admission user and refuses a record whose pin it
      cannot account for; `registered.by` is the caller's own username as snowplow handed it, unchanged. `registered.at` is stamped when the
      person presses Register (a jq `now` at click time, never read back as an age: scripts/jq-now-allowed.txt, category stamp). The form has no
      field: what is registered is exactly what the page resolved above.
 
-     THE RECORD CONTRACT (acmp A1, blueprint-rollout >= 0.2.89). The record also carries `chart.by` and `chart.at`: who submitted the CURRENT chart
+     THE RECORD CONTRACT (rule A1, blueprint-rollout >= 0.2.89). The record also carries `chart.by` and `chart.at`: who submitted the CURRENT chart
      version and when. They are written TOGETHER with chart.version and chart.digest, always. On Register they equal the registrant: chart.by is
      registered.by (the caller's username, as snowplow hands it, unchanged) and chart.at is stamped at click time the same way registered.at is. The
      guard refuses a create where chart.by != registered.by or chart.at is empty. registered.* and chart.url are immutable after create.

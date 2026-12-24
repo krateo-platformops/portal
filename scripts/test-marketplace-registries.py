@@ -179,6 +179,8 @@ def checks(chart):
     expect('CONTROL: nothing installed: no tile is blocked', {c['id']: c['installBlocked'] for c in grid(chart, {'catalog': catalog(builtin), 'registryIndex': two, **disc([])})['cards']}, {'bp': 'false', 'bp~acme': 'false', 'only-acme~acme': 'false'})
     gw = tbi.widget(chart, 'Listy', 'marketplace-grid', 'dataSource', grid(chart, {'catalog': catalog(builtin), 'registryIndex': two, 'compdefs': {'items': [kcd('bp', BUILTIN)]}, **disc(['Bp'])}), {})
     expect('the grid row carries the reason fields the Install action reads', {r['id']: (r['installBlockedKey'], r['installBlockedParams']) for r in gw if r['id'] == 'bp~acme'}, {'bp~acme': ('app.marketplace.grid.install-kind-taken', {'kind': 'Bp'})})
+    # the reason text and its params are read from the row's fields; a static key beside them is looked up with no {kind} (a console warning for every tile)
+    expect('the Install action has no static disabledReasonKey beside the key field', [ln.strip() for ln in open(os.path.join(REPO, 'helm', 'marketplace-page', 'templates', 'list.marketplace-grid.yaml')) if ln.strip().startswith('disabledReasonKey')], ['disabledReasonKeyField: installBlockedKey'])
     fw = tbi.widget(chart, 'Form', 'blueprint-install', 'submitDisabled', f2, {'name': 'bp~acme'})
     expect('the Form widget carries it', fw, True)
 

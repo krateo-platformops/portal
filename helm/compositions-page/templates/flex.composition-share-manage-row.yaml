@@ -1,0 +1,24 @@
+{{/* The Share drawer's link row: a row of its own so that the link's box is as wide as its text and the tooltip of its greyed state sits over the link. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-share-manage-row
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  widgetData:
+    vertical: false
+    allowedResources:
+      - buttons
+    items:
+      - resourceRefId: share-manage
+  resourcesRefs:
+    items:
+      - id: share-manage
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-share-manage
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

@@ -1,5 +1,6 @@
 {
   "dataKeys": [
+    "Button/review-proposal-open-pr disabledReason",
     "Paragraph/reviews-empty text",
     "Paragraph/reviews-more text"
   ],
@@ -80,6 +81,7 @@
       "app.shared.filters.search"
     ],
     "RESTAction/review-proposal": [
+      "app.reviews.change-request.unread",
       "app.reviews.check.kind-check-na",
       "app.reviews.check.kind-not-served",
       "app.reviews.check.target-invalid",
@@ -97,6 +99,8 @@
       "app.reviews.fact-target-check.value",
       "app.reviews.fact-target.label",
       "app.reviews.fact-target.value",
+      "app.reviews.open-pr.blocked-target",
+      "app.reviews.open-pr.blocked-unread",
       "app.reviews.proposal-kind.alert",
       "app.reviews.proposal-kind.documentation",
       "app.reviews.proposal-kind.policy",
@@ -211,7 +215,7 @@
     },
     "Button/review-proposal-open-pr": {
       "actions.openDrawer[0].title": "app.reviews.open-pr.drawer-title",
-      "disabledReason": "app.reviews.open-pr.blocked-target",
+      "disabledReason": [],
       "label": "app.reviews.open-pr.label"
     },
     "Button/review-proposal-record": {

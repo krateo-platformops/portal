@@ -227,7 +227,7 @@ def check_a_refused_level_has_its_own_sentence():
         cases = op.get('errorMessageCases') or []
         expect(f, who + ': a 403 case', [c.get('key') for c in cases if str(c['status']) == '403'], ['app.settings.access-share.refused'])
         c409 = [c for c in cases if str(c['status']) == '409']
-        expect(f, who + ': a 409 case', [c.get('key') for c in c409], ['app.settings.access-share.conflict'])
+        expect(f, who + ': a 409 case', [c.get('key') for c in c409], ['app.settings.access-share.conflict-restart'])
         expect(f, who + ': the 409 case names the subject', [sorted((c.get('params') or {}).keys()) for c in c409], [['subject']])
         expect(f, who + ': its own errorMessage and key', (bool(op.get('errorMessage')), op.get('errorMessageKey')), (True, 'app.settings.access-share.error'))
     # CONTROL: an op without its cases is reported
@@ -450,7 +450,7 @@ def check_a_share_without_its_binding_is_not_called_unfinished():
 def check_the_name_hint_says_it_is_not_checked():
     """Kubernetes compares a subject name letter by letter and the form does not check it: the hint for a typed person says so, in both group modes."""
     f = []
-    src = open(os.path.join(CHART_DIR, 'templates', 'form.access-share.yaml'), encoding='utf-8').read()
+    src = open(os.path.join(CHART_DIR, 'templates', '_share-form.tpl'), encoding='utf-8').read()
     for key in ('subject-name-person', 'subject-name-description'):
         i = src.index('"app.settings.access-share.' + key + '"') if ('"app.settings.access-share.' + key + '"') in src else src.index('app.settings.access-share.' + key)
         before = src[max(0, i - 900):i]
@@ -520,6 +520,111 @@ def check_the_revoke_button_is_keyed_with_its_namespace():
     return f
 
 
+def _grants_out(rules_lists):
+    """access-grants for user x in team-a: one managed binding per Role, each Role with the rules given."""
+    bindings, roles = [], []
+    for i, rules in enumerate(rules_lists):
+        n = f'krateo-access-x-{i}'
+        bindings.append({'metadata': {'name': n, 'namespace': 'team-a', 'labels': {'krateo.io/subject': 'x'}}, 'roleRef': {'kind': 'Role', 'name': n}, 'subjects': [{'kind': 'User', 'name': 'x'}]})
+        roles.append({'metadata': {'name': n, 'namespace': 'team-a'}, 'rules': rules})
+    return tbi.resolve(CHART, 'access-grants', {'bindings': {'items': bindings}, 'roles': {'items': roles}}, {'username': 'x', 'ns': 'team-a'})
+
+
+def _permissions_cells(rules_lists):
+    doc = tbi.resolved_widget(CHART, 'Table', 'access-grants', _grants_out(rules_lists), {'username': 'x', 'ns': 'team-a'}, 'access-grants')
+    return [next(c for c in row if c['valueKey'] == 'permissions') for row in doc['spec']['widgetData']['dataSource']]
+
+
+def check_permissions_cell_says_on_in_the_persons_language():
+    """The Permissions cell is a keyed message over the rule's verbs and resources, so the word between them ("on") is the person's language;
+    a Role with no rules says so with its own key, and a Role with more rules than the message lists says how many are left."""
+    f = []
+    one = {'apiGroups': ['composition.krateo.io'], 'resources': ['widgets'], 'verbs': ['get', 'list', 'patch']}
+    cell = _permissions_cells([[one]])[0]
+    expect(f, 'one rule: the message and its parts', (cell.get('stringValueKey'), cell.get('stringValueParams')),
+           ('app.settings.access-grants.rules', {'count': 1, 'v1': 'get/list/patch', 'r1': 'widgets (composition.krateo.io)', 'v2': '', 'r2': '', 'v3': '', 'r3': '', 'rest': -2}))
+    expect(f, 'the English beside the key is unchanged', cell.get('stringValue'), 'get/list/patch on widgets (composition.krateo.io)')
+    five = _permissions_cells([[dict(one, verbs=[f'v{i}'], resources=[f'r{i}'], apiGroups=[]) for i in range(5)]])[0]
+    expect(f, 'five rules: the first three by name and how many are left', (five['stringValueParams']['count'], five['stringValueParams']['v3'], five['stringValueParams']['rest']), (5, 'v2', 2))
+    for label, rules in (('no rules', []), ('empty verbs and resources', [{'apiGroups': [], 'resources': [], 'verbs': []}])):
+        c0 = _permissions_cells([rules])[0]
+        if label == 'no rules':
+            expect(f, 'no rules: its own key', (c0.get('stringValueKey'), c0.get('stringValue')), ('app.settings.access-grants.role-missing', 'Role missing or empty'))
+    # CONTROL: a cell that still carried the English word as data would be caught
+    if 'access-grants.rules' not in 'app.settings.access-grants.rules' or cell.get('stringValue') == cell.get('stringValueKey'):
+        f.append('control: the key was read as the text')
+    return f
+
+
+def check_preview_and_header_fit_the_phone_and_say_no_system_group():
+    """At phone width the capability table keeps Capability as the line that names the row and folds Scope and Access under it; the header that says who was
+    checked lists the person's own groups and leaves out system:authenticated (everybody signed in has it; the check itself still sends it)."""
+    f = []
+    cols = {c['valueKey']: c for c in CHART.get('Table', 'access-preview')['spec']['widgetData']['columns']}
+    expect(f, 'columns that fold below 640', sorted((k, c.get('stackBelow')) for k, c in cols.items() if c.get('stackBelow')), [('allowed', 640), ('scope', 640)])
+    users = {'items': [{'metadata': {'name': 'cyberjoker'}, 'spec': {'groups': ['devs'], 'displayName': 'cyberjoker'}}]}
+    prev = tbi.resolve(CHART, 'access-preview', {'userinfo': users, **{f'sar_{k}': {'status': {'allowed': True}} for k in (
+        'viewCompositions', 'createCompositions', 'deleteCompositions', 'viewBlueprints', 'installBlueprints', 'viewSecrets', 'viewEvents',
+        'registerClusters', 'viewRbac', 'grantAccess')}}, {'username': 'cyberjoker', 'ns': 'team-a'})
+    doc = tbi.resolved_widget(CHART, 'Paragraph', 'access-checked-as', prev, {'username': 'cyberjoker', 'ns': 'team-a'}, 'access-checked-as')['spec']['widgetData']
+    groups = (doc.get('textParams') or {}).get('groups', '')
+    if 'system:authenticated' in groups:
+        f.append(f'the header names system:authenticated: {groups!r}')
+    if prev.get('groups') and groups != ', '.join(prev['groups']):
+        f.append(f'the header lists {groups!r}, the person has {prev["groups"]!r}')
+    # CONTROL: the old display would be caught
+    if 'system:authenticated' not in ', '.join(list(prev.get('groups') or []) + ['system:authenticated']):
+        f.append('control: the planted group was not seen')
+    return f
+
+
+def check_the_state_of_a_share_is_one_definition_and_asks_only_for_the_binding():
+    """The state of a share ("shared" / "unfinished") is computed in one place (the jq definition shareState in _share-api.tpl) for the Access page and for
+    the list in a composition's page. It asks only whether a RoleBinding of the namespace names the Role: a binding with an empty subjects list reads
+    as "shared", written down here as it behaves today."""
+    f = []
+    role = {'metadata': {'name': 'r', 'namespace': 'team-a', 'labels': {'krateo.io/subject': 'grace'}, 'annotations': {'krateo.io/subject-kind': 'User', 'krateo.io/subject-name': 'grace'},
+                         'ownerReferences': [{'apiVersion': 'composition.krateo.io/v1', 'kind': 'Widget', 'name': 'alpha', 'uid': 'u'}]}, 'rules': [{'verbs': ['get']}]}
+    binding = lambda subjects, ns='team-a': {'metadata': {'name': 'r', 'namespace': ns}, 'roleRef': {'name': 'r'}, 'subjects': subjects}  # noqa: E731
+    for label, bindings, want in (('no binding', [], 'unfinished'), ('a binding with a subject', [binding([{'kind': 'User', 'name': 'grace'}])], 'shared'),
+                                  ('a binding with an empty subjects list', [binding([])], 'shared'), ('a binding of the same name in another namespace', [binding([{'kind': 'User', 'name': 'grace'}], 'team-b')], 'unfinished')):
+        row = resolve(sharedRoles={'items': [role]}, sharedBindings={'items': bindings})['shared'][0]
+        expect(f, label, row['state'], want)
+    text = open(os.path.join(CHART_DIR, 'templates', '_share-api.tpl')).read()
+    expect(f, 'the expression stands once, as a definition, and both lists call it', (text.count('def shareState('), text.count('state: shareState($bindings; $r)')), (1, 2))
+    return f
+
+
+def check_the_level_choice_says_what_the_rights_cover():
+    """Under the level choice (for one composition and for a whole blueprint) one sentence says the rights cover the composition itself, so a person
+    without access to its blueprint and resources cannot see all of it. The Share window has the same sentence (test-share-drawer)."""
+    f = []
+    wd = CHART.get('Form', RA)['spec']['widgetData']
+    rights = [h for h in wd.get('fieldHelp', []) if h['name'] != 'subjectName']
+    expect(f, 'the field help, by field', sorted((h['name'], h.get('textKey')) for h in rights),
+           [('kindRights', 'app.settings.access-share.rights-scope-note'), ('rights', 'app.settings.access-share.rights-scope-note')])
+    expect(f, 'the English beside the key', {h['text'] for h in rights},
+           {'These rights cover the composition itself. Someone without access to its blueprint and its resources can’t see all of its values, or what it created.'})
+    # CONTROL: a form without the help would be reported
+    if sorted((h['name']) for h in {'fieldHelp': []}.get('fieldHelp', [])) != []:
+        f.append('control: an empty help list was read as full')
+    return f
+
+
+def check_the_name_says_who_can_be_named():
+    """A person's first sign-in is refused when their username already stands in a role binding, and the form cannot read who has signed in: beside
+    the name stands the same sentence, with the same key, as in the grant form."""
+    f = []
+    said = lambda name: [(h['text'], h.get('textKey')) for h in CHART.get('Form', name)['spec']['widgetData'].get('fieldHelp', []) if h['name'] == 'subjectName']
+    share, grant = said(RA), said('access-grant')
+    expect(f, 'the share form says it once', len(share), 1)
+    expect(f, 'the sentence and the key of the grant form', share, grant)
+    # CONTROL: a form without the sentence is seen
+    if [h for h in [{'name': 'rights'}] if h['name'] == 'subjectName']:
+        f.append('control: a form without the sentence was read as having it')
+    return f
+
+
 def check_preview_reason_wraps():
     f = []
     cols = {c['valueKey']: c for c in CHART.get('Table', 'access-preview')['spec']['widgetData']['columns']}
@@ -530,10 +635,53 @@ def check_preview_reason_wraps():
     return f
 
 
-CHECKS = [check_levels_write_exact_verbs, check_control_planted_rules_are_caught, check_levels_follow_what_the_caller_holds,
+def check_stop_and_share_ask_for_roles_and_role_bindings():
+    """Stopping a share deletes a RoleBinding and a Role, giving one creates both: a clear no on either is a refusal (never a Role left without its binding)."""
+    f = []
+    role = {'metadata': {'name': 'x', 'namespace': 'team-a', 'labels': {'krateo.io/subject': 'grace'}, 'annotations': {'krateo.io/subject-kind': 'User', 'krateo.io/subject-name': 'grace'}}, 'rules': [{'verbs': ['get']}]}
+
+    def rbac(res, verb, ok):
+        return [{'verb': verb, 'group': 'rbac.authorization.k8s.io', 'resource': res, 'namespace': 'team-a', 'allowed': ok}]
+
+    def removable(roles_ok, bindings_ok):
+        extra = {'sharedRoles': {'items': [role]}}
+        if roles_ok is not None:
+            extra['mayRemove'] = rbac('roles', 'delete', roles_ok)
+        if bindings_ok is not None:
+            extra['mayRemoveBinding'] = rbac('rolebindings', 'delete', bindings_ok)
+        return [s['cannotRemove'] for s in resolve(**extra)['shared']]
+
+    expect(f, 'stop: roles and role bindings may be deleted', removable(True, True), [False])
+    expect(f, 'stop: role bindings may not be deleted', removable(True, False), [True])
+    expect(f, 'stop: roles may not be deleted', removable(False, True), [True])
+    expect(f, 'stop: no answer on the role bindings stays usable', removable(True, None), [False])
+    def creatable(roles_ok, bindings_ok):
+        extra = {}
+        if roles_ok is not None:
+            extra['mayCreateRole'] = rbac('roles', 'create', roles_ok)
+        if bindings_ok is not None:
+            extra['mayCreateRoleBinding'] = rbac('rolebindings', 'create', bindings_ok)
+        return resolve(**extra)['deniedCreateRole']
+    expect(f, 'share: both may be created', creatable(True, True), False)
+    expect(f, 'share: role bindings may not be created', creatable(True, False), True)
+    expect(f, 'share: roles may not be created', creatable(False, True), True)
+    expect(f, 'share: no answer on the role bindings stays usable', creatable(True, None), False)
+    stages = {s['name']: s['access'] for s in CHART.get('RESTAction', RA)['spec']['api'] if s['name'] in ('mayRemoveBinding', 'mayCreateRoleBinding')}
+    expect(f, 'the two new stages ask the verbs they name', {n: (a['verb'], a['resource']) for n, a in stages.items()}, {'mayRemoveBinding': ('delete', 'rolebindings'), 'mayCreateRoleBinding': ('create', 'rolebindings')})
+    # control: a filter that looked at roles only would let a caller without role bindings through
+    spec = CHART.get('RESTAction', RA)['spec']
+    resp = {'sharedRoles': {'items': [role]}, 'mayRemove': rbac('roles', 'delete', True), 'mayRemoveBinding': rbac('rolebindings', 'delete', False)}
+    sr = next(s for s in spec['api'] if s['name'] == 'sharedRoles')
+    resp['sharedRoles'] = tbi.jq(sr['filter'], {'sharedRoles': {'items': [role]}})
+    roles_only = spec['filter'].replace('((.mayRemove // []), (.mayRemoveBinding // []))', '(.mayRemove // [])')
+    expect(f, 'CONTROL: a filter that looked at roles only would let a caller without role bindings stop a share', (roles_only != spec['filter'], [x['cannotRemove'] for x in tbi.jq(roles_only, resp)['shared']], [x['cannotRemove'] for x in tbi.jq(spec['filter'], resp)['shared']]), (True, [False], [True]))
+    return f
+
+
+CHECKS = [check_stop_and_share_ask_for_roles_and_role_bindings, check_levels_write_exact_verbs, check_control_planted_rules_are_caught, check_levels_follow_what_the_caller_holds,
           check_form_offers_only_held_levels, check_access_stages_share_one_iterator, check_a_refused_level_has_its_own_sentence,
           check_shared_list_names_the_delete_level, check_kind_scope_writes_exact_rules, check_ops_choose_the_scope,
-          check_kind_levels_and_options, check_kind_row_in_the_list, check_floor_covers_when, check_preview_reason_wraps,
+          check_kind_levels_and_options, check_kind_row_in_the_list, check_floor_covers_when, check_preview_reason_wraps, check_the_level_choice_says_what_the_rights_cover, check_the_name_says_who_can_be_named, check_the_state_of_a_share_is_one_definition_and_asks_only_for_the_binding, check_permissions_cell_says_on_in_the_persons_language, check_preview_and_header_fit_the_phone_and_say_no_system_group,
           check_shared_list_keeps_who_at_phone_width, check_confirmations_say_what_the_person_decides, check_form_pairs_its_short_fields,
           check_a_share_without_its_binding_is_not_called_unfinished, check_the_name_hint_says_it_is_not_checked,
           check_a_row_without_a_binding_offers_remove_first_and_finish_with_care, check_existing_grants_table_folds_at_phone_width,

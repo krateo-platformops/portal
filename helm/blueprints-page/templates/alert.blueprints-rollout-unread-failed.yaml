@@ -1,0 +1,20 @@
+{{/* flex.blueprints-onboard-banner, when the rollout read failed: one sentence for the whole list. Without the rollout the tiles and chips cannot tell
+     "Approved here" from "Community", and nothing else on the page says why they are missing. The cause is blueprints-cards' `rolloutCause`
+     (denied, or any other failure); the page never prints the backend's own text. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprints-rollout-unread-failed
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    type: warning
+    showIcon: true
+    title: The onboarding stages could not be read
+    titleKey: app.blueprints.rollout-unread.title
+    description: The rollout records could not be read right now, so Approved here, Community and the stage of the blueprints in onboarding are missing from this list. Reload the page; if it lasts, ask an administrator.
+    descriptionKey: app.blueprints.rollout-unread.body-failed
+  resourcesRefs:
+    items: []

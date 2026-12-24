@@ -248,7 +248,7 @@ def _():
     path = jq(query(stage['path']), elements[0])
     check('the path', path, f'/api/v1/namespaces/{LAYOUT_NS}/configmaps/dashboard-{sha16(USER)}')
     check('the name is lowercase hex, 16 long', bool(re.fullmatch(r'dashboard-[0-9a-f]{16}', path.rsplit('/', 1)[1])), True)
-    # The vectors acmp's provisioner publishes (sha256 of the UTF-8 bytes, first 16 hex), so the name the
+    # The vectors the platform's provisioner publishes (sha256 of the UTF-8 bytes, first 16 hex), so the name the
     # chart reads is the name the provisioner made, byte for byte, mixed case and non-ASCII included.
     for user, want in (('alice', '2bd806c97f0e00af'), ('john.doe', '30f69670bba25e88'), ('Alice.Smith', '2ece82500f534e45'),
                        ('Zo\u00eb.M\u00fcller', 'a3de12a9387a4b55'), ('admin', '8c6976e5b5410415')):
@@ -346,8 +346,8 @@ def placed_from(ds):
 
 
 # When the layout cannot be read the guide is on (nobody has hidden it): the guide and the first-composition card are placed, and each draws nothing when it has nothing to say.
-DEFAULT_UNREAD = ['dashboard-page-header', 'dashboard-trial', 'dashboard-since', 'dashboard-guide-card', 'dashboard-fc-card', 'dashboard-strip', 'dashboard-controls', 'dashboard-main', 'dashboard-tenants-card', 'dashboard-footer']
-DEFAULT = ['dashboard-page-header', 'dashboard-trial', 'dashboard-since', 'dashboard-strip', 'dashboard-controls', 'dashboard-main', 'dashboard-tenants-card', 'dashboard-footer']
+DEFAULT_UNREAD = ['dashboard-page-header', 'dashboard-trial', 'dashboard-ai-budget-slot', 'dashboard-since', 'dashboard-guide-card', 'dashboard-fc-card', 'dashboard-strip', 'dashboard-controls', 'dashboard-main', 'dashboard-tenants-card', 'dashboard-footer']
+DEFAULT = ['dashboard-page-header', 'dashboard-trial', 'dashboard-ai-budget-slot', 'dashboard-since', 'dashboard-strip', 'dashboard-controls', 'dashboard-main', 'dashboard-tenants-card', 'dashboard-footer']
 SIDE_ALL = ['dashboard-needs-by-source-card', 'dashboard-health', 'dashboard-capacity']
 MAIN_ALL = ['dashboard-needs-list', 'dashboard-needs-calm', 'dashboard-recent']
 # What the inbox says when every card has something to draw.
@@ -427,7 +427,7 @@ def _():
     layout = doc([sec('stats', visible=False), sec('health'), sec('capacity', visible=False), sec('recent', visible=False)])
     items, _root, _out = placed(layout)
     check('stat cards hidden: not placed; the hidden note for it and recent changes',
-          items, ['dashboard-page-header', 'dashboard-trial', 'dashboard-since', 'dashboard-controls', 'dashboard-main', 'dashboard-tenants-card', 'dashboard-footer', 'dashboard-hidden'])
+          items, ['dashboard-page-header', 'dashboard-trial', 'dashboard-ai-budget-slot', 'dashboard-since', 'dashboard-controls', 'dashboard-main', 'dashboard-tenants-card', 'dashboard-footer', 'dashboard-hidden'])
     check('the side column without capacity; by source is not a section', side(layout), ['dashboard-needs-by-source-card', 'dashboard-health'])
     check('the main column without recent changes', main_left(layout), ['dashboard-needs-list', 'dashboard-needs-calm'])
     every = doc([sec(i, visible=False) for i in IDS])
@@ -435,8 +435,8 @@ def _():
     check('everything hidden: the toolbar, Open issues and the calm line stay', [i for i in items if i in ('dashboard-controls', 'dashboard-main', 'dashboard-footer')], ['dashboard-controls', 'dashboard-main', 'dashboard-footer'])
     check('and what the columns still list: Open issues and its calm line, by source, and no card of a hidden section', (main_left(every), side(every)), (['dashboard-needs-list', 'dashboard-needs-calm'], ['dashboard-needs-by-source-card']))
     items, _root, _out = placed(doc(pinned=[{'kind': 'App', 'namespace': 'a', 'name': 'b'}], namespaces=['team-a', 'team-b']))
-    check('Pinned under the guide, above the stat cards, only when something is pinned', items[:5],
-          ['dashboard-page-header', 'dashboard-trial', 'dashboard-since', 'dashboard-pinned', 'dashboard-strip'])
+    check('Pinned under the guide, above the stat cards, only when something is pinned', items[:6],
+          ['dashboard-page-header', 'dashboard-trial', 'dashboard-ai-budget-slot', 'dashboard-since', 'dashboard-pinned', 'dashboard-strip'])
     check('no pins, no Pinned', 'dashboard-pinned' in placed()[0], False)
     card = resolved('dashboard-pinned', 'Card', {'rows': [{'name': 'x'}]})
     check('Pinned ends with Manage pins', [i['resourceRefId'] for i in card['items']], ['dashboard-pinned-list', 'dashboard-pinned-manage'])
@@ -685,11 +685,12 @@ def _():
 
 
 # --- 7. Pinned ---------------------------------------------------------------------------------------------
-def pinned_out(layout, compositions, error=None):
+def pinned_out(layout, compositions, error=None, **more):
     ra = named(DASH, 'RESTAction', 'dashboard-pinned')['spec']
     d = {'username': USER, 'layoutCm': cm(layout), 'allCompositions': compositions}
     if error:
         d['allCompositionsError'] = error
+    d.update(more)
     return jq(ra['filter'], d)
 
 
@@ -726,6 +727,22 @@ def _():
     check('the compositions are listed under the caller\'s own access', [(s['name'], bool(s.get('userAccessFilter'))) for s in ra['api']], [('layoutCm', False), ('crds', True), ('allCompositions', True), ('sharedVersions', False), ('sharedKinds', False), ('sharedCompositions', True)])  # the discovery is read as the caller: it names kinds, no object
 
 
+@case('Pinned: a pin that was not found while a read FAILED is not "Not available" (which tells the person to remove it)')
+def _():
+    layout = doc(pinned=[{'kind': 'App', 'namespace': 'team-a', 'name': 'ready'}, {'kind': 'App', 'namespace': 'team-a', 'name': 'gone'}])
+    comps = [comp('App', 'team-a', 'ready')]
+    status = [{'code': 503, 'message': 'unavailable'}]
+    control = {(r['name']): r for r in pinned_out(layout, comps)['rows']}
+    check('CONTROL: every read worked, so the pin that is not there is "Not available" and says to remove it', (control['gone']['stateKey'], control['gone']['subKey']), ('app.dashboard.pinned.unavailable', 'app.dashboard.pinned.unavailable-hint'))
+    for key in ('crdsError', 'allCompositionsError', 'sharedVersionsError', 'sharedKindsError', 'sharedCompositionsError'):
+        rows = {r['name']: r for r in pinned_out(layout, comps, **{} if key == 'allCompositionsError' else {key: status}, error=status if key == 'allCompositionsError' else None)['rows']}
+        check(f'{key}: the pin not found is "could not be read" and is kept, with no advice to remove it',
+              (rows['gone']['state'], rows['gone']['stateKey'], rows['gone']['subKey'], rows['gone']['tone'], 'Remove' in rows['gone']['sub']),
+              ('Couldn’t be read', 'app.dashboard.pinned.unread', 'app.dashboard.pinned.unread-hint', 'warn', False))
+        check(f'{key}: a pin that was found keeps its state', (rows['ready']['stateKey'], rows['ready']['href']), ('app.shared.composition-state.healthy', '/compositions/team-a/ready'))
+    check('an empty error leaves "Not available"', pinned_out(layout, comps, sharedKindsError=[])['rows'][1]['stateKey'], 'app.dashboard.pinned.unavailable')
+
+
 @case('the compositions a person can pin are only those they may list')
 def _():
     ra = named(DASH, 'RESTAction', 'dashboard-pin-options')['spec']
@@ -754,7 +771,7 @@ def _():
         if d['kind'] in ('Flex', 'Card', 'Listy', 'Descriptions', 'Paragraph') and 'identityContext' not in d['spec']:
             api = d['spec'].get('apiRef', {}).get('name')
             check(f'{d["metadata"]["name"]}: reads no layout without a declared identity', api in ('dashboard-layout', 'dashboard-pinned', 'createable-blueprints'), False)
-    FC = ('dashboard-fc-stages', 'dashboard-fc-lagging', 'dashboard-fc-lagging-slot', 'dashboard-fc-note', 'dashboard-fc-failure', 'dashboard-fc-refused', 'dashboard-fc-foot', 'dashboard-fc-failure-fallback', 'dashboard-fc-said-title', 'dashboard-fc-said', 'dashboard-fc-retry', 'dashboard-fc-address', 'dashboard-fc-actions', 'dashboard-fc-open', 'dashboard-fc-create-another', 'dashboard-fc-meta', 'dashboard-fc-address-row', 'dashboard-fc-address-open', 'dashboard-fc-address-open-default', 'dashboard-fc-ask-creating', 'dashboard-fc-ask-failed', 'dashboard-fc-delete', 'dashboard-fc-creates-slot', 'dashboard-fc-creates')
+    FC = ('dashboard-fc-stages', 'dashboard-fc-lagging', 'dashboard-fc-lagging-slot', 'dashboard-fc-note', 'dashboard-fc-failure', 'dashboard-fc-refused', 'dashboard-fc-foot', 'dashboard-fc-failure-fallback', 'dashboard-fc-said-title', 'dashboard-fc-said', 'dashboard-fc-retry', 'dashboard-fc-address', 'dashboard-fc-actions', 'dashboard-fc-open', 'dashboard-fc-create-another', 'dashboard-fc-meta', 'dashboard-fc-address-row', 'dashboard-fc-address-open', 'dashboard-fc-address-open-default', 'dashboard-fc-ask-creating', 'dashboard-fc-ask-failed', 'dashboard-fc-edit', 'dashboard-fc-delete', 'dashboard-fc-creates-slot', 'dashboard-fc-creates')
     guide = ('dashboard-guide', 'dashboard-guide-card', 'dashboard-guide-steps', 'dashboard-guide-default-steps', 'dashboard-guide-heading', 'dashboard-guide-intro', 'dashboard-first-composition', 'dashboard-fc-card', 'dashboard-returning-below') + tuple(n for n in FC) + ('dashboard-returning-all', 'dashboard-returning-ask', 'dashboard-returning-attention', 'dashboard-returning-attention-card', 'dashboard-returning-attention-sentence', 'dashboard-returning-header', 'dashboard-first-composition-header', 'dashboard-returning-below', 'dashboard-next-steps', 'dashboard-first-visit-empty-ask', 'dashboard-first-composition-header', 'dashboard-returning-attention-detail', 'dashboard-returning-open', 'dashboard-returning-recent', 'dashboard-returning-recent-list', 'dashboard-returning-list')
     declared = sorted(d['metadata']['name'] for d in DASH if d.get('spec', {}).get('identityContext') == ['username'] and d['metadata']['name'] not in guide)
     reads = sorted(d['metadata']['name'] for d in DASH if d.get('apiVersion', '').startswith('widgets') and d['spec'].get('apiRef', {}).get('name') in ('dashboard-layout', 'dashboard-pinned', 'dashboard-since', 'createable-blueprints'))

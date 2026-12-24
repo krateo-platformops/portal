@@ -1,6 +1,6 @@
 {{/* Reconciles-in-window for THIS composition — the real span count from */}}
 {{/* composition-reconcile-perf (fixed 6h window, labelled on the card). 0 is an */}}
-{{/* honest value here (no reconcile activity in the window). */}}
+{{/* honest value only after a real answer (no reconcile activity in the window); a read that failed or was not made is a dash and a line under the tiles says so. */}}
 kind: Statistic
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -20,6 +20,6 @@ spec:
     value: 0
   widgetDataTemplate:
     - forPath: value
-      expression: '${ .n // 0 }'
+      expression: '${ if (.read // false) then (.n // 0) else "—" end }'
   resourcesRefs:
     items: []

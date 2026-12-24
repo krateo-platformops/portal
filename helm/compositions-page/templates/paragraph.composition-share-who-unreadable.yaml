@@ -1,0 +1,16 @@
+{{/* Shown in place of the list of who already has access, when the signed-in person may not read the roles of this namespace: one short sentence, never "nobody". */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-share-who-unreadable
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  widgetData:
+    text: You can’t see who already has access to it.
+    textKey: app.compositions.share.who-unreadable
+    type: secondary
+  resourcesRefs:
+    items: []

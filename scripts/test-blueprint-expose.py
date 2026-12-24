@@ -8,7 +8,7 @@ WHAT IT PINS, because each is a way the page could lie or lose a tenant:
   - The state: stage (no entry is 1), the Stage 2 list, the tenant count, and the last test as "Not tested for the approved version" when the platform's
     `<name>.tested-digest` is not the record's approved.digest.
   - A raise is offered only from the stage below, only when `<name>.last-test` starts with "Passed" AND `<name>.tested-digest` equals the record's approved.digest
-    (acmp's guard, mirrored; NO resourceVersion comparison: approving patches the record and would deadlock it), and never for a blueprint that could not be
+    (the rollout guard, mirrored; NO resourceVersion comparison: approving patches the record and would deadlock it), and never for a blueprint that could not be
     read. An unapproved record says "Approve it first."; otherwise "Pass a sandbox test of the approved version first (step 3)."; a newer version
     registered but not approved leaves the approved digest, and so the raise, as it was; APPROVING the newer one moves approved.digest, the test points at the old
     digest, and the raise is refused with that reason until the newer approved version is tested.
@@ -18,10 +18,10 @@ WHAT IT PINS, because each is a way the page could lie or lose a tenant:
     is taken off, one whose namespace is gone included), and every stage value the page can write is `selected` or `all`.
   - Stage 3 is behind a confirm that names the tenant count and the last test; Stage 2 asks too, in its own words (who sees it, listed old to new, and that the portal cannot withdraw it), for a person's click as for Agentiko's press.
   - Every write goes through the ONE ref: a PATCH of `blueprint-rollout` in krateo-system, and only with a blueprint name.
-  - acmp's nine rollout-guard and eighteen record-guard `blueprint-rollout:` refusals (blueprint-rollout 0.2.89, final texts) show from the prefix on, verbatim; any other failure is shown as it came.
+  - the nine rollout-guard and eighteen record-guard `blueprint-rollout:` refusals (blueprint-rollout 0.2.89, final texts) show from the prefix on, verbatim; any other failure is shown as it came.
   - The page offers step 5 only for a registered blueprint, and says "Withdrawing a blueprint is not supported yet" once it is past Stage 1.
 
-WHAT THIS CANNOT TEST: whether acmp's guard accepts the write (it is the authority), and the apiserver's RBAC.
+WHAT THIS CANNOT TEST: whether the rollout guard accepts the write (it is the authority), and the apiserver's RBAC.
 Usage: test-blueprint-expose.py. Exit code = failed checks.
 """
 if __name__ == '__main__':
@@ -139,7 +139,7 @@ def main():
     check('stage 3: the Stage 2 list is kept, nothing to raise', (s['stage'], s['tenants'], s['canStage2'], s['canStage3']), (3, ['a', 'b'], False, False))
     check('a tenant list that is junk is empty', state(rollout={f'{NAME}.tenants': ',,'})['tenants'], [])
 
-    # --- a raise needs a Pass of the APPROVED digest (acmp's guard, mirrored)
+    # --- a raise needs a Pass of the APPROVED digest (the rollout guard, mirrored)
     WHY_NOT_TESTED = 'Pass a sandbox test of the approved version first (step 3).'
     s = state(rollout={f'{NAME}.last-test': 'Failed;run1;2026-12-01T09:41:00Z', f'{NAME}.tested-digest': D1})
     check('failed test: no raise, and why', (s['canStage2'], s['why']), (False, WHY_NOT_TESTED))
@@ -201,7 +201,7 @@ def main():
     check('a tenant whose namespace is gone is on the list and marked gone', (sg['tenants'], sg['gone']), (['owner-a', 'owner-gone'], ['owner-gone']))
     check('a tenant that is still there is not marked gone', state(rollout={**PASSED, f'{NAME}.stage': 'selected', f'{NAME}.tenants': 'owner-a'}, namespaces=[tenant_ns('tenant-a', 'owner-a')])['gone'], [])
 
-    # --- the read role covers the tenant listing: SelfserviceKrateo is a composition kind (composition.krateo.io, as acmp's onboarding data names it:
+    # --- the read role covers the tenant listing: SelfserviceKrateo is a composition kind (composition.krateo.io, as the platform's onboarding data names it:
     #     group composition.krateo.io, kind SelfserviceKrateo, resource selfservicekrateoes), and adminGroupReadAccess grants
     #     get/list/watch on every resource of every served group but the credential ones (computed by its Kyverno policy), so an admin without cluster-admin CAN list them
     check('the page lists it in that group', STAGES['selfservices']['path'].startswith('${ "/apis/" + .group + "/" + .version + "/selfservicekrateoes" }'), True)

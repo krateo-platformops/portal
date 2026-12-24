@@ -57,7 +57,7 @@ spec:
          elif .view == "table" then [ { resourceRefId: "{{ $key }}-builder-table" } ]
          else
            (if ((.cardsHead // []) | length) > 0 then [ { resourceRefId: "{{ $key }}-builder-cards-head" } ] else [] end)
-           + (if ((.cardsDrafts // []) | length) > 0 then [ { resourceRefId: "{{ $key }}-builder-cards-drafts" } ] else [] end)
+           + (if ((.cardsDrafts // []) | length) > 0 then [ { resourceRefId: "{{ $key }}-builder-cards-drafts" }, { resourceRefId: "drafts-no-timer-note" } ] else [] end)
            + (if ((.cardsTail // []) | length) > 0 then [ { resourceRefId: "{{ $key }}-builder-cards-tail" } ] else [] end)
            + (if (.more // 0) > 0 then [ { resourceRefId: "{{ $key }}-builder-more" } ] else [] end)
          end)
@@ -71,6 +71,7 @@ spec:
     {{- include "builders.ref" (dict "ctx" $ "id" (printf "%s-builder-state-chips" $key) "resource" "listies") | nindent 4 }}
     {{- include "builders.ref" (dict "ctx" $ "id" (printf "%s-builder-cards-head" $key) "resource" "listies") | nindent 4 }}
     {{- include "builders.ref" (dict "ctx" $ "id" (printf "%s-builder-cards-drafts" $key) "resource" "listies") | nindent 4 }}
+    {{- include "builders.ref" (dict "ctx" $ "id" "drafts-no-timer-note" "resource" "paragraphs") | nindent 4 }}
     {{- include "builders.ref" (dict "ctx" $ "id" (printf "%s-builder-cards-tail" $key) "resource" "listies") | nindent 4 }}
     {{- include "builders.ref" (dict "ctx" $ "id" (printf "%s-builder-table" $key) "resource" "tables") | nindent 4 }}
     {{- include "builders.ref" (dict "ctx" $ "id" (printf "%s-builder-empty" $key) "resource" "paragraphs") | nindent 4 }}

@@ -23,7 +23,10 @@ metadata:
     "krateo.io/no-page-header": "two apiRefs — the title line is assembled from both"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [username]
+  keyExtras: [username, ns]
+  apiRef:
+    name: access-grants
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - flexes
@@ -42,6 +45,10 @@ spec:
     - resourceRefId: access-share-card
     - resourceRefId: access-grants-card
     - resourceRefId: access-shared-card
+  widgetDataTemplate:
+  {{/* The grants could not be read: the same section with a warning in place of the table (an empty table would say "no grants"). */}}
+  - forPath: items
+    expression: '${ [ { resourceRefId: "access-detail-title-stack" }, { resourceRefId: "access-scope-row" }, { resourceRefId: "access-preview-card" }, { resourceRefId: "access-grant-card" }, { resourceRefId: "access-share-card" }, (if (.readState // "") != "" then { resourceRefId: "access-grants-unread-card" } else { resourceRefId: "access-grants-card" } end), { resourceRefId: "access-shared-card" } ] }'
   resourcesRefs:
     items:
     - id: access-detail-title-stack
@@ -71,6 +78,12 @@ spec:
     - id: access-grants-card
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-grants-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: access-grants-unread-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-grants-unread-card
       namespace: {{ $.Values.namespace }}
       resource: cards
       verb: GET

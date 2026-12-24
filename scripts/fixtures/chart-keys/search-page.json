@@ -1,5 +1,8 @@
 {
   "emitted": {
+    "Alert/search-unread rowItems": [
+      "app.search.unread.source"
+    ],
     "RESTAction/global-search": [
       "app.search.chip.all",
       "app.search.chip.blueprint",
@@ -26,6 +29,10 @@
     ]
   },
   "fields": {
+    "Alert/search-unread": {
+      "description": "app.search.unread.lead",
+      "title": "app.search.unread.title"
+    },
     "Button/search-ask-agentiko": {
       "label": "app.search.no-results.ask"
     },

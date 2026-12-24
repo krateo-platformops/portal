@@ -191,6 +191,15 @@ def main():
     items = template(flex['widgetDataTemplate'][0]['expression'])
     if jq(items, {'services': []}) != [] or len(jq(items, out)) != 2:
         f.append('alerts-empty-services draws nothing only when there is no service')
+    # A read that failed is not "no services": one line says so. Control: a read that answered with no service draws nothing; the old items expression drew nothing for both.
+    unread = jq(items, {'services': [], 'failed': True})
+    if [i['resourceRefId'] for i in unread] != ['alerts-empty-services-unread'] or jq(items, {'services': [], 'failed': False}) != []:
+        f.append(f'alerts-empty-services: a failed read gives {unread}, a read with no service must give nothing')
+    if [i['resourceRefId'] for i in jq(items, {'failed': True})] != ['alerts-empty-services-unread']:
+        f.append('alerts-empty-services: a failed read with no services field is still the unread line')
+    line = get(docs, 'Paragraph', 'alerts-empty-services-unread')['spec']['widgetData']
+    if line.get('textKey') != 'app.alerts.empty.services-unread' or 'can’t be read' not in line.get('text', ''):
+        f.append('the unread line is not keyed app.alerts.empty.services-unread with its English text')
 
     for x in f:
         print(f'FAIL  {x}')

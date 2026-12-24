@@ -19,5 +19,9 @@ spec:
   widgetDataTemplate:
   - forPath: text
     expression: '${ .notice // "" }'
+  - forPath: textKey
+    expression: '${ .noticeKey // "" }'
+  - forPath: textParams
+    expression: '${ .noticeParams // {} }'
   resourcesRefs:
     items: []

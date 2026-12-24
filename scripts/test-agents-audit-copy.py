@@ -269,9 +269,10 @@ for table, key in (('agents-cost-agents', 'agents'), ('agents-cost-groups', 'gro
     widget = named(docs, 'Table', table)
     rows = jq(template(widget, 'dataSource'), {key: [{'name': 'a', 'spend': '12.50', 'share': '40.0'}, {'name': 'b', 'spend': '—', 'share': '—'}]})
     cell = lambda row, k: [c for c in row if c['valueKey'] == k][0]
-    check(f'{table}: a priced row keeps its text', (cell(rows[0], 'spend').get('stringValue'), cell(rows[0], 'share').get('stringValue')), ('12.50', '40.0'))
-    check(f'{table}: an unpriced row is a number with no value', [(cell(rows[1], k)['type'], 'stringValue' in cell(rows[1], k), 'numberValue' in cell(rows[1], k)) for k in ('spend', 'share')],
-          [('number', False, False)] * 2)
+    # The figures are decimal cells (digits, written with the viewer's decimal mark); an unpriced one is an empty decimal cell.
+    check(f'{table}: a priced row keeps its digits', (cell(rows[0], 'spend').get('decimalValue'), cell(rows[0], 'share').get('decimalValue')), ('12.50', '40.0'))
+    check(f'{table}: an unpriced row is a decimal cell with no value', [(cell(rows[1], k)['type'], 'stringValue' in cell(rows[1], k), 'decimalValue' in cell(rows[1], k), 'numberValue' in cell(rows[1], k)) for k in ('spend', 'share')],
+          [('decimal', False, False, False)] * 2)
 
 if failures:
     print('FAIL: ' + str(len(failures)) + ' failure(s)')

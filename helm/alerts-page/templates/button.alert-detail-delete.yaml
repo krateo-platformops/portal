@@ -39,7 +39,7 @@ spec:
             title: Delete this alert?
             titleKey: app.alerts.detail.delete-confirm-title
             message: Its incidents stay and keep their history. The HyperDX rule is removed and nothing will fire for this signal until you create a new alert.
-            messageKey: app.alerts.detail.delete-confirm-message
+            messageKey: app.alerts.detail.delete-confirm-message-2
             okLabel: Delete alert
             okLabelKey: app.alerts.detail.delete-confirm-ok
           successMessage: Alert deleted
@@ -55,8 +55,9 @@ spec:
     {{/* Deleting an alert removes its HyperDX rule: the person types its name first, so it is a decision and not a click. */}}
     - forPath: actions.rest[0].confirmation.typeToConfirm
       expression: '${ { value: (.gvr.name // "") } }'
+    {{/* `unread`: the incidents were not read, so the count would be 0 for a list nobody saw and "This alert has no incidents" would be false: the message says it could not check. */}}
     - forPath: actions.rest[0].confirmation.messageParams
-      expression: '${ { count: .incidentCount } }'
+      expression: '${ { count: .incidentCount, unread: (if .incidentsUnread == true then "yes" else "no" end) } }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:

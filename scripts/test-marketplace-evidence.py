@@ -109,6 +109,29 @@ def main():
     expect('the approval sentence is drawn when it adds something (no record: after install; a record at another digest; an approval cleared)',
            (has_note(run(records=[])), has_note(run(records=[rec(digest='sha256:' + 'b' * 64)])), has_note(run(records=[gone2]))), (True, True, True))
     expect('CONTROL approved: the sentence is left out, the three criteria already say it', (run(records=[rec()])['certApprovedKey'], has_note(run(records=[rec()]))), ('app.marketplace.detail.cert-approved-yes', False))
+    # The sentence for a record that is not approved here no longer sends the person to the blueprint page: this page has its own evidence list. The key is the new one in
+    # every state that reaches it: a record with no approval, an approval at another digest, and a rollout the caller may not read (the list then says "Not shown to you").
+    other = rec(digest=DIG); other['data']['approved.digest'] = 'sha256:' + 'c' * 64
+    hidden = run(records=[gone2], rollout={}, rolloutError=[{'code': 403}])
+    expect('no approval / approval of another digest / rollout not readable: the new key, never the old one that names the blueprint page',
+           (run(records=[gone2])['certApprovedKey'], run(records=[other])['certApprovedKey'], hidden['certApprovedKey']), ('app.marketplace.detail.cert-approved-incomplete',) * 3)
+    expect('rollout not readable and no approval: the head says what is known (not approved yet) with no count, the second-person row says so, and the sentence stays', (grp(hidden)['approved']['head'], rows_of(hidden)['app.blueprints.detail.evidence-second']['detailKey'], has_note(hidden)), ({'titleKey': 'app.blueprints.detail.evidence-head-approved-not-known', 'params': {}, 'color': 'gray'}, 'app.blueprints.detail.evidence-second-none', True))
+    appr_h = run(records=[rec()], rollout={}, rolloutError=[{'code': 403}])
+    expect('CONTROL approved at this digest and the rollout not readable: Approved here, the sentence left out (the badge, the head and the sentence agree)', (appr_h['approved'], grp(appr_h)['approved']['head']['titleKey'], appr_h['certApprovedKey'], has_note(appr_h)), (True, 'app.blueprints.detail.evidence-head-approved', 'app.marketplace.detail.cert-approved-yes', False))
+    expect('CONTROL the old key is not emitted by any of them', [k for k in (run(records=[gone2])['certApprovedKey'], run(records=[other])['certApprovedKey'], hidden['certApprovedKey']) if k == 'app.marketplace.detail.cert-approved-no'], [])
+    # A version REJECTED at this digest: the second-person row says Not met with the date (no name, no reason); the sentence below the list is left out (nothing is missing, somebody said no).
+    rjd = rec(); [rjd['data'].pop(k) for k in ('approved.by', 'approved.digest')]
+    rjd['data'].update({'rejected.by': 'cy', 'rejected.at': '2026-12-07T09:00:00Z', 'rejected.version': '1.3.0', 'rejected.digest': DIG, 'rejected.reason': 'secret reason text'})
+    orj = run(records=[rjd])
+    sr = rows_of(orj)['app.blueprints.detail.evidence-second']
+    expect('rejected at this digest: the row, its key and the date; no name and no reason', (sr['label'], sr['detailKey'], sr['detailParams'], [w for w in ('cy', 'secret') if w in json.dumps(sr)]),
+           ('Not met', 'app.blueprints.detail.evidence-second-rejected', {'date': '{date:2026-12-07T09:00:00Z}'}, []))
+    expect('rejected at this digest: no sentence (nothing is missing, somebody said no; the row above says when)', (orj['evidence']['rejected'], has_note(orj)), (True, False))
+    expect('CONTROL not approved and not rejected: the sentence is drawn', (run(records=[gone2])['evidence']['rejected'], has_note(run(records=[gone2]))), (False, True))
+    expect('CONTROL rollout not readable and not approved: the sentence is drawn', (hidden['evidence']['rejected'], has_note(hidden)), (False, True))
+    rjd['data']['rejected.digest'] = 'sha256:' + 'd' * 64
+    expect('CONTROL rejected at another digest: no rejection row', rows_of(run(records=[rjd]))['app.blueprints.detail.evidence-second']['detailKey'], 'app.blueprints.detail.evidence-second-none')
+    expect('CONTROL rejected at another digest: the sentence is drawn', has_note(run(records=[rjd])), True)
     ps = [d for d in docs if d.get('kind') == 'Paragraph' and d['metadata']['name'] == 'marketplace-detail-cert-approved'][0]
     expect('the sentence is in the small secondary style of the rule line under it', (ps['spec']['widgetData'].get('type'), ps['spec']['widgetData'].get('size')), ('secondary', 'small'))
     refs = [r['id'] for r in card['spec']['resourcesRefs']['items']]

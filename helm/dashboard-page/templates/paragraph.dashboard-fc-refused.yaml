@@ -18,6 +18,7 @@ spec:
     textKey: app.dashboard.first-composition.refused
   widgetDataTemplate:
   - forPath: textParams
-    expression: '${ (.first.failure.fields // []) as $f | { count: ($f | length), list: ($f | map(if .field == "" then .message else .field + ": " + .message end) | join("; ")) } }'
+    {{/* Only the NAMES of the refused fields go in the sentence (the controller's English never sits inside a translated sentence, and the block below says each reason once, in the platform's own words): the field, and for the root line the property it names ("Additional property global is not allowed" -> global). */}}
+    expression: '${ (.first.failure.fields // []) as $f | { count: ($f | length), list: ([ $f[] | (if .field != "" then .field else ((.message // "") | capture("^Additional property (?<p>.+) is not allowed$")? | .p) end) | select(. != null and . != "") ] | reduce .[] as $n ([]; if index($n) then . else . + [$n] end) | join(", ")) } }'
   resourcesRefs:
     items: []

@@ -1,0 +1,17 @@
+{{/* Over the Values card, when the blueprint's own values schema is not the caller's to read and the cluster's copy of it was used instead: that copy marks no secret, so every
+     free text is shown masked, and a list or a map of text is left out (the rule of the edit form, compositions.hideTextDefs). Said in a sentence of its own: the card has no field to leave empty. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-values-text-hidden
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  widgetData:
+    text: "Text values are hidden: some may be passwords, and you can’t read this blueprint’s description of its fields."
+    textKey: app.compositions.values.text-hidden
+    type: secondary
+  resourcesRefs:
+    items: []

@@ -3,7 +3,7 @@
 
 The RESTAction dashboard-guide reads the CMP's onboarding steps and says, per step, whether the object its
 doneWhen names is there. This renders helm/dashboard-page and runs the real programs (the guide stage's
-filter, the iterator that names the reads, and the final filter), against the ConfigMap acmp generates
+filter, the iterator that names the reads, and the final filter), against the ConfigMap the platform generates
 (fixtures/cmp-onboarding-guide.json) and every shape snowplow leaves an iterator stage in.
 
 WHAT IT PINS, because each is a way the guide could lie:
@@ -112,7 +112,7 @@ def acc(verb, namespace, allowed=True, resource='selfservicekrateoes'):
     return {'verb': verb, 'group': 'composition.krateo.io', 'resource': resource, 'namespace': namespace, 'name': '', 'allowed': allowed}
 
 
-def run(user, checks='UNSET', guide='DEFAULT', access=None, admin=None):
+def run(user, checks='UNSET', guide='DEFAULT', access=None, admin=None, **errors):
     """`access`: the stepAccess stage's answer (a list, in iterator order, or one object). `admin`: the admin stage's answer."""
     d = {'username': user, 'guide': guide_stage() if guide == 'DEFAULT' else guide}
     if checks != 'UNSET':
@@ -121,6 +121,7 @@ def run(user, checks='UNSET', guide='DEFAULT', access=None, admin=None):
         d['stepAccess'] = access
     if admin is not None:
         d['admin'] = admin
+    d.update(errors)
     return jq(RA['spec']['filter'], d)[0]
 
 
@@ -183,7 +184,7 @@ def main():
     # --- 0 answers: the stage key is UNSET
     a = run(U)
     check('0 answers', states(a), ['done', 'progress', 'wait', 'wait', 'wait', 'wait'] + TAIL)
-    check('0 counts', a['counts'], {'done': 1, 'checkable': 6})
+    check('0 counts', a['counts'], {'done': 1, 'checkable': 6, 'unread': 0})
     check('0 hasTenant', (a['hasTenant'], a['allDone'], a['failed']), (False, False, False))
 
     # --- the access steps and the admin gate: snowplow#1730's `access` stage kind (fixtures of its answer until it is released)
@@ -218,7 +219,7 @@ def main():
     failed = {'stepAccessError': [{'message': 'rbac evaluation failed'}]}
     d = {'username': U, 'guide': guide_stage(), **failed}
     out = jq(RA['spec']['filter'], d)[0]
-    check('a failed stepAccess is unknown: the list is absent, no step is ticked, and it is not a "no" either', (states(out)[1:4], out['failed']), (['progress', 'wait', 'wait'], False))
+    check('a failed stepAccess is unknown: the list is absent, no step is ticked, and it is not a "no" either: the steps are unread, not progress', (states(out)[1:4], out['failed']), (['unread'] * 3, False))
     out = jq(RA['spec']['filter'], {**d, 'adminError': [{'message': 'template render error'}]})[0]
     check('a failed admin stage is not-admin: the guide is shown', out['isAdmin'], False)
     check('an erroring admin stage (adminError, no list): the RA still answers, and the caller is not an admin',
@@ -236,7 +237,7 @@ def main():
     n = [sk_list(sk(U, 'krateo-a', 'True'))]
     a = run(U, n, access=FULL)
     check('a List stands for its items', states(a), ['done'] * 6 + TAIL)
-    check('counts', (a['counts'], a['allDone']), ({'done': 6, 'checkable': 6}, True))
+    check('counts', (a['counts'], a['allDone']), ({'done': 6, 'checkable': 6, 'unread': 0}, True))
     check('checked from', [s['checkedFrom'] for s in a['steps']][4:6], ['SelfserviceKrateo krateo-a in tenant-a', 'SelfserviceKrateo krateo-a, condition Ready is True'])
     check('array of arrays, and several answers in any order', states(run(U, [[sk('tenant-b', 'other')], [sk(U, 'krateo-a', 'True')]], access=FULL))[4:6], ['done', 'done'])
 
@@ -272,7 +273,7 @@ def main():
     w = card
     check('card: per caller, takes the page filter keys, reads the guide', (w['spec'].get('identityContext'), w['spec']['keyExtras'], w['spec']['apiRef']['name']), (['username'], ['projects', 'source', 'state', 'view'], 'dashboard-guide'))
     check('there is no Flex around the card: the card is `hidden` by itself (a round of the page less)', [d['metadata']['name'] for d in DOCS if d['kind'] == 'Flex'], [])
-    check('card: titled; its body is the platform team\'s steps (acmp) or the default four, and the Hide button', (card['spec']['widgetData']['title'], [r['id'] for r in card['spec']['resourcesRefs']['items']]),
+    check('card: titled; its body is the platform team\'s steps (the platform) or the default four, and the Hide button', (card['spec']['widgetData']['title'], [r['id'] for r in card['spec']['resourcesRefs']['items']]),
           ('Get started', ['dashboard-guide-hide', 'dashboard-guide-heading', 'dashboard-guide-intro', 'dashboard-guide-default-steps', 'dashboard-guide-steps']))
     e = next(t for t in card['spec']['widgetDataTemplate'] if t['forPath'] == 'hidden')['expression'].strip()[2:-1]
     xp = next(t for t in card['spec']['widgetDataTemplate'] if t['forPath'] == 'extraParams')['expression'].strip()[2:-1]
@@ -289,9 +290,9 @@ def main():
     check('a caller the admin check says is not an admin is', shown(run(U, admin=[{**adm[0], 'allowed': False}])), True)
     newbie = run(U, 'UNSET')
     check('a brand-new tenant sees it, with only sign-in done (the gate is not hasTenant)', (shown(newbie), jq(x, newbie)[0]), (True, '1 of 6 steps'))
-    # ONE GUIDE PER PERSON (dashboard first visit): where acmp's guide is not configured or not readable, the DEFAULT FOUR are the guide, so the card is
+    # ONE GUIDE PER PERSON (dashboard first visit): where the platform's guide is not configured or not readable, the DEFAULT FOUR are the guide, so the card is
     # placed; the only silence is a failed composition read, which would otherwise say "no composition yet" over a failed read.
-    check('an unreadable acmp guide: the default four are the guide', shown(run(U, 'UNSET', None)), True)
+    check('an unreadable platform guide: the default four are the guide', shown(run(U, 'UNSET', None)), True)
     check('a failed composition read: nothing is drawn rather than a false "no composition yet"', jq(e, {'isAdmin': False, 'source': 'default', 'compositionsFailed': True})[0], True)
     steps = named('Steps', 'dashboard-guide-steps')
     check('steps: per caller, reads the guide', (steps['spec'].get('identityContext'), steps['spec']['apiRef']['name']), (['username'], 'dashboard-guide'))
@@ -319,9 +320,9 @@ def main():
     check('steps: a keyed title passes through, with its params as strings, beside the written title', (kit[0]['title'], kit[0]['titleKey'], kit[0]['titleParams']), ('Sign in', 'app.guide.sign-in.title', {'n': '3', 'who': 'GitHub'}))
     # The operator's own languages: `translations.it` beside the default text. The viewer's catalog picks the parameter (en.json {en}, it.json {it}).
     git = jq(se, run(U, sk(U, 'krateo-a', 'False', 'Creating', 'creating the helm release'), access=FULL))[0]
-    check("steps: acmp's own guide carries its Italian on every step, sent beside the written text", [(i['titleParams']['text'] != i['titleParams']['text_it'] and i['descriptionParams']['text'] != i['descriptionParams']['text_it']) for i in git], [True] * 8)
-    check("steps: acmp's own child step sends its Italian reason beside the written one", (git[7]['descriptionParams']['why'], git[7]['descriptionParams']['why_it']), ("child cluster; can't be checked from the parent", 'cluster figlio; non si può verificare dal cluster padre'))
-    # acmp's guide now ships translations.it on every step; the untranslated cases use a copy without them.
+    check("steps: the platform's own guide carries its Italian on every step, sent beside the written text", [(i['titleParams']['text'] != i['titleParams']['text_it'] and i['descriptionParams']['text'] != i['descriptionParams']['text_it']) for i in git], [True] * 8)
+    check("steps: the platform's own child step sends its Italian reason beside the written one", (git[7]['descriptionParams']['why'], git[7]['descriptionParams']['why_it']), ("child cluster; can't be checked from the parent", 'cluster figlio; non si può verificare dal cluster padre'))
+    # the platform's guide now ships translations.it on every step; the untranslated cases use a copy without them.
     ng = json.loads(json.dumps(GUIDE))
     for st in ng['steps']: st.pop('translations', None)
     nit = jq(se, run(U, sk(U, 'krateo-a', 'False', 'Creating', 'creating the helm release'), guide=guide_stage({'data': {'onboarding.json': json.dumps(ng)}}), access=FULL))[0]
@@ -348,6 +349,42 @@ def main():
     check('steps: the uncheckable say so and are never drawn done', ["Can't be checked from here" in i['description'] for i in its[6:]], [True, True])
     its = jq(se, run(U, sk(U, 'krateo-a', 'False', 'InstallFailing', 'helm install failed: timed out'), access=FULL))[0]
     check('steps: a failure is an error with the platform message as it came', (its[5]['status'], 'Now: not ready (install failing): helm install failed: timed out' in its[5]['description']), ('error', True))
+
+    # --- A READ THAT FAILED IS NOT A STEP THAT IS NOT DONE (dashboard errorKey list, item 9/10/11): a timeout or an unreachable apiserver leaves the
+    # answer unset exactly as a missing object does, and the page used to say "not done". Each case has its really-empty control: a missing object (404)
+    # and a forbidden one (403) are accepted as "not done", and a real "not allowed" answer is not a failed read.
+    DOWN = [{'kind': 'Status', 'code': 503, 'reason': 'ServiceUnavailable', 'message': 'the server is currently unable to handle the request'}]
+    TIMEOUT = ['Get "https://10.0.0.1:443/apis/composition.krateo.io/v0-1-12/namespaces/tenant-a/selfservicekrateoes/krateo-a": context deadline exceeded']
+    NF = [{'kind': 'Status', 'code': 404, 'reason': 'NotFound', 'message': 'selfservicekrateoes "krateo-a" not found'}]
+    FB = [{'kind': 'Status', 'code': 403, 'reason': 'Forbidden', 'message': 'forbidden'}]
+    base = run(U, 'UNSET', access=FULL)
+    check('read failed: control, nothing read and no error: the parent steps are progress then wait (not unread)', (states(base)[4:6], base['counts']['unread']), (['progress', 'wait'], 0))
+    for label, err in (('a 404 (the object is not there)', NF), ('a 403 (forbidden, accepted as not done)', FB)):
+        r = run(U, 'UNSET', access=FULL, checksError=err)
+        check(f'read failed: control, {label} stays "not done", never unread', (states(r)[4:6], r['counts']['unread']), (['progress', 'wait'], 0))
+    for label, err in (('a 503', DOWN), ('a timeout string', TIMEOUT)):
+        r = run(U, 'UNSET', access=FULL, checksError=err)
+        check(f'read failed: {label} on the checks leaves the two parent steps unread, never progress', (states(r)[4:6], r['counts']['unread'], [x.get('unreadCause') for x in r['steps'][4:6]]), (['unread', 'unread'], 2, ['unreachable', 'unreachable']))
+        check(f'read failed: {label}: the access steps that were answered stay done, sign-in too', states(r)[:4], ['done'] * 4)
+    for name in ('groupsError', 'versionsError'):
+        r = run(U, 'UNSET', access=FULL, **{name: DOWN})
+        check(f'read failed: a 503 on {name} (which prepares the checks) is the same', states(r)[4:6], ['unread', 'unread'])
+    r = run(U, 'UNSET', access=FULL, groupsError=NF)
+    check('read failed: control, a group the platform does not serve (404) is "not done", not unread', states(r)[4:6], ['progress', 'wait'])
+    # a step that WAS answered stays done even while another read failed
+    r = run(U, sk(U, 'krateo-a', 'True', 'Available'), access=FULL, checksError=DOWN)
+    check('read failed: an answered step is done, a failed read elsewhere does not unmake it', states(r)[4:6], ['done', 'done'])
+    # the access stage: an error of it is never "not allowed"
+    r = run(U, 'UNSET', stepAccessError=DOWN)
+    check('read failed: the access stage failing leaves the three access steps unread, not progress', (states(r)[1:4], r['counts']['unread']), (['unread'] * 3, 3))
+    r = run(U, 'UNSET', access=[acc('get', U, allowed=False), acc('create', U, allowed=False)])
+    check('read failed: control, a real "not allowed" answer is progress, not unread', (states(r)[1:4], r['counts']['unread']), (['progress', 'wait', 'wait'], 0))
+    se2 = named('Steps', 'dashboard-guide-steps')['spec']['widgetDataTemplate'][0]['expression'].strip()[2:-1]
+    ux = jq(se2, run(U, 'UNSET', access=FULL, checksError=DOWN))[0]
+    check('read failed: the Steps item for an unread step is waiting, says it could not be checked, and has its OWN key with the cause (description-reason is released: its parameters must not change)', (ux[4]['status'], ux[4]['descriptionKey'], ux[4]['descriptionParams']['cause'], sorted(ux[4]['descriptionParams']), 'Could not be checked' in ux[4]['description'], 'Checked from' in ux[4]['description']), ('wait', 'app.dashboard.guide-steps.description-unread', 'unreachable', ['cause', 'text', 'text_it'], True, False))
+    RELEASED = ['awaited', 'cstatus', 'ctype', 'from', 'hasLabel', 'hasMessage', 'label', 'message', 'name', 'namespace', 'note', 'object', 'reason', 'resource', 'rf', 'text', 'text_it', 'verb', 'why', 'whyKind', 'why_it']
+    check('description-reason keeps exactly the parameters it was released with (a new one breaks charts of an older frontend)', [sorted(i['descriptionParams']) for i in jq(se2, base)[0] if i['descriptionKey'] == 'app.dashboard.guide-steps.description-reason'][:1], [RELEASED])
+    check('read failed: control, the Steps item of a step that is just not done keeps description-reason and says where it was checked', (jq(se2, base)[0][4]['descriptionKey'], jq(se2, base)[0][4]['descriptionParams']['note'], jq(se2, base)[0][4]['status']), ('app.dashboard.guide-steps.description-reason', 'checked', 'process'))
 
     for f in failures:
         print('FAIL', f)

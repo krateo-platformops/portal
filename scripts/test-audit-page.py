@@ -84,7 +84,7 @@ SD_NS = 'krateo-service-desk'
 KEY_EXTRAS = ['projects', 'range', 'auditNamespace', 'auditUser', 'auditOutcome', 'auditKind', 'auditName', 'q', 'view']
 # The record drawer's widgets also take the row's own values, which View record passes as request extras.
 REC_EXTRAS = ['recTime', 'recUser', 'recAction', 'recRawAction', 'recResource', 'recResourceBase', 'recResourceServer', 'recMemberGroup', 'recName', 'recNamespace', 'recOutcome', 'recCode', 'recGroup',
-              'recDenial', 'recStatus', 'recMethod', 'recGrant', 'recApprover', 'recSubresource', 'recIncomplete', 'recRid', 'recPhase', 'recTraceKept', 'recTraceId']
+              'recDenial', 'recStatus', 'recMethod', 'recGrant', 'recApprover', 'recIdpClient', 'recIdpCred', 'recIdpFields', 'recIdpBroker', 'recIdpAccount', 'recSubresource', 'recIncomplete', 'recRid', 'recPhase', 'recTraceKept', 'recTraceId']
 
 
 def render(sets=(), values=None, chart=CHART, release='audit-page'):
@@ -197,6 +197,19 @@ def refilter(step, raw, dict_, caller):
     return raw
 
 
+class Answer:
+    """A step's answer given as it is, whatever its shape (a body that is not ClickHouse's JSON)."""
+    def __init__(self, value):
+        self.value = value
+
+
+class Failure:
+    """A step that fails the way snowplow records it under its errorKey (a Status-shaped object or a string), not the generic "failed"."""
+    def __init__(self, value):
+        self.value = value
+
+
+
 def resolve(ra, extras, responses, caller=ADMIN):
     """(requests, dict, output) — test-ra-input-gates' resolver, with the refilter above and with a
     response that may be computed from the request: `responses[step]` is a value, or a function of
@@ -221,6 +234,12 @@ def resolve(ra, extras, responses, caller=ADMIN):
             requests.append((name, path))
             resp = responses.get(name)
             resp = resp(path) if callable(resp) else copy.deepcopy(resp)
+            if isinstance(resp, Answer):
+                resp = resp.value
+            if isinstance(resp, Failure):
+                assert step.get('continueOnError'), name
+                d.setdefault(step.get('errorKey', 'error'), []).append(resp.value)
+                continue
             if resp is None:
                 if not step.get('continueOnError'):
                     return requests, d, None
@@ -403,6 +422,8 @@ def to_sqlite(sql):
     s = s.replace('toUnixTimestamp64Milli(', '(')
     s = re.sub(r"\bif\(", 'iif(', s)
     s = re.sub(r"LogAttributes\['([^']*)'\]", r"attr(LogAttributes, '\1')", s)
+    s = re.sub(r'now\(\) - INTERVAL (\d+) (HOUR|DAY) - INTERVAL 1 MINUTE',
+               lambda m: f'({NOW_MS} - {int(m.group(1)) * (H if m.group(2) == "HOUR" else 24 * H)} - 60000)', s)
     s = re.sub(r'now\(\) - INTERVAL (\d+) (HOUR|DAY)',
                lambda m: f'({NOW_MS} - {int(m.group(1)) * (H if m.group(2) == "HOUR" else 24 * H)})', s)
     s = s.replace('_part_index', '0').replace('_part_offset', 'rowid')
@@ -532,6 +553,60 @@ class FakeClickHouse:
         return {'meta': [{'name': c} for c in cols], 'data': data, 'rows': len(data)}
 
 
+class RealClickHouse:
+    """A real ClickHouse server in the stand-in's place (AUDIT_TEST_CLICKHOUSE=http://host:8123): the request the chart sends is forwarded as it is, the table is
+    emptied and filled for each case, and the records are moved in time so that `now()` of the server is where the fixture's NOW_MS is. Only the identity-provider
+    checks use it (Store), to show the query means on a real server what it means in sqlite."""
+    created = False
+
+    def __init__(self, rows=AUDIT, traces=TRACES, quoted=True):
+        import datetime
+        import time
+        self.base = os.environ['AUDIT_TEST_CLICKHOUSE'].rstrip('/')
+        self.queries, self.params = [], []
+        if not RealClickHouse.created:
+            self._run('CREATE TABLE IF NOT EXISTS krateo_audit (ScopeName LowCardinality(String), Timestamp DateTime64(9), TraceId String, LogAttributes Map(String, String)) '
+                      'ENGINE = MergeTree ORDER BY (ScopeName, Timestamp)')
+            self._run('CREATE TABLE IF NOT EXISTS otel_traces (TraceId String, Timestamp DateTime64(9)) ENGINE = MergeTree ORDER BY Timestamp')
+            RealClickHouse.created = True
+        self._run('TRUNCATE TABLE krateo_audit')
+        self._run('TRUNCATE TABLE otel_traces')
+        shift = int(time.time() * 1000) - NOW_MS
+
+        def stamp(ms):
+            d = datetime.datetime.fromtimestamp((ms + shift) / 1000, datetime.timezone.utc)
+            return d.strftime('%Y-%m-%d %H:%M:%S.') + f'{d.microsecond // 1000:03d}000000'
+        body = '\n'.join(json.dumps({'ScopeName': r['ScopeName'], 'Timestamp': stamp(r['Timestamp']), 'TraceId': r['TraceId'], 'LogAttributes': r['LogAttributes']}) for r in rows)
+        if body:
+            self._run('INSERT INTO krateo_audit FORMAT JSONEachRow', body, 'date_time_input_format=best_effort')
+        tbody = '\n'.join(json.dumps({'TraceId': t, 'Timestamp': stamp(NOW_MS - TRACES_AGE.get(t, H))}) for t in traces)
+        if tbody:
+            self._run('INSERT INTO otel_traces FORMAT JSONEachRow', tbody, 'date_time_input_format=best_effort')
+
+    def _run(self, query, body=None, settings=''):
+        import urllib.request
+        from urllib.parse import quote as q
+        url = f'{self.base}/?query={q(query)}' + (f'&{settings}' if settings else '')
+        req = urllib.request.Request(url, data=body.encode() if body is not None else (b'' if query.startswith(('CREATE', 'TRUNCATE')) else None))
+        try:
+            return urllib.request.urlopen(req, timeout=60).read().decode()
+        except urllib.error.HTTPError as exc:
+            raise RuntimeError(f'ClickHouse refused: {exc.read().decode()[:600]}') from exc
+
+    def __call__(self, path):
+        import urllib.request
+        self.queries.append(split_request(path)[0])
+        try:
+            return json.loads(urllib.request.urlopen(f'{self.base}{path}', timeout=120).read().decode())
+        except urllib.error.HTTPError as exc:
+            raise RuntimeError(f'ClickHouse refused: {exc.read().decode()[:800]}') from exc
+
+
+def Store(rows):
+    """The stand-in, or a real server when AUDIT_TEST_CLICKHOUSE is set."""
+    return RealClickHouse(rows=rows) if os.environ.get('AUDIT_TEST_CLICKHOUSE') else FakeClickHouse(rows=rows)
+
+
 # ---------------------------------------------------------------------------------------------
 # apiserver fixtures, as snowplow's ServiceAccount reads them (unnarrowed)
 # ---------------------------------------------------------------------------------------------
@@ -563,7 +638,8 @@ def records_all(c, extras, caller=ADMIN, ch=None, broken=()):
     in `broken` fails (snowplow's continueOnError)."""
     responses, ch = served(ch)
     for name in broken:
-        responses[name] = lambda path: None
+        fail = broken[name] if isinstance(broken, dict) else None
+        responses[name] = (lambda path, fail=fail: fail if isinstance(fail, Answer) else Failure(fail)) if fail is not None else (lambda path: None)
     reqs, _, out = resolve(c.get('RESTAction', 'audit-records'), extras, responses, caller)
     return {n: pth for n, pth in reqs if n in ('rows', 'summary', 'trend', 'breakdown')}, out, ch
 
@@ -601,7 +677,7 @@ OUTCOME = ("if(LogAttributes['krateo.audit.record_phase'] = 'intent', 'started',
 SCOPES = ("(ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
           "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
           "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/action', 'github.com/krateo-platformops/access-review/audit', "
-          "'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit') OR "
+          "'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/idp') OR "
           "(ScopeName = 'github.com/krateo-platformops/authn/audit' AND LogAttributes['krateo.action'] IN "
           "('authn.login.oidc', 'authn.login.basic', 'authn.login.ldap', 'authn.login.oauth', 'authn.stepup.oidc', 'grant.exchange')))")
 PAIRED = "'github.com/krateo-platformops/identity-lifecycle/audit/action'"  # the scopes that write intent/result pairs (audit.scopes.paired)
@@ -612,10 +688,27 @@ AFFECTED_KEY = "if(LogAttributes['krateo.audit.affected_user.uid'] != '', LogAtt
 # result anywhere (a bounded lookup that no chip filter reaches) and that is the group.* one of its id (or whose id has no group.* intent).
 COUNTED = (f"(ScopeName NOT IN ({PAIRED}) OR {RID} = '' OR {PHASE} != 'intent' OR ({RID} NOT IN (SELECT {RID} FROM krateo_audit WHERE ScopeName IN ({PAIRED}) AND {PHASE} = 'result' AND {RID} != '' AND Timestamp > now() - INTERVAL {{window}}) "
            f"AND (startsWith(LogAttributes['krateo.action'], 'group.') OR {RID} NOT IN (SELECT {RID} FROM krateo_audit WHERE ScopeName IN ({PAIRED}) AND {PHASE} = 'intent' AND startsWith(LogAttributes['krateo.action'], 'group.') AND {RID} != '' AND Timestamp > now() - INTERVAL {{window}}))))")
-POP = SCOPES + ' AND ' + COUNTED
-DEDUPE_KEY = f"concat({RID}, '|', {PHASE}, '|', LogAttributes['krateo.action'], '|', {AFFECTED_KEY})"
-DK = f"if({RID} != '', {DEDUPE_KEY}, ''), if({RID} != '', 0, _part_index), if({RID} != '', 0, _part_offset)"
-N = f"(countIf({RID} = '') + uniqExactIf(if({RID} != '', {DEDUPE_KEY}, ''), {RID} != ''))"
+# THE IDENTITY PROVIDER'S SIGN-IN THE PLATFORM'S OWN SIGN-IN ALREADY SHOWS, written out independently of the chart: hidden only when it succeeded and an authn sign-in or
+# step-up that succeeded carries the same non-empty session hash and client id, from one minute before to ten minutes after it.
+IDP = 'github.com/krateo-platformops/identity-lifecycle/audit/idp'
+EVID = "LogAttributes['krateo.audit.source_event.id']"      # the provider's event id (with the realm: one event, however often delivered)
+IDP_HASH, IDP_CLIENT = "LogAttributes['krateo.audit.identity_provider.session_sha256']", "LogAttributes['krateo.audit.identity_provider.client_id']"
+IDP_REALM = "LogAttributes['krateo.audit.identity_provider.realm']"
+_T = 'toUnixTimestamp64Milli(Timestamp)'
+_ACT = "LogAttributes['krateo.action']"
+_AUTHN_ACTS = "'authn.login.oidc', 'authn.login.basic', 'authn.login.ldap', 'authn.login.oauth', 'authn.stepup.oidc'"
+_AUTHN = 'github.com/krateo-platformops/authn/audit'
+IDP_SHOWN = (f"(ScopeName != '{IDP}' OR {_ACT} != 'idp.signin' OR {OUTCOME} != 'success' OR {IDP_HASH} = '' OR {IDP_CLIENT} = '' OR ({_T}, {IDP_HASH}, {IDP_CLIENT}, {IDP_REALM}, {EVID}) "
+             f"NOT IN (SELECT tms, hh, cc, rr, ee FROM (SELECT tms, hh, cc, rr, ee, (sc = '{IDP}' AND act = 'idp.signin' AND oc = 'success') AS is_idp, "
+             f"max(sc = '{_AUTHN}' AND act IN ({_AUTHN_ACTS}) AND oc = 'success') OVER (PARTITION BY hh, cc ORDER BY tms RANGE BETWEEN 60000 PRECEDING AND 600000 FOLLOWING) AS has_authn "
+             f"FROM (SELECT {_T} AS tms, ScopeName AS sc, {_ACT} AS act, {OUTCOME} AS oc, {IDP_HASH} AS hh, {IDP_CLIENT} AS cc, {IDP_REALM} AS rr, {EVID} AS ee FROM krateo_audit "
+             f"WHERE ScopeName IN ('{IDP}', '{_AUTHN}') AND {_ACT} IN ('idp.signin', {_AUTHN_ACTS}) AND {IDP_HASH} != '' AND {IDP_CLIENT} != '' "
+             "AND Timestamp > now() - INTERVAL {window} - INTERVAL 1 MINUTE)) WHERE is_idp = 1 AND has_authn = 1))")
+POP = SCOPES + ' AND ' + COUNTED + ' AND ' + IDP_SHOWN
+DEDUPE_KEY = (f"if({RID} != '', concat({RID}, '|', {PHASE}, '|', LogAttributes['krateo.action'], '|', {AFFECTED_KEY}), "
+              f"if({EVID} != '', concat('idp|', LogAttributes['krateo.audit.identity_provider.realm'], '|', {EVID}, '|', LogAttributes['krateo.action']), ''))")
+DK = f"{DEDUPE_KEY}, if({RID} != '' OR {EVID} != '', 0, _part_index), if({RID} != '' OR {EVID} != '', 0, _part_offset)"
+N = f"(countIf({RID} = '' AND {EVID} = '') + uniqExactIf({DEDUPE_KEY}, {RID} != '' OR {EVID} != ''))"
 DRY = "(LogAttributes['krateo.audit.dry_run'] = 'true' OR endsWith(LogAttributes['krateo.action'], '.dryRun'))"
 def oref(attr, legacy):
     """The SQL the chart reads an object's `attr` with (_audit.tpl audit.attr.*): object_ref first, the deprecated k8s.resource.<legacy> else."""
@@ -630,10 +723,10 @@ KEPT = ("(TraceId != '' AND TraceId IN (SELECT TraceId FROM otel_traces WHERE Ti
         "AND TraceId IN (SELECT TraceId FROM krateo_audit WHERE " + SCOPES +
         " AND Timestamp > now() - INTERVAL 7 DAY AND TraceId != '')))")
 UNREAD = ("(NOT (ScopeName = 'github.com/krateo-platformops/authn/audit' AND LogAttributes['krateo.action'] = 'grant.exchange' AND LogAttributes['krateo.audit.denial_reason'] IN ('subject_token_invalid', 'subject_token_expired')) AND ((LogAttributes['user.name'] = '' AND ScopeName NOT IN ('rest-dynamic-controller/audit', "
-          "'github.com/krateo-platformops/rest-dynamic-controller/audit')) OR "
-          "(LogAttributes['k8s.namespace.name'] = '' AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/action', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit')) OR "
+          "'github.com/krateo-platformops/rest-dynamic-controller/audit') AND NOT (ScopeName = 'github.com/krateo-platformops/identity-lifecycle/audit/idp' AND ((LogAttributes['krateo.action'] = 'idp.signin' AND " + OUTCOME + " IN ('failure', 'denied')) OR LogAttributes['krateo.action'] = 'idp.account.reset_requested'))) OR "
+          "(LogAttributes['k8s.namespace.name'] = '' AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/action', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/idp')) OR "
           "(" + OBJ_RESOURCE + " = '' AND " + OBJ_KIND + " = '' AND "
-          "LogAttributes['server.address'] = '') OR " + OUTCOME + " NOT IN ('success', 'failure', 'denied', 'unknown', 'started')))")
+          "LogAttributes['server.address'] = '' AND ScopeName != 'github.com/krateo-platformops/identity-lifecycle/audit/idp') OR " + OUTCOME + " NOT IN ('success', 'failure', 'denied', 'unknown', 'started')))")
 ROWS_COLS = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, "
             "LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, "
             + OBJ_RESOURCE + " AS res, " + OBJ_KIND + " AS kind, "
@@ -642,8 +735,11 @@ ROWS_COLS = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS sc
             "LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server, "
             "LogAttributes['krateo.audit.membership.group'] AS mgroup, "
             "LogAttributes['krateo.audit.affected_user.name'] AS affected, "
-            "LogAttributes['krateo.audit.denial_reason'] AS denial, LogAttributes['krateo.audit.status_reason'] AS status_reason, "
+            "if(LogAttributes['krateo.audit.denial_reason'] != '', LogAttributes['krateo.audit.denial_reason'], LogAttributes['krateo.audit.identity_provider.error_code']) AS denial, LogAttributes['krateo.audit.status_reason'] AS status_reason, "
             "LogAttributes['krateo.audit.pam.grant_id'] AS grant_id, LogAttributes['krateo.audit.approver.user.name'] AS approver, "
+            "LogAttributes['krateo.audit.identity_provider.client_id'] AS idp_client, LogAttributes['krateo.audit.credential.type'] AS idp_cred, "
+            "LogAttributes['krateo.audit.changed_fields'] AS idp_fields, LogAttributes['krateo.audit.identity_provider.broker'] AS idp_broker, "
+            "LogAttributes['krateo.audit.affected_user.name'] AS idp_account, "
             "LogAttributes['krateo.audit.object_ref.subresource'] AS subres, LogAttributes['krateo.audit.incomplete'] AS incomplete, "
             "LogAttributes['krateo.audit.no_trace_context'] AS no_trace, TraceId AS trace_id, "
             + RID + " AS rid, " + PHASE + " AS phase, "
@@ -670,7 +766,7 @@ def facets_text(window, access):
 
 def n_if(cond=''):
     """The chips' count with a condition: only the records that also meet it (the filters the chip does not itself stand for)."""
-    return f"(countIf({RID} = ''{cond}) + uniqExactIf(if({RID} != '', {DEDUPE_KEY}, ''), {RID} != ''{cond}))"
+    return f"(countIf({RID} = '' AND {EVID} = ''{cond}) + uniqExactIf({DEDUPE_KEY}, ({RID} != '' OR {EVID} != ''){cond}))"
 
 
 def facets_sql(window='24 HOUR', access='', ns='', usr='', oc='', rest=''):
@@ -686,7 +782,7 @@ def facets_sql(window='24 HOUR', access='', ns='', usr='', oc='', rest=''):
 SEARCHED = ["LogAttributes['user.name']",
             "CASE WHEN ScopeName = 'github.com/krateo-platformops/authn/audit' AND LogAttributes['krateo.action'] LIKE 'authn.login.%' THEN 'Sign-in' "
             "WHEN ScopeName = 'github.com/krateo-platformops/authn/audit' AND LogAttributes['krateo.action'] = 'authn.stepup.oidc' THEN 'Step-up' "
-            "WHEN ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/action', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit') AND LogAttributes['krateo.action'] != '' "
+            "WHEN ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/action', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/idp') AND LogAttributes['krateo.action'] != '' "
             "THEN LogAttributes['krateo.action'] WHEN LogAttributes['krateo.action'] = 'export' THEN 'Export' WHEN LogAttributes['http.request.method'] = 'POST' "
             "THEN 'Create' WHEN LogAttributes['http.request.method'] IN ('PATCH', 'PUT') THEN 'Update' "
             "WHEN LogAttributes['http.request.method'] = 'DELETE' THEN 'Delete' ELSE '' END",
@@ -1143,6 +1239,531 @@ def check_authn_scope(c):
     return p
 
 
+# ---------------------------------------------------------------------------------------------
+# The identity provider's own records (idp scope): a sign-in the platform already shows is left out, nothing else is
+# ---------------------------------------------------------------------------------------------
+
+IDP_B = 3 * H            # how long ago the provider's sign-in is written in every case below
+SEC = 1000
+
+
+def idp_rec(ago_ms, action, outcome, user, h='', client='', realm='demo', ev='', extra=None):
+    """As the provider's writer lays a record out (audit v0.32.0): no namespace, no object; the session hash, the application's id and the realm
+    under krateo.audit.identity_provider.*, the provider's own event id under krateo.audit.source_event.id. A refused sign-in with an unknown name
+    carries no user.name; one through an outside provider also names its broker."""
+    attrs = {'krateo.audit.outcome': outcome, 'krateo.audit.identity_provider.session_sha256': h, 'krateo.audit.identity_provider.client_id': client,
+             'krateo.audit.identity_provider.realm': realm, 'krateo.audit.source_event.id': ev}
+    attrs.update(extra or {})
+    return rec(ago_ms, '', user, '', '', '', outcome, 0, action=action, scope=IDP, extra={k: v for k, v in attrs.items() if v != ''})
+
+
+def authn_hashed(ago_ms, user, h='', client='', outcome='success', action='authn.login.oidc'):
+    r = authn_rec(ago_ms, action, outcome, user=user, code=200 if outcome == 'success' else 0)
+    r['LogAttributes'].update({k: v for k, v in {'krateo.audit.identity_provider.session_sha256': h, 'krateo.audit.identity_provider.client_id': client}.items() if v != ''})
+    return r
+
+
+def idp_lines(c, rows, chart=None):
+    """What the table holds for these records alone: (person, which writer, outcome) of every row, sorted."""
+    _, out, _ = records(chart or c, {}, ADMIN, FakeClickHouse(rows=rows))
+    return sorted((r['user'], 'idp' if r['scope'] == IDP else 'authn', r['outcome']) for r in out['rows'])
+
+
+def with_text(*changes):
+    """The chart with sentences of _audit.tpl changed ((old, new) pairs): a rule that is too wide (or too narrow) must fail the case that pins it."""
+    with tempfile.TemporaryDirectory() as tmp:
+        staged = os.path.join(tmp, 'audit-page')
+        shutil.copytree(CHART, staged)
+        path = os.path.join(staged, 'templates', '_audit.tpl')
+        text = open(path, encoding='utf-8').read()
+        for old, new in changes:
+            assert text.count(old) == 1, f'the control text appears {text.count(old)} times: {old[:60]}'
+            text = text.replace(old, new)
+        open(path, 'w', encoding='utf-8').write(text)
+        return render(chart=staged)
+
+
+def check_identity_provider_events(c):
+    p = []
+    B = IDP_B
+    H1, H2, WEB, OTHER = 'a1' * 32, 'b2' * 32, 'storefront', 'wiki'
+    cases = {
+        # name: (records, what the page must hold)
+        'a pair is joined: the provider\'s line goes, the platform\'s stays':
+            ([idp_rec(B, 'idp.signin', 'success', 'p1', H1, WEB, ev='e1'), authn_hashed(B - 30 * SEC, 'p1', H1, WEB)], [('p1', 'authn', 'success')]),
+        'the same session to ANOTHER application is not joined':
+            ([idp_rec(B, 'idp.signin', 'success', 'p2', H2, WEB, ev='e2'), authn_hashed(B - 30 * SEC, 'p2', H2, OTHER)], [('p2', 'authn', 'success'), ('p2', 'idp', 'success')]),
+        'another session to the same application is not joined':
+            ([idp_rec(B, 'idp.signin', 'success', 'p3', H1, WEB, ev='e3'), authn_hashed(B - 30 * SEC, 'p3', H2, WEB)], [('p3', 'authn', 'success'), ('p3', 'idp', 'success')]),
+        'the platform one minute before is still the same sign-in':
+            ([idp_rec(B, 'idp.signin', 'success', 'p4', H1, WEB, ev='e4'), authn_hashed(B + 59 * SEC, 'p4', H1, WEB)], [('p4', 'authn', 'success')]),
+        'the platform more than one minute before is not':
+            ([idp_rec(B, 'idp.signin', 'success', 'p5', H1, WEB, ev='e5'), authn_hashed(B + 61 * SEC, 'p5', H1, WEB)], [('p5', 'authn', 'success'), ('p5', 'idp', 'success')]),
+        'the platform ten minutes after is still the same sign-in':
+            ([idp_rec(B, 'idp.signin', 'success', 'p6', H1, WEB, ev='e6'), authn_hashed(B - 599 * SEC, 'p6', H1, WEB)], [('p6', 'authn', 'success')]),
+        'the platform more than ten minutes after is not':
+            ([idp_rec(B, 'idp.signin', 'success', 'p7', H1, WEB, ev='e7'), authn_hashed(B - 601 * SEC, 'p7', H1, WEB)], [('p7', 'authn', 'success'), ('p7', 'idp', 'success')]),
+        'no hash on either side: nothing is joined (an empty value never equals an empty value)':
+            ([idp_rec(B, 'idp.signin', 'success', 'p8', '', WEB, ev='e8'), authn_hashed(B - 30 * SEC, 'p8', '', WEB)], [('p8', 'authn', 'success'), ('p8', 'idp', 'success')]),
+        'no hash on the provider\'s side only':
+            ([idp_rec(B, 'idp.signin', 'success', 'p9', '', WEB, ev='e9'), authn_hashed(B - 30 * SEC, 'p9', H1, WEB)], [('p9', 'authn', 'success'), ('p9', 'idp', 'success')]),
+        'no application on either side: nothing is joined':
+            ([idp_rec(B, 'idp.signin', 'success', 'q1', H1, '', ev='f1'), authn_hashed(B - 30 * SEC, 'q1', H1, '')], [('q1', 'authn', 'success'), ('q1', 'idp', 'success')]),
+        'a platform sign-in that failed does not stand for the provider\'s success':
+            ([idp_rec(B, 'idp.signin', 'success', 'q2', H1, WEB, ev='f2'), authn_hashed(B - 30 * SEC, 'q2', H1, WEB, outcome='failure')], [('q2', 'authn', 'failure'), ('q2', 'idp', 'success')]),
+        'a refused provider sign-in is never hidden, with a platform success of the same session and application':
+            ([idp_rec(B, 'idp.signin', 'failure', 'q3', H1, WEB, ev='f3'), authn_hashed(B - 30 * SEC, 'q3', H1, WEB)], [('q3', 'authn', 'success'), ('q3', 'idp', 'failure')]),
+        'a failure, then a success two minutes later: the failure stays, the success is the platform\'s line':
+            ([idp_rec(B + 120 * SEC, 'idp.signin', 'failure', 'q4', H1, WEB, ev='f4'), idp_rec(B, 'idp.signin', 'success', 'q4', H1, WEB, ev='f5'),
+              authn_hashed(B - 20 * SEC, 'q4', H1, WEB)], [('q4', 'authn', 'success'), ('q4', 'idp', 'failure')]),
+        'a step-up joins like a sign-in':
+            ([idp_rec(B, 'idp.signin', 'success', 'q5', H1, WEB, ev='f6'), authn_hashed(B - 30 * SEC, 'q5', H1, WEB, action='authn.stepup.oidc')], [('q5', 'authn', 'success')]),
+        'two sign-ins to the application in one session, one platform line: each is judged on its own, so both go':
+            ([idp_rec(B, 'idp.signin', 'success', 'q6', H1, WEB, ev='f7'), idp_rec(B - 5 * 60 * SEC, 'idp.signin', 'success', 'q6', H1, WEB, ev='f8'),
+              authn_hashed(B - 4 * 60 * SEC, 'q6', H1, WEB)], [('q6', 'authn', 'success')]),
+        'a sign-out and an account change are never joined':
+            ([idp_rec(B, 'idp.signout', 'success', 'q7', H1, WEB, ev='f9'), idp_rec(B, 'idp.account.credential_set', 'success', 'q7', H1, WEB, ev='g1', extra={'krateo.audit.credential.type': 'password'}),
+              authn_hashed(B - 30 * SEC, 'q7', H1, WEB)], [('q7', 'authn', 'success'), ('q7', 'idp', 'success'), ('q7', 'idp', 'success')]),
+    }
+    for name, (rows, want) in cases.items():
+        expect(p, name, idp_lines(c, rows), sorted(want))
+    # CONTROLS: the rule with one condition taken out must fail the case that pins that condition (a too-wide rule hides what it must not).
+    controls = [
+        ('without the outcome of the provider\'s sign-in', (("act = 'idp.signin' AND oc = 'success') AS is_idp", "act = 'idp.signin') AS is_idp"), ("{{ $oc }} != 'success' OR {{ $h }} = ''", "0 OR {{ $h }} = ''")),
+         'a refused provider sign-in is never hidden, with a platform success of the same session and application'),
+        ('without the outcome of the platform\'s sign-in', (("act IN ({{ $authnActs }}) AND oc = 'success') OVER", "act IN ({{ $authnActs }})) OVER"),),
+         'a platform sign-in that failed does not stand for the provider\'s success'),
+        ('without the application', (('PARTITION BY hh, cc ORDER', 'PARTITION BY hh ORDER'),), 'the same session to ANOTHER application is not joined'),
+        ('without the session', (('PARTITION BY hh, cc ORDER', 'PARTITION BY cc ORDER'),), 'another session to the same application is not joined'),
+        ('one more minute before', (('RANGE BETWEEN 60000 PRECEDING', 'RANGE BETWEEN 70000 PRECEDING'),), 'the platform more than one minute before is not'),
+        ('one more minute after', (('AND 600000 FOLLOWING', 'AND 660000 FOLLOWING'),), 'the platform more than ten minutes after is not'),
+    ]
+    for label, old, case in controls:
+        got = idp_lines(c, cases[case][0], chart=with_text(*old))
+        expect(p, f'CONTROL, the rule {label} must fail "{case}"', got != sorted(cases[case][1]), True)
+    # An empty hash or application is no key: the two guards that say so (the provider's own record and the lookup), taken out, join two records that share nothing.
+    wide = with_text(("OR {{ $h }} = '' OR {{ $c }} = '' OR (", 'OR ('), ("AND {{ $h }} != '' AND {{ $c }} != '' AND Timestamp", 'AND Timestamp'))
+    for case in ('no hash on either side: nothing is joined (an empty value never equals an empty value)', 'no application on either side: nothing is joined'):
+        expect(p, f'CONTROL, joining on an empty value must fail "{case}"', idp_lines(c, cases[case][0], chart=wide) != sorted(cases[case][1]), True)
+    # A refused sign-in with no person, through an outside provider: shown, complete, with no empty "by".
+    refused = idp_rec(B, 'idp.signin', 'failure', '', '', 'storefront', ev='h1', extra={'krateo.audit.identity_provider.error_code': 'identity_provider_not_found',
+                                                                                     'krateo.audit.identity_provider.broker': 'outside-a'})
+    _, out, _ = records(c, {}, ADMIN, Store(rows=[refused]))
+    expect(p, 'a refused sign-in with no person is one row', len(out['rows']), 1)
+    if out['rows']:
+        row = out['rows'][0]
+        expect(p, 'it names no person, and the page does not count it as a record it cannot read', (row['user'], row['conforming'], row['incomplete']), ('', True, ''))
+        expect(p, 'and is the provider\'s sign-in, refused', (row['scope'], row['action'], row['outcome']), (IDP, 'idp.signin', 'failure'))
+    expect(p, 'no unread record', out['counts']['unread'], 0)
+    # The same event delivered twice counts once; the same event id of ANOTHER realm is another event.
+    twice = [idp_rec(B, 'idp.signin', 'failure', 'r1', H1, WEB, ev='dup-1'), idp_rec(B, 'idp.signin', 'failure', 'r1', H1, WEB, ev='dup-1')]
+    expect(p, 'the same record twice is one line', idp_lines(c, twice), [('r1', 'idp', 'failure')])
+    _, out, _ = records(c, {}, ADMIN, Store(rows=twice))
+    expect(p, 'and one in the count', out['rows'][0]['matched'], 1)
+    other = [idp_rec(B, 'idp.signin', 'failure', 'r2', H1, WEB, realm='one', ev='dup-2'), idp_rec(B, 'idp.signin', 'failure', 'r2', H1, WEB, realm='two', ev='dup-2')]
+    expect(p, 'the same id in two realms is two lines', idp_lines(c, other), [('r2', 'idp', 'failure')] * 2)
+    # Nobody but a cluster-wide reader sees the provider's records: they have no namespace to be granted.
+    for who in (TEAM_A, TEAM_AB):
+        _, o, _ = records(c, {}, who, Store(rows=twice + other))
+        expect(p, f'{who.name} sees none of them', o['rows'], [])
+    return p
+
+
+def sample_records(*numbers, hash_of=None):
+    """The identity provider's example records (scripts/fixtures/idp-events, made-up people), as the table is read: each file's records,
+    placed in the 24 hour window in the order and at the distances they have. `hash_of` adds a session hash to the records of the files named
+    (the writer does not write one yet, so any hash is CONSTRUCTED here, never a sample)."""
+    import datetime
+    base = datetime.datetime(2026, 12, 1, tzinfo=datetime.timezone.utc)
+    out = []
+    for n in numbers:
+        path = [f for f in sorted(os.listdir(os.path.join(HERE, 'fixtures', 'idp-events'))) if f.startswith(f'{n:02d}-')][0]
+        for r in json.load(open(os.path.join(HERE, 'fixtures', 'idp-events', path)))['records']:
+            at = datetime.datetime.fromisoformat(r['timestamp'].replace('Z', '+00:00'))
+            attrs = {k: (json.dumps(v) if isinstance(v, list) else v) for k, v in r['attributes'].items()}      # a list is stored as its JSON text (the map holds strings)
+            if hash_of and n in hash_of:
+                attrs['krateo.audit.identity_provider.session_sha256'] = hash_of[n]
+            out.append({'ScopeName': IDP, 'Timestamp': NOW_MS - 20 * H + int((at - base).total_seconds() * 1000), 'TraceId': '', 'LogAttributes': attrs})
+    return out
+
+
+def authn_at(sample, seconds_after, h, client='example-portal', user='alice', outcome='success'):
+    """A CONSTRUCTED platform sign-in `seconds_after` the first record of a sample, in the same session."""
+    t = sample_records(sample)[0]['Timestamp'] + seconds_after * SEC
+    r = authn_hashed(NOW_MS - t, user, h, client, outcome=outcome)
+    return r
+
+
+def sample_lines(c, rows, chart=None):
+    _, out, _ = records(chart or c, {}, ADMIN, Store(rows=rows))
+    return out['rows'], sorted((r['user'], 'idp' if r['scope'] == IDP else 'authn', r['action'], r['outcome']) for r in out['rows'])
+
+
+def check_identity_provider_samples(c):
+    """The provider's own example records, through the page. Records WITH a session hash are constructed (the writer does not write one yet)."""
+    p = []
+    HS = 'c3' * 32
+    every = sample_records(*range(1, 29))
+    rows, _ = sample_lines(c, every)
+    expect(p, 'with no session hash on any record nothing is hidden: 21 records, one of them a repeat of another, so 20 lines... counted by event', len(rows), len({r['LogAttributes']['krateo.audit.source_event.id'] for r in every}))
+    expect(p, 'and every one reads as complete (a refused sign-in of a name nobody has, and a reset nobody signed in to ask for, name no person), but a refused registration', [r['action'] for r in rows if not r['conforming']], ['idp.account.created'] * 2)
+    by_ev = {r['LogAttributes']['krateo.audit.source_event.id'][-2:]: r for r in every}
+    # who is named: nobody for an unknown name; nobody for a reset (the account is the affected one, never the one who did it)
+    named = {r['action'] + ':' + r['outcome']: r['user'] for r in rows}
+    expect(p, 'a refused sign-in of a name nobody has names nobody', [r['user'] for r in rows if r['action'] == 'idp.signin' and r['outcome'] == 'denied' and r['code'] == '' and r['user'] == ''], [''])
+    reset = [r for r in rows if r['action'] == 'idp.account.reset_requested']
+    expect(p, 'a password reset names no person as the one who did it', [(r['user'], r['incomplete']) for r in reset], [('', '')])
+    # file 05: one event written twice is one line
+    rows, got = sample_lines(c, sample_records(5))
+    expect(p, 'file 05: the same event written twice is one line', len(rows), 1)
+    # THE JOIN, with a hash constructed on both sides. 01 + 05 (the same event twice) and a platform line 20 s later; 17 is the same session again 4 minutes after 01.
+    base = sample_records(1, 5, 17, hash_of={1: HS, 5: HS, 17: HS})
+    _, got = sample_lines(c, base + [authn_at(1, 20, HS)])
+    expect(p, 'files 01, 05: the portal sign-in is the platform\'s line, so the provider\'s (written twice) goes; file 17, 4 minutes after the platform line, stays',
+           got, [('alice', 'authn', 'authn.login.oidc', 'success'), ('alice', 'idp', 'idp.signin', 'success')])
+    # a platform line 59 s BEFORE 17 would hide it (inside the minute); the sample's real distance is 3 min 40 s
+    # file 02: another application of the same session is not joined, nor is 01 hidden by a platform line of the other client
+    _, got = sample_lines(c, sample_records(1, 2, hash_of={1: HS, 2: HS}) + [authn_at(1, 20, HS)])
+    expect(p, 'files 01 and 02: the other application keeps its line', got, [('alice', 'authn', 'authn.login.oidc', 'success'), ('alice', 'idp', 'idp.signin', 'success')])
+    # file 18: no session, never hidden, even with a platform line of another hash a moment later
+    _, got = sample_lines(c, sample_records(18) + [authn_at(18, 20, HS)])
+    expect(p, 'file 18: a sign-in with no session is never hidden', sorted(g[1] for g in got), ['authn', 'idp'])
+    # files 19 and 20 (your rule): the failure always stays; the success goes only with a matching platform success
+    pair = sample_records(19, 20, hash_of={19: HS, 20: HS})
+    _, got = sample_lines(c, pair)
+    expect(p, 'files 19 and 20 with no platform record: both stay', got, [('alice', 'idp', 'idp.signin', 'failure'), ('alice', 'idp', 'idp.signin', 'success')])
+    _, got = sample_lines(c, pair + [authn_at(20, 20, HS)])
+    expect(p, 'files 19 and 20 with a matching platform success: the failure stays, the success goes', got, [('alice', 'authn', 'authn.login.oidc', 'success'), ('alice', 'idp', 'idp.signin', 'failure')])
+    # CONTROL: the rule without the provider-outcome condition hides the failure too, so this case fails it
+    wide = with_text(("act = 'idp.signin' AND oc = 'success') AS is_idp", "act = 'idp.signin') AS is_idp"), ("{{ $oc }} != 'success' OR {{ $h }} = ''", "0 OR {{ $h }} = ''"))
+    _, got = sample_lines(c, pair + [authn_at(20, 20, HS)], chart=wide)
+    expect(p, 'CONTROL: without the outcome condition file 19 would go too', got != sorted([('alice', 'authn', 'authn.login.oidc', 'success'), ('alice', 'idp', 'idp.signin', 'failure')]), True)
+    # CONTROL for 17: a window that looked 4 minutes back would hide it
+    wide = with_text(('RANGE BETWEEN 60000 PRECEDING', 'RANGE BETWEEN 300000 PRECEDING'))
+    _, got = sample_lines(c, base + [authn_at(1, 20, HS)], chart=wide)
+    expect(p, 'CONTROL: a window of five minutes before would hide file 17', len(got) == 1, True)
+    # who sees them: no wider than the platform's sign-ins. A reader of one namespace sees neither; a reader of the platform namespace sees the platform's, not these (no namespace).
+    plat = Caller('p.reader', [('list', 'audit.krateo.io', 'auditrecords', 'krateo-system')])
+    _, o, _ = records(c, {}, plat, Store(rows=every + [authn_at(1, 20, HS)]))
+    expect(p, 'a reader of the platform namespace sees the platform sign-in and no provider line', sorted({r['scope'] for r in o['rows']}), [AUTHN])
+    _, o, _ = records(c, {}, TEAM_A, Store(rows=every))
+    expect(p, 'a tenant sees no provider line', o['rows'], [])
+    return p
+
+
+UNAVAILABLE = {'kind': 'Status', 'code': 503, 'reason': 'ServiceUnavailable', 'message': 'dial tcp: connection refused'}
+
+
+def with_records_text(*changes):
+    """The chart with sentences of restaction.audit-records.yaml changed ((old, new) pairs): the old rule, restored, must fail the case that pins it."""
+    with tempfile.TemporaryDirectory() as tmp:
+        staged = os.path.join(tmp, 'audit-page')
+        shutil.copytree(CHART, staged)
+        path = os.path.join(staged, 'templates', 'restaction.audit-records.yaml')
+        text = open(path, encoding='utf-8').read()
+        for old, new in changes:
+            assert text.count(old) == 1, f'the control text appears {text.count(old)} times: {old[:60]}'
+            text = text.replace(old, new)
+        open(path, 'w', encoding='utf-8').write(text)
+        return render(chart=staged)
+
+
+def check_unreadable_answers(c):
+    """An answer the page cannot read is "could not be read", never an empty list: a rows body that broke off after its first bytes, a string, nothing, rows that are
+    not a list; the figures follow their own read, so a good summary still shows its figures when the rows failed, and a failed summary leaves the list."""
+    p = []
+    ex = {'range': '30d'}
+
+    def view(chart, broken):
+        _, out, _ = records_all(chart, ex, ADMIN, broken=broken)
+        return out, [(x['title'], x['value'], x['tone']) for x in out['stats']]
+    for label, body in (('a string (a body that broke off)', 'Code: 159. __exception__'), ('an answer without rows', {}), ('rows that are not a list', {'data': 'broken'})):
+        o, fg = view(c, {'rows': Answer(body)})
+        expect(p, f'the rows answer is {label} and no error was recorded: could not be read, never an empty list',
+               (o['rowsFailed'], o['failed'], o['emptyKey'], o['emptyWarn'], o['check']), (True, True, 'app.audit.note.unreadable', True, None))
+        expect(p, f'the rows answer is {label}: the figures from the summary stay', [f[1] for f in fg if f[0] == 'Records'], ['12'])
+    o, fg = view(c, {'rows': UNAVAILABLE})
+    expect(p, 'rows fail with an error recorded: the same sentence, the summary figures stand', (o['rowsFailed'], o['emptyKey'], [f[1] for f in fg if f[0] == 'Records']), (True, 'app.audit.note.unreadable', ['12']))
+    o, fg = view(c, {'summary': UNAVAILABLE})
+    expect(p, 'the summary alone fails: the list stays, the figures it feeds say so, the outcome figures stand', (o['rowsFailed'], o['summaryFailed'], len(o['rows']) > 0,
+           [f[1] for f in fg if f[0] == 'Records'], [f[2] for f in fg if f[0] == 'Success']), (False, True, True, [''], ['success']))
+    o, fg = view(c, {'summary': Answer({'data': 'broken'})})
+    expect(p, 'a summary that is not a list is the same: unread, not zero', (o['summaryFailed'], [f[1] for f in fg if f[0] == 'Records']), (True, ['']))
+    o, fg = view(c, {})
+    expect(p, 'nothing fails: nothing is unreadable', (o['rowsFailed'], o['summaryFailed'], o['failed'], len(o['rows']) > 0), (False, False, False, True))
+    # CONTROLS: the chart as it was (an answer that is not an object or has no list is "no rows"; one failure flag for everything) must fail the cases above.
+    old = with_records_text(('| ($queried and (.rowsError != null or ((.rows | type) != "object") or ((.rows.data | type) != "array"))) as $rowsFailed', '| ($queried and .rowsError != null) as $rowsFailed'))
+    o_old, _ = view(old, {'rows': Answer('Code: 159. __exception__')})
+    expect(p, 'control: without the rule a body that broke off is not recognised as unreadable (the case above would fail)', (o_old['rowsFailed'], o_old['emptyKey'] == 'app.audit.note.unreadable'), (False, False))
+    one = with_records_text(('| ($queried and (.summaryError != null or $s == null)) as $summaryFailed', '| ($queried and (.rowsError != null or .summaryError != null or $s == null)) as $summaryFailed'))
+    _, fg_old = view(one, {'rows': UNAVAILABLE})
+    expect(p, 'control: with one failure flag, a rows failure takes the summary figures with it', [f[1] for f in fg_old if f[0] == 'Records'], [''])
+    return p
+
+
+def check_identity_provider_all_samples(c):
+    """All 28 of the provider's example records through the page: every one has its own word (never a raw name, never "Unknown"), a keyed outcome, the person it
+    names (nobody for a refused sign-in of an unknown name, a reset, a refused registration), and a refusal's reason in a sentence; a record that proves nothing about
+    a replaced link says nothing about one."""
+    p = []
+    every = sample_records(*range(1, 29))
+    _, out, _ = records(c, {}, ADMIN, Store(rows=every))
+    rows = out['rows']
+    expect(p, 'one line per event (file 05 is written twice)', len(rows), len({r['LogAttributes']['krateo.audit.source_event.id'] for r in every}))
+    refused_reg = [r for r in rows if r['action'] == 'idp.account.created' and r['outcome'] in ('denied', 'failure')]
+    expect(p, 'every one reads as complete, but a refused registration (it names nobody: a second step lets it)', sorted((r['action'], r['outcome']) for r in rows if not r['conforming']),
+           sorted((r['action'], r['outcome']) for r in refused_reg))
+    t = table(c, out, {}, 'audit-records (all samples)')
+    cs = [cells(r) for r in t]
+    expect(p, 'every action is a word with its catalog key, not a raw name',
+           sorted({(x['action']['stringValue'], x['action'].get('stringValueKey')) for x in cs}),
+           sorted({(w, 'app.audit.action.' + k) for w, k in (('Sign-in to an application', 'idp-signin'), ('Sign-out from an application', 'idp-signout'), ('Sign-in method set', 'idp-credential-set'),
+                    ('Sign-in method removed', 'idp-credential-removed'), ('Password reset requested', 'idp-reset-requested'), ('Email address changed', 'idp-email-changed'),
+                    ('Email address verified', 'idp-email-verified'), ('Profile changed', 'idp-profile-changed'), ('Set-up link used', 'idp-setup-link-used'),
+                    ('Linking an outside sign-in', 'idp-provider-linked'), ('Outside sign-in removed', 'idp-provider-unlinked'), ('Account creation', 'idp-account-created'))}))
+    expect(p, 'every outcome is a keyed word', [x['outcome']['stringValue'] for x in cs if not x['outcome'].get('stringValueKey')], [])
+    expect(p, 'no cell shows "Unknown" or a raw dotted name', [v for x in cs for v in (x['action']['stringValue'], x['outcome']['stringValue']) if v.lower().startswith('unknown') or re.match(r'^idp\.', v)], [])
+    by = {}
+    for r in rows:
+        by.setdefault((r['action'], r['outcome']), []).append(r)
+    expect(p, 'the links: linked and its failure, unlinked (replaced and by the person)', {k: len(v) for k, v in by.items() if 'provider_' in k[0]},
+           {('idp.account.provider_linked', 'success'): 1, ('idp.account.provider_linked', 'failure'): 1, ('idp.account.provider_unlinked', 'success'): 2})
+    expect(p, 'accounts created: through an outside provider, by self-registration, and two refusals',
+           sorted((k[1], len(v)) for k, v in by.items() if k[0] == 'idp.account.created'), [('denied', 1), ('failure', 1), ('success', 2)])
+    created_refused = [r for r in rows if r['action'] == 'idp.account.created' and r['outcome'] in ('denied', 'failure')]
+    expect(p, 'a refused registration names nobody (and, until a second step, is counted as lacking its user)', [(r['user'], r['incomplete']) for r in created_refused], [('', 'user')] * 2)
+    created_ok = [r for r in rows if r['action'] == 'idp.account.created' and r['outcome'] == 'success']
+    expect(p, 'a created account names the person', sorted(r['user'] for r in created_ok), ['alice', 'alice'])
+
+    def reason_of(row):
+        extras = {'recTime': '2026-12-01 10:00:00', 'recUser': row['user'] or '—', 'recAction': row['action'], 'recRawAction': row['action'], 'recOutcome': row['outcome'],
+                  'recDenial': row['denial'], 'recIdpClient': row['idpClient'], 'recIdpCred': row['idpCred'], 'recIdpFields': row['idpFields'],
+                  'recIdpBroker': row['idpBroker'], 'recIdpAccount': row['idpAccount']}
+        d = drawer(c, extras, ADMIN)
+        return d['reason'], {f['label']: f['value'] for f in d['facts']}
+    refused = {r['denial']: r for r in rows if r['denial']}
+    for code, key in (('session_expired', 'session-expired'), ('registration_disabled', 'registration-disabled'), ('email_in_use', 'email-in-use')):
+        expect(p, f'{code}: a sentence of its own, not the general one', reason_of(refused[code])[0]['key'], f'app.audit.drawer.reason-denial-{key}')
+    expect(p, 'every refusal in the samples has a sentence of its own', sorted(c for c in refused if reason_of(refused[c])[0]['key'] == 'app.audit.drawer.reason-denial-unknown'), [])
+    # a replaced link and a link removed by the person read the same: nothing in what the page reads tells them apart, so the page says nothing about it
+    two = by[('idp.account.provider_unlinked', 'success')]
+    expect(p, 'the two removed links read alike (the page does not guess that one was replaced)', len({(r['action'], r['outcome'], r['idpBroker'], r['user']) for r in two}), 1)
+    # CONTROL: without the word for a created account the action would show its raw name
+    raw = with_text(('"idp.account.created": "Account creation"', '"idp.account.created_x": "Account creation"'))
+    _, ro, _ = records(raw, {}, ADMIN, Store(rows=every))
+    raw_t = table(raw, ro, {}, 'audit-records (control)')
+    keys = [cells(x)['action'].get('stringValueKey') for r, x in zip(ro['rows'], raw_t) if r['action'] == 'idp.account.created']
+    expect(p, 'CONTROL: without the word a created account has no keyed action (the keyed-words check above would fail)', (bool(keys), any(keys)), (True, False))
+    return p
+
+
+def check_identity_provider_cards(c):
+    """A provider record's card names the application on the line where other cards name the resource; no application in the record, no line;
+    the platform's own cards keep their resource line."""
+    p = []
+    every = sample_records(*range(1, 29)) + AUDIT + [idp_rec(5 * H, 'idp.email_verified', 'success', 'alice', ev='no-app-1')]      # one that names no application
+    _, out, _ = records(c, {}, ADMIN, Store(rows=every))
+    rows = out['rows']
+    cards = wd(c, 'Listy', 'audit-cards', out)['dataSource']
+    expect(p, 'one card per record', len(cards), len(rows))
+    idp = [(r, k) for r, k in zip(rows, cards) if r['scope'] == IDP]
+    account_line = lambda r: not r['user'] and r['idpAccount']          # nobody acting, an account named: that line takes the place of the application's
+    withapp = [(r, k) for r, k in idp if r['idpClient'] and not account_line(r)]
+    without = [(r, k) for r, k in idp if not r['idpClient']]
+    expect(p, 'the samples hold records with and without an application', bool(withapp) and bool(without), True)
+    expect(p, 'with an application: "Application: id", keyed with the id as its parameter',
+           sorted({(k['resourceShown'], k['resourceKey'], json.dumps(k['resourceParams'], sort_keys=True)) for r, k in withapp}),
+           sorted({(f"Application: {r['idpClient']}", 'app.audit.cards.application', json.dumps({'application': r['idpClient']}, sort_keys=True)) for r, k in withapp}))
+    expect(p, 'with none: no line at all, and no key', sorted({(k['resourceShown'], k['resourceKey']) for r, k in without}), [('', '')])
+    others = [(r, k) for r, k in zip(rows, cards) if r['scope'] != IDP and r['resource']]
+    expect(p, 'the platform\'s cards keep the resource line', [k['resourceShown'] for r, k in others if k['resourceKey'] == 'app.audit.cards.application'], [])
+    # THE TITLE of an identity-provider card is the action's word with its key, never "<word> <person>" (that has no key, so an Italian page would show English):
+    # the person is in the user chip, and a record nobody acted on (a reset asked from outside) names the account on the line instead.
+    every28 = sample_records(*range(1, 29))
+    _, o28, _ = records(c, {}, ADMIN, Store(rows=every28))
+    k28 = wd(c, 'Listy', 'audit-cards', o28)['dataSource']
+    pairs = [(r, k) for r, k in zip(o28['rows'], k28) if r['scope'] == IDP]
+    def bad_titles(cards_of):
+        return [(k['title'], k['titleKey']) for r, k in cards_of if not k['titleKey'].startswith('app.audit.action.idp-') or any(n and n in k['title'] for n in (r['user'], r['idpAccount']))]
+    expect(p, 'all 28 samples: the title is the action word with the key of that word, no person after it', bad_titles(pairs), [])
+    expect(p, 'every card of a sample names whom it is about: by the user chip, or (nobody acting) by the account line',
+           [(r['action'], r['user'], r['idpAccount'], k['user'], k['resourceShown']) for r, k in pairs if account_line(r) and f"Account: {r['idpAccount']}" != k['resourceShown']], [])
+    expect(p, 'and where somebody acted, the one acting is the one affected (the card names no second person)', [(r['action'], r['user'], r['idpAccount']) for r, k in pairs if r['user'] and r['idpAccount'] and r['user'] != r['idpAccount']], [])
+    expect(p, 'a record nobody acted on shows "Account: <name>" with its key and parameter', sorted({(k['resourceShown'], k['resourceKey'], json.dumps(k['resourceParams'])) for r, k in pairs if not r['user'] and r['idpAccount']}),
+           [('Account: alice', 'app.audit.cards.account', '{"account": "alice"}')])
+    # Control: without the rule (an application is never named) the same records give no line, so the expectation above must fail.
+    with tempfile.TemporaryDirectory() as tmp:
+        staged = os.path.join(tmp, 'audit-page')
+        shutil.copytree(CHART, staged)
+        path = os.path.join(staged, 'templates', 'listy.audit-cards.yaml')
+        text = open(path, encoding='utf-8').read()
+        assert text.count('if $app != "" and auditResource == "—"') == 1
+        open(path, 'w', encoding='utf-8').write(text.replace('if $app != "" and auditResource == "—"', 'if false'))
+        broken = render(chart=staged)
+    _, bout, _ = records(broken, {}, ADMIN, Store(rows=every))
+    bcards = wd(broken, 'Listy', 'audit-cards', bout)['dataSource']
+    expect(p, 'control: without the rule no card names an application (the test above would fail)',
+           [k['resourceKey'] for r, k in zip(bout['rows'], bcards) if k['resourceKey'] == 'app.audit.cards.application'], [])
+    with tempfile.TemporaryDirectory() as tmp:                         # CONTROL: the old title (the person after the word, no key for the whole) is what the test above refuses
+        staged = os.path.join(tmp, 'audit-page')
+        shutil.copytree(CHART, staged)
+        path = os.path.join(staged, 'templates', 'listy.audit-cards.yaml')
+        text = open(path, encoding='utf-8').read()
+        marker = '(if .scope == "{{ include "audit.scope.idp" . }}" then "" elif auditTarget'
+        assert text.count(marker) == 1
+        open(path, 'w', encoding='utf-8').write(text.replace(marker, '(if false then "" elif auditTarget'))
+        old_titles = render(chart=staged)
+    _, oo, _ = records(old_titles, {}, ADMIN, Store(rows=every28))
+    ok = wd(old_titles, 'Listy', 'audit-cards', oo)['dataSource']
+    expect(p, 'control: with the old title the same records name the person after the word (the test above would fail)', bool(bad_titles([(r, k) for r, k in zip(oo['rows'], ok) if r['scope'] == IDP])), True)
+    expect(p, 'control: and the same records have cards that do, with the rule', bool([k for k in cards if k['resourceKey'] == 'app.audit.cards.application']), True)
+    return p
+
+
+def with_file(rel, old, new):
+    """The chart with one sentence of one template changed: a control for a rule that lives in a template other than _audit.tpl."""
+    with tempfile.TemporaryDirectory() as tmp:
+        staged = os.path.join(tmp, 'audit-page')
+        shutil.copytree(CHART, staged)
+        path = os.path.join(staged, 'templates', rel)
+        text = open(path, encoding='utf-8').read()
+        assert text.count(old) == 1, f'the control text appears {text.count(old)} times in {rel}: {old[:60]}'
+        open(path, 'w', encoding='utf-8').write(text.replace(old, new))
+        return render(chart=staged)
+
+
+def check_identity_table_to_drawer(c):
+    """From the table row to the drawer, for the provider's example records: the Action line is the word the row shows (the technical name stays in the
+    copied text only), and Resource, Name and Namespace are left out of a record that has no Kubernetes object; a record that has one keeps them, with
+    "—" where a value is missing. The table folds every column but the time under it on a phone."""
+    p = []
+    every = sample_records(*range(1, 29))
+
+    def lines(chart):
+        _, out, _ = records(chart, {}, ADMIN, Store(rows=every))
+        rows = table(chart, out, {}, 'audit-records (identity, table to drawer)')
+        res = []
+        for r in rows:
+            x = cells(r)
+            if not x['rawAction']['stringValue'].startswith('idp.'):
+                continue
+            extras = {'recTime': x['time']['stringValue'], 'recUser': x['user']['stringValue'], 'recAction': x['action']['stringValue'], 'recRawAction': x['rawAction']['stringValue'],
+                      'recResource': x['resource']['stringValue'], 'recName': x['name']['stringValue'], 'recNamespace': x['namespace']['stringValue'],
+                      'recOutcome': x['outcome']['stringValue']}
+            d = drawer(chart, extras, ADMIN)
+            res.append((x['rawAction']['stringValue'], x['action']['stringValue'], d))
+        return res
+    got = lines(c)
+    expect(p, 'every one of the 28 samples reaches the drawer through its table row', len(got) > 0, True)
+    expect(p, 'the Action line is the word the row shows, never the technical name', sorted({(raw, [f['value'] for f in d['facts'] if f['label'] == 'Action'][0]) for raw, word, d in got if 'Action' in [f['label'] for f in d['facts']]}),
+           sorted({(raw, word) for raw, word, d in got}))
+    expect(p, 'no Action line in an identity drawer carries a name that begins idp.', [raw for raw, word, d in got if any(f['label'] == 'Action' and 'idp.' in f['value'] for f in d['facts'])], [])
+    expect(p, 'the copied text carries the Action word as the drawer shows it (the technical name is not needed there)', [raw for raw, word, d in got if 'Action: ' + word not in d['copyText']], [])
+    expect(p, 'no Resource, Name or Namespace line in an identity drawer', sorted({f['label'] for raw, word, d in got for f in d['facts'] if f['label'] in ('Resource', 'Name', 'Namespace')}), [])
+    # a record that should have an object keeps the three lines, with a dash for what is missing
+    _, kout, _ = records(c, {}, ADMIN)
+    ksample = [r for r in table(c, kout, {}, 'audit-records (kubernetes)') if not cells(r)['rawAction']['stringValue'].startswith('idp.')][0]
+    kd = drawer(c, {'recTime': 't', 'recUser': 'u', 'recAction': 'Create', 'recRawAction': 'create', 'recResource': '', 'recName': '—', 'recNamespace': '—'}, ADMIN)
+    expect(p, 'a record with no object but not an identity event keeps Resource, Name and Namespace, with the dash', sorted((f['label'], f['value']) for f in kd['facts'] if f['label'] in ('Resource', 'Name', 'Namespace')),
+           [('Name', '—'), ('Namespace', '—'), ('Resource', '')])
+    # the table folds Action, Object, Namespace, Outcome and Trace under the first column below 640 px; time and user stay
+    cols = tbi.resolved_widget(c, 'Table', 'audit-records', kout, {}, 'audit-records (columns)')['spec']['widgetData']['columns']
+    expect(p, 'every column but the time folds below 640 px, in the order they read under it: user first, then action, object, namespace, outcome, trace',
+           [x['valueKey'] for x in cols if x.get('stackBelow') == 640], ['user', 'action', 'object', 'namespace', 'outcome', 'trace'])
+    expect(p, 'the time is the column that stays (the first one, never folded)', [(x['valueKey'], x.get('stackBelow')) for x in cols[:1]], [('time', None)])
+    # CONTROLS: without the rules the same checks are red
+    old_rule = '    | (s("recRawAction") | startswith("idp.")) as $noObject\n'
+    cc = with_file('restaction.audit-record.yaml', old_rule, '    | false as $noObject\n')
+    kept = sorted({f['label'] for raw, word, d in lines(cc) for f in d['facts'] if f['label'] in ('Resource', 'Name', 'Namespace')})
+    expect(p, 'CONTROL: without the rule an identity drawer shows Resource, Name and Namespace', kept, ['Name', 'Namespace', 'Resource'])
+    cs = with_file('table.audit-records.yaml', '    - valueKey: outcome\n      title: Outcome\n      titleKey: app.audit.table.column-outcome\n      sizeToContent: true\n      stackBelow: 640\n',
+                   '    - valueKey: outcome\n      title: Outcome\n      titleKey: app.audit.table.column-outcome\n      sizeToContent: true\n')
+    cols2 = tbi.resolved_widget(cs, 'Table', 'audit-records', kout, {}, 'audit-records (columns, control)')['spec']['widgetData']['columns']
+    expect(p, 'CONTROL: a column left out of the fold is caught', [x['valueKey'] for x in cols2 if x.get('stackBelow')], ['user', 'action', 'object', 'namespace', 'trace'])
+    return p
+
+
+def check_identity_provider_drawer(c):
+    """The drawer of the provider's example records: the application, the kind of sign-in method, the changed fields, the outside provider and
+    the account, as plain text; a refusal's code in a sentence, a code with no sentence in the general one with the code itself."""
+    p = []
+    every = sample_records(*range(1, 29))
+    rows, _ = sample_lines(c, every)
+    by = {(r['action'], r['outcome'], r['user']): r for r in rows}
+    one = lambda action, outcome=None: [r for r in rows if r['action'] == action and (outcome is None or r['outcome'] == outcome)][0]
+
+    def facts_of(row):
+        extras = {'recTime': '2026-12-01 10:00:00', 'recUser': row['user'] or '—', 'recAction': row['action'], 'recRawAction': row['action'], 'recOutcome': row['outcome'],
+                  'recDenial': row['denial'], 'recIdpClient': row['idpClient'], 'recIdpCred': row['idpCred'], 'recIdpFields': row['idpFields'],
+                  'recIdpBroker': row['idpBroker'], 'recIdpAccount': row['idpAccount']}
+        d = drawer(c, extras, ADMIN)
+        shown = {}
+        for f in d['facts']:                                           # one line per changed field: the lines of one label are read as a list
+            shown[f['label']] = shown[f['label']] + ', ' + f['value'] if f['label'] in shown else f['value']
+        return shown, d['reason']
+    f, r = facts_of(one('idp.signin', 'success'))
+    expect(p, 'a sign-in: the application is the client id, as written', f.get('Application'), 'example-portal')
+    expect(p, 'a sign-in names no sign-in method, no changed fields, no outside provider, no account', [k for k in ('Sign-in method', 'Changed fields', 'Outside provider', 'Account') if k in f], [])
+    f, _ = facts_of(one('idp.account.credential_set'))
+    expect(p, 'a credential set: only its kind, and the account', (f.get('Sign-in method'), f.get('Account')), ('Code from an app', 'alice'))
+    f, _ = facts_of(one('idp.account.profile_changed'))
+    expect(p, 'a profile change: the names of the fields only', f.get('Changed fields'), 'First name')
+    f, r = facts_of([x for x in rows if x['action'] == 'idp.signin' and x['outcome'] == 'failure' and x['idpBroker']][0])
+    expect(p, 'a refused sign-in through an outside provider: the alias, and the code in a sentence', (f.get('Outside provider'), r['key']),
+           ('corp', 'app.audit.drawer.reason-denial-federated-identity-account-exists'))
+    f, r = facts_of(one('idp.account.reset_requested'))
+    expect(p, 'a reset: the account is named, nobody did it', (f.get('Account'), f.get('User')), ('alice', '—'))
+    for code, key in (('invalid_user_credentials', 'invalid-user-credentials'), ('user_not_found', 'user-not-found'), ('invalid_code', 'invalid-code'), ('expired_code', 'expired-code')):
+        _, r = facts_of(dict(one('idp.signin', 'denied'), denial=code))
+        expect(p, f'{code}: a sentence of its own', r['key'], f'app.audit.drawer.reason-denial-{key}')
+    _, r = facts_of(dict(one('idp.signin', 'denied'), denial='invalid_user_credentials'))
+    expect(p, 'invalid_user_credentials: the sentence covers a password, a code and a security key (the same code comes for all three)', r['text'], 'The password, the code or the security key was not accepted.')
+    _, r = facts_of(dict(one('idp.signin', 'denied'), denial='something_new'))
+    expect(p, 'a code nobody has written a sentence for: the general one, and the code as plain text', (r['key'], r['params']), ('app.audit.drawer.reason-denial-unknown', {'code': 'something_new'}))
+    # THE FIVE COLUMNS, ONE BY ONE, ON ALL 28 SAMPLES: what each drawer SHOWS equals what its own record holds (compared as lists, so a value on the wrong record fails),
+    # and each column is filled by at least one sample (a column no sample fills would be tested on nothing).
+    labels = (('Application', 'krateo.audit.identity_provider.client_id'), ('Sign-in method', 'krateo.audit.credential.type'), ('Changed fields', 'krateo.audit.changed_fields'),
+              ('Outside provider', 'krateo.audit.identity_provider.broker'), ('Account', 'krateo.audit.affected_user.name'))
+
+    methods = {'otp': 'Code from an app', 'webauthn': 'Security key'}      # the two kinds the samples hold, as words
+    fieldwords = {'firstName': 'First name', 'lastName': 'Last name', 'email': 'Email address', 'username': 'Username'}
+
+    def own(a):
+        return tuple((lab, ', '.join(fieldwords.get(x, x) for x in json.loads(a[k])) if k.endswith('changed_fields') else methods[a[k]] if k.endswith('credential.type') else a[k]) for lab, k in labels if a.get(k))
+    sources = {r['LogAttributes']['krateo.audit.source_event.id']: own(r['LogAttributes']) for r in every}
+    shown = [tuple((lab, facts_of(row)[0][lab]) for lab, _ in labels if lab in facts_of(row)[0]) for row in rows]
+    expect(p, 'every drawer shows, per column, its own record\'s value and no row for a column the record leaves empty', sorted(shown), sorted(sources.values()))
+    expect(p, 'the samples fill every one of the five columns (none goes untested)', sorted(lab for lab, _ in labels if not any(lab == l for t in sources.values() for l, _ in t)), [])
+    expect(p, 'with more than one application and more than one kind of sign-in method among them', (len({v for t in sources.values() for l, v in t if l == 'Application'}) > 1, len({v for t in sources.values() for l, v in t if l == 'Sign-in method'}) > 1), (True, True))
+    # CONTROL: a drawer that left one column out (here the account) would not equal its records
+    expect(p, 'CONTROL: dropping a column from what is shown would be seen', sorted(tuple(x for x in t if x[0] != 'Account') for t in shown) != sorted(sources.values()), True)
+    # MADE UP (no sample has them): all six kinds of sign-in method as words with their keys, a kind nobody knows, none at all, and three changed fields
+    kinds = (('password', 'Password', 'password'), ('otp', 'Code from an app', 'otp'), ('webauthn', 'Security key', 'webauthn'), ('webauthn-passwordless', 'Passkey', 'passkey'),
+             ('recovery-authn-codes', 'Recovery codes', 'recovery-codes'), ('other', 'Another sign-in method', 'other'), ('something-new', 'Another sign-in method', 'other'))
+    made = [idp_rec((i + 1) * 60000, 'idp.account.credential_set', 'success', 'alice', ev=f'made-{i}', extra={'krateo.audit.credential.type': k}) for i, (k, _, _) in enumerate(kinds)]
+    made.append(idp_rec(9 * 60000, 'idp.account.credential_set', 'success', 'alice', ev='made-none'))
+    made.append(idp_rec(10 * 60000, 'idp.account.profile_changed', 'success', 'alice', ev='made-fields', extra={'krateo.audit.changed_fields': json.dumps(['firstName', 'lastName', 'email', 'username', 'department'])}))
+    mrows, _ = sample_lines(c, made)
+
+    def dfacts(row):
+        extras = {'recTime': '2026-12-01 10:00:00', 'recUser': row['user'] or '—', 'recAction': row['action'], 'recRawAction': row['action'], 'recOutcome': row['outcome'],
+                  'recDenial': row['denial'], 'recIdpClient': row['idpClient'], 'recIdpCred': row['idpCred'], 'recIdpFields': row['idpFields'],
+                  'recIdpBroker': row['idpBroker'], 'recIdpAccount': row['idpAccount']}
+        return {f['label']: f for f in drawer(c, extras, ADMIN)['facts']}, [f for f in drawer(c, extras, ADMIN)['facts'] if f['label'] == 'Changed fields']
+    got = sorted((r['idpCred'], dfacts(r)[0].get('Sign-in method', {}).get('value'), dfacts(r)[0].get('Sign-in method', {}).get('valueKey')) for r in mrows if r['action'] == 'idp.account.credential_set')
+    want = sorted([(k, w, 'app.audit.drawer.method-' + key) for k, w, key in kinds] + [('', None, None)])
+    expect(p, 'every kind of sign-in method is a word with its key; a kind nobody knows is the general word, never raw; none at all, no line', got, want)
+    lines = [dfacts(r)[1] for r in mrows if r['action'] == 'idp.account.profile_changed'][0]
+    expect(p, 'changed fields: one line each, in order, a known one as a word with its key, an unknown one as written with no key',
+           [(f['value'], f.get('valueKey')) for f in lines],
+           [('First name', 'app.audit.drawer.changed-first-name'), ('Last name', 'app.audit.drawer.changed-last-name'), ('Email address', 'app.audit.drawer.changed-email'),
+            ('Username', 'app.audit.drawer.changed-username'), ('department', None)])
+    # what the table row carries: the same values, and nothing from the records of other writers
+    ordinary = [r for r in records(c, {}, ADMIN)[1]['rows']]
+    expect(p, 'a record of another writer carries none of them', [(r['idpClient'], r['idpCred'], r['idpFields'], r['idpBroker'], r['idpAccount']) for r in ordinary if (r['idpClient'] or r['idpCred'] or r['idpFields'] or r['idpBroker'] or r['idpAccount'])], [])
+    return p
+
+
 def check_access_review_scope(c):
     """access-review's revocations are in the population; a ClusterRoleBinding revoke has no namespace by design
     (conforming, not unread) and reaches only a cluster-wide reader; the row shows the krateo.action, the person
@@ -1519,7 +2140,7 @@ def check_scopes_follow_the_library(c):
            (AUTHN in population, sorted(re.findall(r"'([^']+)'", partial.group(1))) if partial else None),
            (False, ['authn.login.basic', 'authn.login.ldap', 'authn.login.oauth', 'authn.login.oidc', 'authn.stepup.oidc', 'grant.exchange']))
     population = population + ([AUTHN] if partial else [])
-    expect(p, 'the page reads no scope the library does not list, but the spelling demo writes', sorted(set(population) - set(vendored)), [RDC_FULL])
+    expect(p, 'the page reads no scope the library does not list, but the spelling demo writes and the identity provider\'s scope of a newer library', sorted(set(population) - set(vendored)), sorted([RDC_FULL, IDP]))      # IDP: the provider's writer, in the library from v0.32.0 (the vendored list is v0.25.0)
     expect(p, 'every library scope is read or excluded with a reason', undecided_scopes(population, excl, vendored), [])
     expect(p, 'an excluded scope is not also read', sorted(set(population) & set(excl)), [])
     gone = AUTHN
@@ -1714,7 +2335,7 @@ NOTE_MESSAGES_EN = {
     'app.audit.note.search-refused': 'The search is longer than 200 characters or holds a control character, so nothing was read.',
     'app.audit.note.filter-refused': '{which, select, namespace {The namespace filter holds} user {The user filter holds} outcome {The outcome filter holds} kind {The kind filter holds} name {The name filter holds} other {{count, plural, one {# filter contains} other {# filters contain}}}} characters this page does not accept, so nothing was read.',
     'app.audit.note.no-access': "No namespace’s audit trail has been shared with you, so there are no records to show. Ask an administrator for access to a namespace.",
-    'app.audit.note.unreadable': 'The audit trail could not be read from ClickHouse.',
+    'app.audit.note.unreadable': 'The audit trail couldn’t be read.',
     'app.audit.empty.search': 'No record matches "{q}".',
     'app.audit.empty.filtered': 'No record in {range, select, 1h {the last hour} 7d {the last 7 days} 30d {the last 30 days} other {the last 24 hours}} matches these filters.',
     'app.audit.empty.none': 'No record in {range, select, 1h {the last hour} 7d {the last 7 days} 30d {the last 30 days} other {the last 24 hours}}.',
@@ -2012,7 +2633,8 @@ def check_record_drawer(c):
             'app.audit.drawer.reason-denial-none'))
     comp = tbi.resolved_widget(c, 'Paragraph', 'audit-completeness', {}, {}, 'completeness')['spec']['widgetData']
     expect(p, 'the completeness line carries no internal reference', ('AUDIT-5' in comp['text'] or 'installer#' in comp['text'], comp['textKey']),
-           (False, 'app.audit.records.completeness-plain'))
+           (False, 'app.audit.records.completeness-identity'))
+    expect(p, 'the completeness line says an administrator\'s changes to links and accounts are not in the trail, and the Italian-keyed text is one sentence pair', ('administrator' in comp['text'] and 'links and accounts' in comp['text'], comp['text'].count('. ')), (True, 1))
     return p
 
 
@@ -2058,7 +2680,7 @@ def check_row_count_check(c):
     responses['rows'] = responses['summary'] = lambda path: None
     _, _, out = resolve(c.get('RESTAction', 'audit-records'), {}, responses, ADMIN)
     expect(p, 'ClickHouse down', (out['failed'], out['note'], out['check']),
-           (True, 'The audit trail could not be read from ClickHouse.', None))
+           (True, 'The audit trail couldn’t be read.', None))
     table(c, out, {}, 'audit-records (ClickHouse down)')
     tbi.resolved_widget(c, 'Paragraph', 'audit-note', out, {}, 'audit-note (ClickHouse down)')
     return p
@@ -2242,8 +2864,9 @@ def check_records_with_no_user(c):
            [('admin', 4), ('j.doe', 4), ('(none)', 2), ('ci-bot', 1)])
     users = tbi.resolved_widget(c, 'Listy', 'audit-user-chips', fac, {}, 'user chips (no user)')['spec']['widgetData']['dataSource']
     expect(p, 'user chips', [(x['label'], x.get('count')) for x in users],
-           [('All', None), ('admin', 4), ('j.doe', 4), ('—', 2), ('ci-bot', 1)])
-    expect(p, 'the "—" chip route', users[3]['route'], '/audit?range=24h&auditUser=%28none%29')
+           [('All', None), ('admin', 4), ('j.doe', 4), ('— (no user name)', 2), ('ci-bot', 1)])
+    expect(p, 'the no-user chip is keyed as the top users line is (same words, same key)', (users[3].get('labelKey'), users[3]['label']), ('app.audit.top.no-user', '— (no user name)'))
+    expect(p, 'the no-user chip route', users[3]['route'], '/audit?range=24h&auditUser=%28none%29')
     for name in ('audit-namespace-chips', 'audit-user-chips', 'audit-outcome-chips'):
         labels = [x['label'] for x in tbi.widget(c, 'Listy', name, 'dataSource', fac, {})]
         if any(lbl.strip() == '' for lbl in labels):
@@ -2289,7 +2912,7 @@ def check_records_with_no_user(c):
     if '1 record lacks a field this page reads' not in outgap['noteDetail']:
         p.append(f'a snowplow record with no user is not named in the note detail: {outgap["noteDetail"]!r}')
     act = tbi.widget(c, 'Listy', 'audit-user-chips', 'dataSource', fac, {'auditUser': '(none)'})
-    expect(p, 'the "—" chip is active while it filters', [x['label'] for x in act if x['active']], ['—'])
+    expect(p, 'the no-user chip is active while it filters', [x['label'] for x in act if x['active']], ['— (no user name)'])
     reqs, out, _ = records(c, {'auditUser': '(none)'}, TEAM_A)
     expect(p, 'a member filtering to no user stays narrowed', sql_of(reqs[0][1]) if reqs else None,
            ROWS_SQL.format(window='24 HOUR', access=acc('team-a'), cond=" AND LogAttributes['user.name'] = ''"))
@@ -2568,10 +3191,16 @@ def check_dashboard_layout(c):
 def check_figures(c):
     p = []
     _, out, _ = records_all(c, {}, ADMIN)
+    # THE "UNTRACED" FIGURE IS THE TABLE'S OWN WORD: as many as the rows the table says "No trace" for (a record with no kept trace), whatever its writer declared.
+    nt = lambda o, extras={}: sum(cells(r)['trace']['stringValue'] == 'No trace' for r in table(c, o, extras, 'audit-records (untraced figure)'))
+    expect(p, 'the Untraced figure equals the table rows that say "No trace" (all records fit on the page)', (figures(out)[4][1], nt(out)), (str(nt(out)), nt(out)))
+    old_rule = with_file('restaction.audit-records.yaml', 'value: ([$shown - $c.linked, 0] | max), detail:', 'value: $c.untraced, detail:')
+    _, oo, _ = records_all(old_rule, {}, ADMIN)
+    expect(p, 'CONTROL: with the old rule (the writers\' flag) the figure is 6 and no longer the rows that say "No trace"', (figures(oo)[4][1], figures(oo)[4][1] == str(nt(out))), ('6', False))
     expect(p, 'the five figures (admin, 24h)', figures(out),
            [('Records', '11', 'in the last 24 hours', 'records'), ('Success', '8', '73% of records', 'success'),
             ('Failure', '2', '18% of records', 'failure'), ('Denied', '1', '9% of records', 'denied'),
-            ('Untraced', '6', 'written with no trace context', 'untraced')])
+            ('Untraced', str(nt(out)), 'no trace was kept for them', 'untraced')])
     stats = wd(c, 'Listy', 'audit-stats', out)
     cards = wd(c, 'Listy', 'audit-cards', out)
     cmap = cards['itemTemplate']['color']
@@ -2603,11 +3232,15 @@ def check_figures(c):
            [x['value'] for x in wd(c, 'PieChart', 'audit-outcomes', out)['legendLabels']], [v for v in ('Success', 'Failure', 'Denied', 'Not known', 'Started', 'Other') if v in occurring])
     expect(p, 'CONTROL: with every outcome present the legend has all six', len(wd(c, 'PieChart', 'audit-outcomes', dict(out, byOutcome=[{'outcome': v, 'count': 1} for v in ('Success', 'Failure', 'Denied', 'Not known', 'Started', 'Other')]))['legendLabels']), 6)
     _, fo, _ = records_all(c, {'auditOutcome': 'failure'}, ADMIN)
-    expect(p, 'the figures follow the chips', [x[1] for x in figures(fo)], ['2', '0', '2', '0', '1'])
+    expect(p, 'the figures follow the chips', [x[1] for x in figures(fo)], ['2', '0', '2', '0', str(nt(fo, {'auditOutcome': 'failure'}))])
+    _, kept_only, _ = records_all(c, {}, ADMIN, FakeClickHouse(rows=[rec(60 * 1000, 'krateo-system', 'admin', 'PATCH', 'alerts', 'example-alert', 'success', 200, group='observability.krateo.io', trace=TRACE_KEPT_SYS)]))
+    expect(p, 'every record with a kept trace: Untraced is 0 and says nothing', figures(kept_only)[4][1:], ('0', '', 'untraced'))
+    expect(p, 'previews (dry runs) are in neither the table nor the figure', (out['counts']['previews'] > 0, figures(out)[4][1]), (True, str(nt(out))))
     expect(p, 'a zero figure keeps its tone', [x[3] for x in figures(fo)], ['records', 'success', 'failure', 'denied', 'untraced'])
     expect(p, 'Denied at 0: neutral and plain, never orange (at 1 above: orange, highlighted)', looks(fo)[3], ('', False))
     _, o30, _ = records_all(c, {'range': '30d'}, ADMIN)
     expect(p, '30d: the window widens', [x[1] for x in figures(o30)][:2], ['12', '9'])
+    expect(p, '30d: records older than the 7 days traces are kept for count as "no trace", as the table says', (figures(o30)[4][1], nt(o30, {'range': '30d'}) > nt(out)), (str(nt(o30, {'range': '30d'})), True))
     _, bad, _ = records_all(c, {}, ADMIN, broken=('summary',))
     expect(p, 'summary unread: Records and Untraced say so; the outcomes stand', figures(bad),
            [('Records', '', 'could not be read', 'unread'), ('Success', '8', '', 'success'), ('Failure', '2', '', 'failure'),
@@ -3210,7 +3843,8 @@ def check_search(c):
     expect(p, 'the value is a bound parameter, trimmed', {split_request(v)[1].get('q') for v in reqs.values()}, {'STOREFRONT'})
     expect(p, 'case-insensitive: the records that match', (out['q'], sorted({r['name'] for r in out['rows']}), len(out['rows'])),
            ('STOREFRONT', ['storefront-web'], 4))
-    expect(p, 'the figures follow it', [x[1] for x in figures(out)], ['4', '2', '1', '1', '2'])
+    nt_rows = sum(cells(r)['trace']['stringValue'] == 'No trace' for r in table(c, out, {'q': 'STOREFRONT'}, 'audit-records (search, untraced)'))
+    expect(p, 'the figures follow it (Untraced: the rows that say "No trace", 3 of the 4, one has a kept trace)', ([x[1] for x in figures(out)], nt_rows), (['4', '2', '1', '1', '3'], 3))
     expect(p, 'the lines follow it', sum(x['v'] for x in out['trend']), 4)
     expect(p, 'the charts follow it', [(x['label'], x['count']) for x in out['topUsers']], [('j.doe', '3'), ('— (no user name)', '1')])
     expect(p, 'only the placeholder row names a key', [x.get('labelKey') for x in out['topUsers']], [None, 'app.audit.top.no-user'])
@@ -3255,7 +3889,7 @@ SEARCH_INJECTIONS = ["x' OR '1'='1", "') OR 1=1 --", "storefront' --", "\\' OR 1
 
 UNKNOWN_KNOWN = ['github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', 'github.com/krateo-platformops/rest-dynamic-controller/audit',
                  'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/action',
-                 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit',
+                 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/idp',
                  'github.com/krateo-platformops/authn/audit',
                  'github.com/krateo-platformops/authn/audit/controller', 'github.com/krateo-platformops/observability/gateway-audit',
                  'github.com/krateo-platformops/composition-dynamic-controller/audit', 'github.com/krateo-platformops/audit',
@@ -3572,6 +4206,20 @@ def main():
          lambda: check_user_identities(c)),
         ('Summary cards open the record drawer with the table row\'s extras', lambda: check_view_record_on_cards(c)),
         ('A4 activity: buckets per range, consecutive, ending now, summing to the figures', lambda: check_trend(c)),
+        ('identity-provider events: a sign-in the platform already shows is left out, only when everything matches; nothing else is; a refused one has no person',
+         lambda: check_identity_provider_events(c)),
+        ('identity-provider example records: written twice once, no session no hiding, the failure stays, the same session again after four minutes stays',
+         lambda: check_identity_provider_samples(c)),
+        ('an answer the page cannot read is "could not be read", never an empty list; the figures follow their own read',
+         lambda: check_unreadable_answers(c)),
+        ('identity-provider example records, all 28: a word of its own for each, who is named, a refusal in a sentence',
+         lambda: check_identity_provider_all_samples(c)),
+        ('identity-provider cards: the application where other cards name the resource; none, no line',
+         lambda: check_identity_provider_cards(c)),
+        ('identity-provider drawer: application, method, changed fields, outside provider and account as plain text; a refusal in a sentence',
+         lambda: check_identity_provider_drawer(c)),
+        ('identity-provider records, table row to drawer: the Action word, no empty object lines; the table folds under the first column on a phone',
+         lambda: check_identity_table_to_drawer(c)),
         ('refusals of the groups service and an unknown one in words (portal#1058)', lambda: check_group_refusal_words(c)),
         ('the group service\'s own example records (audit v0.25.0), under the scope they carry', lambda: check_group_records_as_the_service_writes_them(c)),
         ('paired records (portal#1058): one change is one row; intent, result, unknown, a deletion with people', lambda: check_paired_records(c)),
@@ -3584,6 +4232,9 @@ def main():
     ]
     if crds_dir:
         checks.append(('(authored widgets queued for validation)', lambda: check_authored_widgets_validate(c)))
+    only = os.environ.get('AUDIT_ONLY')
+    if only:
+        checks = [ck for ck in checks if only in ck[0]]
     failed = 0
     for label, run in checks:
         try:

@@ -134,7 +134,10 @@
 {{- $unread := include "audit.sql.unread" . -}}
 {{- /* authn refuses a grant.exchange whose token did not verify before it knows who asked or what for: no person and no object by design, so the record is read in full without them (audit.sql.unread is the same rule). */ -}}
 {{- $noSubject := printf "(.scope == \"%s\" and .action == \"grant.exchange\" and (.denial | IN(\"subject_token_invalid\", \"subject_token_expired\")))" (include "audit.scope.authn" .) -}}
-{{- $rowsSelect := printf "SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, %s AS res, %s AS kind, %s AS grp, %s AS name, LogAttributes['k8s.namespace.name'] AS ns, %s AS outcome, LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server, LogAttributes['krateo.audit.membership.group'] AS mgroup, LogAttributes['krateo.audit.affected_user.name'] AS affected, LogAttributes['krateo.audit.denial_reason'] AS denial, LogAttributes['krateo.audit.status_reason'] AS status_reason, LogAttributes['krateo.audit.pam.grant_id'] AS grant_id, LogAttributes['krateo.audit.approver.user.name'] AS approver, LogAttributes['krateo.audit.object_ref.subresource'] AS subres, LogAttributes['krateo.audit.incomplete'] AS incomplete, LogAttributes['krateo.audit.no_trace_context'] AS no_trace, TraceId AS trace_id, %s AS rid, %s AS phase, %s AS kept" (include "audit.attr.resource" .) (include "audit.attr.kind" .) (include "audit.attr.group" .) (include "audit.attr.name" .) (include "audit.attr.outcome" .) (include "audit.attr.requestId" .) (include "audit.attr.phase" .) $kept -}}
+{{- /* The identity provider's own records name no object (a sign-in is to an application, not to a Kubernetes object), and a refused sign-in with an unknown name or through an outside provider, and a password reset anybody may ask for, name no person (the account is the affected one): both are complete as written (audit.sql.unread is the same rule). */ -}}
+{{- $noPerson := printf "(.scope == \"%s\" and ((.action == \"idp.signin\" and (.outcome | IN(\"failure\", \"denied\"))) or .action == \"idp.account.reset_requested\"))" (include "audit.scope.idp" .) -}}
+{{- $noTarget := printf "(.scope == \"%s\")" (include "audit.scope.idp" .) -}}
+{{- $rowsSelect := printf "SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, %s AS res, %s AS kind, %s AS grp, %s AS name, LogAttributes['k8s.namespace.name'] AS ns, %s AS outcome, LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server, LogAttributes['krateo.audit.membership.group'] AS mgroup, LogAttributes['krateo.audit.affected_user.name'] AS affected, if(LogAttributes['krateo.audit.denial_reason'] != '', LogAttributes['krateo.audit.denial_reason'], LogAttributes['krateo.audit.identity_provider.error_code']) AS denial, LogAttributes['krateo.audit.status_reason'] AS status_reason, LogAttributes['krateo.audit.pam.grant_id'] AS grant_id, LogAttributes['krateo.audit.approver.user.name'] AS approver, LogAttributes['krateo.audit.identity_provider.client_id'] AS idp_client, LogAttributes['krateo.audit.credential.type'] AS idp_cred, LogAttributes['krateo.audit.changed_fields'] AS idp_fields, LogAttributes['krateo.audit.identity_provider.broker'] AS idp_broker, LogAttributes['krateo.audit.affected_user.name'] AS idp_account, LogAttributes['krateo.audit.object_ref.subresource'] AS subres, LogAttributes['krateo.audit.incomplete'] AS incomplete, LogAttributes['krateo.audit.no_trace_context'] AS no_trace, TraceId AS trace_id, %s AS rid, %s AS phase, %s AS kept" (include "audit.attr.resource" .) (include "audit.attr.kind" .) (include "audit.attr.group" .) (include "audit.attr.name" .) (include "audit.attr.outcome" .) (include "audit.attr.requestId" .) (include "audit.attr.phase" .) $kept -}}
 {{- $summarySelect := printf "SELECT %s AS total, countIf(%s) AS previews, countIf(NOT %s AND %s) AS unread, countIf(NOT %s AND %s) AS linked, countIf(NOT %s AND LogAttributes['krateo.audit.no_trace_context'] = 'true') AS untraced FROM krateo_audit WHERE " (include "audit.sql.n" .) $dry $dry $unread $dry $kept $dry -}}
 {{- $iterator := include "audit.iteratorQ" . -}}
 {{- $search := include "audit.sql.search" . -}}
@@ -254,27 +257,33 @@ spec:
     | [ (if ($f.ns | okNsFilter) then empty else "namespace" end), (if ($f.usr | okUser) then empty else "user" end), (if ($f.oc | okOutcome) then empty else "outcome" end), (if ($f.kd | okKind) then empty else "kind" end), (if ($f.nm | okName) then empty else "name" end), (if ($f.q | okQ) then empty else "search" end) ] as $rejected
     | (($rejected | length) == 0 and ($a.all or ($a.acc | length) > 0)) as $queried
     | (.tracePage == true) as $canOpen
-    | [ ((.rows | objects | .data) // [])[]
+    | [ ((.rows | objects | .data | arrays) // [])[]
         {{- /* A privileged request (the proxy's record) or a use of a privileged access is shown to a caller who may not read every namespace with only who, what, when and the result: no grant, no reason, no approver, here and so not in any widget or drawer. */ -}}
         | ((((.scope // "") == "{{ include "audit.scope.pam" . }}") or ((.act // "") == "grant.exchange")) and ($a.all | not)) as $hide
         | { tsMs: (.ts_ms | num), scope: (.scope // ""), user: (.usr // ""), action: (.act // ""), method: (.method // ""),
             resource: ((.res // "") + (if (.res // "") != "" and (.subres // "") != "" then "/" + .subres else "" end)), kind: (.kind // ""), group: (.grp // ""), name: (.name // ""),
             namespace: (.ns // ""), outcome: (.outcome // ""), rid: (.rid // ""), phase: (.phase // ""), code: ((.code // "") | tostring),
-            server: (.server // ""), mgroup: (.mgroup // ""), affected: (.affected // ""), denial: (if $hide then (if ((.denial // "") != "" or (.status_reason // "") != "") then "withheld" else "" end) else (.denial // "") end), statusReason: (if $hide then "" else (.status_reason // "") end), grantId: ((.grant_id // "") as $g | if $hide then "" elif $g != "" then $g elif ((.res // "") == "grants" and (.grp // "") == "breakglass.krateo.io") then (.name // "") else "" end), approver: (if $hide then "" else (.approver // "") end), subresource: (.subres // ""), incomplete: (.incomplete // ""), traceId: (.trace_id // ""),
+            server: (.server // ""), mgroup: (.mgroup // ""), affected: (.affected // ""), denial: (if $hide then (if ((.denial // "") != "" or (.status_reason // "") != "") then "withheld" else "" end) else (.denial // "") end), statusReason: (if $hide then "" else (.status_reason // "") end), grantId: ((.grant_id // "") as $g | if $hide then "" elif $g != "" then $g elif ((.res // "") == "grants" and (.grp // "") == "breakglass.krateo.io") then (.name // "") else "" end), approver: (if $hide then "" else (.approver // "") end), idpClient: ((.idp_client // "") | .[0:200]), idpCred: ((.idp_cred // "") | .[0:60]), idpBroker: ((.idp_broker // "") | .[0:100]),
+            idpFields: (((.idp_fields // "") | if . == "" then "" else ((try fromjson catch .) | if type == "array" then map(select(type == "string") | .[0:60]) | .[0:12] | join(", ") elif type == "string" then .[0:200] else "" end) end)),
+            idpAccount: (if .scope == "{{ include "audit.scope.idp" . }}" then ((.idp_account // "") | .[0:200]) else "" end), subresource: (.subres // ""), incomplete: (.incomplete // ""), traceId: (.trace_id // ""),
             kept: (((.kept // 0) | tostring) == "1" or .kept == true), untraced: ((.no_trace // "") == "true"),
             matched: (.matched | num) }
-        | . + { conforming: ((.user != "" or .scope == "rest-dynamic-controller/audit" or .scope == "github.com/krateo-platformops/rest-dynamic-controller/audit" or {{ $noSubject }}) and (.namespace != "" or (.scope | IN({{ include "audit.scopes.namespaceOptional" . }}[]))) and (.resource != "" or .kind != "" or .server != "" or {{ $noSubject }})
+        | . + { conforming: ((.user != "" or .scope == "rest-dynamic-controller/audit" or .scope == "github.com/krateo-platformops/rest-dynamic-controller/audit" or {{ $noSubject }} or {{ $noPerson }}) and (.namespace != "" or (.scope | IN({{ include "audit.scopes.namespaceOptional" . }}[]))) and (.resource != "" or .kind != "" or .server != "" or {{ $noSubject }} or {{ $noTarget }})
                              and (.outcome == "success" or .outcome == "failure" or .outcome == "denied" or .outcome == "unknown" or .outcome == "started")),
                 link: (if .kept and $canOpen and (.traceId | okTraceId) then .traceId else "" end) }
         {{- /* WHAT THE PAGE COULD NOT READ, named in the drawer ("Missing facts"): the same four rules as `conforming`, one word each, after the fields the writer itself
              declared incomplete (krateo.audit.incomplete). The note under the table says some records are incomplete; the drawer of that record says which. */}}
         | . + { incomplete: ([ (.incomplete | select(. != "")),
-                               (if (.user != "" or .scope == "rest-dynamic-controller/audit" or .scope == "github.com/krateo-platformops/rest-dynamic-controller/audit" or {{ $noSubject }}) then empty else "user" end),
+                               (if (.user != "" or .scope == "rest-dynamic-controller/audit" or .scope == "github.com/krateo-platformops/rest-dynamic-controller/audit" or {{ $noSubject }} or {{ $noPerson }}) then empty else "user" end),
                                (if (.namespace != "" or (.scope | IN({{ include "audit.scopes.namespaceOptional" . }}[]))) then empty else "namespace" end),
-                               (if (.resource != "" or .kind != "" or .server != "" or {{ $noSubject }}) then empty else "target" end),
+                               (if (.resource != "" or .kind != "" or .server != "" or {{ $noSubject }} or {{ $noTarget }}) then empty else "target" end),
                                (if (.outcome | IN("success", "failure", "denied", "unknown", "started")) then empty else "outcome" end) ] | join(", ")) } ] as $rows
-    | ((.summary | objects | .data) // [])[0] as $s
-    | ($queried and (.rowsError != null or .summaryError != null or $s == null)) as $failed
+    | ((.summary | objects | .data | arrays) // [])[0] as $s
+    {{- /* The rows read failed when snowplow says so (rowsError) or when what came back is not a ClickHouse answer with a list of rows: a body that broke off
+         after its first bytes, a string, nothing. That is "could not be read", never an empty list. */}}
+    | ($queried and (.rowsError != null or ((.rows | type) != "object") or ((.rows.data | type) != "array"))) as $rowsFailed
+    | ($queried and (.summaryError != null or $s == null)) as $summaryFailed
+    | ($rowsFailed or $summaryFailed) as $failed
     | (if $s == null then {} else $s end) as $s
     | { total: ($s.total | num), previews: ($s.previews | num), unread: ($s.unread | num),
         linked: ($s.linked | num), untraced: ($s.untraced | num) } as $c
@@ -292,7 +301,7 @@ spec:
        elif ($queried | not) then
          "No namespace’s audit trail has been shared with you, so there are no records to show. Ask an administrator for access to a namespace."
        elif $failed then
-         "The audit trail could not be read from ClickHouse."
+         "The audit trail couldn’t be read."
        else
          ([ ((($shown | tostring) + (if $shown == 1 then " record" else " records" end)
              + (if $filtered then " match these filters in " else " in " end) + ($range | rangeLabel)
@@ -362,9 +371,9 @@ spec:
         ({ title: "Denied", titleKey: "app.audit.outcome.denied", value: $oc.denied, tone: "denied", src: "breakdown", oc: "denied" } + shareDetail($oc.denied)),
         (if $oc.unknown > 0 then ({ title: "Not known", titleKey: "app.audit.outcome.unknown", value: $oc.unknown, tone: "unknown", src: "breakdown", oc: "unknown" } + shareDetail($oc.unknown)) else empty end),
         (if $oc.started > 0 then ({ title: "Started, no result recorded", titleKey: "app.audit.outcome.started", value: $oc.started, tone: "started", src: "breakdown", oc: "started" } + shareDetail($oc.started)) else empty end),
-        { title: "Untraced", titleKey: "app.audit.stats.title-untraced", value: $c.untraced, detail: (if $c.untraced > 0 then "written with no trace context" else "" end), detailKey: (if $c.untraced > 0 then "app.audit.stats.detail-untraced" else null end), tone: "untraced", src: "summary" } ]
+        { title: "Untraced", titleKey: "app.audit.stats.title-untraced", value: ([$shown - $c.linked, 0] | max), detail: (if $shown - $c.linked > 0 then "no trace was kept for them" else "" end), detailKey: (if $shown - $c.linked > 0 then "app.audit.stats.detail-not-kept" else null end), tone: "untraced", src: "summary" } ]
       | map(if ($queried | not) then { title, titleKey, value: "", detail: "nothing was read", detailKey: "app.audit.stats.detail-not-read", tone: "unread", route: "" }
-            elif (.src == "summary" and $failed) or (.src == "breakdown" and $bdFailed) then { title, titleKey, value: "", detail: "could not be read", detailKey: "app.audit.stats.detail-unread", tone: "unread", route: "" }
+            elif (.src == "summary" and $summaryFailed) or (.src == "breakdown" and $bdFailed) then { title, titleKey, value: "", detail: "could not be read", detailKey: "app.audit.stats.detail-unread", tone: "unread", route: "" }
             else ({ title, titleKey, value: (.value | tostring), detail, tone,
                    route: ((.oc // "") as $o | if $o != "" then ($x | auditHref({auditOutcome: $o})) else "" end) } + (if .detailKey then { detailKey } else {} end) + (if .detailParams then { detailParams } else {} end)) end)
       {{- /* Colour marks an exception (portal.tileDefs): Failure and Denied in their colour and
@@ -405,6 +414,8 @@ spec:
         check: (if $queried and ($failed | not) then $checkOk else null end),
         rejected: $rejected,
         failed: $failed,
+        rowsFailed: $rowsFailed,
+        summaryFailed: $summaryFailed,
         note: $note,
         noteParams: $noteParams,
         noteDetail: $noteDetail,

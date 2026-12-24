@@ -64,7 +64,7 @@ spec:
         namespaceFrom: .metadata.namespace
       filter: >
         [.comps.items[]? | {{ include "search.compositionRow" . }}]
-    {{- include "portal.sharedKindsStages" $ | nindent 4 }}
+    {{- include "portal.sharedKindsStages" (dict "ctx" $ "after" "comps") | nindent 4 }}
     {{- include "portal.sharedCompositionsStage" (dict "ctx" $ "row" "search.compositionRow") | nindent 4 }}
     {{/* blueprints — the INSTALLABLE catalog from the helm index (mirrors */}}
     {{/* blueprints-catalog), so search finds installable blueprints, not just installed ones. */}}
@@ -137,6 +137,11 @@ spec:
   filter: >
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
     {{- include "portal.compositionStateDefs" . | nindent 4 }}
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
+    {{/* A SOURCE THAT COULD NOT BE SEARCHED. A read that failed leaves its hits out, and an answer of "no results" would be false for it. Each source that
+         failed is named with the class of its failure (denied, unreachable or unexpected); a kind the platform does not serve (every entry a 404 on a LIST) is
+         not a failure, there is nothing there to find. */}}
+    def unreadOf($errs): ([ $errs[] | select(. != null) | if type == "array" then .[] else . end ]) as $l | if ($l | length) == 0 or notServed($l) then null else ($l | readCauseSlug) end;
     ((.type // "") | tostring) as $type
     | ((.q // "") | tostring | gsub("^\\s+|\\s+$"; "")) as $term
     | ($term | ascii_downcase) as $q
@@ -246,6 +251,9 @@ spec:
                            | { key: $k, label: ({composition: "Compositions", blueprint: "Blueprints", cluster: "Clusters", incident: "Incidents"}[$k]), labelKey: ({composition: "app.search.chip.composition", blueprint: "app.search.chip.blueprint", cluster: "app.search.chip.cluster", incident: "app.search.chip.incident"}[$k]), total: $n } ]
                        | map(. + { label: (.label + " " + (.total | tostring)), labelParams: { count: .total }, active: (.key == $sel), route: route(.key) }) end),
           items: $items,
+          unread: ([ { type: "composition", cause: unreadOf([.crdsError, .compsError]) }, { type: "blueprint", cause: unreadOf([.compdefsError]) },
+                     { type: "cluster", cause: unreadOf([.clustersError]) }, { type: "incident", cause: unreadOf([.incidentsError]) } ]
+                   | map(select(.cause != null))),
           askHref: (if $q == "" then "/search"
                     else "/search?q=" + ($term | @uri) + "&ask=" + (("I searched Krateo for “" + $term + "” and nothing matched. Help me find it.") | @uri) end)
         }

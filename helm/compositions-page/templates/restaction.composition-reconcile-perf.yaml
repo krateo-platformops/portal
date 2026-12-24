@@ -54,7 +54,7 @@ spec:
       filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [.found.items[]? | select(.metadata.name == $n and .metadata.namespace == $ns) | {name: .metadata.name, namespace: .metadata.namespace}]"
     - name: foundShared
       dependsOn:
-        name: namedkind
+        name: found
         iterator: 'if (.namespace // "") == "" or (.name // "") == "" then [] else [ ((.crds | arrays | .[] | objects), (.namedkind | arrays | .[] | objects)) ] | unique_by([.version, .plural]) end'
       path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural }
       verb: GET
@@ -88,9 +88,18 @@ spec:
   {{/* aggregate row (count() is a UInt64 → serialized as a STRING → tonumber). With no */}}
   {{/* matching spans the row still exists with reconciles=0 (and NaN/epoch aggregates), */}}
   {{/* so p95/last are nulled unless n > 0. */}}
+  {{/* WHETHER IT WAS READ. `read` is true only when the ClickHouse stage answered with a `data` list and left no entry in perfError. No entry at
+       all (the composition was not found for the caller, so the stage made no call) and an entry in perfError (ClickHouse missing, slow or
+       refusing) are both "not read": the three tiles then show a dash, and one line under them says the reconcile timings could not be read and why
+       (`unreadKey`: the catalog sentence for the class of the failure, denied | unreachable | unexpected). 0 is shown only after a real answer. */}}
   filter: >
-    (((.perf.data) // [])[0] // {}) as $r
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
+    (.perf | if type == "object" then .data else null end | if type == "array" then . else null end) as $rows
+    | (($rows != null) and ((.perfError // null) == null)) as $read
+    | (($rows // [])[0] // {}) as $r
     | (($r.reconciles // "0") | tonumber) as $n
-    | { n: $n,
+    | { read: $read,
+        unreadKey: ({ "denied": "app.observability.latency-controller.message-failed-denied", "unreachable": "app.observability.latency-controller.message-failed-unreachable", "unexpected": "app.observability.latency-controller.message-failed-unexpected" }[(.perfError // null) | readCauseSlug]),
+        n: $n,
         p95: (if $n > 0 then ($r.p95_ms // null) else null end),
         last: (if $n > 0 then ($r.last_ts // "") else "" end) }

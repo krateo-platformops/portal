@@ -513,6 +513,65 @@ def check_rows_open_check_has_teeth(c):
     return miss + ([] if got else ['control: a Traces list that stacks nothing passed, the check is not looking'])
 
 
+def asks_with_the_callers_rights_only(step, steps):
+    """A stage needs no userAccessFilter when nothing is read with more than the caller's rights.
+    (1) An `access` stage reads nothing: it answers a verdict.
+    (2) A list dialled as the caller (no endpointRef) is fine ONLY if an `access` stage before it asks the same verb (list), resource and
+        namespace, and the list's iterator depends on that answer: it runs only after a yes (`select(<def over that stage>)`)."""
+    if step.get('endpointRef'):
+        return False
+    if step.get('access'):
+        return True
+    m = re.match(r'/api/v1/namespaces/([^/?]+)/([^/?]+)', step.get('path') or '')
+    dep = step.get('dependsOn') or {}
+    acc = next((x for x in steps if x['name'] == dep.get('name') and x.get('access')), None)
+    if not m or not acc or step.get('verb', 'GET') != 'GET':
+        return False
+    a = acc['access']
+    if (a.get('verb'), a.get('group', ''), a.get('resource'), a.get('namespace')) != ('list', '', m.group(2), m.group(1)):
+        return False
+    it = dep.get('iterator') or ''
+    defs = [d for d, body in re.findall(r'def (\w+): ([^;]*);', it) if '.' + acc['name'] in body]
+    return any(re.search(r'select\(\s*' + d + r'\b', it) for d in defs)
+
+
+def check_asks_with_the_callers_rights_has_teeth(on):
+    f = []
+    steps = on.get('RESTAction', 'obs-reconciliation')['spec']['api']
+    by = {x['name']: x for x in steps}
+    if 'telemetryStoreMay' not in by:
+        return ['the reconciliation action has no telemetryStoreMay stage: nothing to check']
+    for n in ('telemetryStoreMay', 'telemetryStore'):
+        if not asks_with_the_callers_rights_only(by[n], steps):
+            f.append(f'{n}: needs no userAccessFilter by its property, and was refused')
+    tele = by['telemetryStore']
+
+    def mutated(**kw):
+        t = copy.deepcopy(tele)
+        for k, v in kw.items():
+            if k == 'iterator':
+                t['dependsOn']['iterator'] = v
+            elif k == 'dependsOn':
+                t['dependsOn'] = v
+            else:
+                t[k] = v
+        return t
+    it = tele['dependsOn']['iterator']
+    for name, st in (('the iterator without the select over the access answer', mutated(iterator=it.replace('select(telemetryStoreMayList)', 'select(true)'))),
+                     ('no iterator', mutated(iterator='')),
+                     ('waiting on a stage that is not an access stage', mutated(dependsOn={'name': 'sharedKinds', 'iterator': it})),
+                     ('another namespace', mutated(path=tele['path'].replace('/namespaces/', '/namespaces/other-'))),
+                     ('another resource', mutated(path=tele['path'].replace('/services', '/secrets'))),
+                     ('an endpointRef', mutated(endpointRef={'name': 'e'}))):
+        if asks_with_the_callers_rights_only(st, steps):
+            f.append(f'control: {name} passed, the check is not looking')
+    other = copy.deepcopy(steps)
+    next(x for x in other if x['name'] == 'telemetryStoreMay')['access']['verb'] = 'get'
+    if asks_with_the_callers_rights_only(tele, other):
+        f.append('control: an access stage asking another verb passed, the check is not looking')
+    return f
+
+
 def check_recon_query(on):
     f = []
     reqs, _, _ = recon_out(on)
@@ -531,7 +590,8 @@ def check_recon_query(on):
            "AND Timestamp > now() - INTERVAL 24 HOUR GROUP BY kind, ns, name FORMAT JSON")
     for step in on.get('RESTAction', 'obs-reconciliation')['spec']['api']:
         # the two discovery stages name the kinds the caller may find a composition of; they are read as the caller and carry no object
-        if not step.get('endpointRef') and not step.get('userAccessFilter') and step['name'] not in ('sharedVersions', 'sharedKinds'):
+        if not step.get('endpointRef') and not step.get('userAccessFilter') and step['name'] not in ('sharedVersions', 'sharedKinds') \
+                and not asks_with_the_callers_rights_only(step, on.get('RESTAction', 'obs-reconciliation')['spec']['api']):
             f.append(f'{step["name"]}: an apiserver stage with no userAccessFilter')
         if not step.get('continueOnError') or not step.get('errorKey'):
             f.append(f'{step["name"]}: needs continueOnError and an errorKey')
@@ -575,7 +635,12 @@ def check_range_windows(on):
         steps = [st for st in ra['spec'].get('api') or [] if st.get('endpointRef') and '.range' in (st.get('path') or '')]
         if not steps:
             continue
-        stub = {st['name']: ch([]) for st in ra['spec']['api']}
+        # an access stage answers a list of verdicts, not a ClickHouse object
+        stub = {st['name']: ([{'allowed': True}] if st.get('access') else ch([])) for st in ra['spec']['api']}
+        # the window is read when the store is THERE: a list that holds the store's Service. (An empty list is the "not installed"
+        # answer, and then the ClickHouse stage rightly asks for nothing; test-telemetry-order covers that.)
+        if 'telemetryStore' in stub:
+            stub['telemetryStore'] = {'items': [{'metadata': {'name': 'krateo-clickstack-api'}}]}
         for rng, iv in WINDOWS.items():
             reqs, _, _ = gates.resolve(ra, {'range': rng}, stub)
             for st in steps:
@@ -1251,7 +1316,7 @@ def check_row_menu_access(c):
     hn = wd(c, 'PageHeader', 'component-detail-page-header', dn, {'name': 'nope'})
     expect(f, 'header: a missing Deployment says so by key', (hn['subtitleKey'], hn['tags'][0].get('labelKey')), (K + 'subtitle-missing', K + 'state-not-found'))
     expect(f, 'scale form: the field and its help are catalog messages', (lambda p: (p['titleKey'], p['descriptionKey']))(wd(c, 'Form', 'component-detail-scale', d1, {'name': 'snowplow'})['schema']['properties']['replicas']),
-           (K + 'scale-replicas', K + 'scale-replicas-help'))
+           (K + 'scale-replicas', K + 'scale-replicas-help-2'))
     sa = wd(c, 'Form', 'component-detail-scale', d1, {'name': 'snowplow'})['actions']['rest'][0]
     expect(f, 'scale form: the confirmation names the component, says what 0 means, and does not state old and new counts',
            (sa['requireConfirmation'], sa['confirmation']['titleKey'], sa['confirmation']['titleParams'], sa['confirmation']['messageKey'], sa['confirmation']['messageParams'], sa['payloadToOverride'][0]['name'], 'from' in sa['confirmation']['message']),
@@ -1530,6 +1595,51 @@ def recon_metrics(on, rng, series, failed=False):
     return reqs, out
 
 
+def check_failed_reads_are_not_numbers(on):
+    """A read that failed is never a 0, a "none" or a "no ... was read": each widget below says it could not be read, and its control, the same read
+    answering with a real zero or no rows, says what it always said."""
+    f = []
+    UNREAD = 'app.observability.health.unread'
+    ra = lambda name, extras, responses: gates.resolve(on.get('RESTAction', name), extras, responses)[2]
+    # Reconcile throughput: either counter read failing is "could not be read", not "0 failures".
+    out = ra('obs-reconcile-metrics', {'range': '24h'}, {'recon': ch([]), 'fail': CH_DOWN})
+    expect(f, 'throughput, the failure read down', (out['failed'], wd(on, 'Card', 'obs-throughput-card', out)['extraKey']), (True, UNREAD))
+    out = ra('obs-reconcile-metrics', {'range': '24h'}, {'recon': ch([]), 'fail': ch([])})
+    expect(f, 'throughput, control: no counter rows', (out['failed'], wd(on, 'Card', 'obs-throughput-card', out)['extraKey']),
+           (False, 'app.observability.throughput-extra.none'))
+    # Reconcile time: the percentiles and the phases.
+    for label, resp in (('percentiles down', {'pctl': CH_DOWN, 'phases': ch([])}), ('phases down', {'pctl': ch([]), 'phases': CH_DOWN})):
+        out = ra('obs-reconcile-perf', {'range': '24h'}, resp)
+        expect(f, f'reconcile time, {label}', (out['failed'], wd(on, 'Card', 'obs-phases-card', out)['extraKey'],
+                                              wd(on, 'Statistic', 'obs-perf-p95', out)['value']), (True, UNREAD, '—'))
+    out = ra('obs-reconcile-perf', {'range': '24h'}, {'pctl': ch([]), 'phases': ch([])})
+    expect(f, 'reconcile time, control: no rows', (out['failed'], wd(on, 'Card', 'obs-phases-card', out)['extraKey']), (False, 'app.observability.phases-extra.avg'))
+    # Resource usage: the totals and the pods.
+    zero = ch([{'cpu_cores': 0, 'mem_gib': 0, 'pods': 0}])
+    for label, resp in (('totals down', {'pods': ch([]), 'totals': CH_DOWN}), ('pods down', {'pods': CH_DOWN, 'totals': zero})):
+        out = ra('obs-resource-usage', {'range': '24h'}, resp)
+        expect(f, f'resource usage, {label}', (out['failed'], wd(on, 'Card', 'obs-resource-card', out)['extraKey'],
+                                              wd(on, 'Paragraph', 'obs-resource-none', out)['textKey']), (True, UNREAD, 'app.observability.resource-none.unread'))
+    out = ra('obs-resource-usage', {'range': '24h'}, {'pods': ch([]), 'totals': zero})
+    expect(f, 'resource usage, control: a real zero', (out['failed'], wd(on, 'Card', 'obs-resource-card', out)['extraKey'], wd(on, 'Card', 'obs-resource-card', out)['extra'],
+                                                      wd(on, 'Paragraph', 'obs-resource-none', out)['textKey']),
+           (False, '', '0 cores · 0 GiB · 0 pods', 'app.observability.resource-none.text'))
+    # The trend's two charts.
+    out = ra('obs-resource-usage-series', {'range': '24h'}, {'usage': CH_DOWN})
+    expect(f, 'resource trend, read down', (out['failed'], wd(on, 'Card', 'obs-resource-trend-card', out)['extraKey']), (True, UNREAD))
+    out = ra('obs-resource-usage-series', {'range': '24h'}, {'usage': ch([])})
+    expect(f, 'resource trend, control: no rows', (out['failed'], wd(on, 'Card', 'obs-resource-trend-card', out)['extraKey']), (False, 'app.observability.resource-trend.extra'))
+    # The two tables: an empty table says why only when the read failed.
+    for ra_name, step, table in (('obs-reconcile-by-composition', 'byc', 'obs-reconcile-by-composition'), ('obs-log-stream', 'stream', 'obs-log-stream')):
+        out = ra(ra_name, {'range': '24h'}, {step: CH_DOWN})
+        w = wd(on, 'Table', table, out)
+        expect(f, f'{table}, read down', (out['failed'], w.get('emptyTextKey'), w.get('emptyText')), (True, 'app.observability.table.unread', 'These rows could not be read.'))
+        out = ra(ra_name, {'range': '24h'}, {step: ch([])})
+        w = wd(on, 'Table', table, out)
+        expect(f, f'{table}, control: no rows', (out['failed'], w.get('emptyTextKey') or '', w.get('emptyText') or ''), (False, '', ''))
+    return f
+
+
 def check_reconcile_slots(on):
     """Reconcile throughput draws EVERY 10-minute slot of the window: a slot with no spans at all is no
     data (v null, slot missing, a break over a "No data" band), 0 reconciles among spans is a measured
@@ -1760,6 +1870,7 @@ def main():
         ('Reconciliation and Traces rows have a real Open link', lambda: check_rows_have_a_real_open_link(c)),
         ('the Open link check fails on a list without it', lambda: check_rows_open_check_has_teeth(c)),
         ('Reconciliation: the reads', lambda: check_recon_query(on)),
+        ('a stage that needs no userAccessFilter says why', lambda: check_asks_with_the_callers_rights_has_teeth(on)),
         ('every query a range chip drives reads the window the chip names', lambda: check_range_windows(on)),
         ('Telemetry: figures, errors as cards, the stream as the full list, the side, the search', lambda: check_telemetry(c, on)),
         ('Components: figures, chips, cards, the full list, the side, the search', lambda: check_components(c)),
@@ -1783,6 +1894,7 @@ def main():
         ('Every chart names its unit on the y axis', lambda: check_axis_units(on)),
         ('SP charts draw their series under plain names', lambda: check_sp_series_names(on)),
         ('Reconcile throughput: every slot, no data apart from zero, the slot still filling', lambda: check_reconcile_slots(on)),
+        ('A read that failed is not a zero, a none or a no-data line, and its control still is', lambda: check_failed_reads_are_not_numbers(on)),
         ('SP charts: the bucket holding now is partial, unsmoothed', lambda: check_sp_current_slot(on)),
     ]
     if crds_dir:

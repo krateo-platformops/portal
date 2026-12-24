@@ -19,20 +19,24 @@ spec:
     {{/* No download: the table is a reading of the version's schema, not a list to take away. */}}
     exportable: false
     size: small
+    {{/* On a phone (below 520 px) the type, default and description are written under the input's name: four columns side by side cut the last one off and the table scrolled inside its card. Table stackBelow, frontend-crds 1.8.236 (this chart's floor is above it). */}}
     columns:
       - valueKey: name
         title: Input
         titleKey: app.blueprints.detail.inputs-column-input
         sortable: false
       - valueKey: type
+        stackBelow: 520
         title: Type
         titleKey: app.blueprints.detail.inputs-column-type
         sortable: false
       - valueKey: default
+        stackBelow: 520
         title: Default
         titleKey: app.blueprints.detail.inputs-column-default
         sortable: false
       - valueKey: description
+        stackBelow: 520
         title: What it does
         titleKey: app.blueprints.detail.inputs-column-description
         sortable: false

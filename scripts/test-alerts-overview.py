@@ -151,7 +151,7 @@ def check_figures():
     out = resolve({})
     expect(f, 'the five figures', [(s['title'], s['value'], s['caption'], s['tone']) for s in out['stats']],
            [('Firing', '1', 'of 10 alerts', 'alert'), ('Not evaluated', '1', 'no HyperDX alert linked', 'not-evaluated'),
-            ('Pending', '1', 'not decided yet', 'pending'), ('OK', '7', 'of 10 alerts', 'ok'), ('With unresolved incidents', '4', '8 not resolved', 'incident')])
+            ('Pending', '1', 'not decided yet', 'pending'), ('OK', '7', 'of 10 alerts', 'ok'), ('With unresolved incidents', '4', '8 unresolved incidents', 'incident')])
     # A failed read leaves the list card holding one sentence: the card's heading would repeat the page's title, so it is empty; otherwise it is "Alerts".
     failed = tbi.resolve(CH, 'obs-alerts', {'alerts': 'ERROR', 'incidents': 'ERROR'}, {})
     card = lambda o: tbi.resolved_widget(CH, 'Card', 'alerts-list-card', o, {}, 'card')['spec']['widgetData']

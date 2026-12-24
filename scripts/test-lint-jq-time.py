@@ -24,7 +24,7 @@ PLANT_DIR = 'helm/compositions-page/templates'
 PLANT_FILE = f'{PLANT_DIR}/paragraph.composition-detail-paragraph-planted.yaml'
 
 
-TOTAL = 9 + 5 + 3   # the main checks, the five blind-spot plants (BLIND), and the three click-time plants (STORED)
+TOTAL = 9 + 5 + 3 + 5   # the main checks, the five blind-spot plants (BLIND), the three click-time plants (STORED), and the five "just now" sentences
 
 
 def run(tree):
@@ -127,6 +127,17 @@ def main():
         case('a planted age beside a {count:} token still fails', True, 'a jq-formatted age')
         open(plant, 'w').write(paragraph('"app.cards.opened-ago"'))
         case('a catalog key that ends in -ago is a name, not an age', False, 'ok:')
+        # "just now" after a negated ability in the same sentence says when a read failed, not an age; alone, or after a sentence end, it is an age.
+        open(plant, 'w').write(paragraph('"The compositions couldn\u2019t be read just now, so this pin couldn\u2019t be checked."'))
+        case('"couldn\u2019t be read just now" (typographic apostrophe) is a failed read, not an age', False, 'ok:')
+        open(plant, 'w').write(paragraph('"The compositions couldn\'\'t be read just now, so this pin could not be checked."'))
+        case('"couldn\'t be read just now" (straight apostrophe) is a failed read, not an age', False, 'ok:')
+        open(plant, 'w').write(paragraph('"just now"'))
+        case('"just now" alone still fails', True, 'a jq-formatted age')
+        open(plant, 'w').write(paragraph('"Created just now"'))
+        case('"Created just now" still fails', True, 'a jq-formatted age')
+        open(plant, 'w').write(paragraph('"The read couldn\u2019t be made. Updated just now"'))
+        case('"couldn\u2019t be read. Updated just now" (a sentence end between) still fails', True, 'a jq-formatted age')
         open(plant, 'w').write(paragraph('(now - (.t | fromdateiso8601)) | floor | tostring'))
         case('a planted new reader of `now` fails', True, 'Paragraph/planted reads jq `now`')
         os.unlink(plant)

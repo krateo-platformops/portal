@@ -65,6 +65,8 @@ spec:
     {{/* cluster-wide list of the namespaced objects). The subject label (the grant count's */}}
     {{/* join key) and the raw User subject names (users known only by a grant). */}}
     - name: grantBindings
+      dependsOn:
+        name: admin
       path: /apis/rbac.authorization.k8s.io/v1/rolebindings?labelSelector=krateo.io%2Fmanaged-by%3Dportal-access
       verb: GET
       headers:
@@ -90,12 +92,12 @@ spec:
       continueOnError: true
       errorKey: grantRolesError
       filter: '[ .grantRoles.items[]? | ((.metadata.namespace // "") + "/" + (.metadata.name // "")) ]'
-    {{/* THE CALLER'S OWN ACCESS to the writes the row menu makes, asked of the authorizer as the caller (a
-         SelfSubjectAccessReview), so a control the caller cannot use is drawn disabled WITH its reason
-         instead of failing after the click. A control is disabled only on an explicit NO (evaluated and
-         not allowed): a probe that could not be evaluated leaves the control enabled, and the apiserver
-         still refuses a write the caller may not make. The probes are collection-wide in the release
-         namespace, where the User CRs and their password Secrets live. */}}
+    {{/* THE CALLER'S OWN ACCESS to the writes the row menu makes, so a control the caller cannot use is drawn disabled WITH its reason instead of
+         failing after the click. These are `access` stages (snowplow 1.12.92), no longer a SelfSubjectAccessReview each: fewer calls, nothing
+         posted, and the answer works in an export. They answer from RBAC only; that is enough because the answer only greys a button, and
+         the apiserver still refuses a write the caller may not make. A control is disabled only on an explicit NO: a stage that could not
+         be evaluated leaves no answer and the control stays enabled. The namespace is set on each (an empty one would ask for every
+         namespace): the release namespace, where the User CRs and their password Secrets live, or the invitations' own namespace. */}}
     - name: mayPatchUser
       access:
         verb: patch
@@ -177,11 +179,18 @@ spec:
               deleting: ((.status.phase // "Creating") != "SignedIn" and (((.metadata.deletionTimestamp // "") | tostring) != "" or (.status.phase // "Creating") == "Withdrawn")),
               reason: ([.status.conditions[]? | select(.type == "Ready" and .status == "False") | .reason] | .[0] // "") } ]
 {{- end }}
+    {{/* RUNNING ORDER. snowplow runs first every stage without a dependency (in file order), then the dependent ones. If the endpointRef Secret
+         is missing, the resolution stops at the ClickHouse stage and every stage after it in that order is lost, so the ClickHouse stage is
+         the LAST one: it waits for the two stages that ask whether the telemetry store's Service is there (_telemetry-store.tpl: may the caller list it, then the list),
+         which wait for the last Kubernetes stage (mayDeleteRole). With no telemetry store installed the stage is skipped (the caller may list, and the list is
+         empty: nothing else counts). The user
+         list no longer depends on the telemetry store. */}}
+    {{- include "portal.telemetryStoreStages" (dict "ctx" . "after" "mayDeleteRole" "gate" (include "portal.adminAccessGate" .)) | nindent 4 }}
     {{/* The last successful sign-in per username, ADMIN ONLY (see the head of this file). */}}
     - name: lastSignin
       dependsOn:
-        name: ""
-        iterator: '[ {{ include "portal.adminAccessGate" . }} | {admin: true} ]'
+        name: telemetryStore
+        iterator: '{{ include "portal.telemetryStoreDefs" . }} [ {{ include "portal.adminAccessGate" . }} | select(telemetryStoreAbsent | not) | {admin: true} ]'
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
@@ -254,7 +263,7 @@ spec:
                   lastSignin: (if ($signinRead | not) then "hidden"
                                elif ($signins[$u] // null) == null then "none"
                                else (($signins[$u] / 1000) | floor | todate) end),
-                  signInMethod: (($actions[$u] // "") as $a | if $signinRead | not then ""
+                  signInMethod: (($actions[$u] // "") as $a | if $signinRead | not then "unknown"
                                  elif ($a | endswith(".ldap")) then "ldap"
                                  elif ($a | endswith(".oidc")) or ($a | endswith(".oauth")) then "sso"
                                  else "" end),

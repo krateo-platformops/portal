@@ -1,0 +1,2 @@
+{{/* Who already has access to this composition, for the Share drawer (_share-api.tpl, share.who). */}}
+{{ include "share.who" (dict "ctx" $ "name" "composition-share-who") }}

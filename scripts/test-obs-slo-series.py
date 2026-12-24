@@ -62,7 +62,7 @@ WINDOWS = {'1h': (120, 30), '6h': (600, 36), '24h': (1800, 48), '7d': (14400, 42
 FIXED_CUR = calendar.timegm((2026, 12, 2, 12, 0, 0))      # the slot that holds "now" in the fixtures (24 h, 30 min)
 GAP = (calendar.timegm((2026, 12, 2, 3, 0, 0)), calendar.timegm((2026, 12, 2, 5, 0, 0)))   # no row, any series
 UI = ['Page load', 'Open a composition', 'Submit a form', 'Publish a page']
-SEC = 'Couldn’t read this from ClickHouse.'
+SEC = 'Couldn’t read this from the log and trace store.'
 
 
 def label(ms):

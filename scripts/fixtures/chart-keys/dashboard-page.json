@@ -32,6 +32,8 @@
       "app.dashboard.returning.change-who"
     ],
     "Listy/dashboard-since-list dataSource": [
+      "app.dashboard.since.clusters-down",
+      "app.dashboard.since.compositions-ready",
       "app.dashboard.since.incidents-cleared",
       "app.dashboard.since.incidents-new",
       "app.dashboard.since.proposals-decided",
@@ -53,15 +55,7 @@
       "app.dashboard.strip.title-reviews"
     ],
     "Listy/dashboard-trial dataSource": [
-      "app.dashboard.trial.credit-exhausted-desc",
-      "app.dashboard.trial.credit-exhausted-title",
-      "app.dashboard.trial.credit-generic-desc",
-      "app.dashboard.trial.credit-generic-title",
-      "app.dashboard.trial.credit-monthly-desc",
-      "app.dashboard.trial.credit-monthly-title",
-      "app.dashboard.trial.credit-monthly-used-up-title",
       "app.dashboard.trial.description",
-      "app.dashboard.trial.monthly-used-up",
       "app.dashboard.trial.title"
     ],
     "PieChart/dashboard-needs-by-source legendLabels": [
@@ -312,12 +306,14 @@
       "app.compositions.rollout.submitted",
       "app.compositions.rollout.unknown",
       "app.compositions.rollout.upgrading",
+      "app.dashboard.first-composition.open",
       "app.dashboard.guide-default.intro-failed",
       "app.dashboard.guide-default.intro-first",
       "app.dashboard.guide-default.intro-ready",
       "app.dashboard.guide-default.intro-ready-took",
       "app.dashboard.guide-default.step1-desc",
       "app.dashboard.guide-default.step1-done",
+      "app.dashboard.guide-default.step1-link",
       "app.dashboard.guide-default.step1-title",
       "app.dashboard.guide-default.step2-desc",
       "app.dashboard.guide-default.step2-done",
@@ -612,6 +608,8 @@
     "RESTAction/dashboard-pinned": [
       "app.dashboard.pinned.unavailable",
       "app.dashboard.pinned.unavailable-hint",
+      "app.dashboard.pinned.unread",
+      "app.dashboard.pinned.unread-hint",
       "app.shared.composition-state.degraded",
       "app.shared.composition-state.drift",
       "app.shared.composition-state.failed",
@@ -629,6 +627,18 @@
       "app.audit.action.group-create",
       "app.audit.action.group-delete",
       "app.audit.action.group-describe",
+      "app.audit.action.idp-account-created",
+      "app.audit.action.idp-credential-removed",
+      "app.audit.action.idp-credential-set",
+      "app.audit.action.idp-email-changed",
+      "app.audit.action.idp-email-verified",
+      "app.audit.action.idp-profile-changed",
+      "app.audit.action.idp-provider-linked",
+      "app.audit.action.idp-provider-unlinked",
+      "app.audit.action.idp-reset-requested",
+      "app.audit.action.idp-setup-link-used",
+      "app.audit.action.idp-signin",
+      "app.audit.action.idp-signout",
       "app.audit.action.login",
       "app.audit.action.membership-join",
       "app.audit.action.membership-join-self",
@@ -881,6 +891,7 @@
     ],
     "Steps/dashboard-guide-steps items": [
       "app.dashboard.guide-steps.description-reason",
+      "app.dashboard.guide-steps.description-unread",
       "app.shared.operator-text.localized",
       "app.shared.steps.who-platform",
       "app.shared.steps.who-you"
@@ -912,6 +923,26 @@
     "app.audit."
   ],
   "fields": {
+    "Alert/dashboard-ai-budget-generic": {
+      "description": "app.dashboard.budget.generic-body-2",
+      "title": "app.dashboard.budget.generic-title"
+    },
+    "Alert/dashboard-ai-budget-month": {
+      "description": "app.dashboard.budget.month-body-2",
+      "title": "app.dashboard.budget.month-title"
+    },
+    "Alert/dashboard-ai-budget-month-until": {
+      "description": "app.dashboard.budget.month-until-body-2",
+      "title": "app.dashboard.budget.month-until-title"
+    },
+    "Alert/dashboard-ai-budget-trial": {
+      "description": "app.dashboard.budget.trial-body-2",
+      "title": "app.dashboard.budget.trial-title"
+    },
+    "Alert/dashboard-ai-budget-warn": {
+      "description": "app.dashboard.budget.warn-body-2",
+      "title": "app.dashboard.budget.warn-title"
+    },
     "Button/dashboard-ask-agentiko": {
       "label": "app.dashboard.ask-agentiko.label"
     },
@@ -942,7 +973,17 @@
     },
     "Button/dashboard-fc-delete": {
       "actions.rest[0].successMessage": "app.compositions.detail.deleted",
+      "disabledReason": [
+        "app.compositions.edit.denied"
+      ],
       "label": "app.compositions.detail.delete"
+    },
+    "Button/dashboard-fc-edit": {
+      "actions.openDrawer[0].title": "app.compositions.detail.edit-drawer-title",
+      "disabledReason": [
+        "app.compositions.edit.denied"
+      ],
+      "label": "app.compositions.detail.edit-values"
     },
     "Button/dashboard-fc-open": {
       "label": "app.dashboard.first-composition.open"
@@ -1162,6 +1203,9 @@
         "app.dashboard.guide-default.intro-first"
       ]
     },
+    "Paragraph/dashboard-health-unread": {
+      "text": "app.dashboard.health.unread"
+    },
     "Paragraph/dashboard-help-text": {
       "text": "app.dashboard.first-visit.help-text"
     },
@@ -1178,6 +1222,9 @@
       "text": [
         "app.dashboard.needs.showing"
       ]
+    },
+    "Paragraph/dashboard-platform-unread": {
+      "text": "app.dashboard.platform-namespaces.unread"
     },
     "Paragraph/dashboard-quiet": {
       "text": []

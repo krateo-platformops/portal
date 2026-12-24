@@ -1,0 +1,2 @@
+{{/* What the Share drawer's form reads: the SAME stages as the Access page's read (_share-api.tpl), for the ONE composition the page names. */}}
+{{ include "share.api" (dict "ctx" $ "fixed" true "name" "composition-share") }}

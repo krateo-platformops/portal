@@ -1,0 +1,494 @@
+{{/* COPIED FROM helm/settings-page/templates/_share-api.tpl so this chart can include the share defines (a define lives in the chart that declares it). scripts/test-copied-helpers.py keeps it byte-identical. */}}
+{{/* SHARE ONE COMPOSITION (the Access page's "Share a composition" form and "Shared compositions" list). Read as the
+     signed-in person, so what is offered, what is greyed and what is listed is what that person may do.
+     Emits:
+     .options   the compositions the caller may list, as `{label, description, value}`, without the ones this persona
+                already holds a Role for. `value` is `<apiVersion>|<Kind>|<plural>|<namespace>|<name>|<uid>`: all the
+                form needs to name the composition in a Role (its plural, under resourceNames) and to tie the Role to it
+                (an ownerReference needs the apiVersion, kind, name and uid). Kinds come from the CompositionDefinitions
+                the caller may list UNIONED with the API server's own discovery of the composition group, so a customer's
+                administrator, who holds rights on their compositions but none on the blueprints, is offered them.
+     .groups    {mode, options}: `set` (the ConfigMap krateo-system/krateo-access-groups is readable and names groups: each
+                `{id, label, names}`, ALL its names written as subjects and shown once), `free` (the ConfigMap does not exist and the caller is a
+                cluster administrator: a group's name is typed, not checked) or `person` (everything else: sharing is with a person only).
+     .shared    one row per Role labelled krateo.io/shared-composition the caller may list, with `state` shared (a
+                RoleBinding exists) or unfinished (the Role is there, the binding is not: a share that stopped half way, or a binding somebody deleted on purpose; the page says "Not in effect").
+     .deniedCreateRole, .shared[].cannotRemove   what the caller may not do, from the caller's own RBAC (access stages). */}}
+{{/* THE STATE OF A SHARE is computed in one place: a Role is "shared" when a RoleBinding of the same namespace names it, otherwise "unfinished". The Access page list (share.api) and the
+     list in a composition's page (share.who) both call this one jq definition, with the RoleBindings the caller may list and the Role's row. */}}
+{{- define "share.stateDef" -}}
+def shareState($bindings; $r): (if ([ $bindings[] | select(.namespace == $r.namespace and .roleName == $r.name) ] | length) > 0 then "shared" else "unfinished" end);
+{{- end -}}
+{{/* THE SHARE RESTACTION, ONE DEFINITION (dict: ctx, name, fixed). The Access page renders it as "access-share" (every composition the caller may list, the labelled
+     Roles and RoleBindings, the removal rights); the copy in the compositions page (COPIED FROM, byte-identical) renders it as "composition-share" with `fixed`: the
+     ONE composition the page names (extras name, namespace, apiVersion, kind), listed by a field selector as the caller, the same answers for the same form, and
+     none of the stages that read the whole list of shares. */}}
+{{- define "share.api" -}}
+{{- $ctx := .ctx -}}{{- $fixed := .fixed -}}{{- $name := .name -}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ctx.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+  - name: crds
+    path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
+    verb: GET
+    headers:
+      - 'Accept: application/json'
+    userAccessFilter:
+      verb: list
+      group: core.krateo.io
+      resource: compositiondefinitions
+      namespaceFrom: .metadata.namespace
+    filter: '[.crds.items[]? | select(.status.resource != null and .status.apiVersion != null) | {plural: .status.resource, version: (.status.apiVersion | split("/")[1])}] | unique'
+    continueOnError: true
+    errorKey: crdsError
+  - name: versions
+    dependsOn:
+      name: crds
+    path: /apis/composition.krateo.io
+    verb: GET
+    headers:
+      - 'Accept: application/json'
+    filter: '[.versions.versions[]? | {version: .version}]'
+    continueOnError: true
+    errorKey: versionsError
+  - name: kinds
+    dependsOn:
+      name: versions
+      iterator: ".versions"
+    path: ${ "/apis/composition.krateo.io/" + .version }
+    verb: GET
+    headers:
+      - 'Accept: application/json'
+    filter: '(.kinds // .) as $r | [ $r.resources[]? | select((.name | test("/")) | not) | {kind: .kind, plural: .name, version: ($r.groupVersion | split("/")[1])} ]'
+    continueOnError: true
+    errorKey: kindsError
+{{- if $fixed }}
+  - name: allCompositions
+    dependsOn:
+      name: kinds
+      iterator: '(.kind // "") as $k | (((.apiVersion // "") | split("/") | .[1]) // "") as $v | (.name // "") as $n | (.namespace // "") as $ns | [ ((.kinds // []) | flatten)[] | select(.kind == $k and .version == $v) | {plural, version, n: $n, ns: $ns} ] | unique'
+    path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural + "?fieldSelector=metadata.name%3D" + .n + "%2Cmetadata.namespace%3D" + .ns }
+    verb: GET
+    headers:
+      - 'Accept: application/json'
+    userAccessFilter:
+      verb: list
+      group: composition.krateo.io
+      resourcesFrom: '(.kind // "") as $k | (((.apiVersion // "") | split("/") | .[1]) // "") as $v | [ ((.kinds // []) | flatten)[] | select(.kind == $k and .version == $v) | .plural ] | unique'
+      namespaceFrom: .metadata.namespace
+    filter: '[(.allCompositions // .).items[]? | {uid: .metadata.uid, name: .metadata.name, ns: .metadata.namespace, kind: .kind, av: .apiVersion}]'
+    continueOnError: true
+    errorKey: allCompositionsError
+{{- else }}
+  - name: allCompositions
+    dependsOn:
+      name: kinds
+      iterator: '(((.crds // []) + ((.kinds // []) | flatten | map({plural, version}))) | unique)'
+    path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural }
+    verb: GET
+    headers:
+      - 'Accept: application/json'
+    userAccessFilter:
+      verb: list
+      group: composition.krateo.io
+      resourcesFrom: '[ ((.crds // []) + ((.kinds // []) | flatten | map({plural, version})))[] | .plural ] | unique'
+      namespaceFrom: .metadata.namespace
+    filter: '[(.allCompositions // .).items[]? | {uid: .metadata.uid, name: .metadata.name, ns: .metadata.namespace, kind: .kind, av: .apiVersion}]'
+    continueOnError: true
+    errorKey: allCompositionsError
+{{- end }}
+{{- if not $fixed }}
+{{ include "share.sharedStages" $ctx }}
+{{- end }}
+  {{/* The groups the platform names for sharing. Read as the caller; a refusal or a missing ConfigMap leaves `free`. */}}
+  - name: groupsCm
+    path: /api/v1/namespaces/krateo-system/configmaps/krateo-access-groups
+    verb: GET
+    headers:
+      - 'Accept: application/json'
+    continueOnError: true
+    errorKey: groupsCmError
+    filter: '{found: ((.groupsCm.data // null) != null), groups: (.groupsCm.data.groups // "")}'
+  {{/* May the caller create roles in the active namespace, and delete them in each namespace a shared pair lives in? Both are
+       `access` stages (snowplow 1.12.92): answered from the caller's own RBAC, no POST, so the RESTAction stays stored and
+       pushed. A stage that failed is an errorKey and no answer; the apiserver still refuses a write the caller may not make. */}}
+  {{/* Whether the caller may read the groups list, and whether they are a cluster administrator (create on clusterrolebindings:
+       through an access check, never through a group's name). With the list in hand the form offers its groups; with none, a
+       cluster administrator may type a group's name (not checked), and everybody else shares with a person only. */}}
+  - name: mayReadGroups
+    continueOnError: true
+    errorKey: mayReadGroupsError
+    access:
+      verb: get
+      group: ""
+      resource: configmaps
+      namespace: krateo-system
+      name: krateo-access-groups
+  - name: isClusterAdmin
+    continueOnError: true
+    errorKey: isClusterAdminError
+    access:
+      verb: create
+      group: rbac.authorization.k8s.io
+      resource: clusterrolebindings
+      namespace: ""
+  - name: mayCreateRole
+    dependsOn:
+      name: ""
+{{- if $fixed }}
+      iterator: '[ { namespace: (.namespace // "") } ]'
+{{- else }}
+      iterator: '[ { namespace: (.ns // "") } ]'
+{{- end }}
+    continueOnError: true
+    errorKey: mayCreateRoleError
+    access:
+      verb: create
+      group: rbac.authorization.k8s.io
+      resource: roles
+      namespace: ${ .namespace }
+  - name: mayCreateRoleBinding
+    dependsOn:
+      name: ""
+{{- if $fixed }}
+      iterator: '[ { namespace: (.namespace // "") } ]'
+{{- else }}
+      iterator: '[ { namespace: (.ns // "") } ]'
+{{- end }}
+    continueOnError: true
+    errorKey: mayCreateRoleBindingError
+    access:
+      verb: create
+      group: rbac.authorization.k8s.io
+      resource: rolebindings
+      namespace: ${ .namespace }
+  {{/* Which level of rights the caller may GIVE on each composition: what they hold on it by name (access stages, their own RBAC;
+       `name` is honoured for get, patch and delete). The apiserver's escalation check allows a Role only for verbs the grantor holds,
+       so the form offers a level only where one of the listed compositions allows it. A failed or missing answer is "not held". */}}
+  - name: mayGet
+    dependsOn:
+      name: allCompositions
+      iterator: &compIter '. as $d | [ (($d.allCompositions // []) | flatten)[] | . as $c | ((($d.kinds // []) | flatten) | map(select(.kind == $c.kind and .version == ($c.av | split("/")[1]))) | first) as $m | select($m != null) | {resource: $m.plural, namespace: $c.ns, name: $c.name} ] | .[0:500]'
+    continueOnError: true
+    errorKey: mayGetError
+    access:
+      verb: get
+      group: composition.krateo.io
+      resource: ${ .resource }
+      namespace: ${ .namespace }
+      name: ${ .name }
+  - name: mayPatch
+    dependsOn:
+      name: allCompositions
+      iterator: *compIter
+    continueOnError: true
+    errorKey: mayPatchError
+    access:
+      verb: patch
+      group: composition.krateo.io
+      resource: ${ .resource }
+      namespace: ${ .namespace }
+      name: ${ .name }
+  - name: mayDelete
+    dependsOn:
+      name: allCompositions
+      iterator: *compIter
+    continueOnError: true
+    errorKey: mayDeleteError
+    access:
+      verb: delete
+      group: composition.krateo.io
+      resource: ${ .resource }
+      namespace: ${ .namespace }
+      name: ${ .name }
+  {{/* The same question for a WHOLE kind in one namespace (the second scope: every composition of one blueprint there, no names): what the caller
+       holds on the kind. The grant gives get, list and watch, so a caller holding no list on it is offered nothing; patch and delete
+       decide the levels. No `name`: the kind is asked as a whole. */}}
+  - name: mayKindList
+    dependsOn:
+      name: allCompositions
+      iterator: &kindIter '. as $d | [ (($d.allCompositions // []) | flatten)[] | . as $c | ((($d.kinds // []) | flatten) | map(select(.kind == $c.kind and .version == ($c.av | split("/")[1]))) | first) as $m | select($m != null) | {resource: $m.plural, namespace: $c.ns} ] | unique | .[0:200]'
+    continueOnError: true
+    errorKey: mayKindListError
+    access:
+      verb: list
+      group: composition.krateo.io
+      resource: ${ .resource }
+      namespace: ${ .namespace }
+  - name: mayKindPatch
+    dependsOn:
+      name: allCompositions
+      iterator: *kindIter
+    continueOnError: true
+    errorKey: mayKindPatchError
+    access:
+      verb: patch
+      group: composition.krateo.io
+      resource: ${ .resource }
+      namespace: ${ .namespace }
+  - name: mayKindDelete
+    dependsOn:
+      name: allCompositions
+      iterator: *kindIter
+    continueOnError: true
+    errorKey: mayKindDeleteError
+    access:
+      verb: delete
+      group: composition.krateo.io
+      resource: ${ .resource }
+      namespace: ${ .namespace }
+{{- if not $fixed }}
+  - name: mayRemove
+    dependsOn:
+      name: sharedRoles
+      iterator: '[ (.sharedRoles // [])[] | {namespace: .namespace} ] | unique'
+    continueOnError: true
+    errorKey: mayRemoveError
+    access:
+      verb: delete
+      group: rbac.authorization.k8s.io
+      resource: roles
+      namespace: ${ .namespace }
+  - name: mayRemoveBinding
+    dependsOn:
+      name: sharedRoles
+      iterator: '[ (.sharedRoles // [])[] | {namespace: .namespace} ] | unique'
+    continueOnError: true
+    errorKey: mayRemoveBindingError
+    access:
+      verb: delete
+      group: rbac.authorization.k8s.io
+      resource: rolebindings
+      namespace: ${ .namespace }
+{{- end }}
+  filter: >
+    {{ include "share.stateDef" $ctx }}
+{{- if $fixed }}
+    (if (.namespace // "") != "" then .namespace else {{ $ctx.Release.Namespace | quote }} end) as $ns
+{{- else }}
+    (if (.ns // "") != "" then .ns else {{ $ctx.Release.Namespace | quote }} end) as $ns
+{{- end }}
+    | ((.kinds // []) | flatten) as $k
+{{- if $fixed }}
+    {{/* The composition's page lists no shared pairs (the who-table has its own RESTAction), so this RESTAction has no sharedRoles, sharedBindings,
+         mayRemove or mayRemoveBinding stage: nothing is read here that no stage answers. */}}
+    | ([]) as $roles
+    | ([]) as $bindings
+    | ([]) as $deniedNs
+{{- else }}
+    | ([ ((.sharedRoles // []) | if type == "array" then . else [.] end)[] | objects ]) as $roles
+    | ([ ((.sharedBindings // []) | if type == "array" then . else [.] end)[] | objects ]) as $bindings
+    | ([ ((.mayRemove // []), (.mayRemoveBinding // [])) | [ . ] | flatten | .[] | objects | select(has("allowed") and .allowed != true) | .namespace ]) as $deniedNs
+{{- end }}
+    | def held($v): reduce ([ ($v // []) | [ . ] | flatten | .[] | objects | select(has("allowed")) ][]) as $a ({}; .[$a.namespace + "/" + $a.resource + "/" + $a.name] = ($a.allowed == true));
+      held(.mayGet) as $hGet | held(.mayPatch) as $hPatch | held(.mayDelete) as $hDelete
+    | def heldKind($v): reduce ([ ($v // []) | [ . ] | flatten | .[] | objects | select(has("allowed")) ][]) as $a ({}; .[$a.namespace + "/" + $a.resource] = ($a.allowed == true));
+      heldKind(.mayKindList) as $kList | heldKind(.mayKindPatch) as $kPatch | heldKind(.mayKindDelete) as $kDelete
+    | (try ((.groupsCm.groups // "") | fromjson) catch null) as $map
+{{- if $fixed }}
+    | ({{ include "share.ops" (dict "ctx" $ctx "fixed" true "inert" false) | fromYamlArray | toJson }}) as $ops
+{{- end }}
+    | {
+{{- if not $fixed }}
+      username: (.username // ""),
+{{- end }}
+      ns: $ns,
+      deniedCreateRole: (([ ((.mayCreateRole // []), (.mayCreateRoleBinding // [])) | [ . ] | flatten | .[] | objects | select(has("allowed")) | select(.allowed != true) ] | length) > 0),
+      groups: (def yes($p): ([ ($p // []) | [ . ] | flatten | .[] | objects | select(has("allowed")) ] | .[0]) as $r | ($r != null and $r.allowed == true);
+               ([ ($map | if type == "array" then . else [] end)[] | select((.names // []) | length > 0) ]) as $listed
+               | if (.groupsCm.found // false) and ($listed | length) > 0
+                   then {mode: "set", options: [ $listed[] | {id: (.id | tostring), label: ((.label // .id) | tostring), names: .names} ]}
+                 elif (.groupsCm.found // false) then {mode: "person", options: []}
+                 elif yes(.mayReadGroups) and yes(.isClusterAdmin) then {mode: "free", options: []}
+                 else {mode: "person", options: []} end),
+      options: ([ ((.allCompositions // []) | flatten)[] | . as $c
+                  | ([ $k[] | select(.kind == $c.kind and .version == ($c.av | split("/")[1])) ] | first) as $m
+                  | select($m != null)
+                  | ($c.ns + "/" + $m.plural + "/" + $c.name) as $key
+                  | { label: $c.name, description: ($c.kind + " · " + $c.ns), value: ($c.av + "|" + $c.kind + "|" + $m.plural + "|" + $c.ns + "|" + $c.name + "|" + $c.uid),
+                      level: (if ($hGet[$key] == false) then "none" elif ($hPatch[$key] == true and $hDelete[$key] == true) then "delete" elif ($hPatch[$key] == true) then "change" else "open" end) } ]
+                | sort_by(.label) | .[0:500]),
+      levels: (([ ((.allCompositions // []) | flatten)[] | . as $c | (([ $k[] | select(.kind == $c.kind and .version == ($c.av | split("/")[1])) ] | first)) as $m | select($m != null) | ($c.ns + "/" + $m.plural + "/" + $c.name) as $key | select($hGet[$key] != false) | {p: ($hPatch[$key] == true), d: ($hPatch[$key] == true and $hDelete[$key] == true)} ]) as $h | ["open"] + (if ($h | map(.p) | any) then ["change"] else [] end) + (if ($h | map(.d) | any) then ["delete"] else [] end)),
+      kindOptions: ([ ((.allCompositions // []) | flatten)[] | . as $c
+                      | ([ $k[] | select(.kind == $c.kind and .version == ($c.av | split("/")[1])) ] | first) as $m
+                      | select($m != null)
+                      | ($c.ns + "/" + $m.plural) as $key
+                      | select($kList[$key] != false)
+                      | { label: $c.kind, description: $c.ns, value: ($c.av + "|" + $c.kind + "|" + $m.plural + "|" + $c.ns),
+                          level: (if ($kPatch[$key] == true and $kDelete[$key] == true) then "delete" elif ($kPatch[$key] == true) then "change" else "open" end) } ]
+                    | unique_by(.value) | sort_by(.label, .description) | .[0:200]),
+      kindLevels: (([ ((.allCompositions // []) | flatten)[] | . as $c | (([ $k[] | select(.kind == $c.kind and .version == ($c.av | split("/")[1])) ] | first)) as $m | select($m != null) | ($c.ns + "/" + $m.plural) as $key | select($kList[$key] != false) | {p: ($kPatch[$key] == true), d: ($kPatch[$key] == true and $kDelete[$key] == true)} ]) as $h | ["open"] + (if ($h | map(.p) | any) then ["change"] else [] end) + (if ($h | map(.d) | any) then ["delete"] else [] end)),
+      shared: ([ $roles[] | . as $r
+                 | { name: $r.name, namespace: $r.namespace, created: $r.created, scope: $r.scope, kind: (if $r.scope == "kind" then $r.scopeKind else ($r.owner.kind // "") end), composition: ($r.owner.name // ""),
+                     ownerApiVersion: ($r.owner.apiVersion // ""), ownerUid: ($r.owner.uid // ""),
+                     subjectKind: $r.subjectKind, subjectName: $r.subjectName,
+                     subjectLabel: (if $r.subjectKind == "Group" then ((($map | if type == "array" then . else [] end) | map(select((.id | tostring) == $r.subjectName)) | first | .label) // $r.subjectName) else $r.subjectName end), subjectNames: $r.subjectNames, subject: $r.subject,
+                     rights: (if ($r.verbs | index("delete")) != null then "delete" elif ($r.verbs | index("patch")) != null then "change" else "open" end),
+                     state: shareState($bindings; $r),
+                     bindingElsewhere: ([ $bindings[] | select(.namespace == $r.namespace and .name == $r.name and .roleName != $r.name) ] | length > 0),
+                     cannotRemove: ($deniedNs | index($r.namespace) != null) } ]
+               | sort_by(.namespace, .composition))
+    }
+{{- if $fixed }}
+    | . as $o | (($o.options // []) | .[0]) as $one
+    | $o + { compositionName: ($one.label // ""),
+             ops: (if $one == null then [] else ($ops | walk(if type == "string" then gsub("@@C@@"; ($one.value | tojson)) else . end)) end) }
+{{- end }}
+{{- end -}}
+
+{{/* WHO ALREADY HAS ACCESS TO ONE COMPOSITION (the drawer on a composition's page; dict: ctx, name). The labelled Roles and RoleBindings the caller may list, narrowed to this
+     composition: the Roles that name it, and the whole-kind Roles of its kind in its namespace. `readable` is false unless the caller may list BOTH Roles and RoleBindings in
+     that namespace (access stages, their own RBAC): the page then says so in one sentence and draws no list, never "nobody". A Role without its RoleBinding is `unfinished`
+     ("Not in effect"). */}}
+{{- define "share.who" -}}
+{{- $ctx := .ctx -}}{{- $name := .name -}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: {{ $name }}
+  namespace: {{ $ctx.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+{{ include "share.sharedStages" $ctx }}
+  - name: mayListRoles
+    dependsOn:
+      name: ""
+      iterator: '[ { namespace: (.namespace // "") } ]'
+    continueOnError: true
+    errorKey: mayListRolesError
+    access:
+      verb: list
+      group: rbac.authorization.k8s.io
+      resource: roles
+      namespace: ${ .namespace }
+  - name: mayListBindings
+    dependsOn:
+      name: ""
+      iterator: '[ { namespace: (.namespace // "") } ]'
+    continueOnError: true
+    errorKey: mayListBindingsError
+    access:
+      verb: list
+      group: rbac.authorization.k8s.io
+      resource: rolebindings
+      namespace: ${ .namespace }
+  {{/* What the row actions ask, as the caller (their own rights): stopping or removing a share deletes a RoleBinding and a Role, finishing one creates the binding (and
+       giving one creates both). A clear no greys the action with its reason; no answer leaves it usable and the apiserver decides. The same questions as the Access page's. */}}
+  - name: mayRemove
+    dependsOn:
+      name: ""
+      iterator: '[ { namespace: (.namespace // "") } ]'
+    continueOnError: true
+    errorKey: mayRemoveError
+    access:
+      verb: delete
+      group: rbac.authorization.k8s.io
+      resource: roles
+      namespace: ${ .namespace }
+  - name: mayRemoveBinding
+    dependsOn:
+      name: ""
+      iterator: '[ { namespace: (.namespace // "") } ]'
+    continueOnError: true
+    errorKey: mayRemoveBindingError
+    access:
+      verb: delete
+      group: rbac.authorization.k8s.io
+      resource: rolebindings
+      namespace: ${ .namespace }
+  - name: mayCreateRole
+    dependsOn:
+      name: ""
+      iterator: '[ { namespace: (.namespace // "") } ]'
+    continueOnError: true
+    errorKey: mayCreateRoleError
+    access:
+      verb: create
+      group: rbac.authorization.k8s.io
+      resource: roles
+      namespace: ${ .namespace }
+  - name: mayCreateRoleBinding
+    dependsOn:
+      name: ""
+      iterator: '[ { namespace: (.namespace // "") } ]'
+    continueOnError: true
+    errorKey: mayCreateRoleBindingError
+    access:
+      verb: create
+      group: rbac.authorization.k8s.io
+      resource: rolebindings
+      namespace: ${ .namespace }
+  filter: >
+    {{ include "share.stateDef" $ctx }}
+    (.namespace // "") as $ns | (.kind // "") as $kind | (.name // "") as $n
+    | ([ ((.sharedRoles // []) | if type == "array" then . else [.] end)[] | objects ]) as $roles
+    | ([ ((.sharedBindings // []) | if type == "array" then . else [.] end)[] | objects ]) as $bindings
+    | def yes($p): ([ ($p // []) | [ . ] | flatten | .[] | objects | select(has("allowed")) ] | .[0]) as $r | ($r != null and $r.allowed == true);
+      ([ ((.mayRemove // []), (.mayRemoveBinding // [])) | [ . ] | flatten | .[] | objects | select(has("allowed")) | select(.allowed != true) ] | length > 0) as $cannotRemove
+      | ([ ((.mayCreateRole // []), (.mayCreateRoleBinding // [])) | [ . ] | flatten | .[] | objects | select(has("allowed")) | select(.allowed != true) ] | length > 0) as $deniedCreate
+      | { readable: (yes(.mayListRoles) and yes(.mayListBindings)),
+        deniedCreateRole: $deniedCreate,
+        rows: ([ $roles[] | select(.namespace == $ns)
+                 | select((.scope == "kind" and .scopeKind == $kind) or (.scope != "kind" and (.owner.kind // "") == $kind and (.owner.name // "") == $n))
+                 | . as $r
+                 | { subject: (if .subjectKind == "Group" then .subjectName else .subjectName end), subjectKind: .subjectKind, scope: .scope, created: .created,
+                     name: .name, namespace: .namespace, composition: (.owner.name // ""), kind: (if .scope == "kind" then .scopeKind else (.owner.kind // "") end),
+                     ownerApiVersion: (.owner.apiVersion // ""), ownerUid: (.owner.uid // ""), slug: .subject, subjectName: .subjectName, subjectNames: .subjectNames,
+                     bindingElsewhere: ([ $bindings[] | select(.namespace == $r.namespace and .name == $r.name and .roleName != $r.name) ] | length > 0),
+                     cannotRemove: $cannotRemove,
+                     rights: (if (.verbs | index("delete")) != null then "delete" elif (.verbs | index("patch")) != null then "change" else "open" end),
+                     state: shareState($bindings; $r) } ]
+               | sort_by(.subject)) }
+{{- end -}}
+
+{{/* The reads of the labelled Roles and RoleBindings, as the caller: written once, used by share.api and share.who. */}}
+{{- define "share.sharedStages" -}}
+  {{/* The shared pairs, through snowplow's userAccessFilter: a namespace administrator who may list roles only in their
+       own namespace sees the pairs there, a cluster administrator every one. */}}
+  - name: sharedRoles
+    path: /apis/rbac.authorization.k8s.io/v1/roles?labelSelector=krateo.io%2Fshared-composition%3Dtrue
+    verb: GET
+    headers:
+      - 'Accept: application/json'
+    userAccessFilter:
+      verb: list
+      group: rbac.authorization.k8s.io
+      resource: roles
+      namespaceFrom: .metadata.namespace
+    continueOnError: true
+    errorKey: sharedRolesError
+    filter: >
+      [ .sharedRoles.items[]?
+        | { name: (.metadata.name // ""),
+            namespace: (.metadata.namespace // ""),
+            created: (.metadata.creationTimestamp // ""),
+            subject: (((.metadata.labels // {})["krateo.io/subject"]) // ""),
+            subjectKind: (((.metadata.annotations // {})["krateo.io/subject-kind"]) // "User"),
+            subjectName: (((.metadata.annotations // {})["krateo.io/subject-name"]) // ""),
+            subjectNames: (((.metadata.annotations // {})["krateo.io/subject-names"]) // ""),
+            owner: (((.metadata.ownerReferences // [])[0]) // {}),
+            scope: (((.metadata.annotations // {})["krateo.io/shared-scope"]) // "composition"),
+            scopeKind: (((.metadata.annotations // {})["krateo.io/shared-kind"]) // ""),
+            verbs: ([ (.rules // [])[] | (.verbs // [])[] ] | unique) } ]
+  - name: sharedBindings
+    path: /apis/rbac.authorization.k8s.io/v1/rolebindings?labelSelector=krateo.io%2Fshared-composition%3Dtrue
+    verb: GET
+    headers:
+      - 'Accept: application/json'
+    userAccessFilter:
+      verb: list
+      group: rbac.authorization.k8s.io
+      resource: rolebindings
+      namespaceFrom: .metadata.namespace
+    continueOnError: true
+    errorKey: sharedBindingsError
+    filter: '[ .sharedBindings.items[]? | {name: (.metadata.name // ""), namespace: (.metadata.namespace // ""), roleName: (.roleRef.name // ""), names: [ (.subjects // [])[] | .name ]} ]'
+{{- end -}}

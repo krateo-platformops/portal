@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""/blueprints/onboard, step 4 (Approve): the DECLARED USAGE the record carries (`chart.usage`, `approved.usage`; acmp blueprint-rollout >= 0.2.98, rules 22 to 25).
+"""/blueprints/onboard, step 4 (Approve): the DECLARED USAGE the record carries (`chart.usage`, `approved.usage`; blueprint-rollout >= 0.2.98, rules 22 to 25).
 
 WHAT IT PINS
   - The Approve payload carries `approved.usage` equal to the record's chart.usage, byte for byte (the string the card shows), and omits the key when the record has none.
@@ -12,7 +12,7 @@ WHAT IT PINS
   - Mutation checks (--mutations is on by default, --no-mutations skips them): an unsorted usage row, a wrong key order and a missing approved.usage each make this test fail. The mutations run side by side, each on its own copy (WORKERS, default the number of CPUs), and print in the order of MUTATIONS.
 NOT HERE (waits on the render service returning the chart's default values and Chart.yaml annotations): Register writing chart.usage, its four refusals and the legacy / both-keys
 cases. The difference box is reachable only once a record's chart.* changes after an approval (the resubmit flow, "FUTURE FLOW" in form.blueprint-register-form.yaml).
-WHAT THIS CANNOT TEST: how the frontend draws anything, snowplow's injection of the groups, and acmp's guard.
+WHAT THIS CANNOT TEST: how the frontend draws anything, snowplow's injection of the groups, and the rollout guard.
 Usage: test-blueprint-usage.py [--no-mutations]. Exit code = failed checks.
 """
 if __name__ == '__main__':
@@ -207,7 +207,7 @@ def main():
           [(full[l].get('valueKey'), full[l].get('valueParams')) for l in ('Metering', 'Submitted', 'Validated', 'Last sandbox test')],
           [('app.blueprint-onboarding.value.metering-host', {}), ('app.blueprint-onboarding.value.by-at', {'who': 'ada', 'when': '{moment:2026-12-05T09:12:00Z}'}),
            ('app.blueprint-onboarding.value.by-at', {'who': 'ada', 'when': '{moment:2026-12-05T09:20:00Z}'}), ('app.blueprint-onboarding.value.test-passed-at', {'digest': 'sha256:7f3c…7f3c', 'when': '{moment:2026-12-05T09:41:00Z}'})])
-    check('the Usage row sits right after Metering and before Submitted', [i['label'] for i in items(st(usage=U))], ['Blueprint', 'Version', 'Digest', 'Contract', 'Metering', 'Usage', 'Submitted', 'Validated', 'Last sandbox test'])
+    check('the Usage row sits right after Metering and before Submitted', [i['label'] for i in items(st(usage=U))], ['Blueprint', 'Version', 'Chart', 'Digest', 'Contract', 'Metering', 'Usage', 'Submitted', 'Validated', 'Last sandbox test'])
     r = row(st(usage=U, metering='adapter'))
     check('usage, adapter: ONE item, lines name · unit · kind in stored order, foldAfter 5, no note, no value', r,
           [{'label': 'Usage', 'lines': [{'text': line(x)} for x in three], 'foldAfter': 5}])
@@ -252,7 +252,7 @@ def main():
     check('box: first submission and unchanged usage give no items', (bitems(st(usage=U)), bitems(st(usage=U, approved=ok_approval(usage=U)))), ([], []))
     check('box: markup in a unit is a line\'s text, unchanged', [l['text'] for l in bitems(st(usage=canon(mk), approved=ok_approval(usage=canon([m('a.b', 'GiB')]))))[0]['lines']],
           ['Added: c.d · **bold** [x](javascript:alert(1)) · gauge', 'Changed: a.b: unit was GiB, now <img src=x onerror=alert(1)>; kind was gauge, now counter'])
-    check('the box is on the approve card, after the facts and before the checks', ids(sd), ['blueprint-approve-facts', 'blueprint-usage-diff', 'blueprint-approve-checks', 'blueprint-approve-happens-title', 'blueprint-approve-happens', 'blueprint-approve-form'])
+    check('the box is on the approve card, after the facts and before the checks', ids(sd), ['blueprint-approve-facts', 'blueprint-usage-diff', 'blueprint-approve-checks', 'blueprint-approve-happens-title', 'blueprint-approve-happens', 'blueprint-approve-form', 'blueprint-approve-confirm-hint'])
     check('the box is in the waiting view, after the line', ids(st(usage=new, approved=ok_approval(usage=old), groups=('devs',))), ['blueprint-approve-waiting', 'blueprint-usage-diff'])
     check('waiting view, first submission: only the line', ids(st(usage=U, groups=('devs',))), ['blueprint-approve-waiting'])
     check('no box on the card when nothing differs', 'blueprint-usage-diff' in ids(st(usage=U, approved=ok_approval(usage=U))), False)

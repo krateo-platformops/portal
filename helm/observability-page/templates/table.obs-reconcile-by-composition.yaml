@@ -63,6 +63,10 @@ spec:
       titleKey: app.observability.columns.avg
     dataSource: []
   widgetDataTemplate:
+  - forPath: emptyTextKey
+    expression: '${ .emptyTextKey // "" }'
+  - forPath: emptyText
+    expression: '${ .emptyText // "" }'
   {{/* Rows already sorted slowest-first server-side. p95 tinted by threshold; avg stays */}}
   {{/* neutral. All numbers are the real measured latency (ms) — nothing derived client-side. */}}
   - forPath: dataSource

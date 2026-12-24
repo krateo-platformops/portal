@@ -1,7 +1,7 @@
 {{/*
   groups.errorCases: what a refused change says, for every change this chart sends to the groups service: ONE list, so no action can forget a
   refusal and the sentences never differ between actions. The service's code is the start of the Status message ("in_use: ..."); `reason` is shared
-  between several codes (Conflict for in_use, already_exists and people_changed), so the case is chosen on the code, never on the reason. The service's
+  between several codes (Conflict for in_use, already_exists, people_changed and membership_changed), so the case is chosen on the code, never on the reason. A 409 whose code is not listed here has no case: the action says its own sentence. The service's
   own text is never shown: the sentences are the catalog's. The second factor is not here (its refusal carries the platform's own marker, not a code): the portal's verification window opens by itself, and a
   failed or cancelled one says so itself. Retry-After is shown by the action. What a refused delete leaves standing (in_use) and the new number of people (people_changed) are NOT said here: the delete button sets a page extra, the page rereads, and the page says them from fresh data, so each of these two is one short sentence.
   Included with `nindent` under an action's `errorMessageCases:`.
@@ -24,6 +24,11 @@
   key: app.groups.refusal.people-changed
   fallback: The group’s people changed. Nothing was deleted. Check the new number, then delete again.
 - status: "409"
+  when: '${ (.response.message // "") | startswith("membership_changed:") }'
+  key: app.groups.refusal.membership-changed
+  fallback: This person’s membership was changed in the meantime. Nothing was changed. Look at the group again.
+- status: "409"
+  when: '${ (.response.message // "") | startswith("already_exists:") }'
   key: app.groups.refusal.already-exists
   fallback: A group with this name already exists here. Choose another name, or open the existing group.
 - status: "403"
@@ -47,6 +52,11 @@
   key: app.groups.refusal.wrong-origin
   fallback: The change was refused because it did not come from this portal. Reload the page and try again. Nothing was changed.
 - status: "403"
+  when: '${ (.response.message // "") | (startswith("krateo:step-up-required") or startswith("second_factor_needed:")) }'
+  key: app.groups.refusal.step-up
+  fallback: This change needs additional verification, which wasn’t completed. Nothing was changed. Try again and confirm your identity.
+- status: "403"
+  when: '${ ((.response.message // "") | startswith("not_an_administrator:")) or ((.response.message // "") == "") }'
   key: app.groups.refusal.not-admin
   fallback: Only platform administrators can change groups.
 - status: "404"

@@ -13,13 +13,13 @@ readerGroups:
   - admins
 
 # @schema
-# description: The namespace of the onboarding records (ConfigMaps `blueprint-record-<name>`), created by acmp's blueprint-rollout chart and guarded by it. Must match the portal chart's `onboarding.recordsNamespace`.
+# description: The namespace of the onboarding records (ConfigMaps `blueprint-record-<name>`), created by the blueprint-rollout chart and guarded by it. Must match the portal chart's `onboarding.recordsNamespace`.
 # type: string
 # @schema
 recordsNamespace: krateo-blueprint-records
 
 # @schema
-# description: The namespace of the read-only ConfigMap `blueprint-rollout-settings` (key `approverGroups`) that acmp's blueprint-rollout chart publishes and the Approve step reads. Must match that chart's `settingsNamespace`. No schema default: the chart default lives in values.yaml.
+# description: The namespace of the read-only ConfigMap `blueprint-rollout-settings` (key `approverGroups`) that the blueprint-rollout chart publishes and the Approve step reads. Must match that chart's `settingsNamespace`. No schema default: the chart default lives in values.yaml.
 # type: string
 # @schema
 settingsNamespace: krateo-system

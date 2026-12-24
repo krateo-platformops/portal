@@ -30,6 +30,8 @@
   },
   "krateo-settings/access-preview": {
     "readers": [
+      "Alert/krateo-settings/access-preview-unread",
+      "Card/krateo-settings/access-preview-card",
       "Paragraph/krateo-settings/access-account-kind",
       "Paragraph/krateo-settings/access-checked-as",
       "Paragraph/krateo-settings/access-detail-title",

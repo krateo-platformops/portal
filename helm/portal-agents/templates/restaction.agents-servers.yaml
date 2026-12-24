@@ -94,46 +94,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   api:
-  - name: servers
-    path: /apis/kagent.dev/v1alpha2/remotemcpservers
-    verb: GET
-    userAccessFilter:
-      verb: list
-      group: kagent.dev
-      resource: remotemcpservers
-      namespaceFrom: .metadata.namespace
-    continueOnError: true
-    errorKey: serversError
-  - name: agents
-    path: /apis/kagent.dev/v1alpha2/agents
-    verb: GET
-    userAccessFilter:
-      verb: list
-      group: kagent.dev
-      resource: agents
-      namespaceFrom: .metadata.namespace
-    continueOnError: true
-    errorKey: agentsError
-  - name: backends
-    path: /apis/agentgateway.dev/v1alpha1/agentgatewaybackends
-    verb: GET
-    userAccessFilter:
-      verb: list
-      group: agentgateway.dev
-      resource: agentgatewaybackends
-      namespaceFrom: .metadata.namespace
-    continueOnError: true
-    errorKey: backendsError
-  - name: routes
-    path: /apis/gateway.networking.k8s.io/v1/httproutes
-    verb: GET
-    userAccessFilter:
-      verb: list
-      group: gateway.networking.k8s.io
-      resource: httproutes
-      namespaceFrom: .metadata.namespace
-    continueOnError: true
-    errorKey: routesError
+{{ include "portal.agentsServersApi" . }}
   {{/* LITERAL block (|-), not folded (>-). A folded scalar joins consecutive lines with a space, */}}
   {{/* which splices every `#` comment below into the jq that follows it and comments that jq out. */}}
   {{/* jq itself does not care about newlines, so the literal form parses identically and lets the */}}
@@ -158,94 +119,11 @@ spec:
   {{/*   byState / topTools / topConsumers   the donut and the two bar lists. */}}
   filter: |-
     {{ include "portal.tileDefs" . }}
-    . as $in
-    | ( [ { k: "servers",  what: "Tool servers (remotemcpservers.kagent.dev)",             e: .serversError  },
-        { k: "agents",   what: "Agents (agents.kagent.dev)",                             e: .agentsError   },
-        { k: "backends", what: "Gateway backends (agentgatewaybackends.agentgateway.dev)", e: .backendsError },
-        { k: "routes",   what: "HTTPRoutes (gateway.networking.k8s.io)",                 e: .routesError   } ]
-      | map( ( if (.e | type) == "array" then (.e[0] // null) else .e end ) as $v
-             | . + { failed: (.e != null),
-                     why: ( if ($v | type) != "object" then "could not be read"
-                            elif (($v.reason // "") == "NotFound") or (($v.code // 0) == 404) then "are not installed on this cluster"
-                            elif (($v.reason // "") == "Forbidden") or (($v.code // 0) == 403) then "could not be read (permission denied)"
-                            else ( "could not be read (" + ( ($v.reason // "") | if . == "" then (($v.code // 0) | tostring) else . end ) + ")" ) end ) } )
-      | reduce .[] as $x ({}; .[$x.k] = $x) ) as $err
-    | ( $err.servers.failed ) as $serversDenied
-    | ( $err.agents.failed ) as $agentsDenied
-    | ( ($err.backends.failed) or ($err.routes.failed) ) as $gwDenied
-    | ( [ ((.servers.items // [])[].metadata.namespace),
-          ((.agents.items // [])[].metadata.namespace),
-          ((.backends.items // [])[].metadata.namespace),
-          ((.routes.items // [])[].metadata.namespace) ] | map(select(. != null)) | unique ) as $knownNs
-    | ( [ (.routes.items // [])[] | .metadata.namespace as $rns | (.spec.rules // [])[] | (.backendRefs // [])[]
-          | select((.kind // "") == "AgentgatewayBackend") | ($rns + "/" + .name) ] | unique ) as $routed
-    | ( [ (.backends.items // [])[] | select(.spec.mcp != null)
-          | .metadata.namespace as $bns
-          | select( ($bns + "/" + .metadata.name) as $k | $routed | any(. == $k) )
-          | (.spec.mcp.targets // [])[] | { t: ., bns: $bns } ] ) as $mcpTargets
-    | ( [ $mcpTargets[] | .bns as $bns | .t as $t
-          | ( if (($t.static.backendRef.name) // "") != "" then ($bns + "/" + $t.static.backendRef.name)
-              elif (($t.static.host) // "") != "" then
-                ( ($t.static.host | split(":") | .[0] | split(".")) as $hp
-                  | ( if ($hp | length) > 1 and ($hp[1] != "svc") then $hp[1] else $bns end ) + "/" + $hp[0] )
-              else empty end ) ] | unique ) as $exposed
-    | ( [ $mcpTargets[] | select( ((.t.static.backendRef.name // "") == "") and ((.t.static.host // "") == "") ) ] | length > 0 ) as $gwOpaque
-    | ( ( [ (.backends.items // [])[] | select(.spec.mcp != null) ] | length ) > 0 ) as $gwSeen
-    | ( ($gwDenied | not) and $gwSeen and ($gwOpaque | not) ) as $gwKnown
-    | ( reduce ((.servers.items // [])[]) as $s ({};
-          .[$s.metadata.namespace + "/" + $s.metadata.name] = [ ($s.status.discoveredTools // [])[] | .name ]) ) as $discovered
-    | ( [ (.agents.items // [])[]
-          | .metadata.name as $an | .metadata.namespace as $ans
-          | ( (.spec.declarative.tools // [])
-              | map(select((.type == "McpServer") and ((.mcpServer.name // "") != ""))) ) as $ts
-          | ( [ $ts[] | { ns:   (.mcpServer.namespace // $ans),
-                          n:    .mcpServer.name,
-                          kind: (.mcpServer.kind // "RemoteMCPServer"),
-                          grp:  (.mcpServer.apiGroup // "kagent.dev") } ] | unique )[] as $ref
-          | ( [ $ts[] | select( ((.mcpServer.namespace // $ans) == $ref.ns)
-                                and (.mcpServer.name == $ref.n)
-                                and ((.mcpServer.kind // "RemoteMCPServer") == $ref.kind)
-                                and ((.mcpServer.apiGroup // "kagent.dev") == $ref.grp) ) ] ) as $refs
-          | ( ($ref.kind == "RemoteMCPServer") and ($ref.grp == "kagent.dev") ) as $isRemote
-          | ( [ $refs[] | (.mcpServer.toolNames // [])[] ] | unique ) as $bound
-          | ( [ $refs[] | (.mcpServer.requireApproval // [])[] ] | unique ) as $appr
-          | ( if $isRemote then ($discovered[$ref.ns + "/" + $ref.n]) else null end ) as $disc
-          | { agent: $an, ans: $ans, name: $ref.n, ns: $ref.ns, kind: $ref.kind, isRemote: $isRemote,
-              key: ( if $isRemote then ($ref.ns + "/" + $ref.n) else "" end ),
-              bound: $bound, approvals: $appr,
-              served: ( if ($isRemote | not) or $disc == null or ($disc | length) == 0 then null
-                        else [ $bound[] | select( . as $t | $disc | any(. == $t) ) ] end ) } ] ) as $bindings
-    | ( ( [ ((.agents.items // [])[].metadata.namespace),
-            ((.servers.items // [])[].metadata.namespace),
-            ($bindings[].ns) ] | map(select(. != null)) | unique | length ) > 1 ) as $multiNs
-    | ( [ (.servers.items // [])[]
+{{ include "portal.agentsServersRead" . }}
+    ( [ (.servers.items // [])[]
           | . as $s
-          | ( .metadata.namespace ) as $ns
-          | ( .spec.url // "" ) as $url
-          | ( $url | split("://") | (if length > 1 then .[1] else .[0] end) | split("/") | .[0] | split(":") | .[0] ) as $host
-          | ( $host | split(".") ) as $hp
-          | ( $hp[0] // "" ) as $svc
-          | ( if ($hp | length) > 1 and ($hp[1] != "svc") then $hp[1] else $ns end ) as $hns
-          | ( ($hp | length) == 1
-              or ($host | endswith(".svc"))
-              or ($host | endswith(".svc.cluster.local"))
-              or ($host | endswith(".cluster.local"))
-              or ( ($hp | length) == 2 and ($knownNs | any(. == $hp[1])) ) ) as $inCluster
-          | ( ($inCluster | not)
-              and ( (($hp | length) == 2) or ( [ ($hp | last) | tonumber? ] | length > 0 ) ) ) as $hostUnsure
-          | ( [ $bindings[] | select(.isRemote and (.key == ($ns + "/" + $s.metadata.name))) ] ) as $cons
-          | ( [ ($s.status.conditions // [])[]
-                | select( ((.type == "Ready" or .type == "Accepted") and .status == "True") | not )
-                | { label: ( if .status == "True" then .type
-                             elif .status == "False" then ("Not" + .type)
-                             else (.type + "Unknown") end ),
-                    bad: (.status == "False") } ] ) as $exc
-          | ( if $url == "" then null
-              elif $hostUnsure then null
-              elif ($inCluster | not) then "external endpoint"
-              elif ($gwKnown | not) then null
-              elif ( ($hns + "/" + $svc) as $x | $exposed | any(. == $x) ) then null
-              else "no gateway route" end ) as $gw
+          | serverFacts($s) as $f
+          | $f.ns as $ns | $f.url as $url | $f.cons as $cons | $f.exc as $exc | $f.gw as $gw
           | { name:       ( if $multiNs then ($ns + "/" + $s.metadata.name) else $s.metadata.name end ),
               endpoint:   ( if $url == "" then "—" else $url end ),
               protocol:   ( ($s.spec.protocol // "") | if . == "" then "—" else . end ),
@@ -270,31 +148,6 @@ spec:
                       else "ok" end ),
               rawName: $s.metadata.name,
               ns: $ns,
-              # THE DRAWER (?extras rowServer, rowNamespace from the tool servers table row): everything the tool
-              # server detail shows, built for the ONE picked server only, so the list rows stay small.
-              detail: ( if ((($in.rowServer // "") | tostring) == $s.metadata.name) and ((($in.rowNamespace // "") | tostring) == $ns)
-                        then ( ( [ ($s.status.conditions // [])[] | select(.type == "Accepted") | (.message // "") ] | first // "" ) as $accMsg
-                               | ( [ ($s.status.conditions // [])[] | select(.type == "Accepted" and .status == "True") ] | length > 0 ) as $acc
-                               | { name: $s.metadata.name, namespace: $ns,
-                                   state: ( if $acc then "Accepted" else "Not accepted" end ),
-                                   stateColor: ( if $acc then "green" else "red" end ),
-                                   endpoint: ( if $url == "" then "—" else $url end ),
-                                   protocol: ( ($s.spec.protocol // "") | if . == "" then "—" else . end ),
-                                   timeout: ( ($s.spec.timeout // "") | if . == "" then "—" else . end ),
-                                   description: ( ($s.spec.description // "") | tostring ),
-                                   reason: $accMsg,
-                                   fix: ( if ($acc | not) then "kagent does not accept this tool server, so no agent can call its tools. Check that its endpoint answers from inside the cluster and speaks MCP; kagent checks it again on its own."
-                                          elif $gw == "no gateway route" then "It is accepted, but no gateway route reaches it. A platform admin has to add one before agents can call it through the gateway."
-                                          elif $gw == "external endpoint" then "It is accepted and lives outside the cluster, so calls to it do not pass through the gateway."
-                                          else "Nothing to fix." end ),
-                                   fixCase: ( if ($acc | not) then "refused" elif $gw == "no gateway route" then "no-route" elif $gw == "external endpoint" then "external" else "none" end ),
-                                   tools: ( [ ($s.status.discoveredTools // [])[]
-                                              | { name: (.name // ""), description: ((.description // "") | tostring | .[0:200]) } as $t
-                                              | $t + { boundBy: ( if $agentsDenied then null else ( [ $cons[] | select(.bound | any(. == $t.name)) | (.ans + "/" + .agent) ] | unique | length ) end ) } ]
-                                            | sort_by(.name) ),
-                                   consumers: ( if $agentsDenied then null
-                                                else ( [ $cons[] | { agent: .agent, namespace: .ans, tools: (.bound | length), needsApproval: (.approvals | length) } ] | sort_by(.agent) ) end ) } )
-                        else null end ),
               description: ( ($s.spec.description // "") | tostring | .[0:160] ),
               toolsN: ( ($s.status.discoveredTools // []) | length ),
               agentsN: ( if $agentsDenied then null else ( [ $cons[] | (.ans + "/" + .agent) ] | unique | length ) end ) } ]
@@ -471,8 +324,6 @@ spec:
                   + ( if ($gwDenied or ($gwSeen and $gwOpaque)) then ["Status does not report unrouted endpoints."] else [] end )
                   | join(" ") ),
         serverCount:   ( if $serversDenied then null else ($serverRows | length) end ),
-        # The picked server's drawer content (null when no row was picked or it is not readable).
-        detail:        ( [ $serverRows[] | select(.detail != null) | .detail ] | first // null ),
         bindingCount:  ( if $agentsDenied then null else ($bindingRows | length) end ),
         # Consumed by table.agents-servers-matrix: `matrixCols` becomes its `columns`, `matrixRows`
         # its `dataSource`. Both are null-safe -- a denied read yields an EMPTY matrix and the widget

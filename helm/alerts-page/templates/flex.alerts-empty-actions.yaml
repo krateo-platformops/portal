@@ -13,6 +13,7 @@ spec:
     vertical: false
     gap: small
     align: center
+    wrap: true
     allowedResources:
       - buttons
     items:

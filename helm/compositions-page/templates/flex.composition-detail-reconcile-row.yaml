@@ -14,7 +14,7 @@ spec:
   widgetData:
     vertical: false
     gap: large
-    align: center
+    align: flex-end
     allowedResources:
       - statistics
     items:

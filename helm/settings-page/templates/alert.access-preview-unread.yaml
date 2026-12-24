@@ -1,0 +1,21 @@
+{{/* Over the access preview when the person's groups could not be read: the checks would run without them and read "No access" for what a
+     group grants, so the preview is not shown. A warning, not a row. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-preview-unread
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [username, ns]
+  apiRef:
+    name: access-preview
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: "Preview unavailable: this account’s groups could not be read, so it would show less access than the account has."
+    titleKey: app.settings.preview.groups-unread
+    type: warning
+    showIcon: true
+  resourcesRefs:
+    items: []

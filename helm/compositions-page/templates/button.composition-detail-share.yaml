@@ -1,0 +1,46 @@
+{{/* Share this composition: an entry of the "⋯" menu that opens the Share drawer (panel.composition-share). The entry is GREYED with its reason on an explicit no from the
+     access review (create on roles in the composition's namespace); no answer leaves it usable and the apiserver decides, as for Delete. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-share
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-share-gate
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Share…
+    labelKey: app.compositions.detail.share
+    disabledReason: You don’t have permission to create roles in this composition’s namespace.
+    icon: fa-share-nodes
+    type: default
+    size: middle
+    clickActionId: open-share
+    actions:
+      openDrawer:
+        - id: open-share
+          type: openDrawer
+          resourceRefId: share-panel
+          title: Share this composition
+          titleKey: app.compositions.detail.share-drawer-title
+          size: large
+  widgetDataTemplate:
+    {{/* The drawer is titled with the composition it shares. */}}
+    - forPath: actions
+      expression: '${ { openDrawer: [ { id: "open-share", type: "openDrawer", resourceRefId: "share-panel", title: ("Share " + (.name // "")), titleKey: "app.compositions.detail.share-drawer-title", titleParams: { name: (.name // "") }, size: "large" } ] } }'
+    - forPath: disabled
+      expression: '${ .may == false }'
+    - forPath: disabledReasonKey
+      expression: '${ if .may == false then "app.compositions.share.denied" else "" end }'
+  resourcesRefs:
+    items:
+      - id: share-panel
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-share-panel
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
+        verb: GET

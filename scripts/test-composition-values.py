@@ -356,14 +356,14 @@ def main():
     # Edit values sits in the Values card's header (the canvas), and every column of the values table has a title (an untitled sortable column has no name).
     card = next(d for d in docs if d['kind'] == 'Card' and d['metadata']['name'] == 'card-composition-detail-spec')
     check('the Values card carries Edit values in its header', (card['spec']['widgetData'].get('extraRefId'), [r['id'] for r in card['spec']['resourcesRefs']['items']]),
-          ('composition-detail-edit', ['composition-detail-edit', 'composition-detail-values-source', 'composition-detail-values-differ', 'table-composition-detail-values', 'composition-detail-values-hidden', 'descriptions-composition-detail-spec']))
+          ('composition-detail-edit', ['composition-detail-edit', 'composition-detail-values-source', 'composition-detail-values-differ', 'table-composition-detail-values', 'composition-detail-values-hidden', 'composition-detail-values-text-hidden', 'descriptions-composition-detail-spec']))
     table = next(d for d in docs if d['kind'] == 'Table' and d['metadata']['name'] == 'table-composition-detail-values')
     check('every column of the values table has a title and a catalog key', [(c['valueKey'], bool(c.get('title')), bool(c.get('titleKey'))) for c in table['spec']['widgetData']['columns']],
           [(k, True, True) for k in ('value', 'type', 'current', 'default')])
     check('no column sorts (the canvas draws no sort arrows)', [c.get('sortable') for c in table['spec']['widgetData']['columns']], [False] * 4)
-    check('the values table: the setting and its type wrap, the current value and the default are stacked under the setting below 480 px (nothing ends in an ellipsis on a phone); widths as before',
+    check('the values table: the setting, its type and the current value wrap; the type and the default are stacked under the setting below 480 px and the current value stays a column, because it is what the person came to read (nothing ends in an ellipsis on a phone); widths as before',
           [(c.get('wrap'), c.get('stackBelow'), c.get('width')) for c in table['spec']['widgetData']['columns']],
-          [(True, None, '28%'), (True, None, '20%'), (None, 480, '26%'), (None, 480, '26%')])
+          [(True, None, '28%'), (True, 480, '20%'), (True, None, '26%'), (None, 480, '26%')])
     _items = next(t['expression'] for t in card['spec']['widgetDataTemplate'] if t['forPath'] == 'items').strip().removeprefix('${').removesuffix('}').strip()
     _ids = lambda data: [i['resourceRefId'] for i in json.loads(subprocess.run(_jqprog.argv(JQ, _items), input=json.dumps(data), capture_output=True, text=True, check=True).stdout)]
     check('the source note comes right after the "differ" line and above the table', _ids({'rows': [{}], 'configMap': 'cm', 'changed': 0, 'comparable': 1, 'set': 0}), ['composition-detail-values-differ', 'composition-detail-values-source', 'table-composition-detail-values'])

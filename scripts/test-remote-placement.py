@@ -243,7 +243,7 @@ def surface(chart, out):
     page = [i['resourceRefId'] for i in tbi.jq(chart.expression('Flex', 'page-composition-detail', 'items'), out)]
     alert = None
     if 'composition-detail-cluster-down' in page:
-        alert = tuple(tbi.jq(chart.expression('Alert', 'composition-detail-cluster-down', p), out) for p in ('title', 'description', 'type'))
+        alert = (out['placement']['title'], out['placement']['text'], tbi.jq(chart.expression('Alert', 'composition-detail-cluster-down', 'type'), out))   # the sentence the RESTAction says; the Alert shows it through catalog keys (test-composition-remote-status)
     meta = [i['value'] for i in tbi.jq(chart.expression('Descriptions', 'descriptions-composition-detail-built-from', 'items'), out) if i['label'] == 'Cluster']
     return pill[0]['label'], 'composition-detail-cluster-down' in page, alert, meta
 
@@ -281,7 +281,7 @@ def check_the_detail_says_the_same(chart):
     expect(f, 'placement present beats the connection', surface(chart, detail_out(chart, target='prod-us', conn='Down', pl=placement('Placed', target='prod-us'))),
            ('Ready', False, None, ['prod-us · Down']))
     # The time is the browser's: a Descriptions item with format ago and the ISO time, only while core-provider wrote one.
-    items = lambda out: tbi.jq(chart.expression('Descriptions', 'descriptions-composition-detail-built-from', 'items'), out)
+    items = lambda out: tbi.jq(chart.expression('Descriptions', 'descriptions-composition-detail-status-remote-copy', 'items'), out)
     last = lambda out: [i for i in items(out) if i['label'] == 'Last mirrored']
     expect(f, 'Last mirrored: the ISO time, written ago in the browser', last(detail_out(chart, pl=placement('Placed', mirrored_ago=90))),
            [{'label': 'Last mirrored', 'labelKey': 'app.compositions.built-from.last-mirrored', 'value': ts(90), 'format': 'ago', 'valueStyle': 'text'}])
@@ -300,8 +300,8 @@ def check_a_remote_composition_draws_no_figures_derived_from_its_resources(chart
     derived = ['composition-detail-rollout', 'composition-detail-status-verdict', 'list-composition-detail-problems']
     # A Ready composition's card is the rollout block (headline, evidence, bar, stages) and the problems: the verdict and the rail step aside.
     local_derived = ['composition-detail-rollout', 'list-composition-detail-problems']
-    for label, out, tab, status_has in (('remote', detail_out(chart), ['composition-detail-remote-resources', 'composition-detail-cluster'], False),
-                                        ('remote on a Down cluster', detail_out(chart, target='prod-us', conn='Down'), ['composition-detail-remote-resources', 'composition-detail-cluster'], False),
+    for label, out, tab, status_has in (('remote', detail_out(chart), ['composition-detail-remote-resources'], False),
+                                        ('remote on a Down cluster', detail_out(chart, target='prod-us', conn='Down'), ['composition-detail-remote-resources'], False),
                                         ('local', detail_out(chart, target='', conn=''), local_tab, True)):
         expect(f, f'{label}: the Resources tab', ids('Flex', 'composition-detail-resources', out), tab)
         got = ids('Card', 'card-composition-detail-status', out)
@@ -314,8 +314,14 @@ def check_a_remote_composition_draws_no_figures_derived_from_its_resources(chart
              chart.get('Alert', 'composition-detail-remote-resources')['spec']['widgetData']['type'])
     expect(f, 'the Alert says where they are, by catalog key with the cluster as its parameter', alert, ('app.compositions.detail.remote-title', {'cluster': 'prod-eu'}, 'info'))
     tbi.resolved_widget(chart, 'Alert', 'composition-detail-remote-resources', out, {'name': 'demo', 'namespace': 'tenant-bob'}, 'remote resources Alert')
+    notice = chart.get('Alert', 'composition-detail-remote-resources')['spec']
+    expect(f, 'the way to the cluster page is the notice\'s own action, not a card of its own in the tab', (notice['widgetData'].get('actions'), [r['id'] for r in notice['resourcesRefs']['items']]),
+           ([{'resourceRefId': 'composition-detail-cluster'}], ['composition-detail-cluster']))
+    button = chart.get('Button', 'composition-detail-cluster')['spec']
+    expect(f, 'that action is the Button to the cluster page: its label key, and its target from the server-built cluster href', (button['widgetData'].get('labelKey'), 'cluster.href' in str(button['widgetDataTemplate'])), ('app.compositions.detail.view-cluster', True))
+    expect(f, 'the Resources tab lists no card of its own for it', 'composition-detail-cluster' in str(chart.get('Flex', 'composition-detail-resources')['spec']), False)
     page = chart.get('Flex', 'composition-detail-resources')
-    expect(f, 'the tab can mount what it names', sorted(r['id'] for r in page['spec']['resourcesRefs']['items']), sorted(['composition-detail-remote-resources', 'composition-detail-cluster', 'composition-detail-architecture-row', 'composition-detail-graph-row', 'card-composition-detail-relations']))
+    expect(f, 'the tab can mount what it names', sorted(r['id'] for r in page['spec']['resourcesRefs']['items']), sorted(['composition-detail-remote-resources', 'composition-detail-architecture-row', 'composition-detail-graph-row', 'card-composition-detail-relations']))
     return f
 
 
@@ -624,12 +630,12 @@ def check_the_age_is_passed_through_as_iso(chart):
     iso = ts(40 * 60)
     out = detail_out(chart, pl=placement('Placed', mirrored_ago=40 * 60))
     expect(f, 'the detail carries the ISO time core-provider wrote, not an age', (out['placement']['mirroredAt'], 'ago' in str(out['placement']).lower().replace('{ago:', '')), (iso, False))
-    items = tbi.jq(chart.expression('Descriptions', 'descriptions-composition-detail-built-from', 'items'), out)
+    items = tbi.jq(chart.expression('Descriptions', 'descriptions-composition-detail-status-remote-copy', 'items'), out)
     expect(f, 'a Descriptions item with format ago', [i for i in items if i['label'] == 'Last mirrored'], [{'label': 'Last mirrored', 'labelKey': 'app.compositions.built-from.last-mirrored', 'value': iso, 'format': 'ago', 'valueStyle': 'text'}])
     for label, pl in (('no placement', None), ('a placement with no time', placement('Placed', mirrored_ago=None)),
                       ('a time that is not one', dict(placement('Placed'), lastMirroredAt='yesterday }{ago:x'))):
         o = detail_out(chart, pl=pl)
-        expect(f, f'{label}: no Last mirrored item', [i for i in tbi.jq(chart.expression('Descriptions', 'descriptions-composition-detail-built-from', 'items'), o) if i['label'] == 'Last mirrored'], [])
+        expect(f, f'{label}: no Last mirrored item', [i for i in tbi.jq(chart.expression('Descriptions', 'descriptions-composition-detail-status-remote-copy', 'items'), o) if i['label'] == 'Last mirrored'], [])
     # The problem states keep their Alerts, and carry the time as an item too.
     out = detail_out(chart, pl=placement('MirrorFailing', MSG, mirrored_ago=7200))
     expect(f, 'MirrorFailing: its Alert, and the age beside it', (surface(chart, out)[1], placement_item(chart, out)), (True, iso_of(7200)))
@@ -640,7 +646,7 @@ def check_the_age_is_passed_through_as_iso(chart):
 
 
 def placement_item(chart, out):
-    return [i['value'] for i in tbi.jq(chart.expression('Descriptions', 'descriptions-composition-detail-built-from', 'items'), out) if i['label'] == 'Last mirrored'][0]
+    return [i['value'] for i in tbi.jq(chart.expression('Descriptions', 'descriptions-composition-detail-status-remote-copy', 'items'), out) if i['label'] == 'Last mirrored'][0]
 
 
 def iso_of(seconds):

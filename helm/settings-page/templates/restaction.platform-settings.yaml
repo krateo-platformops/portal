@@ -124,7 +124,9 @@ spec:
       continueOnError: true
       errorKey: docsLinksError
   filter: >
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     def na: { value: "Not available", valueKey: "app.settings.install.value-not-available" };
+    def notread: { value: "Not readable", valueKey: "app.settings.install.value-not-read" };
     def unset: { value: "Not set", valueKey: "app.settings.install.value-not-set" };
     def onv: { value: "On", valueKey: "app.settings.install.value-on" };
     def offv: { value: "Off", valueKey: "app.settings.install.value-off" };
@@ -167,13 +169,19 @@ spec:
     | (try (($b.data["brand.json"] // "") | fromjson | .login | if type == "object" then { logoUrl: (.logoUrl | text), symbolUrl: (.symbolUrl | text), logoAlt: (.logoAlt | text) } else {} end) catch {}) as $bl
     | ($t.spec.widgetData // {}) as $w
     | read("authnConfig") as $authn
+    | def unread($e): ((($e // null) | errCause) != "") and ((($e // null) | readCauseKind) != "notfound");
+      (unread(.authnConfigError)) as $authnUnread
+    | (unread(.frontendError)) as $feUnread
+    | (unread(.portalError)) as $portalUnread
     | read("frontend") as $fe
     | read("portal") as $portal
     | ($fe.spec.config // {}) as $cfg
     | ($fe.spec.login // {}) as $login
     | (((.docsLinks | objects | .data.installSettingsUrl) // "") | tostring | if test("^https?://") then . else "" end) as $how
     | def agk($k): (if $cfg["AGENTIKO_" + $k] != null then $cfg["AGENTIKO_" + $k] else $cfg["AUTOPILOT_" + $k] end);
-      def flag($k; $on; $off): if $fe == null then na else (($cfg[$k] | text) as $x | if $x == "false" or $x == "off" then $off else $on end) end;
+      def nafe: if $feUnread then notread else na end;
+      def naportal: if $portalUnread then notread else na end;
+      def flag($k; $on; $off): if $fe == null then nafe else (($cfg[$k] | text) as $x | if $x == "false" or $x == "off" then $off else $on end) end;
       {
         theme: {
           state: $state,
@@ -214,10 +222,10 @@ spec:
         },
         howToChangeUrl: $how,
         install: {
-          signIn: [ row("Session length"; "app.settings.install.row-session-length"; if $authn == null then na else ($authn.expiresIn | lasts) end) ],
+          signIn: [ row("Session length"; "app.settings.install.row-session-length"; if $authnUnread then notread elif $authn == null then na else ($authn.expiresIn | lasts) end) ],
           signInPage: (
             if $fe == null then
-              [ pageRow("Installation name"; "app.settings.install.sign-in-page-installation-name"; na), pageRow("Logo"; "app.settings.install.sign-in-page-logo"; na), pageRow("Headline"; "app.settings.install.sign-in-page-headline"; na), pageRow("Subtitle"; "app.settings.install.sign-in-page-subtitle"; na), pageRow("Highlights"; "app.settings.install.sign-in-page-highlights"; na), pageRow("Request account link"; "app.settings.install.sign-in-page-request-account-link"; na) ]
+              [ pageRow("Installation name"; "app.settings.install.sign-in-page-installation-name"; nafe), pageRow("Logo"; "app.settings.install.sign-in-page-logo"; nafe), pageRow("Headline"; "app.settings.install.sign-in-page-headline"; nafe), pageRow("Subtitle"; "app.settings.install.sign-in-page-subtitle"; nafe), pageRow("Highlights"; "app.settings.install.sign-in-page-highlights"; nafe), pageRow("Request account link"; "app.settings.install.sign-in-page-request-account-link"; nafe) ]
             else
               [ pageRow("Installation name"; "app.settings.install.sign-in-page-installation-name"; ($login.installationName | v | orunset)),
                 pageRow("Logo"; "app.settings.install.sign-in-page-logo"; (($login.logoUrl | v) as $u | ($login.logoAlt | v) as $a
@@ -230,9 +238,9 @@ spec:
                 pageRow("Request account link"; "app.settings.install.sign-in-page-request-account-link"; ($login.requestAccountUrl | v | orunset)) ]
             end),
           portal: [
-            row("Platform name"; "app.settings.install.row-platform-name"; if $portal == null then na else ($portal.spec.platformName | v | orunset) end),
-            row("Agentiko"; "app.settings.install.row-agentiko"; if $fe == null then na elif (agk("AVAILABLE") | text) == "false" then offv elif (agk("API_BASE_URL") | text) != "" then onv else offv end),
-            row("Voice input"; "app.settings.install.row-voice-input"; if $fe == null then na elif (agk("VOICE_TRANSCRIBE_URL") | text) != "" then onv else offv end),
+            row("Platform name"; "app.settings.install.row-platform-name"; if $portal == null then naportal else ($portal.spec.platformName | v | orunset) end),
+            row("Agentiko"; "app.settings.install.row-agentiko"; if $fe == null then nafe elif (agk("AVAILABLE") | text) == "false" then offv elif (agk("API_BASE_URL") | text) != "" then onv else offv end),
+            row("Voice input"; "app.settings.install.row-voice-input"; if $fe == null then nafe elif (agk("VOICE_TRANSCRIBE_URL") | text) != "" then onv else offv end),
             row("Live refresh"; "app.settings.install.row-live-refresh"; flag("WIDGET_LIVE_REFRESH_ENABLED"; onv; offv)),
             row("Change provenance"; "app.settings.install.row-change-provenance"; flag("PROVENANCE_ENABLED"; onv; offv))
           ]

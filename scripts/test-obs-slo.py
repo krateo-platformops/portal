@@ -149,9 +149,13 @@ def check_rules(c):
            ['Below the 99.9 % target'])
     _, out = resolve(c, {}, {k: v for k, v in WEEK.items() if k not in ('avail', 'apiLat')})
     expect(p, 'an unreadable statement says so', ([a['detail'] for a in out['availability']][0], out['latency'][0]['p95']),
-           ('Couldn’t read this from ClickHouse.', 'Couldn’t read this from ClickHouse.'))
+           ('Couldn’t read this from the log and trace store.', 'Couldn’t read this from the log and trace store.'))
     expect(p, 'an unreadable API latency is not a layout change', out['layoutChanged'], False)
     expect(p, 'an unreadable statement says so by params', out['latency'][0]['p95Params'], {'kind': 'error'})
+    expect(p, 'a read that failed has no sample count (never 0)', out['latency'][0]['n'], None)
+    unread = tbi.resolved_widget(c, 'Table', 'obs-slo-latency', out, {'range': 'x'}, 'latency table (unread)')['spec']['widgetData']['dataSource']
+    sc = {row[0]['stringValue']: {d['valueKey']: d for d in row} for row in unread}['API · every snowplow request']['samples']
+    expect(p, 'its samples cell is a dash with no catalog key, not "0"', (sc['stringValue'], sc['stringValueKey'], sc['stringValueParams']), ('—', '', {}))
     return p
 
 
@@ -197,7 +201,7 @@ def check_30d(c):
     expect(p, 'UNKNOWN_TABLE falls back to the range', (out['mode'], av(out)['snowplow']['value']), ('range', '99.9845 %'))
     other = {'__status__': {'kind': 'Status', 'status': 'Failure', 'code': 500, 'message': 'Code: 241. DB::Exception: Memory limit exceeded'}}
     _, out = resolve(c, {}, dict(WEEK, avail30=other))
-    expect(p, 'another failure is reported, not hidden', (out['mode'], av(out)['snowplow']['detail']), ('error', 'Couldn’t read this from ClickHouse.'))
+    expect(p, 'another failure is reported, not hidden', (out['mode'], av(out)['snowplow']['detail']), ('error', 'Couldn’t read this from the log and trace store.'))
     return p
 
 
@@ -308,6 +312,33 @@ def check_maintenance(c):
     return p
 
 
+def check_not_read_vs_empty(c):
+    """A stage that never started (time ran out) leaves NO key, neither its data nor its error; a read that worked and found nothing leaves []."""
+    p = []
+    ra = c.get('RESTAction', RA)
+
+    def out_of(drop=(), empty=()):
+        _, d, _ = gates.resolve(ra, {}, copy.deepcopy(WEEK))
+        for k in drop:
+            d.pop(k, None)
+            d.pop(k + 'Error', None)
+        for k in empty:
+            d[k] = []
+            d.pop(k + 'Error', None)
+        return tbi.jq(ra['spec']['filter'], d)
+    api = lambda out: (out['latency'][0]['state'], out['latency'][0]['p95Params'], out['latency'][0]['n'])
+    expect(p, 'API latency: no key at all is NOT READ (never "no samples")', api(out_of(drop=('apiLat',))), ('error', {'kind': 'error'}, None))
+    expect(p, 'API latency: an empty list is "no samples"', api(out_of(empty=('apiLat',))), ('noSamples', {'kind': 'none'}, 0))
+    ui = lambda out: [(r['state'], r['n']) for r in out['latency'][1:]]
+    expect(p, 'UI latency: no key at all is NOT READ on every row', set(ui(out_of(drop=('uiLat',)))), {('error', None)})
+    expect(p, 'UI latency: an empty list is "no samples" on every row', set(ui(out_of(empty=('uiLat',)))), {('noSamples', 0)})
+    av = lambda out: [(a['detail'], a['detailKey']) for a in out['availability']]
+    expect(p, 'availability: no key at all says it could not be read, by the same sentence as a failed read', set(av(out_of(drop=('avail',)))), {('Couldn’t read this from the log and trace store.', 'app.observability.slo-detail.error')})
+    expect(p, 'availability: an empty list says there are no samples', {k for _, k in av(out_of(empty=('avail',)))}, {'app.observability.slo-detail.none-range'})
+    expect(p, 'the 30-day budget: no key at all is an error mode, an empty list is not', (out_of(drop=('avail30',))['mode'], out_of(empty=('avail30',))['mode']), ('error', '30d'))
+    return p
+
+
 def check_widgets(c):
     p = []
     _, week = resolve(c, {'range': '7d'})
@@ -359,6 +390,46 @@ def check_authored(c):
     return []
 
 
+def check_failed_reads_say_so(c):
+    """A burn rate or widget-fetch read that failed is not "none": the line says it could not be read (its own keyed message), and the control, the same
+    read answering with no rows, still says nothing. A read that worked and found no burn is the calm case; a read that failed is not."""
+    p = []
+    av = lambda out: {a['key']: a for a in out['availability']}
+    down = {'__status__': {'kind': 'Status', 'status': 'Failure', 'code': 500, 'message': 'Code: 241. DB::Exception: Memory limit exceeded'}}
+    full = fx('30d-1-two-classes')
+    full['data'] = [dict(r, days_with_data=30) for r in full['data']]
+    # 30 days: the last hour's burn.
+    _, out = resolve(c, {}, dict(WEEK, avail30=full, burn1h=down))
+    a = av(out)['snowplow']
+    expect(p, '30d, burn read failed: its own message', (a['detailKey'], a['detailParams']['burn'], a['detail'].endswith('last hour’s burn rate could not be read')),
+           ('app.observability.slo-line.30d-unread', 'unread', True))
+    expect(p, '30d, burn read failed: the availability itself is still said', a['value'], '99.9867 %')
+    _, out = resolve(c, {}, dict(WEEK, avail30=full, burn1h=ch([])))
+    a = av(out)['snowplow']
+    expect(p, '30d, control: no burn rows is "none", the plain message', (a['detailKey'], a['detailParams']['burn'], 'could not be read' in a['detail']),
+           ('app.observability.slo-line.30d', 'none', False))
+    # The range: the window's burn, and the widget fetches of the UI class only.
+    _, out = resolve(c, {'range': '7d'}, dict(WEEK, burn=down))
+    a = av(out)
+    expect(p, 'range, burn read failed: both classes say so', [(a[k]['detailKey'], a[k]['detailParams']['burn']) for k in ('snowplow', 'krateo-frontend')],
+           [('app.observability.slo-line.range-unread', 'unread')] * 2)
+    expect(p, 'range, burn read failed: the English line names the window', 'the 7-day burn rate could not be read' in a['snowplow']['detail'], True)
+    _, out = resolve(c, {'range': '7d'}, dict(WEEK, burn=ch([])))
+    a = av(out)
+    expect(p, 'range, control: no burn rows is "none"', [(a[k]['detailKey'], a[k]['detailParams']['burn']) for k in ('snowplow', 'krateo-frontend')],
+           [('app.observability.slo-line.range', 'none')] * 2)
+    _, out = resolve(c, {'range': '7d'}, dict(WEEK, fetch=down))
+    a = av(out)
+    expect(p, 'range, fetch read failed: only the UI class says so', [(a[k]['detailKey'], a[k]['detailParams']['fetch']) for k in ('snowplow', 'krateo-frontend')],
+           [('app.observability.slo-line.range', 'none'), ('app.observability.slo-line.range-unread', 'unread')])
+    expect(p, 'range, fetch read failed: the English line says so', 'widget fetches could not be read' in a['krateo-frontend']['detail'], True)
+    _, out = resolve(c, {'range': '7d'}, dict(WEEK, fetch=ch([])))
+    a = av(out)
+    expect(p, 'range, control: no fetch rows is "none", the plain message', [(a[k]['detailKey'], a[k]['detailParams']['fetch']) for k in ('snowplow', 'krateo-frontend')],
+           [('app.observability.slo-line.range', 'none')] * 2)
+    return p
+
+
 def check_health_tile(c):
     """The page's health strip reads this RESTAction's `health`: the API availability against its target, opening the SLOs tab;
     a failed read is an orange "could not be read", never a figure."""
@@ -379,7 +450,7 @@ def check_health_tile(c):
 
 
 def check_console_link_or_the_line_that_says_why(c):
-    """With observabilityConsoleUrl the tab links the console; without it, one line says what to set (never a silently missing button)."""
+    """With observabilityConsoleUrl the tab links the console; without it, one line says why there is none (never a silently missing button)."""
     problems = []
     ids = lambda chart: [i['resourceRefId'] for i in chart.get('Col', 'obs-tab-slos')['spec']['widgetData']['items']]
     refs = lambda chart: [r['id'] for r in chart.get('Col', 'obs-tab-slos')['spec']['resourcesRefs']['items']]
@@ -387,7 +458,9 @@ def check_console_link_or_the_line_that_says_why(c):
     expect(problems, 'a console is set: the link, not the line', ('obs-slo-hyperdx-link' in ids(linked), 'obs-slo-no-console' in ids(linked)), (True, False))
     expect(problems, 'no console: the line, not the link, and the ref is declared', ('obs-slo-hyperdx-link' in ids(c), 'obs-slo-no-console' in ids(c), 'obs-slo-no-console' in refs(c)), (False, True, True))
     wd = c.get('Paragraph', 'obs-slo-no-console')['spec']['widgetData']
-    expect(problems, 'it names the value to set, by the released key', ('observabilityConsoleUrl' in wd['text'], wd['textKey']), (True, 'app.observability.slo.no-console'))
+    expect(problems, 'it is said by the released key', wd['textKey'], 'app.observability.slo.no-console')
+    expect(problems, 'its sentence names no chart value', 'observabilityConsoleUrl' in wd['text'], False)
+    expect(problems, 'its sentence is the one of the alert page', wd['text'], 'No HyperDX console address is set for this portal, so there are no console links.')
     return problems
 
 
@@ -405,10 +478,12 @@ def main():
         ('every stage sends its statement verbatim, with the range as its parameters', lambda: check_requests(c)),
         ('the real 7-day responses from the demo cluster give the mockup\'s figures', lambda: check_week(c)),
         ('the health strip tile: the availability, or an unreadable one', lambda: check_health_tile(c)),
+        ('a burn or fetch read that failed says so, and a read with no rows does not', lambda: check_failed_reads_say_so(c)),
         ('a one-layout window gives a percentile', lambda: check_one_layout(c)),
         ('the SQL file\'s rules: overflow, straddle, le, no samples, unreadable', lambda: check_rules(c)),
         ('board 3: 30 days and the error budget, or the range while the rollup table is missing', lambda: check_30d(c)),
         ('maintenance-aware statements: whole minutes rounded up, one note per window, nothing without it', lambda: check_maintenance(c)),
+        ('not read (no key) is not "no samples" (an empty list)', lambda: check_not_read_vs_empty(c)),
         ('the widgets: explanation or table, exception-only colour, the tab', lambda: check_widgets(c)),
         ('the console link, or the line that says why there is none', lambda: check_console_link_or_the_line_that_says_why(c)),
     ]

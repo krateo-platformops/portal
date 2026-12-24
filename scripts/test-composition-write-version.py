@@ -311,7 +311,7 @@ out = form(sc)
 check('editdef values: unreadable: no values', out['values'], {})
 check('editdef values: unreadable: no fields', out['schemaSpec'], {})
 check('editdef values: unreadable: Save is off', out.get('submitDisabled'), True)
-check('editdef values: unreadable: the sentence', [n.get('type') for n in out.get('notices', [])], ['error'])
+check('editdef values: unreadable: the sentence', [n.get('type') for n in out.get('notices', [])], ['warning'])
 sc = scene([], [crd(NEW)], served())
 check('editdef values: no such composition: not "unreadable"', form(sc).get('submitDisabled'), False)
 

@@ -25,7 +25,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (.first.card // "") as $c | (if $c == "creating" then [ { resourceRefId: "dashboard-fc-note" } ] elif ($c == "failed" and (.first.failure.retries // null) != null) then [ { resourceRefId: "dashboard-fc-retry" } ] elif ($c == "ready" and (.first.ro.address.url // "") != "") then [ { resourceRefId: "dashboard-fc-address-row" } ] else [] end) + [ { resourceRefId: "dashboard-fc-actions" } ] }'
+    expression: '${ (.first.card // "") as $c | (if $c == "creating" then [ { resourceRefId: "dashboard-fc-note" } ] elif ($c == "failed" and (.first.failure.retries // null) != null) then [ { resourceRefId: "dashboard-fc-retry" } ] elif ($c == "ready" and (.first.ro.address.url // "") != "") then [ { resourceRefId: "dashboard-fc-address-row" } ] else [] end) + (if $c == "ready" then [] else [ { resourceRefId: "dashboard-fc-actions" } ] end) }'
   - forPath: justify
     expression: '${ if (.first.card // "") == "creating" or ((.first.card // "") == "failed" and (.first.failure.retries // null) != null) or ((.first.card // "") == "ready" and (.first.ro.address.url // "") != "") then "space-between" else "flex-end" end }'
   resourcesRefs:

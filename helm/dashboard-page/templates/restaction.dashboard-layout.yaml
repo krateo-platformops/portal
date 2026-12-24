@@ -5,7 +5,7 @@
        { version: 1, sections: [{ id, visible, order }], pinned: [{ kind, namespace, name }],
          scope: { namespaces: [...] } }
      The ConfigMap and a Role that lets that person get, update and patch exactly it are made by whatever
-     provisions the person (acmp's Kyverno policy), empty, with no `data` at all. This chart makes none of
+     provisions the person (the platform's Kyverno policy), empty, with no `data` at all. This chart makes none of
      them, so where nothing does the dashboard says personalization is not enabled.
 
      THREE ANSWERS, by what the apiserver says to the caller's own read:
@@ -95,6 +95,8 @@ spec:
     | { state: $state,
         owned: $owned,
         isAdmin: isAdmin,
+        {{/* THE PLATFORM'S NAMESPACES COULD NOT BE READ while ~platform is chosen: the entries of the unlabelled platform namespaces may be missing from every panel; the root says so once, under the header. */}}
+        platformUnread: {{ if eq (include "tenancy.tenantsBy" .) "label" }}(((.projects // "") | tostring | split(",") | index("~platform")) != null and ([ .platformCrdsError, .platformNsError ] | map(select(. != null and . != [] and . != "")) | length) > 0){{ else }}false{{ end }},
         firstVisit: (($owned == 0) and ($readFailed | not) and ($u != "") and (isAdmin | not)),
         available: ($state == "ready"),
         refused: (($errs | length) > 0 and all($errs[]; type == "object" and .code == 403)),

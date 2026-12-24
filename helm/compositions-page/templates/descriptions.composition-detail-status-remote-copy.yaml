@@ -1,0 +1,27 @@
+{{/* Under the state of a composition on another cluster: when the last copy was made (a row of its own, the age the browser writes) and, when the status is not a current reading (the banner above says so), what the last copy said, as the ladder reads it, and, when the controller gave one, its own message as a row of its own (technical English text, never inside a translated sentence: monospace, wrapping)
+     (copiedWord: the shared state word over the copied conditions, without the untrusted rule). The pill stays Unknown; this line tells something it does not. The label is
+     the catalog's and the word is the shared state key, two pieces beside each other. No Ready condition in the copy: no line. */}}
+kind: Descriptions
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: descriptions-composition-detail-status-remote-copy
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    column: 1
+    variant: form
+    labelLayout: inline
+    bordered: false
+    size: small
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ {{ include "portal.readyReasonDefs" . }} {{ include "portal.compositionStateDefs" . }} {{ include "compositions.pillKeyDefs" . }} copiedWord as $w | (if ($w != "" and (.placement.untrusted // false)) then [ { label: "Last copied status", labelKey: "app.compositions.status.remote-copied", value: (if $w == "NotReady" then "Not ready" else $w end), valueKey: (pillKeys[$w] // ""), valueStyle: "text" } ] else [] end) + (if (.placement.mirroredAt // "") != "" then [ { label: "Last mirrored", labelKey: "app.compositions.built-from.last-mirrored", value: .placement.mirroredAt, format: "ago", valueStyle: "text" } ] else [] end) + (if ((.placement.params.hasMessage // "") == "yes") then [ { label: "Technical message", labelKey: "app.compositions.status.remote-message", value: .placement.params.message } ] else [] end) }'
+  resourcesRefs:
+    items: []

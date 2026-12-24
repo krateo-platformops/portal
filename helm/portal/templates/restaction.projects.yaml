@@ -68,15 +68,17 @@ spec:
     (. + { platformNs: [ .namespaces.items[]? | select(({{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant=true") }}) | not) | .metadata.name ] }) |
     {{- end }}
     {{- include "tenancy.platformDefs" . | nindent 4 }}
-    ([ .namespaces.items[]? | select((.metadata.name // "") != "")
-       | { ns: .metadata.name, name: ({{ include "tenancy.nameOf" . }}) } ]) as $all
+    {{ include "tenancy.ownerNamesDef" . }}
+    ([ .namespaces.items[]? | select((.metadata.name // "") != "") ]) as $items
+    | ownerNames($items) as $all
     | ([ $all[] | select(.ns | isPlatformNs(.) | not) ] | sort_by(((if .name != "" then .name else .ns end) | ascii_downcase), .ns)) as $tenants
     | ([ $all[] | select(.ns | isPlatformNs(.)) ]) as $platform
+    | (([ $items[] | select((.metadata.name // "") | isPlatformNs(.) | not) | (((.metadata.labels // {})["krateo.io/tenant-user"] // "") | if type == "string" then . else "" end) | select(. != "") ] | group_by(.) | any(length > 1))) as $several
     | {
         options: (
           ($tenants | map(if .name != "" and .name != .ns then { label: .name, hint: .ns, value: .ns, group: "{{ include "portal.tenancyText" (list $ "Tenants" "Organizations") }}", groupKey: "{{ include "portal.tenancyKey" (list $ "app.portal.namespaces.tenants-heading") }}" }
                           else { label: .ns, value: .ns, group: "{{ include "portal.tenancyText" (list $ "Tenants" "Organizations") }}", groupKey: "{{ include "portal.tenancyKey" (list $ "app.portal.namespaces.tenants-heading") }}" } end)
-           | if length > 0 then .[0] += { groupNote: "{{ include "portal.tenancyText" (list $ "Each tenant is a namespace." "Each organization is a namespace.") }}", groupNoteKey: "{{ include "portal.tenancyKey" (list $ "app.portal.namespaces.tenants-note") }}" } else . end)
+           | if length > 0 then .[0] += (if $several then { groupNote: "{{ include "portal.tenancyText" (list $ "A tenant can have several namespaces." "An organization can have several namespaces.") }}", groupNoteKey: "{{ include "portal.tenancyKey" (list $ "app.portal.namespaces.tenants-note-several") }}" } else { groupNote: "{{ include "portal.tenancyText" (list $ "Each tenant is a namespace." "Each organization is a namespace.") }}", groupNoteKey: "{{ include "portal.tenancyKey" (list $ "app.portal.namespaces.tenants-note") }}" } end) else . end)
           + (if ($platform | length) > 0 then [ { label: "Platform", labelKey: "app.portal.namespaces.platform", hint: "The platform\u2019s own namespaces", hintKey: "app.portal.namespaces.platform-hint", value: "~platform", standalone: true } ] else [] end)
         )
       }

@@ -55,8 +55,13 @@ spec:
   {{/* ("verb/verb on resource,resource (group)" per rule). The ACTIVE-namespace */}}
   {{/* pair (.current) feeds the revoke button's DELETE refs. */}}
   filter: >
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-");
-    ((.username // "") | slug) as $subject
+    {{/* A read that failed is not "no grants". A 404 on a list is not a failure (the kind is not served: nothing to list), */}}
+    {{/* anything else, a 403 first, is: the rows below would be empty for a reason the page cannot tell. */}}
+    ([ .bindingsError, .rolesError ] | map(select(. != null and . != [] and . != ""))) as $errs
+    | (($errs | length) > 0 and (notServed($errs | flatten) | not)) as $unread
+    | ((.username // "") | slug) as $subject
     | (if (.ns // "") != "" then .ns else {{ .Release.Namespace | quote }} end) as $ns
     | (.roles // []) as $roles
     | ([ (.bindings // [])[]
@@ -68,7 +73,9 @@ spec:
                 ([ $rules[] | (((.verbs // [])|join("/")) + " on " + ((.resources // [])|join(","))
                    + (if ((.apiGroups // []) | map(select(. != "")) | length) > 0 then " (" + ((.apiGroups // []) | map(select(. != "")) | join(",")) + ")" else "" end)) ]
                  | join(" · "))
-              else "role missing or empty" end)
+              else "role missing or empty" end),
+            {{/* The same rules as DATA, for the Permissions cell: the verbs, the resources with their API group, never a sentence, so the cell's own message (app.settings.access-grants.rules) says "on" in the person's language. rulesSummary stays: the revoke confirmation reads it. */}}
+            rules: [ $rules[] | { verbs: ((.verbs // []) | join("/")), resources: (((.resources // []) | join(",")) + (if ((.apiGroups // []) | map(select(. != "")) | length) > 0 then " (" + ((.apiGroups // []) | map(select(. != "")) | join(",")) + ")" else "" end)) } ]
           }
       ] | sort_by(.namespace)) as $grants
     | {
@@ -76,7 +83,8 @@ spec:
       ns: $ns,
       grants: $grants,
       current: ([ $grants[] | select(.namespace == $ns) ] | first),
-      hasGrantInNs: (([ $grants[] | select(.namespace == $ns) ] | length) > 0),
+      hasGrantInNs: ((($unread | not) and ([ $grants[] | select(.namespace == $ns) ] | length) > 0)),
+      readState: (if $unread then ($errs | readCauseSlug) else "" end),
       currentPreset: (
         (([ $grants[] | select(.namespace == $ns) ] | first) | .roleName) as $rn
         | (([ $roles[] | select(.namespace == $ns and .name == $rn) ] | first | .rules) // []) as $r

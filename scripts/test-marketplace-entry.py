@@ -121,15 +121,15 @@ def checks(chart):
     card = chart.get('Card', 'card-marketplace-detail-evidence')['spec']['widgetData']['items']
     old_card = [d for d in chart.docs if d.get('kind') == 'Card' and (d.get('metadata') or {}).get('name') == 'card-marketplace-detail-cert']
     expect('the evidence is the one panel card; the one-row certification card is gone', ([i['resourceRefId'] for i in card], old_card), (['listy-marketplace-detail-evidence-approved'], []))
-    for label, r, o, want in (('no record', [], ro, 'norecord'), ('approved at another digest', [dict(rec, data=dict(rec['data'], **{'chart.digest': 'sha256:other', 'approved.digest': 'sha256:other'}))], ro, 'no'),
-                              ('no approver', [dict(rec, data=dict(rec['data'], **{'approved.by': ''}))], ro, 'no')):
+    for label, r, o, want in (('no record', [], ro, 'norecord'), ('approved at another digest', [dict(rec, data=dict(rec['data'], **{'chart.digest': 'sha256:other', 'approved.digest': 'sha256:other'}))], ro, 'incomplete'),
+                              ('no approver', [dict(rec, data=dict(rec['data'], **{'approved.by': ''}))], ro, 'incomplete')):
         expect('not approved: ' + label, detail(chart, ['1.3.0'], [cd()], [], records=r, rollout=o)['certApprovedKey'], 'app.marketplace.detail.cert-approved-' + want)
     # APPROVED HERE is approved.digest = the entry's digest (chart.digest only says what was submitted; a new submission leaves approved.* untouched; the record guard
     # never lets anybody approve without validation, a passed sandbox test and a second person for exactly that digest).
     nv = {'chart.digest': 'sha256:newer', 'chart.by': 'ann', 'validated.digest': 'sha256:newer', 'approved.by': 'bo', 'approved.digest': dg}
     for label, data, o, want in (('a new version waits, the old one is still approved', nv, ro, 'yes'), ('...and the validation and the test now belong to the new one', nv, {'bp.last-test': 'Passed', 'bp.tested-digest': 'sha256:newer'}, 'yes'),
-                                 ('the approval belongs to another digest', dict(nv, **{'approved.digest': 'sha256:x'}), ro, 'no'), ('no approver', dict(nv, **{'approved.by': ''}), ro, 'no'),
-                                 ('a record from before the rule: no approved.digest', {k: v for k, v in nv.items() if k != 'approved.digest'}, ro, 'no')):
+                                 ('the approval belongs to another digest', dict(nv, **{'approved.digest': 'sha256:x'}), ro, 'incomplete'), ('no approver', dict(nv, **{'approved.by': ''}), ro, 'incomplete'),
+                                 ('a record from before the rule: no approved.digest', {k: v for k, v in nv.items() if k != 'approved.digest'}, ro, 'incomplete')):
         expect('approved here: ' + label, detail(chart, ['1.3.0'], [cd()], [], records=[{'metadata': {'name': 'blueprint-record-bp'}, 'data': data}], rollout=o)['certApprovedKey'], 'app.marketplace.detail.cert-approved-' + want)
     # unreadable: the reads failed and there is no record to say anything
     resp_err = tbi.resolve(chart, 'marketplace-detail', {'catalog': tbi.snapshot_catalog({'bp': [entry('1.3.0')]}), 'compdefs': {'items': [cd()]}, 'records': 'ERROR', 'rollout': 'ERROR'}, {'name': 'bp'})
@@ -176,7 +176,7 @@ def checks(chart):
     nin = detail(chart, ['1.3.0'], [], records=[rec], rollout=ro)
     expect('not installed, approved at this digest: the badge, the sentence and the evidence say the same (the approval belongs to the digest)', (nin['approved'], nin['certApprovedKey'], nin['evidence']['groups']['approved']['head']['titleKey']), (True, 'app.marketplace.detail.cert-approved-yes', 'app.blueprints.detail.evidence-head-approved'))
     nin2 = detail(chart, ['1.3.0'], [], records=[dict(rec, data=dict(rec['data'], **{'approved.digest': 'sha256:' + 'f' * 64}))], rollout=ro)
-    expect('CONTROL not installed, approved at ANOTHER digest: not approved, and the sentence says the evidence is incomplete', (nin2['approved'], nin2['certApprovedKey']), (False, 'app.marketplace.detail.cert-approved-no'))
+    expect('CONTROL not installed, approved at ANOTHER digest: not approved, and the sentence says the evidence is incomplete', (nin2['approved'], nin2['certApprovedKey']), (False, 'app.marketplace.detail.cert-approved-incomplete'))
     # CREATES: one line per kind, absent is unknown
     cr = detail(chart, ['1.3.0'], [], ann={'krateo.io/creates': '1 apps/Deployment\n2 core/ConfigMap\n'})
     expect('creates rows', (cr['createsKnown'], cr['createsRows']), (True, [{'name': 'apps/Deployment', 'count': '1'}, {'name': 'ConfigMap', 'count': '2'}]))

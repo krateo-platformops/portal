@@ -182,7 +182,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   widgetData:
-    text: "Outcomes only: every registry is filtered the same way. A blueprint is listed only if it delivers a working result from the form, or declares and checks its prerequisites. The rest stay available to authors in the Blueprint Builder. Listed is the entries shown in the Marketplace out of the entries in the index."
+    text: "Outcomes only: every registry is filtered the same way. A blueprint is listed only if it delivers a working result from the form, or declares and checks its prerequisites. The rest stay available to authors in the Blueprint Builder."
     textKey: app.settings.registries.outcomes-note
     type: secondary
   resourcesRefs:

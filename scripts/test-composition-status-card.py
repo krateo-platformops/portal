@@ -167,7 +167,7 @@ def main():
     local = dict(comp(ready('False', 'InstallFailing', SCHEMA)), cluster={'name': ''})
     remote = dict(comp(ready('False', 'InstallFailing', SCHEMA)), cluster={'name': 'prod-eu', 'hub': False})
     check('a failed local composition lists the reason under the verdict', listed(local)[:3], ['composition-detail-status-verdict', 'composition-detail-install-error-label', 'composition-detail-ready-failure'])
-    check('a failed remote composition lists it too: its status is all this platform keeps', listed(remote)[:2], ['composition-detail-install-error-label', 'composition-detail-ready-failure'])
+    check('a failed remote composition lists it too: its status is all this platform keeps (after the state paragraph, which a remote card always has)', listed(remote)[:3], ['composition-detail-status-remote', 'composition-detail-install-error-label', 'composition-detail-ready-failure'])
     check('a Ready composition lists no reason', 'composition-detail-ready-failure' in listed(dict(comp(ready('True', 'Available')), cluster={'name': ''})), False)
     # Audit #73/#74: nothing in the Status card says "all is well" in words or twice.
     main = [i['resourceRefId'] for i in next(d for d in docs if d.get('kind') == 'Flex' and d['metadata']['name'] == 'composition-detail-main')['spec']['widgetData']['items']]
@@ -349,11 +349,11 @@ def main():
     check('control: converging keeps the headline and drops the evidence line (the count is said once, in the headline)', heads(dict(ready10, rollout={'phase': 'converging', 'resources': {'ready': 9, 'total': 10}})), ['rollout-headline', 'status-no-signal'])
     check('a failed last change (Ready but Synced failing): the header pill says it, so the card starts with what it adds (the evidence line), not a second "failed" line',
           heads(dict(ready10, rollout={'phase': 'ready', 'syncFailed': True, 'resources': {'ready': 9, 'total': 10}})), ['status-evidence', 'status-no-signal'])
-    # THE SLOT: a Ready composition that is simply fine is one sentence under the header with no card; anything else is the card.
+    # THE SLOT: always the boxed card (the approved drawing has one status card in every state); a Ready composition that is simply fine has the quiet one (headline, evidence line, incidents).
     slot = program(docs, 'Flex', 'composition-detail-status-slot', 'items')
     sl = lambda d: [i['resourceRefId'].removeprefix('composition-detail-') for i in expand(d, run(slot, d))]  # noqa: E731
     fine = {'rollout': {'phase': 'ready', 'resources': {'ready': 3, 'total': 3}}, 'total': 3, 'healthyCount': 3}
-    check('slot: Ready, counted, all healthy, none unjudged: the headline, the evidence line and the incidents strip, no card', sl(fine), ['rollout-headline', 'status-evidence', 'composition-incidents'])
+    check('slot: Ready, counted, all healthy, none unjudged: the quiet card (its items are the headline, the evidence line and the incidents strip)', sl(fine), ['card-composition-detail-status-quiet'])
     check('control: a resource that is not healthy brings the card back', sl(dict(fine, healthyCount=2)), ['card-composition-detail-status'])
     check('control: a resource nothing can judge brings the card back (the page must not claim health it did not read)', sl(dict(fine, noReadinessCount=1)), ['card-composition-detail-status'])
     check('control: converging, failed, installing: the card', [sl(dict(fine, rollout={'phase': p, 'resources': {'ready': 3, 'total': 3}})) for p in ('converging', 'failed', 'installing')], [['card-composition-detail-status']] * 3)
@@ -376,8 +376,8 @@ def main():
     check('headline: Ready since a time says so, as tokens', (hlk(ready_h), hlp(ready_h)), ('app.compositions.rollout.ready-since', {'since': '{date:' + since + '}', 'age': '{age:' + since + '}'}))
     check('headline: Ready with no known time is the plain word', hlk(dict(ready_h, composition={'readySince': ''})), 'app.compositions.rollout.ready')
     check('headline: a degraded or converging one keeps its own words, never "running since"', hlk(dict(ready_h, rollout={'headlineKey': 'app.compositions.rollout.ready-degraded', 'headlineParams': {}})), 'app.compositions.rollout.ready-degraded')
-    check('headline: while converging it says how many are NOT ready, of how many, once; secondary tone', (hl('textKey', {'rollout': {'phase': 'converging', 'headlineKey': 'app.compositions.rollout.converging', 'headlineParams': {'ready': 1, 'total': 2}}}), hl('textParams', {'rollout': {'phase': 'converging', 'headlineKey': 'app.compositions.rollout.converging', 'headlineParams': {'ready': 1, 'total': 2}}}),
-          next(d for d in docs if d['metadata']['name'] == 'composition-detail-rollout-headline')['spec']['widgetData']['type']), ('app.compositions.rollout.converging-pending', {'pending': 1, 'total': 2}, 'secondary'))
+    check('headline: while converging it says how many are NOT ready, of how many, once; the one headline style (bold, no tone)', (hl('textKey', {'rollout': {'phase': 'converging', 'headlineKey': 'app.compositions.rollout.converging', 'headlineParams': {'ready': 1, 'total': 2}}}), hl('textParams', {'rollout': {'phase': 'converging', 'headlineKey': 'app.compositions.rollout.converging', 'headlineParams': {'ready': 1, 'total': 2}}}),
+          next(d for d in docs if d['metadata']['name'] == 'composition-detail-rollout-headline')['spec']['widgetData'].get('strong')), ('app.compositions.rollout.converging-pending', {'pending': 1, 'total': 2}, True))
     # A composition whose resources are ALL healthy but has not yet reported Ready: the tag says Creating (the controller's word), and the count sentence must not say "0 of 4 aren't ready".
     conv = lambda ready, total: {'rollout': {'phase': 'converging', 'headlineKey': 'app.compositions.rollout.converging', 'headlineParams': {'ready': ready, 'total': total}, 'stages': [{'key': 'installed', 'at': '2026-12-23T09:00:00Z'}]}}  # noqa: E731
     check('headline: converging with nothing pending never asks for the pending count', hlk(conv(4, 4)), 'app.compositions.rollout.converging')

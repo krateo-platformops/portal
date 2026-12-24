@@ -1,0 +1,9 @@
+{{/* The words of one composition's state, as catalog keys: pillKeys maps the word the header pill and the Status card print to the shared key of that state
+     (compositionStateKey, the one list every surface reads), and pillWord is that word for a composition-detail answer: Unknown while its status is not a current
+     reading (placement.untrusted), else the shared ladder's word (compositionStateWord). copiedWord is the ladder's word over the conditions as copied, WITHOUT the untrusted rule (empty when the copy has no Ready condition). The header pill and the Status card of a composition on another cluster
+     read both, so the two always say the same word. Needs portal.readyReasonDefs and portal.compositionStateDefs before it. Defs only: no single quote and no `#`. */}}
+{{- define "compositions.pillKeyDefs" -}}
+def pillKeys: {"Ready": ("healthy" | compositionStateKey), "NotReady": ("failed" | compositionStateKey), "Paused": ("paused" | compositionStateKey), "Unknown": ("unknown" | compositionStateKey), "Degraded": ("degraded" | compositionStateKey), "Pending": ("pending" | compositionStateKey), "Creating": "app.shared.composition-state.creating", "Deleting": "app.shared.composition-state.deleting", "Not found": "app.compositions.pill.not-found", "Not readable": "app.compositions.pill.not-readable"};
+def pillWord: (.detail.status.conditions // []) as $c | ($c | map(select(.type == "Ready")) | .[0]) as $r | if (.placement.untrusted // false) then "Unknown" else ({conditions: $c, wh: .workloadHealthy} | compositionVerdict) as $v | compositionStateWord($v.state; $r) end;
+def copiedWord: (.detail.status.conditions // []) as $c | ($c | map(select(.type == "Ready")) | .[0]) as $r | if $r == null then "" else ({conditions: $c, wh: .workloadHealthy} | compositionVerdict) as $v | compositionStateWord($v.state; $r) end;
+{{- end -}}

@@ -685,6 +685,27 @@ def check_change_request_claim(chart):
     expect(f, 'change request read back', (facts.get('Change request', '').startswith('Change request #12') and 'waiting for its merge' in facts.get('Change request', '')), True)
     expect(f, 'change request is a link', [x.get('href') for x in out['facts'] if x['label'] == 'Change request'], ['https://github.com/krateo-platformops/observability/pull/12'])
     resolve_widgets(chart, 'review-proposal', out, ex, 'claimed')
+    # A read that failed is not "no change request": the claim or the pull request list that could not be read says so, and does not offer to open one.
+    # The controls: the claim answering "not found" is the normal case before the action, and an empty pull request list is a real "not opened yet".
+    UNREAD = 'app.reviews.change-request.unread'
+    chg = lambda o: [(x['value'], x.get('valueKey')) for x in o['facts'] if x['label'] == 'Change request']
+    for label, over in (('claim refused', {'claim': 'ERROR:builderpublishes.composition.krateo.io is forbidden: User cannot get resource'}),
+                        ('claim read broke', {'claim': 'ERROR:the server is currently unable to handle the request'})):
+        out = resolved(chart, 'review-proposal', detail_responses(ex['name'], **over), ex)
+        expect(f, f'{label}: the change request is unread, and the action is not offered', (chg(out), out['canOpen']), ([('could not be read', UNREAD)], False))
+    out = resolved(chart, 'review-proposal', detail_responses(ex['name'], claim=claim, prs='ERROR:the server is currently unable to handle the request'), ex)
+    expect(f, 'pull requests unreadable: not "not opened yet"', chg(out), [('could not be read', UNREAD)])
+    out = resolved(chart, 'review-proposal', detail_responses(ex['name'], claim='ERROR:the server is currently unable to handle the request'), ex)
+    btn = resolve_widgets(chart, 'review-proposal', out, ex, 'claim unread')['review-proposal-open-pr']
+    expect(f, 'claim unread: the button is drawn, greyed, with its reason (a locked action is visible and says why)',
+           ([i['resourceRefId'] for i in resolve_widgets(chart, 'review-proposal', out, ex, 'claim unread (actions)')['review-proposal-actions']['items']].count('review-proposal-open-pr'),
+            btn['disabled'], btn['disabledReasonKey']), (1, True, 'app.reviews.open-pr.blocked-unread'))
+    out = resolved(chart, 'review-proposal', detail_responses(ex['name']), ex)
+    btn = resolve_widgets(chart, 'review-proposal', out, ex, 'claim not found')['review-proposal-open-pr']
+    expect(f, 'control: the button is enabled', (btn['disabled'], out['openUnread']), (False, False))
+    expect(f, 'control: the claim not found is no change request, and the action is offered', (chg(out), out['canOpen']), ([], True))
+    out = resolved(chart, 'review-proposal', detail_responses(ex['name'], claim=claim, prs={'items': []}), ex)
+    expect(f, 'control: a claim with no pull request yet says so', [v for v, _ in chg(out)][0].endswith('not opened yet'), True)
     return f
 
 

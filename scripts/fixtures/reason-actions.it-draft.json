@@ -138,7 +138,7 @@
  "Wait: the next reconcile records the composition's resources, and it clears.": "Attendi: la prossima riconciliazione registra le risorse della composition, e il problema si risolve.",
  "Wait: the next update writes the new schema.": "Attendi: il prossimo aggiornamento scrive il nuovo schema.",
  "Wait: the pause takes effect after the next change to the composition is applied.": "Attendi: la pausa ha effetto dopo che viene applicata la prossima modifica alla composition.",
- "This blueprint can't be offered: its chart or its controller is temporarily not available": "Questo blueprint non può essere offerto: il suo chart o il suo controller non è temporaneamente disponibile",
+ "This blueprint can't be offered: its chart or its controller is temporarily unavailable": "Questo blueprint non può essere offerto: il suo chart o il suo controller è temporaneamente non disponibile",
  "This blueprint can't be offered: the remote cluster can't reach its chart": "Questo blueprint non può essere offerto: il cluster remoto non riesce a raggiungere il suo chart",
  "This blueprint can't be offered: a default in its chart's values schema is not valid": "Questo blueprint non può essere offerto: un valore predefinito nello schema dei valori del suo chart non è valido",
  "This blueprint can't be offered: its chart has no values schema": "Questo blueprint non può essere offerto: il suo chart non ha uno schema dei valori",

@@ -12,13 +12,14 @@
     "Form/settings-user-group optionLabels[0].options[2].description",
     "PageHeader/settings-user-created-header subtitle",
     "PageHeader/settings-user-created-header title",
+    "Paragraph/registry-test-fetched text",
     "Paragraph/registry-test-listed text",
     "Paragraph/settings-marketplace-count text",
     "Paragraph/settings-marketplace-fetching-note text"
   ],
   "emitted": {
     "Button/access-revoke actions.rest[0].confirmation": [
-      "app.settings.access-revoke.confirm-message",
+      "app.settings.access-revoke.confirm-message-rules",
       "app.settings.access-revoke.confirm-message-unread",
       "app.settings.access-revoke.confirm-ok",
       "app.settings.access-revoke.confirm-title"
@@ -67,7 +68,9 @@
     ],
     "Form/marketplace-registry-test-form schema.properties.registry.properties.credentials": [
       "app.settings.registries.field-credentials-description",
+      "app.settings.registries.field-credentials-description-denied",
       "app.settings.registries.field-credentials-description-pick",
+      "app.settings.registries.field-credentials-description-unread",
       "app.settings.registries.field-credentials-title"
     ],
     "PageHeader/settings-user-created-header subtitle": [
@@ -106,6 +109,7 @@
       "app.settings.install.sign-in-page-request-account-link",
       "app.settings.install.sign-in-page-subtitle",
       "app.settings.install.value-not-available",
+      "app.settings.install.value-not-read",
       "app.settings.install.value-not-set",
       "app.settings.install.value-off",
       "app.settings.install.value-on",
@@ -124,6 +128,7 @@
       "app.settings.registries.fail-unreachable",
       "app.settings.registries.saved",
       "app.settings.registries.saved-scheduled",
+      "app.settings.registries.test-fetched",
       "app.settings.registries.test-listed-names",
       "app.settings.registries.test-listed-names-more",
       "app.settings.registries.test-ok",
@@ -142,6 +147,7 @@
       "app.settings.registries.fail-unreachable",
       "app.settings.registries.saved",
       "app.settings.registries.saved-scheduled",
+      "app.settings.registries.test-fetched",
       "app.settings.registries.test-listed-names",
       "app.settings.registries.test-listed-names-more",
       "app.settings.registries.test-ok",
@@ -168,6 +174,18 @@
       "app.audit.action.group-create",
       "app.audit.action.group-delete",
       "app.audit.action.group-describe",
+      "app.audit.action.idp-account-created",
+      "app.audit.action.idp-credential-removed",
+      "app.audit.action.idp-credential-set",
+      "app.audit.action.idp-email-changed",
+      "app.audit.action.idp-email-verified",
+      "app.audit.action.idp-profile-changed",
+      "app.audit.action.idp-provider-linked",
+      "app.audit.action.idp-provider-unlinked",
+      "app.audit.action.idp-reset-requested",
+      "app.audit.action.idp-setup-link-used",
+      "app.audit.action.idp-signin",
+      "app.audit.action.idp-signout",
       "app.audit.action.login",
       "app.audit.action.membership-join",
       "app.audit.action.membership-join-self",
@@ -198,6 +216,18 @@
       "app.audit.action.group-create",
       "app.audit.action.group-delete",
       "app.audit.action.group-describe",
+      "app.audit.action.idp-account-created",
+      "app.audit.action.idp-credential-removed",
+      "app.audit.action.idp-credential-set",
+      "app.audit.action.idp-email-changed",
+      "app.audit.action.idp-email-verified",
+      "app.audit.action.idp-profile-changed",
+      "app.audit.action.idp-provider-linked",
+      "app.audit.action.idp-provider-unlinked",
+      "app.audit.action.idp-reset-requested",
+      "app.audit.action.idp-setup-link-used",
+      "app.audit.action.idp-signin",
+      "app.audit.action.idp-signout",
       "app.audit.action.login",
       "app.audit.action.membership-join",
       "app.audit.action.membership-join-self",
@@ -228,6 +258,18 @@
       "app.audit.action.group-create",
       "app.audit.action.group-delete",
       "app.audit.action.group-describe",
+      "app.audit.action.idp-account-created",
+      "app.audit.action.idp-credential-removed",
+      "app.audit.action.idp-credential-set",
+      "app.audit.action.idp-email-changed",
+      "app.audit.action.idp-email-verified",
+      "app.audit.action.idp-profile-changed",
+      "app.audit.action.idp-provider-linked",
+      "app.audit.action.idp-provider-unlinked",
+      "app.audit.action.idp-reset-requested",
+      "app.audit.action.idp-setup-link-used",
+      "app.audit.action.idp-signin",
+      "app.audit.action.idp-signout",
       "app.audit.action.login",
       "app.audit.action.membership-join",
       "app.audit.action.membership-join-self",
@@ -252,12 +294,14 @@
     "RESTAction/settings-user-account": [
       "app.settings.user-create.admin-confirm-title",
       "app.settings.user-create.admin-confirm-title-platform",
+      "app.settings.user-created.missing",
       "app.settings.user-fields.group-card-admins-description",
       "app.settings.user-fields.group-option-admins-description-scoped",
       "app.settings.user-fields.group-option-admins-description-unknown",
       "app.settings.user-group.admin-confirm-message",
       "app.settings.user-group.admin-confirm-message-scoped",
-      "app.settings.user-group.admin-confirm-message-unknown"
+      "app.settings.user-group.admin-confirm-message-unknown",
+      "app.shared.edit.values-unread"
     ],
     "RESTAction/settings-user-created": [
       "app.settings.user-created.forbidden",
@@ -277,6 +321,10 @@
       "app.settings.users.delete-blocked-denied",
       "app.settings.users.delete-blocked-unread"
     ],
+    "Table/access-grants dataSource": [
+      "app.settings.access-grants.role-missing",
+      "app.settings.access-grants.rules"
+    ],
     "Table/access-preview dataSource": [
       "app.settings.preview.allowed",
       "app.settings.preview.no-access",
@@ -294,8 +342,11 @@
     "Table/marketplace-registries dataSource": [
       "app.settings.registries.listed-of",
       "app.settings.registries.not-fetched",
+      "app.settings.registries.not-read",
       "app.settings.registries.off",
       "app.settings.registries.on",
+      "app.settings.registries.remove-line-compositions",
+      "app.settings.registries.remove-line-not-counted",
       "app.settings.registries.result-off",
       "app.settings.registries.result-ok",
       "app.settings.registries.result-waiting",
@@ -312,13 +363,24 @@
       "app.settings.users.signin-external",
       "app.settings.users.signin-ldap",
       "app.settings.users.signin-local",
-      "app.settings.users.signin-sso"
+      "app.settings.users.signin-sso",
+      "app.settings.users.signin-unknown"
     ]
   },
   "emittedPrefixes": [
     "app.audit."
   ],
   "fields": {
+    "Alert/access-grants-unread": {
+      "title": [
+        "app.settings.access-grants.unread-denied",
+        "app.settings.access-grants.unread-unexpected",
+        "app.settings.access-grants.unread-unreachable"
+      ]
+    },
+    "Alert/access-preview-unread": {
+      "title": "app.settings.preview.groups-unread"
+    },
     "Alert/registry-test-alert": {
       "description": [
         "app.settings.registries.fail-address",
@@ -407,6 +469,9 @@
     },
     "Card/access-grants-card": {
       "headerLeft": "app.settings.access-grants.row-hint",
+      "title": "app.settings.access-grants.title"
+    },
+    "Card/access-grants-unread-card": {
       "title": "app.settings.access-grants.title"
     },
     "Card/access-preview-card": {
@@ -562,18 +627,21 @@
       "actions.rest[0].errorMessage": "app.settings.access-share.error",
       "actions.rest[0].ops[0].errorMessage": "app.settings.access-share.error",
       "actions.rest[0].ops[0].errorMessageCases[0].key": "app.settings.access-share.refused",
-      "actions.rest[0].ops[0].errorMessageCases[1].key": "app.settings.access-share.conflict",
+      "actions.rest[0].ops[0].errorMessageCases[1].key": "app.settings.access-share.conflict-restart",
       "actions.rest[0].ops[1].errorMessage": "app.settings.access-share.error",
       "actions.rest[0].ops[1].errorMessageCases[0].key": "app.settings.access-share.refused",
-      "actions.rest[0].ops[1].errorMessageCases[1].key": "app.settings.access-share.conflict",
+      "actions.rest[0].ops[1].errorMessageCases[1].key": "app.settings.access-share.conflict-restart",
       "actions.rest[0].ops[2].errorMessage": "app.settings.access-share.error",
       "actions.rest[0].ops[2].errorMessageCases[0].key": "app.settings.access-share.refused",
-      "actions.rest[0].ops[2].errorMessageCases[1].key": "app.settings.access-share.conflict",
+      "actions.rest[0].ops[2].errorMessageCases[1].key": "app.settings.access-share.conflict-restart",
       "actions.rest[0].ops[3].errorMessage": "app.settings.access-share.error",
       "actions.rest[0].ops[3].errorMessageCases[0].key": "app.settings.access-share.refused",
-      "actions.rest[0].ops[3].errorMessageCases[1].key": "app.settings.access-share.conflict",
+      "actions.rest[0].ops[3].errorMessageCases[1].key": "app.settings.access-share.conflict-restart",
       "actions.rest[0].successMessage": "app.settings.access-share.success",
-      "buttonConfig.primary.label": "app.settings.access-share.submit"
+      "buttonConfig.primary.label": "app.settings.access-share.submit",
+      "fieldHelp[0].text": "app.settings.access-grant-fields.subject-name-signin-help",
+      "fieldHelp[1].text": "app.settings.access-share.rights-scope-note",
+      "fieldHelp[2].text": "app.settings.access-share.rights-scope-note"
     },
     "Form/marketplace-registry-test-form": {
       "actions.rest[0].errorMessage": "app.settings.registries.test-failed",
@@ -791,6 +859,12 @@
     "Paragraph/access-detail-title": {
       "text": "app.settings.access.title"
     },
+    "Paragraph/access-grant-paused": {
+      "text": "app.settings.access-grant.paused"
+    },
+    "Paragraph/registry-test-fetched": {
+      "text": []
+    },
     "Paragraph/registry-test-listed": {
       "text": []
     },
@@ -913,22 +987,24 @@
       "actions.rest[0].successMessage": "app.settings.registries.turned-off",
       "actions.rest[1].errorMessage": "app.settings.registries.change-failed",
       "actions.rest[1].successMessage": "app.settings.registries.turned-on",
-      "actions.rest[2].confirmation.message": "app.settings.registries.remove-confirm-ok",
+      "actions.rest[2].confirmation.alert.message": "app.settings.registries.remove-lines-ok",
+      "actions.rest[2].confirmation.message": "app.settings.registries.remove-confirm-lines-ok",
       "actions.rest[2].confirmation.okLabel": "app.settings.registries.remove-ok",
       "actions.rest[2].confirmation.title": "app.settings.registries.remove-title",
       "actions.rest[2].errorMessage": "app.settings.registries.remove-failed",
       "actions.rest[2].successMessage": "app.settings.registries.removed",
-      "actions.rest[3].confirmation.message": "app.settings.registries.remove-confirm-nocount",
+      "actions.rest[3].confirmation.alert.message": "app.settings.registries.remove-lines-nocount",
+      "actions.rest[3].confirmation.message": "app.settings.registries.remove-confirm-lines-ok",
       "actions.rest[3].confirmation.okLabel": "app.settings.registries.remove-ok",
       "actions.rest[3].confirmation.title": "app.settings.registries.remove-title",
       "actions.rest[3].errorMessage": "app.settings.registries.remove-failed",
       "actions.rest[3].successMessage": "app.settings.registries.removed",
-      "actions.rest[4].confirmation.message": "app.settings.registries.remove-confirm-none",
+      "actions.rest[4].confirmation.message": "app.settings.registries.remove-text-none",
       "actions.rest[4].confirmation.okLabel": "app.settings.registries.remove-ok",
       "actions.rest[4].confirmation.title": "app.settings.registries.remove-title",
       "actions.rest[4].errorMessage": "app.settings.registries.remove-failed",
       "actions.rest[4].successMessage": "app.settings.registries.removed",
-      "actions.rest[5].confirmation.message": "app.settings.registries.remove-confirm-unread",
+      "actions.rest[5].confirmation.message": "app.settings.registries.remove-text-unread",
       "actions.rest[5].confirmation.okLabel": "app.settings.registries.remove-ok",
       "actions.rest[5].confirmation.title": "app.settings.registries.remove-title",
       "actions.rest[5].errorMessage": "app.settings.registries.remove-failed",
@@ -1000,5 +1076,8 @@
       "tag": "app.settings.theme-preview.tag"
     }
   },
-  "keyPrefix": "app.settings."
+  "keyPrefix": "app.settings.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

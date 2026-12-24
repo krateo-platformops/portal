@@ -43,7 +43,7 @@ spec:
     {{/* puts every per-CD object, this CM included, in the CONTROLLER namespace: the CD's own for a */}}
     {{/* remote deploy, ManagementNamespace (krateo-system) otherwise. On the demo cluster every CD lives in */}}
     {{/* krateo-system, so the two coincide. On demo a blueprint outside it 404s here, and a tenant */}}
-    {{/* (no CRD read) gets the "still being registered" state: acmp, 2026-11-16. */}}
+    {{/* (no CRD read) gets the "still being registered" state: 2026-11-16. */}}
     {{/* Decided the same day: core-provider writes the CM NEXT TO its CD (it is the CD's */}}
     {{/* published schema; nothing else reads it), and installer's readerGroups grants the readers */}}
     {{/* `get` on it by resourceNames. So this read stays where it is: the fix is upstream of it. */}}
@@ -71,8 +71,8 @@ spec:
           [ ((.operators.entries[(.compdef.spec.chart.repo // "")]? // []) | map(objects)) as $ov
             | (([ $ov[] | select(.version == (.compdef.spec.chart.version // "")) ] | first) // $ov[0] // {})
             | ((.annotations // {})["krateo.io/requires-crd"] // "") | tostring | split(",")[] | gsub("^\\s+|\\s+$"; "")
-            | select(test("^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$")) | { crd: . } ]
-      path: ${ "/apis/apiextensions.k8s.io/v1/customresourcedefinitions/" + .crd }
+            | select(test("^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$")) | { crdName: . } ]
+      path: ${ "/apis/apiextensions.k8s.io/v1/customresourcedefinitions/" + .crdName }
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -158,6 +158,7 @@ spec:
   {{/* Several allowed and nothing usable chosen: no start value, the person chooses. `namespaceChoice` carries the options (tenant/platform, */}}
   {{/* named as the menu names them), the chosen namespaces that are not allowed, and the state; the form's drawing of it follows. */}}
   filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "portal.inferredInputsDefs" . | nindent 4 }}
     {{- if eq (include "tenancy.tenantsBy" .) "label" }}
     (. + { platformNs: [ (.namespaces // [])[] | objects | select(.platform == true) | .ns ] }) |
@@ -216,15 +217,28 @@ spec:
     # every reconciled CompositionDefinition (55 of 55 on the demo cluster). So "not ready" now means
     # NEITHER source resolved, and a caller who cannot read CRDs gets the real form from the CM
     # instead of "This blueprint is still being registered".
+    # A READ THAT FAILED IS NOT "STILL BEING REGISTERED": when neither source resolved and a read of the schema ConfigMap or of the
+    # CRD failed for a reason other than "not there" (a refusal, a timeout, an error), the form says it could not be read (a refusal says
+    # the role cannot read it). Both "not there" (404) keeps the registering sentence: the kind is not generated yet.
+    | ([ (.jsonschemaError // null), (.crdError // null) ] | map(select(. != null and . != []))) as $readErrs
+    | (if ($readErrs | length) > 0 and (($readErrs | readCauseKind) != "notfound") then ($readErrs | readCauseKind) else "" end) as $unreadCause
     | if ($cdApiVersion | contains("/") | not)
          or ((.compdef.status.resource // "") == "")
          or (((.crd.spec // null) == null) and (((.jsonschema.data["values.schema.json"]) // null) == null)) then
         ([ (.compdef.status.conditions // [])[]? | select(.type == "Ready" and .status == "False") | (.message // "") | select(. != "") ][0]) as $why
         | { stringSchema: "",
             schemaSpec: { type: "object",
-                          title: "This blueprint is still being registered",
-                          description: ("Its kind has not been generated yet, so there is no form to fill in. This usually takes under a minute — reload the page."
-                                        + (if $why == null then "" else " core-provider reports: " + $why end)) },
+                          title: (if $unreadCause != "" then "This blueprint\u2019s form could not be read" else "This blueprint is still being registered" end),
+                          titleKey: (if $unreadCause != "" then "app.blueprints.create.unread-title" else "app.blueprints.create.registering-title" end),
+                          description: (if $unreadCause == "denied" then "Your role cannot read what builds this form, so there is no form to fill in. Ask an administrator."
+                                        elif $unreadCause != "" then "What builds this form could not be read right now, so there is no form to fill in. Reload the page; if it lasts, ask an administrator."
+                                        else ("Its kind has not been generated yet, so there is no form to fill in. This usually takes under a minute \u2014 reload the page."
+                                              + (if $why == null then "" else " core-provider reports: " + $why end)) end),
+                          descriptionKey: (if $unreadCause == "denied" then "app.blueprints.create.unread-denied"
+                                           elif $unreadCause != "" then "app.blueprints.create.unread-failed"
+                                           elif $why == null then "app.blueprints.create.registering"
+                                           else "app.blueprints.create.registering-why" end),
+                          descriptionParams: (if $unreadCause == "" and $why != null then { why: $why } else {} end) },
             propertiesToHide: [],
             initialValues: { __owner: $ownerKey },
             optionRefs: [],

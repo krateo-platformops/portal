@@ -447,6 +447,7 @@ spec:
            elif ((.source // "") | contains("User CR")) then {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"Local account",stringValueKey:"app.settings.users.signin-local"}
            elif (.signInMethod // "") == "ldap" then {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"LDAP",stringValueKey:"app.settings.users.signin-ldap"}
            elif (.signInMethod // "") == "sso" then {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"Single sign-on",stringValueKey:"app.settings.users.signin-sso"}
+           elif (.signInMethod // "") == "unknown" then {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"Not known",stringValueKey:"app.settings.users.signin-unknown"}
            else {valueKey:"signin",kind:"jsonSchemaType",type:"string",stringValue:"External identity",stringValueKey:"app.settings.users.signin-external"} end),
           (if (.lastSignin // "hidden") == "hidden" then {valueKey:"lastSignin",kind:"jsonSchemaType",type:"string",stringValue:""}
            elif .lastSignin == "none" then {valueKey:"lastSignin",kind:"jsonSchemaType",type:"string",stringValue:"No sign-in recorded",stringValueKey:"app.settings.users.last-signin-none",tooltip:"The audit record keeps sign-ins for up to a year.",tooltipKey:"app.settings.users.last-signin-note"}

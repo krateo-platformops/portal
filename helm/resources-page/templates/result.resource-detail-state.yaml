@@ -1,4 +1,4 @@
-{{/* WHY NOTHING IS SHOWN (RES-2, board Resource_States): three causes, three Results, each with what happened, what it likely */}}
+{{/* WHY NOTHING IS SHOWN (RES-2, board Resource_States): four causes, four Results, each with what happened, what it likely */}}
 {{/* means, and (in flex.page-resource-detail) a way out. Before, the only signal was the header's subtitle under a blank */}}
 {{/* title. The RESTAction decides which one (resource-detail `state`: forbidden is keyed on the 403 CODE, notread on */}}
 {{/* fetchablePath, else notfound); the page mounts exactly one, only when the object was not shown. The object's kind, */}}
@@ -7,6 +7,7 @@
 {{- $states := list
   (dict "id" "notfound" "status" "warning" "title" "This object was not found" "sub" "This object could not be found. It may have been deleted or replaced, for example after a rollout.")
   (dict "id" "forbidden" "status" "error" "title" "You are not allowed to read this object" "sub" "Your role cannot read this object. Ask an administrator for read access.")
+  (dict "id" "unread" "status" "warning" "title" "This object could not be read" "sub" "Whether it exists could not be checked right now. Try again; if it lasts, ask an administrator.")
   (dict "id" "notread" "status" "info" "title" "The portal does not read this kind of object" "sub" "Objects of this kind are never shown here, so there is nothing to display. Open the object that owns or uses it instead.") }}
 {{- range $s := $states }}
 ---

@@ -122,7 +122,7 @@ apiRef:
 {{- end -}}
 
 {{/* The onboarding records the Blueprint Builder hub reads to say which registered blueprints were approved
-     here (BLD-2): the ConfigMaps `blueprint-record-<name>` of the records namespace, which acmp's
+     here (BLD-2): the ConfigMaps `blueprint-record-<name>` of the records namespace, which the
      blueprint-rollout chart creates and guards. Read as the CALLER, whole ConfigMaps never leave the
      RESTAction: the filter keeps the name and one boolean (the record carries approved.digest, which Approve writes
      with approved.by, at, version and metering together). continueOnError: a caller who may not list them,

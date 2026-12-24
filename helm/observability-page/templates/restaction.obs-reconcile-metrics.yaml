@@ -15,7 +15,7 @@
 {{/* grouped by MetricName only, i.e. across every core-provider process in the window: on */}}
 {{/* The demo cluster over 24h, seven processes (one per roll), the old query read 160869 successes (the */}}
 {{/* first pod's lifetime counter minus the last one's start) where the processes made 52081. */}}
-{{/* Exposes {series[], current, failures, successes, failed, window}. External-fetch endpointRef, */}}
+{{/* Exposes {series[], current, failures, successes, failed, window}. `failed` is true when EITHER read failed: a counter read that failed is not 0 failures, so the card says it could not be read. External-fetch endpointRef, */}}
 {{/* FORMAT JSON. */}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
@@ -58,5 +58,5 @@ spec:
       current: (((.recon.data) // []) | last // {}),
       failures: ( [ (.fail.data // [])[] | select(.m | endswith("failure")) | (.v|tonumber) ] | add // 0 ),
       successes: ( [ (.fail.data // [])[] | select(.m | endswith("success")) | (.v|tonumber) ] | add // 0 ),
-      failed: ((.reconError // null) != null),
+      failed: (((.reconError // null) != null) or ((.failError // null) != null)),
       window: { from: ((($now - $len) / $step | floor) * $step), step: $step, current: (($now / $step | floor) * $step) } }

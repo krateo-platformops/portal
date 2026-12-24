@@ -91,11 +91,22 @@ def detail(prog, mv, cond):
     return jq(prog, {'name': 'shop', 'namespace': 'krateo-system', 'compdef': compdef(mv, cond), 'catalog': {'entries': {}}, 'comps': {'items': []}})
 
 
-def editdef(prog, mv, ns, name, version='v2-0-0'):
+def cluster_copy(version):
+    """The cluster's own copy of the Shop kind's schema, as /openapi/v3/apis/composition.krateo.io/<version> serves it (the stage `openapi` of composition-editdef): the
+    schema a person who holds no ConfigMap, or whose ConfigMap read failed, edits by. Without a readable schema the form says it cannot be shown and the notices below it are not reached."""
+    return {'components': {'schemas': {'shop': {
+        'x-kubernetes-group-version-kind': [{'group': 'composition.krateo.io', 'version': version, 'kind': 'Shop'}],
+        'properties': {'spec': {'type': 'object', 'properties': {'features': {'type': 'object', 'properties': {'enabled': {'type': 'boolean'}}}}}}}}}}
+
+
+def editdef(prog, mv, ns, name, version='v2-0-0', schema=True):
     comp = {'apiVersion': f'composition.krateo.io/{version}', 'kind': 'Shop', 'metadata': {'name': name, 'namespace': ns}, 'spec': {}}
-    return jq(prog, {'name': name, 'namespace': ns, 'found': [comp],
-                     'crds': [{'group': 'composition.krateo.io', 'kind': 'Shop', 'plural': 'shops', 'version': version, 'cdNamespace': 'krateo-system', 'migratedValues': mv}],
-                     'jsonschema': None})
+    data = {'name': name, 'namespace': ns, 'found': [comp],
+            'crds': [{'group': 'composition.krateo.io', 'kind': 'Shop', 'plural': 'shops', 'version': version, 'cdNamespace': 'krateo-system', 'migratedValues': mv}],
+            'jsonschema': None}
+    if schema:
+        data['openapi'] = cluster_copy(version)
+    return jq(prog, data)
 
 
 def main():
@@ -122,8 +133,8 @@ def main():
         drawn = {t['forPath']: jq(t['expression'].strip()[2:-1], out) for t in alert['spec']['widgetDataTemplate']}
         return row, column, drawn
 
-    def edit(mv, ns, name, version='v2-0-0'):
-        return jq(edit_notices, editdef(edit_prog, mv, ns, name, version))
+    def edit(mv, ns, name, version='v2-0-0', schema=True):
+        return jq(edit_notices, editdef(edit_prog, mv, ns, name, version, schema))
 
     row, column, drawn = details(REFUSED, COND['refused'])
     check('details, refused: the row names it and its field', row, ['1 composition holds values version v2-0-0 refuses: default/held (spec.features.enabled)'])
@@ -148,6 +159,12 @@ def main():
     check('edit, refused composition: a warning naming its field', held, [{'type': 'warning', 'title': 'Version v2-0-0 refuses this composition’s current value for 1 field',
                                                                          'description': ['Saving a change to spec.features.enabled is refused until its value satisfies v2-0-0. Fix it here, then save.']}])
     check('edit, another composition of the same blueprint: nothing', edit(REFUSED, 'default', 'fine'), [])
+    # No schema at all (neither the ConfigMap nor the cluster's copy) AND the composition holds refused values: the one blocking notice says the settings cannot be shown;
+    # no second notice (the refused-values warning, the unchecked info) may sit beside it and contradict it, since there is no form to fix the values in.
+    check('edit, no schema and refused values: exactly the one blocking notice, no second one',
+          [(n.get('type'), n.get('titleKey')) for n in edit(REFUSED, 'default', 'held', schema=False)], [('warning', 'app.compositions.edit.schema-unread-title')])
+    check('edit, no schema and an unchecked composition: exactly the one blocking notice',
+          [(n.get('type'), n.get('titleKey')) for n in edit(UNCHECKED, 'default', 'blocked', schema=False)], [('warning', 'app.compositions.edit.schema-unread-title')])
     check('edit, unchecked composition: info', [n.get('type', 'info') for n in edit(UNCHECKED, 'default', 'blocked')], ['info'])
     check('edit, all valid: nothing', edit(None, 'default', 'held'), [])
     check('edit, past the cap on the checked version: may be among them',

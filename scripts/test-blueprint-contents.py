@@ -162,6 +162,7 @@ def detail(prog, contents, version='0.0.0-envtest'):
 def latest_failures(by, prog):
     """BP-2 / BP-4: the latest version the blueprint page states, and its Details and Metadata rows."""
     extra = expr(by[('Card', 'card-blueprint-detail-info')], 'extraKey')
+    status = expr(by[('Card', 'card-blueprint-detail-info')], 'extraStatus')
     info = expr(by[('Descriptions', 'descriptions-blueprint-detail-info')], 'items')
     bad = []
 
@@ -189,6 +190,11 @@ def latest_failures(by, prog):
             print(f'FAIL latest, {label}: got {got!r}, want {want!r}')
 
     helm_repo = {'url': 'https://krateo-blueprints.github.io/charts/blueprints', 'repo': 'acme-feedback', 'version': '0.1.0'}
+    # The tag's color, in both states, is one the Card CRD lists: with any other value the whole card is refused, and with it the update button.
+    listed = {'success', 'processing', 'warning', 'error', 'default', 'green', 'gold', 'red', 'blue', 'violet'}
+    colors = {jq(status, {'updateAvailable': u}) for u in (True, False)}
+    check('the tag color, both states, is in the CRD list', (len(colors), sorted(colors - listed)), (2, []))
+    check('control: a color outside the list is seen', sorted({'orange', 'green'} - listed), ['orange'])
     # The live index holds 0.1.1, the ConfigMap catalog 0.1.0: the Marketplace says 0.1.1, so does this page.
     out, rows, tag = page(helm_repo, {'acme-feedback': [entry('acme-feedback', '0.1.0')]},
                           live={'acme-feedback': [entry('acme-feedback', '0.1.1', owned=True), entry('acme-feedback', '0.1.0', owned=True)]})

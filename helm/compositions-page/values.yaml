@@ -31,6 +31,11 @@ marketplacePageNamespace: krateo-marketplace
 # type: string
 # @schema
 serviceDeskNamespace: krateo-service-desk
+# description: The namespace the settings-page chart installs its page objects into: the Share drawer's "Manage access" link is greyed, with its reason, for a caller who may not list the pages there (an access review as the caller); no answer leaves it usable. MUST match the settings-page chart's namespace. No schema default: the default lives here.
+# minLength: 1
+# type: string
+# @schema
+settingsPageNamespace: krateo-settings
 
 # @schema
 # description: Where the blueprint catalog lives (the ConfigMap in the release namespace the composition page reads the blueprint's krateo.io/creates annotation from, and the createable-blueprints list reads each blueprint's description from, for the Create composition picker). MUST match the portal chart's marketplace.source. No schema default: the default lives here.

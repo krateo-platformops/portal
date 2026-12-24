@@ -17,9 +17,8 @@ spec:
     itemTemplate:
       iconVariant: inline
       icon: '{icon}'
-      primaryText: '{type}'
-      secondaryText: '{status}'
-      secondaryTextAsTag: true
+      {{/* The True/False word sits beside the name, not in the row's right-hand column: a right-hand pill takes its own column and squeezes the message to a third of the card (and on a phone to a few words). */}}
+      primaryText: '{type} · {status}'
       subPrimaryText: '{desc}'
       color:
         value: '{tone}'

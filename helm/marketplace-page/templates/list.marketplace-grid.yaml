@@ -134,7 +134,6 @@ spec:
           {{/* Another registry's chart of this name already creates the same kind: the tile stays, Install is off and says why. */}}
           disabledWhenKey: installBlocked
           disabledReason: Another blueprint of this name already creates this kind.
-          disabledReasonKey: app.marketplace.grid.install-kind-taken
           disabledReasonKeyField: installBlockedKey
           disabledReasonParamsField: installBlockedParams
         - actionId: open

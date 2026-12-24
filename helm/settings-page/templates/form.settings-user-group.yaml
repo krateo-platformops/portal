@@ -114,7 +114,13 @@ spec:
 {{ include "settings.userGroup.ops" . | indent 12 }}
   widgetDataTemplate:
     - forPath: initialValues
-      expression: '${ { username: .username, otherGroups: (.otherGroups // []), group: (.group // "none") } }'
+      expression: '${ { username: .username, otherGroups: (.otherGroups // []) } + (if .accountState == "ok" then { group: (.group // "none") } else {} end) }'
+    {{/* The account was not read, or is not there: Save is off, and the notice says why (the group is not preselected, as "none" would
+         save over the person's real groups). */}}
+    - forPath: submitDisabled
+      expression: '${ .submitDisabled // false }'
+    - forPath: notices
+      expression: '${ .notices // [] }'
     {{/* What the admins group means is read from the cluster (settings-admins-binding), not claimed: three states, bound to */}}
     {{/* cluster-admin / not bound / could not be read. The literal beside each key is the English the catalog lacks. */}}
     - forPath: actions.rest[1].confirmation.title

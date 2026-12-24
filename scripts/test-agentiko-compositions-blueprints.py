@@ -339,6 +339,10 @@ tmpl = grid['spec']['widgetData']['itemTemplate']
 check('grid: the tile is tinted by tier; an ordinary blueprint is neutral (audit #81)', tmpl['color'],
       {'value': '{tier}', 'map': {'platform': 'orange', 'observability': 'cyan', 'blueprint': 'gray'}, 'default': 'gray'})
 check('grid: the tag is the tier (or the stage)', tmpl['secondaryText'], '{tag}')
+cert_rows = jq(expr_of(grid, 'dataSource'), {'cards': [dict(staged['frontend'], tier='platform', cert=c) for c in ('certified', 'approved', 'community', '')]})
+check('grid: the certification is its own pill with its own colour, on a platform tile too: the tier stays in the tag', [(r.get('tag'), r.get('tagKey'), r.get('extraTag'), r.get('cert')) for r in cert_rows],
+      [('platform', 'app.blueprints.origin.platform', 'Krateo certified', 'certified'), ('platform', 'app.blueprints.origin.platform', 'Approved here', 'approved'), ('platform', 'app.blueprints.origin.platform', 'Community', 'community'), ('platform', 'app.blueprints.origin.platform', '', '')])
+check('grid: the extra tag colours by certification, one violet for Krateo certified', (tmpl['extraTag']['color']['value'], tmpl['extraTag']['color']['map']), ('{cert}', {'certified': 'violet', 'approved': 'green', 'community': 'gray'}))
 row = jq(expr_of(grid, 'dataSource'), {'cards': [dict(staged['acme-feedback'], tier='blueprint'), dict(staged['frontend'], tier='platform')]})
 check('grid: the row carries the tier, its tag and the mark', [(r.get('name'), r.get('tier'), r.get('tag'), r.get('readyIcon')) for r in row],
       [('acme-feedback', 'blueprint', '', 'fa-circle-xmark'), ('frontend', 'platform', 'platform', '')])

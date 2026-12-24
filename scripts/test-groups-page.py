@@ -414,6 +414,27 @@ def check_detail_failures(chart):
     return f
 
 
+def check_people_that_were_not_read_are_not_an_empty_group(chart):
+    """The group and its people are two reads. The group can be read (its count is on the page) while the people list is not: the card must then say it
+    could not read, never "No one is in this group yet". Controls: a list that WAS read and is empty still says so; a list that was read shows the table."""
+    f = []
+    g = full_group()
+    for label, err, key in (('unreachable', Err(UNAVAILABLE), 'app.groups.group-people.unread-body-unreachable'), ('denied', Err(DENIED), 'app.groups.group-people.unread-body')):
+        out, _ = detail(chart, group=g, people=err)
+        expect(f, label + ': flagged unread', out['peopleUnread'], True)
+        expect(f, label + ': the card draws the unread sentence, not the empty one and not the table', [i for i in ids(wd(chart, 'Card', 'group-people-card', out, {'id': 'g-orders'}, 'gp-' + label)['items']) if i in ('group-people-unread', 'group-people-empty', 'group-people')], ['group-people-unread'])
+        r = wd(chart, 'Result', 'group-people-unread', out, {'id': 'g-orders'}, 'gpu-' + label)
+        expect(f, label + ': title and body keys', (r['titleKey'], r['subTitleKey']), ('app.groups.group-people.unread-title', key))
+    out, _ = detail(chart, group=g, people={'items': [], 'next': '', 'total': 0})
+    expect(f, 'control: a list that was read and is empty is not unread', out['peopleUnread'], False)
+    expect(f, 'control: it still says "No one is in this group yet"', [i for i in ids(wd(chart, 'Card', 'group-people-card', out, {'id': 'g-orders'}, 'gp-empty')['items']) if i in ('group-people-unread', 'group-people-empty', 'group-people')], ['group-people-empty'])
+    out, _ = detail(chart, group=g, people={'items': [{'id': 'u1', 'username': 'maria', 'displayName': 'Maria'}], 'next': '', 'total': 1})
+    expect(f, 'control: a list with people shows the table', [i for i in ids(wd(chart, 'Card', 'group-people-card', out, {'id': 'g-orders'}, 'gp-table')['items']) if i in ('group-people-unread', 'group-people-empty', 'group-people')], ['group-people'])
+    out, _ = detail(chart, group=Err(UNAVAILABLE), people=Err(UNAVAILABLE), all=None)
+    expect(f, 'when the group itself was not read the whole-page sentence rules (people unread is not added)', out['peopleUnread'], False)
+    return f
+
+
 def check_detail_malformed_id_dials_nothing(chart):
     f = []
     for bad in ['', '../x', 'a/b', 'a?b=c', 'a b', 'x' * 65, '%2e%2e', '.', '..', 'a.b', 'a_b', 'a~b']:
@@ -761,10 +782,28 @@ def check_every_refusal_has_its_sentence(chart):
          (401, 'not_signed_in: x', [], 'app.groups.refusal.not-signed-in'), (429, 'too_many_requests: x', [], 'app.groups.refusal.too-many'),
          (503, 'provider_unavailable: x', [], 'app.groups.refusal.unavailable'),
          (503, 'provider_unavailable: x', [{'reason': 'OutcomeUnknown'}], 'app.groups.refusal.outcome-unknown'),
-         (409, 'too_many_people: x', [], 'app.groups.refusal.too-many-people')]
+         (409, 'too_many_people: x', [], 'app.groups.refusal.too-many-people'), (409, 'membership_changed: x', [], 'app.groups.refusal.membership-changed'),
+         (403, 'krateo:step-up-required acr=gold capability=identity.groups.change; Changing groups needs a fresh second factor.', [], 'app.groups.refusal.step-up'),
+         (403, 'second_factor_needed: x', [], 'app.groups.refusal.step-up'), (403, 'full_names_needed: x', [], 'app.groups.refusal.full-names'),
+         (403, 'reserved_group: x', [], 'app.groups.refusal.reserved'), (403, '', [], 'app.groups.refusal.not-admin')]
     for status, msg, causes, key in T:
         expect(f, f'{status} {msg.split(":")[0]} says its sentence', pick(status, msg, causes), key)
     expect(f, 'control: a code the page has no sentence for matches nothing (the action then says a plain one)', pick(418, 'teapot: x'), None)
+    # a 403 is not "only administrators" by default: an administrator who lacks the second factor, or any code this page does not know, must not be told so
+    expect(f, 'an unknown 403 matches nothing (it is not read as "only administrators")', (pick(403, 'something_new: x'), pick(403, 'x not_an_administrator: y'), pick(403, 'krateo:other x')), (None, None, None))
+    expect(f, 'control: not_an_administrator still says its own sentence, and the second factor is never that sentence', (pick(403, 'not_an_administrator: you may not change groups'), pick(403, 'second_factor_needed: x') != 'app.groups.refusal.not-admin'), ('app.groups.refusal.not-admin', True))
+    # a 409 is not "already exists" by default: only the code says so, and a 409 with a code this page does not know (or none) falls to the action's own sentence
+    expect(f, 'an unknown 409 code matches nothing (it is not read as "already exists")', (pick(409, 'something_new: x'), pick(409, ''), pick(409, 'x already_exists: y')), (None, None, None))
+    expect(f, 'control: already_exists still says its own sentence, and so does membership_changed', (pick(409, 'already_exists: a group with that name already exists'), pick(409, 'membership_changed: the membership changed')),
+           ('app.groups.refusal.already-exists', 'app.groups.refusal.membership-changed'))
+    mc = [c for c in cases if c['key'] == 'app.groups.refusal.membership-changed']
+    expect(f, 'membership_changed has one case, with the sentence that says nothing was changed', [(c['status'], c['fallback']) for c in mc], [('409', 'This person’s membership was changed in the meantime. Nothing was changed. Look at the group again.')])
+    # the refusal of a person REMOVED (not added) makes the page read the group again: a refusal does not reread by itself, a success does
+    a = chart.get('Table', 'group-people')['spec']['widgetData']['actions']['service'][0]
+    got = [tbi.jq(a['onErrorSetExtras']['refused'][2:-1], {'response': {'message': m}}) for m in ('membership_changed: x', 'already_exists: x', '')]
+    expect(f, 'group-people: only a changed membership hands the page a new "refused" (the moment makes a second one new)', [bool(g) and str(g).startswith('membership_changed@') for g in got], [True, False, False])
+    # the add form has none: its refusal is shown inline, and the reread an extra causes remounts the form and wipes that sentence
+    expect(f, 'group-add-person-form: no page extra on a refusal (it would wipe the form\'s own sentence)', 'onErrorSetExtras' in chart.get('Form', 'group-add-person-form')['spec']['widgetData']['actions']['service'][0], False)
     allt = ' '.join(c['fallback'] for c in cases)
     expect(f, 'an unknown outcome never says nothing changed', 'Nothing was changed' in [c['fallback'] for c in cases if c['key'] == 'app.groups.refusal.outcome-unknown'][0], False)
     expect(f, 'an unknown outcome says it is not clear and to look again', [c['fallback'] for c in cases if c['key'] == 'app.groups.refusal.outcome-unknown'], ['It’s not clear whether this was done. Look at the group again.'])
@@ -1115,7 +1154,7 @@ def check_every_recorded_answer_is_read_or_said(chart):
     CODE_KEY = {'not_signed_in': 'not-signed-in', 'not_an_administrator': 'not-admin', 'wrong_origin': 'wrong-origin', 'bad_request': 'bad-request', 'already_exists': 'already-exists',
                 'invalid_name': 'invalid-name-or-depth', 'protected_group': 'protected', 'from_installation_settings': 'from-settings', 'not_found': 'not-found',
                 'person_not_found': 'person-not-found', 'in_use': 'in-use', 'people_changed': 'people-changed', 'provider_unavailable': 'unavailable',
-                'outcome_unknown': 'outcome-unknown', 'too_many_requests': 'too-many', 'reserved_group': 'reserved', 'full_names_needed': 'full-names'}
+                'outcome_unknown': 'outcome-unknown', 'membership_changed': 'membership-changed', 'second_factor_needed': 'step-up', 'too_many_requests': 'too-many', 'reserved_group': 'reserved', 'full_names_needed': 'full-names'}
     all_n = served_answer(N_LIST())
     seen = {}
     for a in RECORDED:
@@ -1271,7 +1310,8 @@ def check_contract_1_9_and_1_10(chart):
     causes = rec['details']['causes']
     ns_, nm_ = causes[0]['field'].split('/')
     rm = tmp.get('Table', 'group-people')['spec']['widgetData']['actions']['service'][0]
-    expect(f, 'the remove action carries no page extra for a refusal', 'onErrorSetExtras' in rm, False)
+    expect(f, 'the remove action hands the page nothing for the refusal of a declared membership (its only extra is for a changed membership)',
+           (sorted(rm.get('onErrorSetExtras', {})), tbi.jq(rm['onErrorSetExtras']['refused'][2:-1], {'response': {'message': rec['message'], 'details': rec['details']}})), (['refused'], None))
     link = {l['reason']: l for l in rm.get('causeLinks', [])}
     expect(f, 'one causeLinks entry per declared kind, the field cut on / into namespace and name', sorted(link), sorted(k[0] for k in KINDS))
     c0 = link[causes[0]['reason']]
@@ -1508,10 +1548,13 @@ def check_the_second_factor_answer_is_recorded_and_left_to_the_frontend(chart):
         expect(f, 'the marker names the level and the capability', bool(re.match(r'krateo:step-up-required acr=\S+ capability=\S+;', r['body']['message'])), True)
         expect(f, 'it is a 403', r['status'], 403)
     cases = chart.get('Button', 'group-delete')['spec']['widgetData']['actions']['service'][0]['errorMessageCases']
-    named = [c for c in cases if 'step-up' in json.dumps(c)]
-    expect(f, 'no case of the chart answers the marker itself (the frontend does)', named, [])
+    named = [c for c in cases if 'krateo:step-up-required' in json.dumps(c)]
+    expect(f, 'ONE case names the marker, and it is the sentence for when the frontend did not take it (the person closed the window, or there is no gate)', [(c['status'], c['key']) for c in named], [('403', 'app.groups.refusal.step-up')])
     # control: a probe that does name it is seen
-    expect(f, 'control: the probe would see a case that names the marker', bool([c for c in cases + [{'when': 'krateo:step-up-required'}] if 'step-up' in json.dumps(c)]), True)
+    expect(f, 'control: the probe would see a case that names the marker', bool([c for c in cases + [{'when': 'krateo:step-up-required'}] if 'krateo:step-up-required' in json.dumps(c)]), True)
+    marker = marked[0]['body']['message']
+    got = [c['key'] for c in cases if c.get('status') in (None, '403') and tbi.jq(c['when'][2:-1], {'response': {'message': marker}})] if all('when' in c for c in cases if c.get('status') in (None, '403')) else []
+    expect(f, 'the recorded marker answer gets the step-up sentence (first matching 403 case), never the administrators one', got[:1], ['app.groups.refusal.step-up'])
     return f
 
 
@@ -1521,7 +1564,7 @@ def check_against_the_served_crds(chart):
 
 CHECKS = [check_list_rows, check_list_notes_explain_and_do_not_decide, check_list_read_only_and_banner, check_list_first_page, check_list_failures_are_not_an_empty_list, check_an_empty_list_says_what_a_group_is_for_and_a_failed_read_does_not_look_like_it,
           check_list_without_a_service, check_detail_reads_and_shape, check_detail_details_and_description, check_detail_banner_is_one_and_ordered,
-          check_detail_delete_is_disabled_with_the_true_reason, check_detail_failures, check_detail_malformed_id_dials_nothing, check_contract_1_6_shapes, check_give_access_is_for_this_group_only, check_delete_sends_the_confirmed_number, check_rule_of_another_kind, check_give_access_per_row, check_a_refused_delete_is_explained_from_fresh_data, check_people_changes, check_create_and_describe, check_every_refusal_has_its_sentence, check_a_leftover_role_is_compared_before_it_is_reused, check_the_services_own_answers_read_as_a_person_would, check_every_recorded_answer_is_read_or_said, check_every_refusal_the_service_sent_has_its_sentence, check_contract_1_9_and_1_10, check_presets_are_one_definition_with_settings_page, check_when_a_change_takes_effect, check_more_people_asks_for_a_bigger_page,
+          check_detail_delete_is_disabled_with_the_true_reason, check_detail_failures, check_people_that_were_not_read_are_not_an_empty_group, check_detail_malformed_id_dials_nothing, check_contract_1_6_shapes, check_give_access_is_for_this_group_only, check_delete_sends_the_confirmed_number, check_rule_of_another_kind, check_give_access_per_row, check_a_refused_delete_is_explained_from_fresh_data, check_people_changes, check_create_and_describe, check_every_refusal_has_its_sentence, check_a_leftover_role_is_compared_before_it_is_reused, check_the_services_own_answers_read_as_a_person_would, check_every_recorded_answer_is_read_or_said, check_every_refusal_the_service_sent_has_its_sentence, check_contract_1_9_and_1_10, check_presets_are_one_definition_with_settings_page, check_when_a_change_takes_effect, check_more_people_asks_for_a_bigger_page,
           check_reads_are_as_the_caller_and_only_the_service, check_every_change_is_the_persons_own_confirmed_and_not_repeated, check_the_second_factor_answer_is_recorded_and_left_to_the_frontend, check_what_uses_the_group_is_decided_by_the_number_not_the_list, check_removing_yourself_or_the_last_person_is_warned_before, check_who_can_see_the_names_follows_the_reader_groups, check_a_protected_or_read_only_group_is_changed_by_nothing, check_nothing_is_cached_by_extras_it_does_not_read, check_no_product_name, check_list_page_phone_create_form_and_plain_missing_sentence, check_the_page_is_its_own_chart_with_readers]
 
 

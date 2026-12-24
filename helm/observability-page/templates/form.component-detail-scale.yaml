@@ -68,7 +68,7 @@ spec:
              required: ["replicas"],
              properties: {
                replicas: { type: "integer", title: "Replicas", titleKey: "app.observability.component.scale-replicas", minimum: 0, maximum: 20,
-                           description: "0 stops the component. The rollout is immediate.", descriptionKey: "app.observability.component.scale-replicas-help" } } } }
+                           description: "0 stops the component. Kubernetes starts the change right away.", descriptionKey: "app.observability.component.scale-replicas-help-2" } } } }
     - forPath: actions
       {{/* The confirmation names the component, says what 0 means and lists the change (`changes`: the Form fills "Replicas: 3 -> 5" from the seeded and the typed value). The rest of the action is the one written
            under widgetData.actions, repeated here because forPath replaces the whole block. */}}

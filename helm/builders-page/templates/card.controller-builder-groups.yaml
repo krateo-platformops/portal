@@ -27,7 +27,7 @@ spec:
     - resourceRefId: controller-builder-groups
   widgetDataTemplate:
   - forPath: extra
-    expression: '${ (.counts.total // 0) as $n | "\($n) RestDefinition\(if $n == 1 then "" else "s" end)" + (if (.counts.failed // 0) > 0 then " · \(.counts.failed) failed" else "" end) }'
+    expression: '${ if (.readFailed // false) then "could not be read" else ((.counts.total // 0) as $n | "\($n) RestDefinition\(if $n == 1 then "" else "s" end)" + (if (.counts.failed // 0) > 0 then " · \(.counts.failed) failed" else "" end)) end }'
   resourcesRefs:
     items:
     {{- include "builders.ref" (dict "ctx" $ "id" "controller-builder-groups" "resource" "listies") | nindent 4 }}

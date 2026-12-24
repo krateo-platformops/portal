@@ -1,4 +1,6 @@
 {{/* Who spent it, top to bottom: per agent (the rows add up to the Spend figure), per user, per group. */}}
+{{/* The user and group tables come from the gateway's call log alone. When that read failed they are left out, */}}
+{{/* never drawn empty: "no rows" would say nothing was spent, and nothing was read (the notice above says why). */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -8,6 +10,9 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [projects, kind, status, owner, q, view, range, group, from, to]
+  apiRef:
+    name: agents-cost
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - cards
@@ -17,6 +22,9 @@ spec:
     - resourceRefId: agents-cost-agents-card
     - resourceRefId: agents-cost-users-card
     - resourceRefId: agents-cost-groups-card
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ { resourceRefId: "agents-cost-agents-card" } ] + (if .gatewayUnread == true then [] else [ { resourceRefId: "agents-cost-users-card" }, { resourceRefId: "agents-cost-groups-card" } ] end) }'
   resourcesRefs:
     items:
     - id: agents-cost-agents-card

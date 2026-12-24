@@ -259,6 +259,7 @@
 | (.installs // []) as $installs
 | (.restdefs // []) as $rds
 | ((.installsError // null) == null) as $installsRead
+| ((.restdefsError // null) == null) as $rdsRead
 # The Configurations of a RestDefinition's configuration kind (the list is attributed by its
 # apiVersion and its lower-cased kind or plural), and whether one of them names a Secret.
 # NAMES, NOT EXISTS: whether that Secret exists is not read here — no RESTAction reads Secrets
@@ -330,6 +331,9 @@ def configured($rd): any(configsOf($rd)[]; ((.secrets // []) | length) > 0);
                   # it would fail at its first reconcile, not here.
                   elif ($allReady and $needsCreds) then "Configure credentials"
                   elif $allReady then "Ready"
+                  # The RestDefinitions could not be read: whether the kinds are ready, still being created or
+                  # failed is not known, so the row says it cannot be read (it is never "Installed" on no evidence).
+                  elif (($ins | length) > 0 and ($rdsRead | not)) then "Not readable"
                   # Installed while its RestDefinitions are still being created.
                   elif ($ins | length) > 0 then "Installed"
                   elif ($cd != null and $cd.ready == "True") then "Registered"
@@ -344,6 +348,8 @@ def configured($rd): any(configsOf($rd)[]; ((.secrets // []) | length) > 0);
          statusColor: (if $broken then "red"
                        elif ($allReady and $needsCreds) then "orange"
                        elif $allReady then "green"
+                       elif (($ins | length) > 0 and ($rdsRead | not)) then "gray"
+                       elif ($ins | length) > 0 then "green"
                        elif (($ins | length) == 0 and $cd != null and $cd.ready == "True") then "green"
                        elif ($cd == null and $end == "merged") then "green"
                        elif ($cd == null and ($end == "closed" or $end == "closed?")) then "gray"
@@ -377,7 +383,8 @@ def configured($rd): any(configsOf($rd)[]; ((.secrets // []) | length) > 0);
          # The merge date (portal.builderPrMergedAt), only when the change request merged.
          mergedAt: (if $end == "merged" then (($pr.mergedAt) // "") else "" end),
          age: ($p0.created // "") } ]) as $claimRows
-| ($claimRows | sort_by(.age // "") | reverse) as $rows
+| ({"Publishing": "app.builders.state.publishing", "Publish failed": "app.builders.state.publish-failed", "Pushed": "app.builders.state.pushed", "Failed": "app.builders.state.failed", "Registered": "app.builders.state.registered", "Merged": "app.builders.state.merged", "Closed": "app.builders.state.closed", "Installed": "app.builders.state.installed", "Registering": "app.builders.state.registering", "Configure credentials": "app.builders.state.configure-credentials", "Change request open": "app.builders.state.change-request-open", "Not readable": "app.builders.state.not-readable"}) as $statusKeys
+| ($claimRows | map(. + {statusKey: ($statusKeys[.status] // "")}) | sort_by(.age // "") | reverse) as $rows
 | { rows: $rows,
     counts: { total: ($rows | length),
               ready: ([ $rows[] | select(.status == "Ready") ] | length) } }

@@ -12,16 +12,31 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [username]
+  keyExtras: [username, ns]
+  apiRef:
+    name: access-preview
+    namespace: {{ $.Values.namespace }}
   widgetData:
+    allowedResources:
+    - tables
+    - alerts
     title: What can this person do?
     titleKey: app.settings.access-preview.title-person
     titleVariant: eyebrow
     variant: outlined
-    items:
-    - resourceRefId: access-preview
+    items: []
+  widgetDataTemplate:
+  {{/* A reason is not a capability: it is a warning above nothing, never a row of the table (it would be exported as one). */}}
+  - forPath: items
+    expression: '${ if (.groupsUnread // false) then [ { resourceRefId: "access-preview-unread" } ] else [ { resourceRefId: "access-preview" } ] end }'
   resourcesRefs:
     items:
+    - id: access-preview-unread
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-preview-unread
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
     - id: access-preview
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-preview

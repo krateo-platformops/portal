@@ -19,7 +19,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: {{ include "builders.overviewKeys" $ }}
+  {{- include "builders.overviewReader" (dict "ctx" $ "key" "blueprint") | nindent 2 }}
   widgetData:
     title: What makes a good blueprint
     titleKey: app.builders.good.title
@@ -27,12 +27,18 @@ spec:
     variant: outlined
     allowedResources:
       - paragraphs
+      - buttons
     items:
     {{- range $p := $points }}
       - resourceRefId: blueprint-builder-good-{{ $p.id }}
     {{- end }}
+  {{/* The builder guide link under the four points, the one the first-use card has, only when a guide is configured (`guideUrl` empty = no link, never a dead one). */}}
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ {{ range $i, $p := $points }}{{ if $i }}, {{ end }}{ resourceRefId: "blueprint-builder-good-{{ $p.id }}" }{{ end }} ] + (if (.guideUrl // "") != "" then [ { resourceRefId: "blueprint-builder-docs-link" } ] else [] end) }'
   resourcesRefs:
     items:
+    {{- include "builders.ref" (dict "ctx" $ "id" "blueprint-builder-docs-link" "resource" "buttons") | nindent 4 }}
     {{- range $p := $points }}
     {{- include "builders.ref" (dict "ctx" $ "id" (printf "blueprint-builder-good-%s" $p.id) "resource" "paragraphs") | nindent 4 }}
     {{- end }}

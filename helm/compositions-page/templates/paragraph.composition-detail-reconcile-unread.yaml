@@ -1,0 +1,22 @@
+{{/* The line under the Reconcile activity tiles when the reconcile spans could not be read (composition-reconcile-perf `read` is false): that they
+     could not be read, and why (the catalog's own sentence for the class of the failure). The tiles themselves show a dash, never a 0. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-reconcile-unread
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-reconcile-perf
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: The reconcile timings could not be read.
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ .unreadKey }'
+  resourcesRefs:
+    items: []

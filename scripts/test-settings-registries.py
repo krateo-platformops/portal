@@ -118,15 +118,31 @@ def check_list():
                        {'apiVersion': 'composition.krateo.io/v0-1-0', 'kind': 'Other'}]}
     out = tbi.resolve(CHART, RA, {'regs': REGS, 'index': INDEX, 'builtin': BUILTIN, 'cds': cds, 'comps': comps}, {})
     r2 = rows(out)
-    expect(f, 'remove panel: the blueprints installed from acme, with their composition counts',
-           (r2[1]['affectedState']['stringValue'], r2[1]['affectedBlueprints']['stringValue'], r2[1]['affectedCompositions']['stringValue'], r2[1]['affectedNames']['stringValue']),
-           ('ok', '2', '2', 'pg (2), web (0)'))
-    expect(f, 'remove panel: a registry nothing came from says so', r2[2]['affectedState']['stringValue'], 'none')
+    items = lambda x: [(i['label'], i.get('tag')) for i in json.loads(x['affectedItems']['stringValue'])]
+    tag_keys = lambda x: [(i.get('tagKey'), i.get('tagParams')) for i in json.loads(x['affectedItems']['stringValue'])]
+    expect(f, 'remove panel: one line per blueprint installed from acme, each with its own count of compositions',
+           (r2[1]['affectedState']['stringValue'], r2[1]['affectedBlueprints']['stringValue'], r2[1]['affectedCompositions']['stringValue'], items(r2[1])),
+           ('ok', '2', '2', [('pg', '2 compositions'), ('web', '0 compositions')]))
+    expect(f, 'remove panel: a registry nothing came from says so, no lines', (r2[2]['affectedState']['stringValue'], items(r2[2])), ('none', []))
     out = tbi.resolve(CHART, RA, {'regs': REGS, 'index': INDEX, 'builtin': BUILTIN, 'cds': 'ERROR'}, {})
-    expect(f, 'remove panel: definitions that cannot be read are "unread", not a guess', rows(out)[1]['affectedState']['stringValue'], 'unread')
+    expect(f, 'remove panel: definitions that cannot be read are "unread", not a guess, no lines', (rows(out)[1]['affectedState']['stringValue'], items(rows(out)[1])), ('unread', []))
     out = tbi.resolve(CHART, RA, {'regs': REGS, 'index': INDEX, 'builtin': BUILTIN, 'cds': cds, 'comps': 'ERROR'}, {})
-    expect(f, 'remove panel: compositions that cannot be counted give names only',
-           (rows(out)[1]['affectedState']['stringValue'], rows(out)[1]['affectedNames']['stringValue']), ('nocount', 'pg, web'))
+    expect(f, 'remove panel: compositions that cannot be counted give lines that say so, never 0',
+           (rows(out)[1]['affectedState']['stringValue'], items(rows(out)[1])),
+           ('nocount', [('pg', 'not counted'), ('web', 'not counted')]))
+    expect(f, 'remove panel: each line\'s tag is a catalog message (count as a number), the English the fallback; an unreadable count says so by its own key',
+           (tag_keys(r2[1]), tag_keys(rows(out)[1])),
+           ([('app.settings.registries.remove-line-compositions', {'count': 2}), ('app.settings.registries.remove-line-compositions', {'count': 0})],
+            [('app.settings.registries.remove-line-not-counted', None), ('app.settings.registries.remove-line-not-counted', None)]))
+    many = {'items': [cd('bp%02d' % i, 'https://charts.acme.example/helm', 'K%02d' % i) for i in range(11)]}
+    mcomps = {'items': [{'apiVersion': 'composition.krateo.io/v0-1-0', 'kind': 'K%02d' % i} for i in range(11) for _ in range(i)]}
+    out = tbi.resolve(CHART, RA, {'regs': REGS, 'index': INDEX, 'builtin': BUILTIN, 'cds': many, 'comps': mcomps}, {})
+    expect(f, 'remove panel: a long list is handed over whole, the biggest first (the dialog shows eight and counts the rest itself)',
+           (rows(out)[1]['affectedBlueprints']['stringValue'], rows(out)[1]['affectedCompositions']['stringValue'], [i[0] for i in items(rows(out)[1])]),
+           ('11', '55', ['bp10', 'bp09', 'bp08', 'bp07', 'bp06', 'bp05', 'bp04', 'bp03', 'bp02', 'bp01', 'bp00']))
+    one = {'items': [cd('only', 'https://charts.acme.example/helm', 'Only')]}
+    out = tbi.resolve(CHART, RA, {'regs': REGS, 'index': INDEX, 'builtin': BUILTIN, 'cds': one, 'comps': {'items': [{'apiVersion': 'composition.krateo.io/v0-1-0', 'kind': 'Only'}]}}, {})
+    expect(f, 'remove panel: one composition reads as singular', items(rows(out)[1])[0][1], '1 composition')
     out = tbi.resolve(CHART, RA, {}, {})
     expect(f, 'prewarm: only the built-in row, no error', [x['registry']['stringValue'] for x in rows(out)], ['krateo-blueprints'])
     return f
@@ -142,7 +158,13 @@ def check_writes():
     expect(f, 'every Remove is a DELETE of a sentinel ref', sorted({(refs[acts[k]['resourceRefId']]['verb'], refs[acts[k]['resourceRefId']]['name']) for k in removes}), [('DELETE', 'select-a-registry')])
     expect(f, 'every Remove confirmation says which credentials Secret stays (a param of its own, never a guess)',
            sorted((acts[k]['confirmation']['messageKey'], 'credentials' in acts[k]['confirmation'].get('messageParams', {})) for k in removes),
-           [('app.settings.registries.remove-confirm-nocount', True), ('app.settings.registries.remove-confirm-none', True), ('app.settings.registries.remove-confirm-ok', True), ('app.settings.registries.remove-confirm-unread', True)])
+           [('app.settings.registries.remove-confirm-lines-ok', True), ('app.settings.registries.remove-confirm-lines-ok', True), ('app.settings.registries.remove-text-none', True), ('app.settings.registries.remove-text-unread', True)])
+    expect(f, 'only the two states that have blueprints list them (itemsFrom the row cell); none and unread carry no list, and nothing is claimed there',
+           {k: (acts[k]['confirmation'].get('alert') or {}).get('itemsFrom') for k in removes},
+           {'registry-remove-nocount': 'affectedItems', 'registry-remove-none': None, 'registry-remove-ok': 'affectedItems', 'registry-remove-unread': None})
+    expect(f, 'the alert messages name their count parameter (compositions in all)',
+           {k: sorted(acts[k]['confirmation']['alert'].get('messageParams', {})) for k in ('registry-remove-ok', 'registry-remove-nocount')},
+           {'registry-remove-ok': ['compositions'], 'registry-remove-nocount': []})
     expect(f, 'every Remove asks for the typed name', sorted({str(acts[k]['confirmation'].get('typeToConfirm')) for k in removes}), ["{'value': '${registryName}'}"])
     expect(f, 'no Remove message branches on a row placeholder (it would resolve before the click)', [k for k in removes if 'select' in acts[k]['confirmation']['message'] or 'plural' in acts[k]['confirmation']['message']], [])
     expect(f, 'turn-off is a merge patch of spec.enabled', (acts['registry-turn-off']['payload'], acts['registry-turn-off']['headers']),
@@ -197,6 +219,23 @@ def check_probe_states():
            (form_for(ok, trigger=False)[1]['submitDisabled'], form_for(ok, trigger=False)[1]['actions']['rest'][1]['successMessageKey']), (False, 'app.settings.registries.saved-scheduled'))
     expect(f, 'a tested success says it is fetched now', form_for(ok)[1]['actions']['rest'][1]['successMessageKey'], 'app.settings.registries.saved')
     expect(f, 'the registry keeps the name the person typed, not the probe\'s', o['registryName'], 'acme')
+    # How long the fetch took: one sentence, only for a success that carries the time; whole seconds and tenths, the separator is the message's.
+    def fetched(p, trigger=True):
+        out = probe_out(p, trigger=trigger)
+        return tbi.resolved_widget(CHART, 'Paragraph', 'registry-test-fetched', out, {}, 'registry-test-fetched')['spec']['widgetData']
+    timed = lambda ms, **kw: probe('s', phase='Succeeded', message='OK', observedGeneration=2, chartsFound=22, fetchMilliseconds=ms, **kw)
+    seen = lambda w: (w.get('textKey'), w.get('textParams'), w.get('text'))
+    expect(f, 'a measured fetch says how long: 823 ms is 0.8 s', seen(fetched(timed(823))),
+           ('app.settings.registries.test-fetched', {'file': 'index.yaml', 'whole': 0, 'tenth': 8}, 'Fetched index.yaml in 0.8 s'))
+    expect(f, 'a slow one: 12 460 ms is 12.5 s, and a carry rolls over (1 960 ms is 2.0 s)', (fetched(timed(12460))['textParams'], fetched(timed(1960))['textParams']),
+           ({'file': 'index.yaml', 'whole': 12, 'tenth': 5}, {'file': 'index.yaml', 'whole': 2, 'tenth': 0}))
+    expect(f, 'a fetch under 50 ms reads 0.1 s, never 0.0', fetched(timed(30))['textParams'], {'file': 'index.yaml', 'whole': 0, 'tenth': 1})
+    for label, p in (('an older test with no time', ok), ('a failed fetch', probe('f', phase='Failed', message='401 Unauthorized', reason='Unauthorized', observedGeneration=2, fetchMilliseconds=500)),
+                     ('a zero', timed(0)), ('a number as text', timed('800')), ('a stale success', probe('s', phase='Succeeded', message='OK', observedGeneration=1, fetchMilliseconds=500))):
+        got = fetched(p)
+        expect(f, f'{label}: no sentence, never "0 s"', (got.get('text'), got.get('textKey')), ('', ''))
+    expect(f, 'the time rides the card in its own paragraph, after the alert', [i['resourceRefId'] for i in CHART.get('Card', 'registry-test-card')['spec']['widgetData']['items']][:2],
+           ['registry-test-alert', 'registry-test-fetched'])
     # The result alert: a short title per state by key, the sentence under it, the registry's own answer as a row.
     TITLE = 'app.settings.registries.test-state-'
     for label, out, want in (('succeeded', o, ('success', TITLE + 'ok', 'app.settings.registries.test-ok')), ('failed', o2, ('error', TITLE + 'failed', 'app.settings.registries.fail-refused')),
@@ -378,7 +417,7 @@ HOSTILE_URL = ['javascript:alert(document.cookie)', 'https://x.example/"><svg/on
 def check_markup_stays_text():
     """A registry's name and address are typed by a person. Every widget that shows them takes them as plain data: a table cell of kind
     jsonSchemaType (string) that is the exact value, never a tag, link, markdown or HTML kind; the Remove confirmation names the registry as a
-    titleParam / typeToConfirm value, which the frontend draws as text (pictures: lane-settings-954-evil-*)."""
+    titleParam / typeToConfirm value, which the frontend draws as text."""
     f = []
     regs = {'items': [reg(n, u) for n, u in zip(HOSTILE + HOSTILE[:1] * 0, HOSTILE_URL + HOSTILE_URL[:2])]}
     regs['items'] += [reg(n, 'https://x.example') for n in HOSTILE[len(HOSTILE_URL):]]

@@ -80,10 +80,10 @@ def run_checks(chart):
     # SourcesDiffer: a neutral hint, not counted
     h = run(base + [c('KindFromOneChart', 'Unknown', 'SourcesDiffer', 'a and b differ')])
     cv = h['conditionsView']
-    check('SourcesDiffer: not counted as a problem', (cv['attentionCount'], cv['hintCount'], cv['summaryKey'], cv['summaryType']), (0, 1, 'app.blueprints.detail.fact-conditions-healthy', 'success'))
+    check('SourcesDiffer: not counted as a problem', (cv['attentionCount'], cv['hintCount'], cv['summaryKey'], cv['summaryType']), (0, 1, 'app.blueprints.detail.fact-conditions-verdict', 'success'))
     check('SourcesDiffer: shown, gray, with the info mark', [(a['type'], a['tone'], a['icon']) for a in cv['shown']], [('KindFromOneChart', 'info', 'fa-circle-info')])
-    check('SourcesDiffer: the tile does not read "needs attention" or "failing"', tile(h, 'Conditions')['textKey'], 'app.blueprints.detail.fact-conditions-healthy')
-    check('SourcesDiffer: the fold counts the rest only, and says "other" because something is shown above it', (cv['restCount'], cv['foldKey']), (3, 'app.blueprints.detail.conditions-fold-rest'))
+    check('SourcesDiffer: the tile does not read "needs attention" or "failing"', tile(h, 'Conditions')['textKey'], 'app.blueprints.detail.fact-conditions-verdict')
+    check('SourcesDiffer: the fold counts the rest only, and says "other" because something is shown above it', (cv['restCount'], cv['foldKey']), (3, 'app.blueprints.detail.conditions-fold-others'))
     # ChartsNotComparable and the two True ones: nothing
     n = run(base + [c('KindFromOneChart', 'Unknown', 'ChartsNotComparable'), c('KindFromOneChart', 'True', 'SameChart')])
     cv = n['conditionsView']

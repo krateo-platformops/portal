@@ -17,7 +17,7 @@ Four things are checked, over the chart as rendered:
      `disabledReason` and its catalog key.
   4. DELETE SAYS WHAT STAYS. The confirmation's titleParams name the alert and its messageParams carry the number of the
      alert's incidents (all of them, not only the five the Incidents tab lists, and not another alert's); the catalog message
-     (app.alerts.detail.delete-confirm-message) is the plural over it.
+     (app.alerts.detail.delete-confirm-message-2) is the plural over it.
 ALERTS_CHART=<origin/main's chart> is the control: those checks fail there.
 
 Uses `helm` and `jq`. Exit code = number of failures.
@@ -202,8 +202,22 @@ def main():
         if out.get('incidentCount') != want_n:
             f.append(f'incidentCount with {n_alert} of this alert and {others} of another: {out.get("incidentCount")}, want {want_n}')
         tparams, mparams = (run(d, 'actions.rest[0].confirmation.' + k, out) for k in ('titleParams', 'messageParams'))
-        if tparams != {'name': 'snowplow-errors'} or mparams != {'count': want_n}:
+        if tparams != {'name': 'snowplow-errors'} or mparams != {'count': want_n, 'unread': 'no'}:
             f.append(f'Delete confirmation params with {want_n} incidents: title {tparams}, message {mparams}')
+    # THE INCIDENTS NOT READ ARE NOT "NO INCIDENTS": the count is 0 for a list nobody saw, so the confirmation is told it was not read
+    # and says it could not check, never "This alert has no incidents". CONTROL: a list that was read and is empty is a read 0.
+    if conf.get('messageKey') != 'app.alerts.detail.delete-confirm-message-2':
+        f.append(f'Delete: messageKey {conf.get("messageKey")!r}, want the -2 key that says an unread list')
+    base = {'name': 'snowplow-errors', 'namespace': 'team-platform', 'alert': alert}
+    status = [{'code': 403, 'reason': 'Forbidden', 'message': 'forbidden'}]
+    for label, extra, unread in (('read, empty', {'incidents': {'items': []}}, 'no'),
+                                 ('refused', {'incidentsError': status}, 'yes'),
+                                 ('failed with a Status list', {'incidentsError': [{'code': 503, 'message': 'unavailable'}]}, 'yes'),
+                                 ('the stage left nothing', {}, 'yes')):
+        out = jq(prog, {**base, **extra})
+        got = run(d, 'actions.rest[0].confirmation.messageParams', out)
+        if got != {'count': 0, 'unread': unread}:
+            f.append(f'Delete confirmation, incidents {label}: params {got}, want count 0 and unread {unread}')
     # The name to type is the alert's own: OK turns on only when it is typed.
     typed = run(d, 'actions.rest[0].confirmation.typeToConfirm', page(n_incidents=1, others=0))
     if typed != {'value': 'snowplow-errors'}:

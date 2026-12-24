@@ -60,7 +60,7 @@ def main():
     # pills
     def pills(o):
         return [(t['label'], t['color'], t.get('labelKey')) for t in wd(o, 'tags')]
-    check('community: the state, then Community', pills(plain), [('Ready', 'green', None), ('Community', 'gray', 'app.blueprints.detail.evidence-level-community')])
+    check('community: the state, then Community', pills(plain), [('Ready', 'green', 'app.blueprints.ready.label'), ('Community', 'gray', 'app.blueprints.detail.evidence-level-community')])
     cert = run(entry={'certified': 'true'})
     check('certified in the catalog: Krateo certified', pills(cert)[1], ('Krateo certified', 'violet', 'app.blueprints.detail.evidence-krateo'))
     rec = {'kind': 'ConfigMap', 'metadata': {'name': 'blueprint-record-shop'}, 'data': {'chart.digest': 'sha256:a', 'chart.by': 'ann', 'validated.digest': 'sha256:a', 'validated.by': 'ann', 'validated.at': '2026-12-05T10:00:00Z', 'approved.by': 'bob', 'approved.digest': 'sha256:a'}}

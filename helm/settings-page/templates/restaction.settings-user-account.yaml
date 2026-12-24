@@ -4,6 +4,9 @@
 {{/* name for the page title, their current group for the Change group form, and the password */}}
 {{/* Secret their User CR points at, so Reset password writes THAT Secret and never guesses a name. */}}
 {{/* It reads no Secret. `.username` is the route's own username, echoed back as an extra. */}}
+{{/* THE ACCOUNT NOT READ IS NOT "NO GROUP". When the Users read failed, or it worked and the person is not in it, the forms must not */}}
+{{/* open on "Portal access only" with no other groups: saving would write the groups array WHOLE and drop the person's real groups. */}}
+{{/* `accountState` says which (ok / unread / missing); both forms switch Save off with the reason and preselect nothing. */}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
 metadata:
@@ -44,8 +47,14 @@ spec:
     | (.username // "") as $u
     | ((if (.basicUsers // []) | type == "array" then .basicUsers else [] end) // []) as $users
     | (([ $users[] | select(.name == $u) ] | first) // {}) as $a
+    | ((.basicUsersError // null) | (. != null and . != [] and . != "")) as $usersFailed
+    | (if $usersFailed or ((.basicUsers | type) != "array") then "unread" elif $a.name != null then "ok" else "missing" end) as $accountState
     | {
       username: $u,
+      accountState: $accountState,
+      submitDisabled: ($accountState != "ok"),
+      notices: ({ unread: [ { type: "warning", titleKey: "app.shared.edit.values-unread", title: "The current values couldn’t be read, so nothing can be saved. Close this and try again." } ],
+                  missing: [ { type: "warning", titleKey: "app.settings.user-created.missing", title: "That user does not exist (it may have been deleted)." } ] }[$accountState] // []),
       found: ($a.name != null),
       displayName: (if ($a.displayName // "") != "" then $a.displayName else $u end),
       {{/* The Krateo group the form edits (admins wins over devs), and every OTHER group the account has, which a

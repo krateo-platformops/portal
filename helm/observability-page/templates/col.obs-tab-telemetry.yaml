@@ -1,5 +1,5 @@
 {{/* Observability → Telemetry tab (the A4 dashboard layout), the platform's own logs and pods from the
-     OTel → ClickHouse pipeline: the caption, the figures (error lines, distinct problems, services
+     OTel → log and trace store pipeline: the caption, the figures (error lines, distinct problems, services
      erroring, the window the logs were read over), then one row: the recurring errors on two thirds (one
      card per grouped error, or with ?view=table the chronological error & warning stream with its
      service filter and row limit), the charts on one third (errors by service, the resource-usage trend,
