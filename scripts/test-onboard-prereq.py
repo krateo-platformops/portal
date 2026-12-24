@@ -113,6 +113,13 @@ def main():
         pe = state(cat, extra={'crdsError': [err], 'providerGroupsError': [err]})
         check(f'a provider group read that failed with {label}: ' + want, rows(pe).get('Provider repos.git.krateo.io'), want)
         check(f'a CRD read that failed with {label}: ' + want, rows(pe).get('CRD widgets.templates.krateo.io'), want)
+    # THE PROVIDER KIND, answered from snowplow's own list name ("ReposList", from the plural, not "RepoList"): met / not met / empty / refused
+    pg = [{'kind': 'APIGroup', 'name': 'git.krateo.io', 'preferredVersion': {'groupVersion': 'git.krateo.io/v1', 'version': 'v1'}}]
+    pk = [{'kind': 'APIResourceList', 'groupVersion': 'git.krateo.io/v1', 'resources': [{'name': 'repos', 'kind': 'Repo'}]}]
+    def repos(*conds): return {'apiVersion': 'git.krateo.io/v1', 'kind': 'ReposList', 'metadata': {}, 'items': [{'kind': 'Repo', 'metadata': {'name': f'r{i}'}, 'status': {'conditions': [{'type': 'Ready', 'status': c}]}} for i, c in enumerate(conds)]}
+    for label, extra, want in (('a Ready object', {'providers': [repos('True')]}, 'met'), ('objects and none Ready', {'providers': [repos('False')]}, 'notmet'),
+                               ('an empty list', {'providers': [repos()]}, 'notmet'), ('a list refused to the caller', {'providersError': [{'code': 403}]}, 'unchecked')):
+        check(f'provider kind, {label}: ' + want, rows(state(cat, extra=dict({'providerGroups': pg, 'providerKinds': pk}, **extra))).get('Provider repos.git.krateo.io'), want)
     check('control: no error, nothing found: not found here', rows(state(cat, extra={'crds': []})).get('CRD widgets.templates.krateo.io'), 'notfound')
     # THE APPROVER WHO IS NOT AN ADMINISTRATOR: the CRDs are read BY NAME as the caller, so for such a person the read is a 403. It says "could not be checked", never
     # "not found here" or "not met", and it blocks nothing: the approval and the Run button are the same with or without the requirement reads (lint-caller-cluster-reads ALLOWED names this test).

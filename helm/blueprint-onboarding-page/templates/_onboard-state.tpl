@@ -352,6 +352,8 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
           else "" end) | if . == "" then "" else "Platform's explanation: " + . end)
       else "" end;
     def kindOf($k; $kind): ([ (.[$k] // empty) | [ . ] | flatten | .[] | objects | select(.kind == $kind) ] | first // null);
+    {{/* A LIST is named by the service that answers: snowplow makes "PodsList" from the plural (listenvelope.KindFor), the API server says "PodList". The stage reads ONE fixed path, so the apiVersion is already known; either name is this list. (portal-agents agents-policy-formdef knows the same naming: "NamespacesList".) */}}
+    def listOf($k; $kinds): ([ (.[$k] // empty) | [ . ] | flatten | .[] | objects | select(.kind as $x | ($kinds | index($x)) != null) ] | first // null);
     {{/* A digest as the mockup writes it: "sha256:" and the first four hex digits, an ellipsis, the last four. Anything else is shown as it came. */}}
     def shortDigest: if type == "string" and test("^sha256:[0-9a-f]{12,}$") then .[0:11] + "…" + .[-4:] else . end;
     def codes($e): [ $e | .[]? | objects | .code // empty ];
@@ -706,7 +708,7 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
          | (kindOf("sbxRequest"; "ConfigMap")) as $req0
          | (if $req0 != null and (($req0.metadata.name // "") == ("run-" + $name)) then $req0 else null end) as $req
          | (kindOf("sbxJob"; "Job")) as $job
-         | (kindOf("sbxPod"; "PodList")) as $pods
+         | (listOf("sbxPod"; ["PodsList", "PodList"])) as $pods
          | (((.run // "") | tostring) | if test("^r[0-9a-f]{12}$") then . else "" end) as $urlRun
          | (if $req != null and (($req.metadata.uid // "") | str) != "" then "r" + (($req.metadata.uid | str | gsub("-"; "")) | .[0:12]) else $urlRun end) as $runId
          | ([ (($pods.items // [])[]? | select(((.metadata.labels // {})["krateo.io/sandbox-run-id"] // "") == $runId)) ] | first // null) as $pod
