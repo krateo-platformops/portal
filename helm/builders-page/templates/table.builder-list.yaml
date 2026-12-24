@@ -52,6 +52,7 @@ spec:
     {{- end }}
     pagination:
       defaultPageSize: 15
+    {{/* On a phone (below 520 px) every column but the name is written under it: beside the actions column they left the Status pill cut off. Table stackBelow, frontend-crds 1.8.236. */}}
     columns:
     - valueKey: name
       title: {{ $b.noun | title }}
@@ -59,18 +60,22 @@ spec:
       titleKey: app.builders.column.blueprint
       {{- end }}
     - valueKey: status
+      stackBelow: 520
       title: Status
       titleKey: app.builders.column.status
     {{- if ne $key "blueprint" }}
     - valueKey: why
+      stackBelow: 520
       title: Why
       titleKey: app.builders.column.why
     {{- end }}
     - valueKey: meta
+      stackBelow: 520
       title: Details
       titleKey: app.builders.column.details
     {{- if eq $key "blueprint" }}
     - valueKey: path
+      stackBelow: 520
       title: Certification path
       titleKey: app.builders.column.certification-path
       {{/* The heading is the longest word of the table ("PERCORSO DI CERTIFICAZIONE" in Italian, in capitals, with the sort icon): without a minimum it lost its last letter at 1240. */}}
@@ -78,19 +83,23 @@ spec:
     {{- end }}
     {{- if ne $key "blueprint" }}
     - valueKey: next
+      stackBelow: 520
       title: Next step
       titleKey: app.builders.column.next-step
     {{- end }}
     {{- if ne $key "blueprint" }}
     - valueKey: ref
+      stackBelow: 520
       title: Ref
       titleKey: app.builders.column.ref
     {{- end }}
     - valueKey: at
+      stackBelow: 520
       title: Updated
       titleKey: app.builders.column.updated
     {{- if ne $key "blueprint" }}
     - valueKey: merged
+      stackBelow: 520
       title: Merged
       titleKey: app.builders.column.merged
     {{- end }}
