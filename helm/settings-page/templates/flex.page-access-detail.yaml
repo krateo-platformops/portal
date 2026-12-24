@@ -39,7 +39,9 @@ spec:
     - resourceRefId: access-scope-row
     - resourceRefId: access-preview-card
     - resourceRefId: access-grant-card
+    - resourceRefId: access-share-card
     - resourceRefId: access-grants-card
+    - resourceRefId: access-shared-card
   resourcesRefs:
     items:
     - id: access-detail-title-stack
@@ -69,6 +71,18 @@ spec:
     - id: access-grants-card
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-grants-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: access-share-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-share-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: access-shared-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-shared-card
       namespace: {{ $.Values.namespace }}
       resource: cards
       verb: GET

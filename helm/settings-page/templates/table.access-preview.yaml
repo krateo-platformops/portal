@@ -31,6 +31,8 @@ spec:
     - valueKey: capability
       title: Capability
       titleKey: app.settings.preview-columns.capability
+      {{/* The one cell that says why nothing is listed ("Preview unavailable: …"): it wraps, it never ends in an ellipsis (Table wrap, since 1.8.173). */}}
+      wrap: true
     - valueKey: scope
       title: Scope
       titleKey: app.settings.preview-columns.scope
