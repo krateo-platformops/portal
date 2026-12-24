@@ -27,9 +27,7 @@ dangling = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(dangling)
 
 # Table name -> why its POST step is not where its rows come from. A new Table over a POST step is decided, not added here by reflex.
-READS_ONLY = {
-    'settings-users': 'the POST steps are the caller\'s own access probes (SelfSubjectAccessReview) that grey a row action; the rows are a GET list',
-}
+READS_ONLY = {}
 
 
 def post_steps(restaction):
