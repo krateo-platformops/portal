@@ -43,3 +43,7 @@ announcements:
 # @schema
 tenancy:
   word: tenant
+  platformNamespaces: []
+  # The label that marks a Namespace as a tenant's, used when tenantsBy is label. Empty or unset: krateo.io/tenant.
+  label: ""
+  tenantsBy: namespace   # what makes a Namespace a tenant's: namespace (the preset: every readable one outside platformNamespaces) or label (only those carrying `label`; the rest are the platform's). The main platform sets label. No schema default: the default lives here.

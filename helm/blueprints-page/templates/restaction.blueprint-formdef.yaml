@@ -107,7 +107,10 @@ spec:
         group: composition.krateo.io
         resourcesFrom: "[.compdef.status.resource // empty]"
         namespaceFrom: .metadata.name
-      filter: "[.namespaces.items[] | .metadata.name]"
+      {{/* OBJECTS, not names: the form names each namespace as the namespace menu does (annotation */}}
+      {{/* krateo.io/display-name, else label krateo.io/tenant-user, else the namespace itself). */}}
+      {{/* With tenancy.tenantsBy=label each object also says whether it is the platform's (it lacks the tenant label); the main filter reads it as .platformNs. */}}
+      filter: '[.namespaces.items[] | { ns: .metadata.name, name: ((.metadata.annotations // {})["krateo.io/display-name"] // (.metadata.labels // {})["krateo.io/tenant-user"] // "") }{{ if eq (include "tenancy.tenantsBy" .) "label" }} + { platform: (({{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant=true") }}) | not) }{{ end }}]'
   {{/* The returned schemaSpec is the CRD's spec schema with two RESERVED-KEY identity fields */}}
   {{/* PREPENDED: `__composition_name__` (the user-entered instance name) + `__composition_namespace__` */}}
   {{/* (the BLUEPRINT namespace where the CompositionDefinition lives / the RDC controller watches — */}}
@@ -127,8 +130,15 @@ spec:
   {{/* own spec `namespace` and del()'d it): __composition_namespace__ is underscore-fenced, so the */}}
   {{/* blueprint's own `namespace` spec field is untouched; only real, create-permitted namespaces are */}}
   {{/* offered. Was previously pinned to a single [$blueprintNs] which 403'd every tenant create. */}}
+  {{/* THE START VALUE now follows the namespace menu (?projects=, the `projects` extra): see "WHAT THE FORM STARTS WITH" in the filter. */}}
+  {{/* Several allowed and nothing usable chosen: no start value, the person chooses. `namespaceChoice` carries the options (tenant/platform, */}}
+  {{/* named as the menu names them), the chosen namespaces that are not allowed, and the state; the form's drawing of it follows. */}}
   filter: |
     {{- include "portal.inferredInputsDefs" . | nindent 4 }}
+    {{- if eq (include "tenancy.tenantsBy" .) "label" }}
+    (. + { platformNs: [ (.namespaces // [])[] | objects | select(.platform == true) | .ns ] }) |
+    {{- end }}
+    {{- include "tenancy.platformDefs" . | nindent 4 }}
     # Where the value of the TOP-LEVEL key $key opens (the index of its `{`) in JSON text, or null.
     # A string scan that tracks depth and skips string contents, because `index("\"properties\": ")`
     # finds the FIRST occurrence: a blueprint whose schema puts an `if: { properties: … }` (or any
@@ -209,12 +219,92 @@ spec:
     # refuse the create. This does NOT reintroduce the old synthetic-`namespace` bug: __composition_namespace__ is an
     # UNDERSCORE-FENCED identity key (never collides with a blueprint's own spec `namespace`), and
     # every option is a real, create-permitted namespace (no nonexistent-ns 404).
-    | (.namespaces // []) as $nsAll
-    | $nsAll as $nsOpts
+    #
+    # WHAT THE FORM STARTS WITH, from the namespace menu's choice (?projects=, carried here as the
+    # `projects` extra: a comma list of namespaces and `~platform`). `$nsAll` keeps each allowed
+    # namespace as an object (ns, name); the names are $nsOpts, which stays the enum.
+    #   exactly one allowed          that one
+    #   several, a choice at the top the first chosen one that is allowed (`~platform`: the blueprint's
+    #                                namespace if it is a platform one and allowed, else the first allowed
+    #                                platform one)
+    #   several, nothing usable      NO start value: the person chooses (the blueprint's own namespace is
+    #                                no longer picked for an administrator)
+    # A chosen namespace the caller may not create in is never swapped for another one silently: it is
+    # listed in namespaceChoice.unavailable with its reason, and gives no start value.
+    | ((.namespaces // []) | map(if type == "string" then { ns: ., name: "" } else . end)) as $nsAll
+    | ($nsAll | map(.ns)) as $nsOpts
     | (($nsOpts | length) == 0) as $noNs
-    | (if $noNs then null elif ($nsOpts | index($blueprintNs)) then $blueprintNs else $nsOpts[0] end) as $nsDefault
+    | ($nsAll | map(select(isPlatformNs(.ns)) | .ns)) as $platOpts
+    | ([ ((.projects // "") | tostring | split(",")[] | gsub("^\\s+|\\s+$"; "") | select(test("^(~platform|[a-z0-9][-a-z0-9.]*)$"))) ]
+        | reduce .[] as $c ([]; if index($c) == null then . + [$c] else . end)) as $chosen
+    | ([ $chosen[] as $c
+         | ( if $c == "~platform" then (if ($platOpts | index($blueprintNs)) != null then $blueprintNs else $platOpts[0] end)
+             elif ($nsOpts | index($c)) != null then $c
+             else null end ) as $at
+         | select($at != null)
+         | { chosen: $c, ns: $at } ] | first) as $start
+    | (if $noNs then null elif ($nsOpts | length) == 1 then $nsOpts[0] else $start.ns end) as $nsDefault
+    # What the create ref names when no start value is chosen: it must be a namespace the caller can
+    # create in, or snowplow drops the ref. The blueprint's own when allowed, else the first allowed.
+    | (if $noNs then null elif ($nsOpts | index($blueprintNs)) != null then $blueprintNs else $nsOpts[0] end) as $refNs
     # `default` only when there is one: a null default on an enum with no values is not a value.
-    | (if $noNs then {} else { default: $nsDefault } end) as $nsDefaultKey
+    | (if $nsDefault == null then {} else { default: $nsDefault } end) as $nsDefaultKey
+    | ($nsAll | map((.name // "") as $nm | isPlatformNs(.ns) as $pl
+          | { value: .ns, label: (if $nm == "" then .ns else $nm end) }
+            + (if $nm != "" and $nm != .ns then { hint: .ns } else {} end)
+            + { group: (if $pl then "Platform" else "Tenants" end), kind: (if $pl then "platform" else "tenant" end) })
+        | sort_by([ (.kind == "platform"), (.label | ascii_downcase), .value ])) as $nsChoices
+    | ([ $chosen[] as $c
+         | select(if $c == "~platform" then ($platOpts | length) == 0 else ($nsOpts | index($c)) == null end)
+         | ($c == "~platform" or isPlatformNs($c)) as $pl
+         | { value: $c, label: (if $c == "~platform" then "Platform" else $c end),
+             group: (if $pl then "Platform" else "Tenants" end), kind: (if $pl then "platform" else "tenant" end),
+             disabled: true,
+             disabledReason: ("Your role in " + (if $c == "~platform" then "Platform" else $c end) + " doesn’t allow creating this blueprint"),
+             disabledReasonKey: "app.blueprints.create.namespace-denied-reason",
+             disabledReasonParams: { name: (if $c == "~platform" then "Platform" else $c end) } }]) as $nsUnavailable
+    | ($nsOpts + ($nsUnavailable | map(.value))) as $nsEnum
+    | (if $noNs then "none"
+       elif ($nsOpts | length) == 1 then "one"
+       elif $start != null then "started"
+       elif ($nsUnavailable | length) > 0 then "notAllowed"
+       else "open" end) as $nsState
+    # THE WORDS OF THE NAMESPACE CHOICE, as catalog messages (a key beside its English literal; the customers' word, tenancy.word, picks the key and the literal).
+    # `optionLabels` names each value (title "Name · namespace", a description saying which kind, the heading it is listed under, and for a namespace the caller may
+    # not create in: disabled with its reason), `fieldHelp` says under the field what the form did, `notices` the two cases that stop the person. The enum
+    # lists the unavailable values too, so the two lists agree; a disabled option cannot be chosen, and the create ref names an allowed namespace.
+    | ($nsChoices | map({ key: .value, value: .label }) | from_entries) as $nsNames
+    | (($nsAll | map(select(.name != "" and .name != .ns) | { key: .ns, value: .name }) | from_entries)) as $nsShown
+    | ([ ($nsChoices + $nsUnavailable)[]
+         | { value: .value,
+             label: (if ($nsShown[.value] // null) != null then ($nsShown[.value] + " · " + .value) else .label end),
+             description: (if .kind == "platform" then "Platform" else "{{ include "portal.tenancyText" (list $ "Tenant" "Organization") }}" end),
+             descriptionKey: (if .kind == "platform" then "app.portal.namespaces.platform" else "{{ include "portal.tenancyKey" (list $ "app.blueprints.create.namespace-kind-tenant") }}" end),
+             group: (if .kind == "platform" then "Platform" else "{{ include "portal.tenancyText" (list $ "Tenants" "Organizations") }}" end),
+             groupKey: (if .kind == "platform" then "app.portal.namespaces.platform" else "{{ include "portal.tenancyKey" (list $ "app.portal.namespaces.tenants-heading") }}" end) }
+           + (if .disabled == true then { disabled: true, disabledReason: .disabledReason, disabledReasonKey: .disabledReasonKey, disabledReasonParams: .disabledReasonParams } else {} end) ]
+       # said as text when there is only one: its kind is no help there
+       | if $nsState == "one" then map(del(.description, .descriptionKey)) else . end) as $nsOptionLabels
+    | ($nsUnavailable | first) as $denied
+    | (if $nsState == "one" then
+          { text: "You can create this blueprint only in this namespace.", textKey: "app.blueprints.create.namespace-only" }
+       elif $nsState == "started" then
+          (if $start.chosen == "~platform"
+           then { text: ("Started with " + ($nsNames[$nsDefault] // $nsDefault) + ", from the Platform chosen at the top."), textKey: "app.blueprints.create.namespace-started-platform", textParams: { name: ($nsNames[$nsDefault] // $nsDefault) } }
+           else { text: ("Started with " + ($nsNames[$nsDefault] // $nsDefault) + ", the {{ include "portal.tenancyText" (list $ "tenant" "organization") }} chosen at the top."), textKey: "{{ include "portal.tenancyKey" (list $ "app.blueprints.create.namespace-started") }}", textParams: { name: ($nsNames[$nsDefault] // $nsDefault) } } end)
+       elif $nsState == "open" or $nsState == "notAllowed" then
+          { text: "Choose where to create it. A composition cannot be moved to another namespace afterwards.", textKey: "app.blueprints.create.namespace-choose" }
+       elif $nsState == "none" then
+          { text: "You can’t create this blueprint in any namespace yet.", textKey: "app.blueprints.create.namespace-none-title" }
+       else null end) as $nsHelpText
+    | ([ if $nsHelpText == null then empty else ({ name: "__composition_namespace__" } + $nsHelpText) end ]) as $nsHelp
+    | (if $noNs then
+          [ { title: "You can’t create this blueprint in any namespace yet.", titleKey: "app.blueprints.create.namespace-none-title",
+              paragraphs: [ { text: "{{ include "portal.tenancyText" (list $ "Ask an administrator of your tenant for access, or the platform team if you don’t have one." "Ask an administrator of your organization for access, or the platform team if you don’t have one.") }}", textKey: "{{ include "portal.tenancyKey" (list $ "app.blueprints.create.namespace-none") }}" } ] } ]
+       elif $nsState == "notAllowed" then
+          [ { type: "warning", title: ("You can’t create this blueprint in " + $denied.label + "."), titleKey: "app.blueprints.create.namespace-denied-title", titleParams: { name: $denied.label },
+              paragraphs: [ { text: ("You chose " + $denied.label + " at the top, but your role there doesn’t allow it. Choose where to create it instead, or ask an administrator of " + $denied.label + " for access."), textKey: "app.blueprints.create.namespace-denied", textParams: { name: $denied.label } } ] } ]
+       else [] end) as $nsNotices
     # WRAPPED IN AN ARRAY, and that is load-bearing rather than tidy: with no CRD read the
     # generator `.crd.spec.versions[]?` yields ZERO values, and `(empty) as $spec` makes the whole
     # filter produce no output — which snowplow treats as a failed stage ("jq filter yielded no
@@ -256,8 +346,8 @@ spec:
          | (if $pi == null then ""
             else ($raw[0:$pi]) as $pfx
               | ($raw[$pi:]) as $rst
-              | ({ __composition_name__:      { type: "string", title: "Name",      description: "Name for the new composition instance" },
-                   __composition_namespace__: ({ type: "string", title: "Composition namespace", description: "Where the composition record is created (must be one you can create in) — distinct from any namespace the blueprint itself provisions", enum: $nsOpts } + $nsDefaultKey) } | tojson) as $id
+              | ({ __composition_name__:      { type: "string", title: "Name", titleKey: "app.blueprints.create.identity-name-title", description: "Name for the new composition instance", descriptionKey: "app.blueprints.create.identity-name-help" },
+                   __composition_namespace__: ({ type: "string", title: "Composition namespace", titleKey: "app.blueprints.create.identity-namespace-title", description: "Where the composition record is created (must be one you can create in) — distinct from any namespace the blueprint itself provisions", descriptionKey: "app.blueprints.create.identity-namespace-help", enum: $nsEnum } + $nsDefaultKey) } | tojson) as $id
               # `{}` (a schema that declares no fields yet) takes the identity object whole: a
               # trailing comma before its `}` would make the string unparseable.
               | ($pfx + $id[:-1] + (if ($rst[1:] | test("^\\s*\\}")) then "" else "," end) + $rst[1:]) as $spliced
@@ -340,8 +430,8 @@ spec:
         dependencies: $fieldLists.dependencies,
         schemaSpec: ($spec
           | .properties = ({
-              __composition_name__:      { type: "string", title: "Name",      description: "Name for the new composition instance" },
-              __composition_namespace__: ({ type: "string", title: "Composition namespace", description: "Where the composition record is created (must be one you can create in) — distinct from any namespace the blueprint itself provisions", enum: $nsOpts } + $nsDefaultKey)
+              __composition_name__:      { type: "string", title: "Name", titleKey: "app.blueprints.create.identity-name-title", description: "Name for the new composition instance", descriptionKey: "app.blueprints.create.identity-name-help" },
+              __composition_namespace__: ({ type: "string", title: "Composition namespace", titleKey: "app.blueprints.create.identity-namespace-title", description: "Where the composition record is created (must be one you can create in) — distinct from any namespace the blueprint itself provisions", descriptionKey: "app.blueprints.create.identity-namespace-help", enum: $nsEnum } + $nsDefaultKey)
             } + (.properties // {}))
           # The CRD carries no x-krateo-* keys: the flag comes from the raw schema ($onCreate), for the
           # fields the CRD has and does not already require.
@@ -355,10 +445,7 @@ spec:
         # Details. [] for an authored schema, or when there is no ConfigMap (then `notice` speaks).
         # portal.inferredInputsDefs, _inferred-inputs.tpl. Approved mockup:
         # https://claude.ai/artifact/TqxGgtmyM8smwiE83BMEjD.
-        notices: ((if $noNs
-                    then [ { title: "You can't create this blueprint in any namespace yet.",
-                             description: [ "Ask an administrator for access." ] } ]
-                    else [] end)
+        notices: ($nsNotices
                   + ($raw | inferredInputsNotices($valuesSchemaCond; $hidden; "create"))),
         # True when the caller may create in no namespace: the Form then disables its submit (form.blueprint-create).
         noNamespace: $noNs,
@@ -381,7 +468,10 @@ spec:
         # Its own key, not `namespace`: that word is the route's blueprint namespace and, in a
         # blueprint's spec, its own workload target. With no create-permitted namespace anywhere
         # it is "": there is no namespace to name, so the ref has none and the form's submit is disabled.
-        createNamespace: ($nsDefault // ""),
+        createNamespace: (($nsDefault // $refNs) // ""),
+        optionLabels: [ { name: "__composition_namespace__", options: $nsOptionLabels } ],
+        fieldHelp: $nsHelp,
+        namespaceChoice: { state: $nsState, options: $nsChoices, unavailable: $nsUnavailable, chosen: $chosen, start: $nsDefault, startedFrom: (if $nsState == "started" then $start.chosen else "" end) },
         # WHERE CANCEL GOES (CMP-2): back to where the person started. The page they came from names itself in ?from (the blueprint page's
         # Create does); only an in-app path is honoured (one slash, then a path: never //host, a scheme, a space or a backslash), anything
         # else is the blueprints list, which is where this form was always cancelled to.

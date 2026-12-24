@@ -1148,7 +1148,10 @@ def check_create_ref_names_a_namespace_the_user_can_create_in(chart):
                {'id': 'create-composition', 'apiVersion': 'composition.krateo.io/v0-1-0', 'resource': 'mybps',
                 'namespace': want, 'verb': 'POST'})
         picker = json.loads(out['stringSchema'])['properties']['__composition_namespace__']
-        expect(f, f'{label}: the ref and the namespace picker\'s default agree', picker.get('default'), ref.get('namespace'))
+        # One allowed namespace starts the picker; several, with nothing chosen at the top, do not (the person chooses),
+        # while the ref still names one the caller can create in.
+        expect(f, f'{label}: the picker starts with the namespace only when there is one to start with', picker.get('default'),
+               want if len(namespaces['items']) == 1 else None)
 
     # Nowhere to create: no namespace to name, so no ref namespace either (the form says so and is
     # submit disabled: check_create_form_without_a_namespace).
@@ -1175,8 +1178,9 @@ def check_create_form_without_a_namespace(chart):
     schema_cm = {'data': {'values.schema.json': json.dumps({'type': 'object', 'properties': {'replicas': {'type': 'integer'}}})}}
     crd = {'spec': {'versions': [{'name': 'v0-1-0', 'schema': {'openAPIV3Schema': {'properties': {'spec': {
         'type': 'object', 'properties': {'replicas': {'type': 'integer'}}}}}}}]}}
-    notice = [{'title': "You can't create this blueprint in any namespace yet.",
-               'description': ['Ask an administrator for access.']}]
+    notice = [{'title': 'You can’t create this blueprint in any namespace yet.', 'titleKey': 'app.blueprints.create.namespace-none-title',
+               'paragraphs': [{'text': 'Ask an administrator of your tenant for access, or the platform team if you don’t have one.',
+                               'textKey': 'app.blueprints.create.namespace-none'}]}]
 
     def create(label, names):
         out = resolve(chart, 'blueprint-formdef',
@@ -1201,8 +1205,8 @@ def check_create_form_without_a_namespace(chart):
            [[], False])
     out, wd = create('admin', ['krateo-system', bp_ns, 'team-a'])
     picker = json.loads(out['stringSchema'])['properties']['__composition_namespace__']
-    expect(f, 'with several: the blueprint namespace is the default', [picker['enum'], picker['default']],
-           [['krateo-system', bp_ns, 'team-a'], bp_ns])
+    expect(f, 'with several and nothing chosen: no start value', [picker['enum'], picker.get('default')],
+           [['krateo-system', bp_ns, 'team-a'], None])
     return f
 
 

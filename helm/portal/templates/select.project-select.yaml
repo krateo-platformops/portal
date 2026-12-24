@@ -26,17 +26,28 @@ spec:
     label: Namespaces
     labelKey: app.portal.namespaces.label
     mode: multiple
-    placeholder: All namespaces
-    placeholderKey: app.portal.namespaces.all
-    summary: '{count} namespaces'
-    panelFooter: kept from page to page
-    panelFooterKey: app.portal.namespaces.panel-footer
+    {{/* The top entry reads "Everything" for a person who may also read the platform's own namespaces (the Platform entry is among the options), "All tenants" for anyone else; the heading */}}
+    {{/* "Tenants" and its note come with the options; the Platform entry is `standalone` (pinned below the list); several picked read "3 tenants", or "Platform and 2 tenants"; a search field from 12 entries. */}}
+    placeholder: {{ include "portal.tenancyText" (list $ "All tenants" "All organizations") }}
+    placeholderKey: {{ include "portal.tenancyKey" (list $ "app.portal.namespaces.all-tenants") }}
+    summary: '{{ include "portal.tenancyText" (list $ "{count} tenants" "{count} organizations") }}'
+    summaryKey: {{ include "portal.tenancyKey" (list $ "app.portal.namespaces.summary-tenants") }}
+    summaryWith: '{standalone} and {rest}'
+    summaryWithKey: app.portal.namespaces.summary-with
+    panelHeading: false
+    searchFrom: 12
+    searchPlaceholder: {{ include "portal.tenancyText" (list $ "Search {count} tenants" "Search {count} organizations") }}
+    searchPlaceholderKey: {{ include "portal.tenancyKey" (list $ "app.portal.namespaces.search") }}
+    panelFooter: Kept from page to page
+    panelFooterKey: app.portal.namespaces.panel-footer-sentence
     size: small
     allowClear: true
     options: []
   widgetDataTemplate:
     - forPath: options
       expression: '${ .options }'
+    - forPath: placeholderKey
+      expression: '${ if ([.options[]? | .value] | index("~platform")) != null then "app.portal.namespaces.everything" else "{{ include "portal.tenancyKey" (list $ "app.portal.namespaces.all-tenants") }}" end }'
   apiRef:
     name: projects
     namespace: {{ .Release.Namespace }}
