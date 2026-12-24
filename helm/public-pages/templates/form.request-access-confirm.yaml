@@ -152,8 +152,8 @@ spec:
             status: success
             title: "Thanks — your request is with an administrator."
             titleKey: app.public.request-access-confirm.filed-title
-            subtitle: "Your username will be {body.username}. We’ll email you when it’s approved."
-            subtitleKey: app.public.request-access-confirm.filed-text
+            subtitle: "Your username will be {body.username}. When it’s approved, we’ll email you a link to set your password."
+            subtitleKey: app.public.request-access-confirm.filed-text-password
             {{/* No dead end: the approval email is the way to set a password; until then, back to sign in. */}}
             extra:
               - { kind: button, label: "Back to sign in", labelKey: app.public.inbox.back-to-sign-in, href: /login }

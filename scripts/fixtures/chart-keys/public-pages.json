@@ -56,7 +56,7 @@
       "submitPost.requiresExtras.result.extra[0].text": "app.public.request-access-confirm.tries-sign-in-text",
       "submitPost.requiresExtras.result.title": "app.public.request-access-confirm.link-expired-title",
       "submitPost.responses[0].result.extra[0].label": "app.public.inbox.back-to-sign-in",
-      "submitPost.responses[0].result.subtitle": "app.public.request-access-confirm.filed-text",
+      "submitPost.responses[0].result.subtitle": "app.public.request-access-confirm.filed-text-password",
       "submitPost.responses[0].result.title": "app.public.request-access-confirm.filed-title",
       "submitPost.responses[1].fieldErrors.message": "app.public.request-access-confirm.username-taken",
       "submitPost.responses[2].result.extra[0].label": "app.public.request-access-confirm.tries-sign-in-label",
