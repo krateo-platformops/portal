@@ -1465,6 +1465,8 @@ def check_my_drafts_are_the_callers_own(chart):
         expect(f, f'{name}: row actions are visible buttons, none danger', [tpl.get('rowActionsDisplay'), [a.get('danger', False) for a in tpl['rowActions']]],
                ['buttons', [False] * len(tpl['rowActions'])])
         expect(f, f'{name}: the first (primary) button', tpl['rowActions'][0]['actionId'], 'discard' if name.endswith('-published') else 'resume')
+        # An open draft has Resume and no row-wide link to the same place; a published one opens its change request from the row.
+        expect(f, f'{name}: the row link', tpl.get('navigateTo'), '{prUrl}' if name.endswith('-published') else None)
 
     # Discard: a DELETE of the row's record in the sandbox, never of a name that could be one.
     for kind, name in MY_DRAFT_LISTS:

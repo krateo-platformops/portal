@@ -46,7 +46,7 @@ CHART = os.environ.get('BLUEPRINTS_CHART') or os.path.join(os.path.dirname(HERE)
 RELEASE_NS = 'krateo-blueprints-page'
 
 
-def render():
+def render(*sets):
     with tempfile.TemporaryDirectory() as tmp:
         copy = os.path.join(tmp, 'chart')
         subprocess.run(['cp', '-r', CHART, copy], check=True)
@@ -54,7 +54,7 @@ def render():
         text = open(meta, encoding='utf-8').read().replace('version: CHART_VERSION', 'version: 0.0.0-test')
         open(meta, 'w', encoding='utf-8').write(text)
         proc = subprocess.run(['helm', 'template', 'c', copy, '--namespace', RELEASE_NS,
-                               '--set', 'namespace=krateo-blueprints'], capture_output=True, text=True)
+                               '--set', 'namespace=krateo-blueprints'] + [a for v in sets for a in ('--set', v)], capture_output=True, text=True)
         if proc.returncode != 0:
             raise RuntimeError(proc.stderr.strip())
         return [d for d in yaml.safe_load_all(proc.stdout) if isinstance(d, dict)]
@@ -168,6 +168,38 @@ def main():
             got = got[:4] + (None,)       # `name` is dropped by snowplow for create
         if got != want:
             f.append(f'{label}: probe {stage} asks about {got}, the control requests {want}')
+
+    # View in marketplace: greyed out, with its reason, only when the caller may not open the Marketplace (an explicit no); a missing answer leaves it live.
+    mp = probe(ra, 'mayMarketplace', item)
+    if mp != ('list', 'widgets.templates.krateo.io', 'flexes', 'krateo-marketplace', None):
+        f.append(f'View in marketplace: probe mayMarketplace asks about {mp}, the page it opens is read as a list of the marketplace-page flexes')
+    # marketplacePageNamespace: set to another namespace the stage asks about that one; EMPTY leaves the stage out (an empty namespace would ask about every
+    # namespace), so the button has no answer and stays usable, exactly as with a probe that gave none.
+    ra_set = get(render('marketplacePageNamespace=my-market'), 'RESTAction', 'blueprint-detail')
+    if probe(ra_set, 'mayMarketplace', item) != ('list', 'widgets.templates.krateo.io', 'flexes', 'my-market', None):
+        f.append('View in marketplace: a set marketplacePageNamespace must be the namespace the probe asks about')
+    ra_empty = get(render('marketplacePageNamespace='), 'RESTAction', 'blueprint-detail')
+    if any(s['name'] == 'mayMarketplace' for s in ra_empty['spec']['api']):
+        f.append('View in marketplace: an EMPTY marketplacePageNamespace must leave the mayMarketplace stage out, not ask about every namespace')
+    if jq(ra_empty['spec']['filter'], {'name': 'k', 'namespace': 'krateo-bp-x', 'compdef': {'metadata': {'name': 'k', 'namespace': 'krateo-bp-x'}, 'spec': {'chart': {'url': 'oci://x/y', 'version': '1'}}, 'status': {}},
+                                       'catalog': {'entries': {}}}).get('may', {}).get('marketplace') is not True:
+        f.append('View in marketplace: with the stage left out (empty value) the button must stay usable')
+    mpb = get(docs, 'Button', 'blueprint-detail-marketplace')['spec']
+    mpd = template(next(t['expression'] for t in mpb['widgetDataTemplate'] if t['forPath'] == 'disabled'))
+    for may, want in (({'marketplace': False}, True), ({'marketplace': True}, False), ({'marketplace': None}, False), ({}, False)):
+        got = jq(mpd, {'may': may})
+        if got is not want:
+            f.append(f'View in marketplace, may={may}: disabled {got!r} != {want!r}')
+    if (mpb['widgetData'].get('disabledReasonKey'), bool(mpb['widgetData'].get('disabledReason'))) != ('app.blueprints.detail.view-marketplace-blocked', True):
+        f.append(f'View in marketplace: no reason beside the disabled state: {mpb["widgetData"]}')
+    for label, may, want in (('the caller may not list the pages', {'allowed': False}, False), ('the caller may', {'allowed': True}, True)):
+        shown = jq(ra['spec']['filter'], {'name': 'k', 'namespace': 'krateo-bp-x', 'compdef': {'metadata': {'name': 'k', 'namespace': 'krateo-bp-x'}, 'spec': {'chart': {'url': 'oci://x/y', 'version': '1'}}, 'status': {}},
+                                          'catalog': {'entries': {}}, 'mayMarketplace': may}).get('may', {}).get('marketplace')
+        if shown is not want:
+            f.append(f'View in marketplace: {label}: may.marketplace {shown!r} != {want!r}')
+    if jq(ra['spec']['filter'], {'name': 'k', 'namespace': 'krateo-bp-x', 'compdef': {'metadata': {'name': 'k', 'namespace': 'krateo-bp-x'}, 'spec': {'chart': {'url': 'oci://x/y', 'version': '1'}}, 'status': {}},
+                                'catalog': {'entries': {}}}).get('may', {}).get('marketplace') is not True:
+        f.append('View in marketplace: no answer from the probe must leave it live')
 
     # 2. The Flexes mount exactly what `may` allows; no `may` keeps every control.
     # The row (2026-12-04): Ask Agentiko and Create, then "⋯". Onboarding is not in it (it is under the certification evidence); Create stays while the definition failed (drawn disabled, with its reason); it follows nothing else. The menu follows `may`.

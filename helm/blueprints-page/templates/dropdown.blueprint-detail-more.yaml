@@ -3,7 +3,7 @@
      are the same Button widgets as before, with their own confirmations and permission behaviour.
      blueprint-detail's `may` decides what is mounted: Deploy to clusters for a caller allowed to make its
      request (may.fleet), Uninstall for one whose DELETE the authorizer allows (may.uninstall); View in
-     marketplace for everyone, so a tenant's menu is never empty. The Deploy to clusters drawer and the
+     marketplace always drawn (greyed out, with its reason, for a caller who may not open the Marketplace), so a tenant's menu is never empty. The Deploy to clusters drawer and the
      Uninstall confirmation outlive the menu: antd keeps its content mounted once opened.
      Needs frontend-crds >= 1.8.54 (Dropdown). */}}
 kind: Dropdown

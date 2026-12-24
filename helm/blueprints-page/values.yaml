@@ -14,6 +14,12 @@ readerGroups:
   - devs
 
 # @schema
+# description: The namespace the marketplace-page chart installs its page objects into. The blueprint page's View in marketplace is offered only to a caller who may list the pages there (an access check as the caller, no guess); to anyone else it is greyed out with its reason. MUST match the marketplace-page chart's namespace: with another one the check says no and the button is greyed out for everyone. Empty: the check is left out and the button is never greyed out. No schema default: the default lives here.
+# type: string
+# @schema
+marketplacePageNamespace: krateo-marketplace
+
+# @schema
 # description: Where these pages read the blueprint/operator catalog, which lives in the release namespace. MUST match the portal chart's marketplace.source.
 # type: object
 # @schema

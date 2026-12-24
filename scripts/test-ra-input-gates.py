@@ -236,6 +236,11 @@ def answer(allowed, verb, ns, name=None):
     return [dict(entry, name=name) if name else entry]
 
 
+def marketplace_answer(allowed):
+    """What the `mayMarketplace` stage returns: whether the caller may list the Marketplace's page widgets."""
+    return [{'verb': 'list', 'group': 'widgets.templates.krateo.io', 'resource': 'flexes', 'namespace': 'krateo-marketplace', 'allowed': allowed}]
+
+
 def access_req(verb, ns, name=None):
     """The request an `access` stage stands for: no path, the attributes it asks about."""
     a = {'verb': verb, 'group': 'core.krateo.io', 'resource': 'compositiondefinitions', 'namespace': ns}
@@ -246,9 +251,9 @@ def blueprint_controls(ra, extras, out, caller=ADMIN):
     """blueprint-detail's `may`: a control is hidden only on an explicit no from its probe."""
     if ra != 'blueprint-detail':
         return None
-    want = {'uninstall': True, 'update': True, 'fleet': True}
+    want = {'uninstall': True, 'update': True, 'fleet': True, 'marketplace': True}
     if extras.get('namespace') == 'krateo-bp-x':
-        want = {'uninstall': False, 'update': False, 'fleet': False}
+        want = {'uninstall': False, 'update': False, 'fleet': False, 'marketplace': False}
     if out.get('may') != want:
         return f'may {out.get("may")} != {want}'
     return None
@@ -287,7 +292,7 @@ GATES = {
     },
     'blueprint-detail': {
         'gated': ['compdef', 'comps', 'mayDelete', 'mayPatch'],
-        'free': {'catalog': tbi.catalog_configmap(), 'mayCreate': answer(True, 'create', NS)},
+        'free': {'catalog': tbi.catalog_configmap(), 'mayCreate': answer(True, 'create', NS), 'mayMarketplace': marketplace_answer(True)},
         'check': blueprint_controls,
         'cases': [
             ('named', {'namespace': NS, 'name': 'keystone'},
@@ -297,15 +302,15 @@ GATES = {
                 ('mayDelete', '', access_req('delete', NS, 'keystone')),
                 ('mayPatch', '', access_req('patch', NS, 'keystone'))]),
             # The tenant on demo (acmp, 2026-11-16): may read the blueprint, may not change it.
-            ('tenant: may not uninstall, update or deploy to fleet', {'namespace': 'krateo-bp-x', 'name': 'keystone'},
-             {'compdef': CD, 'comps': EMPTY, 'mayDelete': answer(False, 'delete', 'krateo-bp-x', 'keystone'), 'mayPatch': answer(False, 'patch', 'krateo-bp-x', 'keystone'), 'mayCreate': answer(False, 'create', NS)}, [
+            ('tenant: may not uninstall, update, deploy to fleet or open the Marketplace', {'namespace': 'krateo-bp-x', 'name': 'keystone'},
+             {'compdef': CD, 'comps': EMPTY, 'mayDelete': answer(False, 'delete', 'krateo-bp-x', 'keystone'), 'mayPatch': answer(False, 'patch', 'krateo-bp-x', 'keystone'), 'mayCreate': answer(False, 'create', NS), 'mayMarketplace': marketplace_answer(False)}, [
                 ('compdef', '/apis/core.krateo.io/v1alpha1/namespaces/krateo-bp-x/compositiondefinitions/keystone'),
                 ('comps', '/apis/composition.krateo.io/v0-1-0/keystonedemoes'),
                 ('mayDelete', '', access_req('delete', 'krateo-bp-x', 'keystone')),
                 ('mayPatch', '', access_req('patch', 'krateo-bp-x', 'keystone'))]),
             # A probe that fails is not a no: the controls stay, and the apiserver still decides.
             ('the probes failed: every control stays', {'namespace': NS, 'name': 'keystone'},
-             {'compdef': CD, 'comps': EMPTY, 'mayCreate': None}, [
+             {'compdef': CD, 'comps': EMPTY, 'mayCreate': None, 'mayMarketplace': None}, [
                 ('compdef', f'/apis/core.krateo.io/v1alpha1/namespaces/{NS}/compositiondefinitions/keystone'),
                 ('comps', '/apis/composition.krateo.io/v0-1-0/keystonedemoes'),
                 ('mayDelete', '', access_req('delete', NS, 'keystone')),

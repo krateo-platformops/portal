@@ -422,6 +422,9 @@ def main():
 
     # --- Register: the record, exactly
     rg = DOCS[('Form', 'blueprint-register-form')]
+    check('90: the two buttons are not both called Register: the first says it looks the chart up (it writes nothing), the second registers',
+          (rf['spec']['widgetData']['buttonConfig']['primary']['label'], rf['spec']['widgetData']['buttonConfig']['primary']['labelKey'], rg['spec']['widgetData']['buttonConfig']['primary']['label'], rg['spec']['widgetData']['buttonConfig']['primary']['labelKey']),
+          ('Look up the chart', 'app.blueprint-onboarding.resolve.submit', 'Register', 'app.blueprint-onboarding.register.submit'))
     rs = state({'url': URL, 'version': '0.3.1'}, resolve=OK, username='Admin.User@Example')
     pay = built_register(rg, rs, False)
     check('the record: kind, name, namespace', (pay['kind'], pay['metadata']), ('ConfigMap', {'name': 'blueprint-record-blueprint-a', 'namespace': RECORDS}))

@@ -1,4 +1,4 @@
-{{/* The Contract change action with its line under it, one column: the live button (Opt in to v2 when not opted in, Switch off when opted in), or the disabled one with the reason (R6). */}}
+{{/* The Contract change action with its line under it, one column: the live button (Opt in to the platform contract (v2), with the line saying what it requires, when not opted in; Switch off when opted in), or the disabled one with the reason (R6). */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -22,7 +22,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if .contract.can == true then [ { resourceRefId: (if .contract.optedIn then "blueprint-contract-off" else "blueprint-contract-optin" end) } ] else [ { resourceRefId: (if .contract.optedIn then "blueprint-contract-disabled-off" else "blueprint-contract-disabled" end) }, { resourceRefId: "blueprint-contract-note" } ] end }'
+    expression: '${ if .contract.can == true then [ { resourceRefId: (if .contract.optedIn then "blueprint-contract-off" else "blueprint-contract-optin" end) } ] + (if .contract.optedIn then [] else [ { resourceRefId: "blueprint-contract-requires" } ] end) else [ { resourceRefId: (if .contract.optedIn then "blueprint-contract-disabled-off" else "blueprint-contract-disabled" end) }, { resourceRefId: "blueprint-contract-note" } ] end }'
   resourcesRefs:
     items:
     - id: blueprint-contract-optin
@@ -52,6 +52,12 @@ spec:
     - id: blueprint-contract-note
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: blueprint-contract-note
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: blueprint-contract-requires
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-contract-requires
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET
