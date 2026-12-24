@@ -12,6 +12,8 @@ import subprocess
 import sys
 import tempfile
 
+import _args
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 FIX = os.path.join(HERE, 'fixtures', 'chart-keys')
@@ -42,4 +44,5 @@ def main():
 
 
 if __name__ == '__main__':
+    _args.check()
     sys.exit(main())
