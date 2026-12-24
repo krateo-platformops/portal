@@ -94,7 +94,7 @@ def checks(chart):
                [{'metadata': {'name': 'a.example.io'}, 'status': {'conditions': [{'type': 'Established', 'status': 'True'}]}},
                 {'metadata': {'name': 'b.example.io'}, 'status': {'conditions': [{'type': 'Established', 'status': 'False'}]}}])
     expect('CRD checks', [(p['name'], p['state']) for p in c['prerequisites']], [('CRD a.example.io', 'found'), ('CRD b.example.io', 'missing')])
-    expect('summary key', c['prerequisitesKey'], 'app.marketplace.detail.prereq-summary')
+    expect('summary key', c['prerequisitesKey'], 'app.marketplace.detail.prereq-counts')
     ra0 = chart.get('RESTAction', 'marketplace-detail')
     cit = [s for s in ra0['spec']['api'] if s['name'] == 'crds'][0]['dependsOn']['iterator']
     cat = {'entries': {'bp': [entry('1.3.0', {'krateo.io/requires-crd': 'a.example.io, Bad Name;x, b.example.io'})]}}
@@ -105,10 +105,25 @@ def checks(chart):
     rec = {'metadata': {'name': 'blueprint-record-bp'}, 'data': {'chart.digest': dg, 'chart.by': 'ann', 'validated.digest': dg, 'approved.by': 'bo', 'approved.digest': dg}}
     ro = {'bp.last-test': 'Passed', 'bp.tested-digest': dg}
     k = detail(chart, ['1.3.0'], [cd()], [], certified=True, records=[rec], rollout=ro)
-    expect('certified from the catalog entry', k['certKrateoKey'], 'app.marketplace.detail.cert-krateo-yes')
+    expect('certified from the catalog entry', k['certKrateoKey'], 'app.marketplace.detail.cert-krateo-value-yes')
     expect('approved here, all three at the digest', k['certApprovedKey'], 'app.marketplace.detail.cert-approved-yes')
     nok = detail(chart, ['1.3.0'], [cd()], [], ann={'krateo.io/certification': 'krateo-certified'})
-    expect('an annotation does not certify', nok['certKrateoKey'], 'app.marketplace.detail.cert-krateo-no')
+    expect('an annotation does not certify', nok['certKrateoKey'], 'app.marketplace.detail.cert-krateo-value-no')
+    # R8: Krateo certified is ONE criterion, the install test, so the evidence is ONE row (a Descriptions item), not two sentences
+    # and not a criteria count; no support window. The row says what was found, from the same fact the badge reads.
+    def cert_items(data):
+        return tbi.widget(chart, 'Descriptions', 'descriptions-marketplace-detail-cert-krateo', 'items', data, {})
+    row_yes, row_no = cert_items(k), cert_items(nok)
+    expect('one row when certified', [(i['label'], i['labelKey'], i['value'], i['valueKey']) for i in row_yes],
+           [('Krateo certified', 'app.marketplace.grid.cert-krateo', 'Real install test passed for this exact version', 'app.marketplace.detail.cert-krateo-value-yes')])
+    expect('CONTROL: one row when not certified, saying so', [(i['value'], i['valueKey']) for i in row_no],
+           [('No install test recorded for this version', 'app.marketplace.detail.cert-krateo-value-no')])
+    expect('the row is a sentence, set as text and not as code', [i.get('valueStyle') for i in row_yes + row_no], ['text', 'text'])
+    texts = ' '.join(str(i.get('value', '')) for i in row_yes + row_no).lower()
+    expect('no count of criteria and no support window in the row', [w for w in ('criteria', 'support', ' of 3') if w in texts], [])
+    card = chart.get('Card', 'card-marketplace-detail-cert')['spec']['widgetData']['items']
+    expect('the card holds the row, then the Approved here line', [i['resourceRefId'] for i in card],
+           ['descriptions-marketplace-detail-cert-krateo', 'paragraph-marketplace-detail-cert-approved'])
     for label, r, o, want in (('no record', [], ro, 'norecord'), ('approved at another digest', [dict(rec, data=dict(rec['data'], **{'chart.digest': 'sha256:other', 'approved.digest': 'sha256:other'}))], ro, 'no'),
                               ('no approver', [dict(rec, data=dict(rec['data'], **{'approved.by': ''}))], ro, 'no')):
         expect('not approved: ' + label, detail(chart, ['1.3.0'], [cd()], [], records=r, rollout=o)['certApprovedKey'], 'app.marketplace.detail.cert-approved-' + want)
@@ -123,7 +138,7 @@ def checks(chart):
     resp_err = tbi.resolve(chart, 'marketplace-detail', {'catalog': tbi.snapshot_catalog({'bp': [entry('1.3.0')]}), 'compdefs': {'items': [cd()]}, 'records': 'ERROR', 'rollout': 'ERROR'}, {'name': 'bp'})
     expect('not approved: unreadable', resp_err['certApprovedKey'], 'app.marketplace.detail.cert-approved-unreadable')
     both = detail(chart, ['1.3.0'], [], ann={'krateo.io/requires-crd': 'a.example.io', 'krateo.io/requires-x': '>= 1'}, crds=[])
-    expect('ranges and CRDs together', (both['prerequisitesKey'], both['prerequisitesParams']), ('app.marketplace.detail.prereq-summary', {'met': 0, 'notmet': 0, 'notfound': 2, 'unreadable': 0, 'declared': 0, 'ok': 0}))
+    expect('ranges and CRDs together', (both['prerequisitesKey'], both['prerequisitesParams']), ('app.marketplace.detail.prereq-counts', {'met': 0, 'notmet': 0, 'notfound': 2, 'unreadable': 0, 'declared': 0, 'ok': 0, 'c2': 'no', 'c3': 'no', 'c4': 'no', 'c5': 'no'}))
     # COMPONENT RANGES, from the Deployments the caller may list (helm.sh/chart, app.kubernetes.io/name and version)
     def dep(name, chart_label=None, version=None):
         labels = {'app.kubernetes.io/name': name}
@@ -160,11 +175,27 @@ def checks(chart):
     expect('the component iterator keeps real components only', tbi.jq(cit, {'name': 'bp', 'catalog': cat}), [{'component': 'oasgen-provider'}])
     sr = detail(chart, ['1.3.0'], [], ann={'krateo.io/source-repo': 'krateo-blueprints/krateo-aws-blueprint'})
     expect('source repository link', (sr['sourceRepo'], sr['sourceRepoUrl']), ('krateo-blueprints/krateo-aws-blueprint', 'https://github.com/krateo-blueprints/krateo-aws-blueprint'))
-    expect('not installed: the way is explained', detail(chart, ['1.3.0'], [], records=[rec], rollout=ro)['certApprovedKey'], 'app.marketplace.detail.cert-approved-new')
+    expect('not installed: the way is explained', detail(chart, ['1.3.0'], [], records=[rec], rollout=ro)['certApprovedKey'], 'app.marketplace.detail.cert-approved-after-install')
     # CREATES: one line per kind, absent is unknown
     cr = detail(chart, ['1.3.0'], [], ann={'krateo.io/creates': '1 apps/Deployment\n2 core/ConfigMap\n'})
-    expect('creates rows', (cr['createsKnown'], cr['createsRows']), (True, [{'name': 'apps/Deployment', 'count': '1'}, {'name': 'core/ConfigMap', 'count': '2'}]))
+    expect('creates rows', (cr['createsKnown'], cr['createsRows']), (True, [{'name': 'apps/Deployment', 'count': '1'}, {'name': 'ConfigMap', 'count': '2'}]))
+    expect('the core group is shown without its prefix, as Kubernetes and the composition page write it', [r['name'] for r in cr['createsRows']], ['apps/Deployment', 'ConfigMap'])
     expect('absent creates is unknown, never none', (new['createsKnown'], new['createsRows']), (False, []))
+    expect('absent creates says nothing about unreadable lines', (new['createsUnreadable'], new['createsUnreadableKey']), (0, ''))
+    expect('CONTROL: readable lines, none unreadable', (cr['createsUnreadable'], cr['createsUnreadableKey']), (0, ''))
+    bad = detail(chart, ['1.3.0'], [], ann={'krateo.io/creates': 'nothing here'})
+    expect('a creates annotation nothing in which can be read: its own sentence, not unknown', (bad['createsKnown'], bad['createsRows'], bad['createsUnreadable'], bad['createsUnreadableKey']),
+           (False, [], 1, 'app.marketplace.detail.creates-unreadable'))
+    part = detail(chart, ['1.3.0'], [], ann={'krateo.io/creates': '1 apps/Deployment\nnonsense\nx y/Z\n\n2 core/ConfigMap'})
+    expect('some lines readable: shown, and the rest counted', (part['createsKnown'], len(part['createsRows']), part['createsUnreadableKey'], part['createsUnreadableParams']),
+           (True, 2, 'app.marketplace.detail.creates-unreadable-some', {'count': 2}))
+    expect('blank lines are not unreadable lines', detail(chart, ['1.3.0'], [], ann={'krateo.io/creates': '\n  \n1 apps/Deployment\n'})['createsUnreadable'], 0)
+    def card_items(data):
+        return [i['resourceRefId'] for i in tbi.widget(chart, 'Card', 'card-marketplace-detail-contents', 'items', data, {})]
+    expect('the card names the mistake beside what it can show', ('paragraph-marketplace-detail-creates-unreadable' in card_items(part), 'paragraph-marketplace-detail-creates-unreadable' in card_items(bad)), (True, True))
+    expect('nothing readable: only the warning, no heading and no body promising a list that will not come', card_items(bad), ['paragraph-marketplace-detail-creates-unreadable'])
+    expect('some readable: the list, its footer, then the warning', card_items(part), ['list-marketplace-detail-creates', 'paragraph-marketplace-detail-creates-foot', 'paragraph-marketplace-detail-creates-unreadable'])
+    expect('CONTROL: no mistake, no sentence', ('paragraph-marketplace-detail-creates-unreadable' in card_items(cr), 'paragraph-marketplace-detail-creates-unreadable' in card_items(new)), (False, False))
     # NAMESPACES and PROVIDER KINDS (requires-namespace, requires-provider): checked as the caller, never a Secret
     def kinds(ann, **reads):
         resp = {'catalog': tbi.snapshot_catalog({'bp': [entry('1.3.0', ann)]}), 'compdefs': {'items': []}}
@@ -209,7 +240,7 @@ def checks(chart):
     r = kinds(P, providerGroups=[grp], providerKinds=[res], providers='ERROR')[0]
     expect('provider unchecked: its own row key and summary', ([p['labelKey'] for p in r['prerequisites']], r['prerequisitesKey'], r['prerequisitesParams']['unchecked']), (['app.marketplace.detail.row-unchecked'], 'app.marketplace.detail.prereq-summary-unchecked', 1))
     r = kinds(P, providerGroups=[grp], providerKinds=[res], providers=[lst('True')])[0]
-    expect('provider met: the ordinary summary, no extra param', (r['prerequisitesKey'], 'unchecked' in r['prerequisitesParams'], r['prerequisitesParams']['ok']), ('app.marketplace.detail.prereq-summary', False, 1))
+    expect('provider met: the ordinary summary, no extra param', (r['prerequisitesKey'], 'unchecked' in r['prerequisitesParams'], r['prerequisitesParams']['ok']), ('app.marketplace.detail.prereq-counts', False, 1))
     expect('an unknown requires- word stays a harmless component row', [(p['name'], p['state']) for p in detail(chart, ['1.3.0'], [], ann={'krateo.io/requires-flux': '>= 1'})['prerequisites']], [('flux', 'notfound')])
     expect('provider names that are not plural.group are SHOWN as not understood', kinds({'krateo.io/requires-provider': 'nogroup, Bad.Name, ../x.y'})[1], [('Provider nogroup', 'notunderstood'), ('Provider Bad.Name', 'notunderstood'), ('Provider ../x.y', 'notunderstood')])
     # the steps: one read each, as the caller, ordered after each other; no Secret anywhere

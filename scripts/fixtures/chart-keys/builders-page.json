@@ -440,6 +440,9 @@
     "Paragraph/blueprint-builder-good-contract": {
       "text": "app.builders.good.contract"
     },
+    "Paragraph/blueprint-builder-good-later": {
+      "text": "app.builders.good.later"
+    },
     "Paragraph/blueprint-builder-good-outcome": {
       "text": "app.builders.good.outcome"
     },

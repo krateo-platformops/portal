@@ -217,10 +217,11 @@ spec:
                   | if $u == "" then ($cr.chart // "") elif ($u | startswith("oci://")) and $v != "" then ($u + ":" + $v) else $u end)
         },
         {{/* WHAT THE CHART CREATES, from the catalog entry of the version this composition runs (else the one the definition serves). `known` is false when the entry
-             carries no krateo.io/creates; `items` are {count, group, kind} parsed from its lines (a line that does not parse is left out, never guessed); `existing` is how
+             carries no krateo.io/creates; `items` are {count, group, kind} parsed from its lines (a line that does not parse is left out, never guessed, and counted in `unreadable`: an annotation that is there but cannot be read is the author's mistake, said); `existing` is how
              many managed resources the composition has now. */}}
         creates: (
           ((($entry.annotations // {})["krateo.io/creates"] // "") | tostring) as $raw
           | ([ ($raw | split("\n"))[] | gsub("^\\s+|\\s+$"; "") | select(. != "") | capture("^(?<count>[0-9]+) (?<gk>[^ ]+)$")? | . as $m | ($m.gk | if contains("/") then (split("/") | {group: (if .[0] == "core" then "" else .[0] end), kind: .[1]}) else {group: "", kind: .} end) + {count: ($m.count | tonumber)} ] ) as $items
-          | { known: ($raw != "" and ($items | length) > 0), items: $items, total: ($items | map(.count) | add // 0), existing: ($st.managedChildrenCount // (($st.managed // []) | length)) })
+          | ([ ($raw | split("\n"))[] | gsub("^\\s+|\\s+$"; "") | select(. != "") ] | length) as $lines
+          | { known: ($raw != "" and ($items | length) > 0), unreadable: ($lines - ($items | length)), items: $items, total: ($items | map(.count) | add // 0), existing: ($st.managedChildrenCount // (($st.managed // []) | length)) })
       }

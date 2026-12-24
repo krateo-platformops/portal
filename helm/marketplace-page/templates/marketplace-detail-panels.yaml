@@ -265,9 +265,10 @@ spec:
   resourcesRefs:
     items: []
 ---
-{{/* "Certification evidence": what can be said BEFORE the chart is part of this platform. Krateo certified needs */}}
-{{/* evidence the publisher attaches to the chart, which the index does not carry yet, so it reads "not checked". */}}
-{{/* Approved here is recorded per registered blueprint, so before install it cannot exist and the card says so. */}}
+{{/* "Certification evidence": what can be said BEFORE the chart is part of this platform. Krateo certified is earned */}}
+{{/* automatically by one criterion, a successful install test of this exact digest, read from the catalog entry (no */}}
+{{/* support window: certified blueprints stay supported), so the evidence is one row. Approved here is recorded per */}}
+{{/* registered blueprint, so before install it cannot exist and the line under the row says so. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -281,15 +282,15 @@ spec:
     title: Certification evidence
     titleKey: app.marketplace.detail.cert-title
     items:
-      - resourceRefId: paragraph-marketplace-detail-cert-krateo
+      - resourceRefId: descriptions-marketplace-detail-cert-krateo
       - resourceRefId: paragraph-marketplace-detail-cert-approved
   resourcesRefs:
     items:
-      - id: paragraph-marketplace-detail-cert-krateo
+      - id: descriptions-marketplace-detail-cert-krateo
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: marketplace-detail-cert-krateo
+        name: descriptions-marketplace-detail-cert-krateo
         namespace: {{ $.Values.namespace }}
-        resource: paragraphs
+        resource: descriptions
         verb: GET
       - id: paragraph-marketplace-detail-cert-approved
         apiVersion: widgets.templates.krateo.io/v1beta1
@@ -298,10 +299,10 @@ spec:
         resource: paragraphs
         verb: GET
 ---
-kind: Paragraph
+kind: Descriptions
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
-  name: marketplace-detail-cert-krateo
+  name: descriptions-marketplace-detail-cert-krateo
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
@@ -311,10 +312,17 @@ spec:
     name: marketplace-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: ""
+    column: 1
+    variant: form
+    bordered: false
+    size: small
+    items: []
   widgetDataTemplate:
-    - forPath: textKey
-      expression: '${ .certKrateoKey // "app.marketplace.detail.cert-krateo-no" }'
+    - forPath: items
+      expression: >-
+        ${ [ { label: "Krateo certified", labelKey: "app.marketplace.grid.cert-krateo",
+               value: (if (.certified // false) then "Real install test passed for this exact version" else "No install test recorded for this version" end),
+               valueKey: (.certKrateoKey // "app.marketplace.detail.cert-krateo-value-no"), valueStyle: "text" } ] }
   resourcesRefs:
     items: []
 ---
@@ -334,7 +342,7 @@ spec:
     text: ""
   widgetDataTemplate:
     - forPath: textKey
-      expression: '${ .certApprovedKey // "app.marketplace.detail.cert-approved-new" }'
+      expression: '${ .certApprovedKey // "app.marketplace.detail.cert-approved-after-install" }'
   resourcesRefs:
     items: []
 ---
@@ -483,6 +491,30 @@ spec:
   widgetDataTemplate:
     - forPath: dataSource
       expression: '${ .createsRows // [] }'
+  resourcesRefs:
+    items: []
+---
+{{/* The chart HAS a krateo.io/creates but some or all of its lines cannot be read: the author's mistake, said, never taken for an absent annotation. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-detail-creates-unreadable
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: warning
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ .createsUnreadableKey // "app.marketplace.detail.creates-unreadable" }'
+    - forPath: textParams
+      expression: '${ .createsUnreadableParams // {} }'
   resourcesRefs:
     items: []
 ---
