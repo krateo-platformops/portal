@@ -151,11 +151,19 @@ def check_what_a_composition_creates_comes_from_the_annotation(chart):
     expect(f, 'notices with creates', keys, ['app.marketplace.install.summary-blueprint', 'app.marketplace.install.creates'])
     n = out['notices'][1]
     expect(f, 'params', n['titleParams'], {'count': 4, 'kinds': 3})
-    expect(f, 'lines', n['description'], ['1 apps/Deployment', '2 core/ConfigMap', '1 core/Service'])
+    expect(f, 'lines', n['description'], ['1 apps/Deployment', '2 ConfigMap', '1 Service'])
     absent = formdef(chart, 'bp', {'bp': [entry('bp', {})]})
     expect(f, 'absent is unknown, never zero', [x.get('titleKey') for x in absent['notices']], ['app.marketplace.install.summary-blueprint'])
     junk = formdef(chart, 'bp', {'bp': [entry('bp', {'krateo.io/creates': 'nothing here'})]})
-    expect(f, 'an unreadable value is unknown too', [x.get('titleKey') for x in junk['notices']], ['app.marketplace.install.summary-blueprint'])
+    expect(f, 'an annotation that is there but cannot be read says so, in its own sentence (never the plain "unknown")',
+           [(x.get('type'), x.get('titleKey')) for x in junk['notices']], [('info', 'app.marketplace.install.summary-blueprint'), ('warning', 'app.marketplace.detail.creates-unreadable')])
+    some = formdef(chart, 'bp', {'bp': [entry('bp', {'krateo.io/creates': '1 apps/Deployment\nnonsense here\nx y/Z\n\n2 core/ConfigMap'})]})
+    expect(f, 'some lines readable: the readable ones are shown and the unreadable ones are counted',
+           [(x.get('titleKey'), x.get('titleParams')) for x in some['notices']],
+           [('app.marketplace.install.summary-blueprint', None), ('app.marketplace.install.creates', {'count': 3, 'kinds': 2}), ('app.marketplace.detail.creates-unreadable-some', {'count': 2})])
+    expect(f, 'CONTROL: a fully readable annotation adds no warning', [x.get('type') for x in out['notices']], ['info', 'info'])
+    ctl = formdef(chart, 'bp', {'bp': [entry('bp', {'krateo.io/creates': '   \n\n'})]})
+    expect(f, 'CONTROL: blank lines are nothing, not unreadable lines', [x.get('titleKey') for x in ctl['notices']], ['app.marketplace.install.summary-blueprint'])
     return f
 
 

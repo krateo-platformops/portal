@@ -233,6 +233,10 @@ def main():
     known = {'creates': {'known': True, 'total': 3, 'existing': 1, 'items': [{'count': 1, 'group': 'apps', 'kind': 'Deployment'}, {'count': 2, 'group': '', 'kind': 'Service'}]}}
     check('creates: known says how many, how many exist, and the list; unknown says so and is never zero', (ck(known), cp(known), ck({'creates': {'known': False}}), cp({'creates': {'known': False}})),
           ('app.compositions.creates.known', {'total': 3, 'existing': 1, 'list': '1 apps/Deployment, 2 Service'}, 'app.compositions.creates.unknown', {}))
+    some = {'creates': dict(known['creates'], unreadable=2)}
+    none = {'creates': {'known': False, 'unreadable': 1}}
+    check('creates: an annotation that is there but cannot be read says so (some lines: the readable ones and a count; none: its own sentence), never "unknown"',
+          (ck(some), cp(some)['unreadable'], ck(none), cp(none)), ('app.compositions.creates.known-some-unreadable', 2, 'app.compositions.creates.unreadable', {'unreadable': 1}))
     steps = program(docs, 'Steps', 'composition-detail-rollout-steps', 'items')
     cur = program(docs, 'Steps', 'composition-detail-rollout-steps', 'current')
     STAGES = [{'key': 'accepted', 'label': 'Accepted', 'labelKey': 'k.a', 'state': 'done'}, {'key': 'installing', 'label': 'Installing', 'labelKey': 'k.i', 'state': 'done'},

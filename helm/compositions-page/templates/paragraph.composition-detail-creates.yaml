@@ -17,8 +17,8 @@ spec:
     type: secondary
   widgetDataTemplate:
     - forPath: textKey
-      expression: '${ if (.creates.known // false) then "app.compositions.creates.known" else "app.compositions.creates.unknown" end }'
+      expression: '${ if (.creates.known // false) then (if (.creates.unreadable // 0) > 0 then "app.compositions.creates.known-some-unreadable" else "app.compositions.creates.known" end) elif (.creates.unreadable // 0) > 0 then "app.compositions.creates.unreadable" else "app.compositions.creates.unknown" end }'
     - forPath: textParams
-      expression: '${ if (.creates.known // false) then { total: .creates.total, existing: .creates.existing, list: ([ .creates.items[] | (.count | tostring) + " " + (if .group == "" then "" else .group + "/" end) + .kind ] | join(", ")) } else {} end }'
+      expression: '${ if (.creates.known // false) then { total: .creates.total, existing: .creates.existing, list: ([ .creates.items[] | (.count | tostring) + " " + (if .group == "" then "" else .group + "/" end) + .kind ] | join(", ")) } + (if (.creates.unreadable // 0) > 0 then { unreadable: .creates.unreadable } else {} end) elif (.creates.unreadable // 0) > 0 then { unreadable: .creates.unreadable } else {} end }'
   resourcesRefs:
     items: []

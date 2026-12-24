@@ -8,7 +8,8 @@
   (dict "id" "outcome" "text" "An outcome: everything a team needs for the result, with its network, access and settings." "key" "app.builders.good.outcome")
   (dict "id" "ready" "text" "Declared readiness: each resource says when it is ready, so Ready means working." "key" "app.builders.good.ready")
   (dict "id" "prereq" "text" "Declared prerequisites: the operator and credentials it needs on the target cluster." "key" "app.builders.good.prereq")
-  (dict "id" "contract" "text" "Optional: follow the platform contract (v2: identity, roles, usage, health, ticketing). It is shown as its own fact and is not needed for any badge." "key" "app.builders.good.contract") }}
+  (dict "id" "contract" "text" "Optional: follow the platform contract (v2: identity, roles, usage, health, ticketing). It is shown as its own fact and is not needed for any badge." "key" "app.builders.good.contract")
+  (dict "id" "later" "text" "The blueprint’s page later shows whether the chart renders, the sandbox test passed and a second person approved it." "key" "app.builders.good.later") }}
 ---
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1

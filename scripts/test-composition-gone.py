@@ -359,6 +359,7 @@ def main():
     check('creates: the core group is written `core` by the publisher (PUBLISHING.md rule 20) and is the group-less core kind here', [(i['group'], i['kind']) for i in c['items']], [('apps', 'Deployment'), ('', 'ConfigMap'), ('', 'Service')])
     check('creates: no annotation is "not known", never zero', (creates(None)['known'], creates(None)['total']), (False, 0))
     check('creates: a catalog that holds no such chart is not known', creates(None, entries=[])['known'], False)
+    check('creates: a line that does not parse is counted, an absent annotation has none', (creates('1 apps/Deployment\nnonsense here\nx y/Z')['unreadable'], creates('1 apps/Deployment')['unreadable'], creates(None)['unreadable'], creates('nothing here')['known'], creates('nothing here')['unreadable']), (2, 0, 0, False, 1))
     check('creates: a line that does not parse is left out, never guessed', [(i['kind']) for i in creates('1 apps/Deployment\nnonsense here\nx y/Z')['items']], ['Deployment'])
     # WHAT THE BLUEPRINT SAYS ABOUT ITSELF (the Built from and Details cards): description and certification from the catalog entry of the version it RUNS, and the chart.
     def built(entries, installed='1.0.0', url='oci://registry.example/charts/web-chart', prog=None):

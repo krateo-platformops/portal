@@ -38,10 +38,13 @@ spec:
     - forPath: items
       expression: >-
         ${ (.contents.state // "none") as $s
-        | if $s == "known" then [ { resourceRefId: "list-marketplace-detail-contents" }, { resourceRefId: "paragraph-marketplace-detail-contents-foot" } ]
+        | ((.createsUnreadable // 0) > 0 and ((.createsKnown // false) | not) and $s != "known" and $s != "unknown") as $onlyWarning
+        | (if $onlyWarning then [ { resourceRefId: "paragraph-marketplace-detail-creates-unreadable" } ]
+        elif $s == "known" then [ { resourceRefId: "list-marketplace-detail-contents" }, { resourceRefId: "paragraph-marketplace-detail-contents-foot" } ]
         elif (.createsKnown // false) then [ { resourceRefId: "list-marketplace-detail-creates" }, { resourceRefId: "paragraph-marketplace-detail-creates-foot" } ]
         elif $s == "unknown" then [ { resourceRefId: "paragraph-marketplace-detail-contents-title-unknown" }, { resourceRefId: "paragraph-marketplace-detail-contents-body" }, { resourceRefId: "paragraph-marketplace-detail-contents-hint" } ]
-        else [ { resourceRefId: "paragraph-marketplace-detail-contents-title-none" }, { resourceRefId: "paragraph-marketplace-detail-contents-body" } ] end }
+        else [ { resourceRefId: "paragraph-marketplace-detail-contents-title-none" }, { resourceRefId: "paragraph-marketplace-detail-contents-body" } ] end)
+        + (if (.createsUnreadable // 0) > 0 and ($onlyWarning | not) then [ { resourceRefId: "paragraph-marketplace-detail-creates-unreadable" } ] else [] end) }
   resourcesRefs:
     items:
       - id: list-marketplace-detail-creates
@@ -53,6 +56,12 @@ spec:
       - id: paragraph-marketplace-detail-creates-foot
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: marketplace-detail-creates-foot
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: paragraph-marketplace-detail-creates-unreadable
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-detail-creates-unreadable
         namespace: {{ $.Values.namespace }}
         resource: paragraphs
         verb: GET

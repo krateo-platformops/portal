@@ -959,7 +959,9 @@
     "Paragraph/composition-detail-creates": {
       "text": [
         "app.compositions.creates.known",
-        "app.compositions.creates.unknown"
+        "app.compositions.creates.known-some-unreadable",
+        "app.compositions.creates.unknown",
+        "app.compositions.creates.unreadable"
       ]
     },
     "Paragraph/composition-detail-failed-fields": {
