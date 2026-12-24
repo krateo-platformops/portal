@@ -462,13 +462,16 @@ def check_deployed_on_lists_the_definitions_of_this_chart(chart):
     expect(f, 'another namespace is named', by['payments-api-eu-b']['detail'], 'payments-api-eu-b · 1 composition · other-ns')
     expect(f, 'the origin is the current one', [r['name'] for r in out['deployedOn']['rows'] if r['current']], ['payments-api'])
     expect(f, 'the card is drawn', out['deployedOn']['show'], True)
-    # The same chart on another version has its own version of the Kind, and its compositions are counted from it.
+    # The same chart on another version has its own version of the Kind. With conversion None one list, at any served version, returns EVERY stored
+    # object of the Kind, whatever version each was written on, so a kind is read ONCE, at its highest version, and the compositions are told apart
+    # by the labels they carry (the definition's name and namespace), not by the version they were listed at. A composition with no label counts nowhere.
     v2 = cdobj('payments-api-prod-eu', 'prod-eu', version='v2-0-0')
-    comps2 = dict(comps, **{'/apis/composition.krateo.io/v2-0-0/paymentsapis': [comp('n1', 'payments-api-prod-eu'), comp('n2', 'payments-api-prod-eu')]})
+    stored = [comp('c1', 'payments-api'), comp('c2', 'payments-api'), comp('n1', 'payments-api-prod-eu'), comp('n2', 'payments-api-prod-eu'), comp('nolabel', '', '')]
+    comps2 = {'/apis/composition.krateo.io/v1-4-2/paymentsapis': stored, '/apis/composition.krateo.io/v2-0-0/paymentsapis': stored}
     out, dialled = resolve_blueprint(chart, origin, [origin, v2], [tgt('prod-eu')], comps2)
-    expect(f, 'a definition on another version is counted from its own Kind', [(r['name'], r['compositions']) for r in out['deployedOn']['rows']],
+    expect(f, 'a definition on another version is counted by its labels from the one list of the kind', [(r['name'], r['compositions']) for r in out['deployedOn']['rows']],
            [('payments-api', 2), ('payments-api-prod-eu', 2)])
-    expect(f, 'both versions\' Kinds are listed', sorted(dialled), ['/apis/composition.krateo.io/v1-4-2/paymentsapis', '/apis/composition.krateo.io/v2-0-0/paymentsapis'])
+    expect(f, 'the kind is listed once, at its highest version', sorted(dialled), ['/apis/composition.krateo.io/v2-0-0/paymentsapis'])
     return f
 
 

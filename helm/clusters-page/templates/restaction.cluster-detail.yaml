@@ -143,7 +143,7 @@ spec:
     - name: compositions
       dependsOn:
         name: compdefs
-        iterator: '((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) as $n | ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")) as $ns | [ (.compdefs // [] | if type == "array" then . else [] end)[] | select(.target == $n and .namespace == $ns and .plural != "" and .version != "") | { plural, version } ] | unique'
+        iterator: '((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) as $n | ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")) as $ns | [ (.compdefs // [] | if type == "array" then . else [] end)[] | select(.target == $n and .namespace == $ns and .plural != "" and .version != "") | { plural, version } ] | group_by(.plural) | map(sort_by((.version // "") | ltrimstr("v") | split("-") | map(tonumber? // 0)) | last)'
       path: ${ "/apis/composition.krateo.io/" + (.version) + "/" + (.plural) }
       verb: GET
       headers:
@@ -174,7 +174,7 @@ spec:
     - name: compositionsShared
       dependsOn:
         name: compdefs
-        iterator: '((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) as $n | ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")) as $ns | [ (.compdefs // [] | if type == "array" then . else [] end)[] | select(.target == $n and .namespace == $ns and .plural != "" and .version != "") | { plural, version } ] | unique'
+        iterator: '((.name // "") | gsub("[^a-zA-Z0-9.-]"; "")) as $n | ((.namespace // "") | gsub("[^a-zA-Z0-9.-]"; "")) as $ns | [ (.compdefs // [] | if type == "array" then . else [] end)[] | select(.target == $n and .namespace == $ns and .plural != "" and .version != "") | { plural, version } ] | group_by(.plural) | map(sort_by((.version // "") | ltrimstr("v") | split("-") | map(tonumber? // 0)) | last)'
       path: ${ "/apis/composition.krateo.io/" + (.version) + "/" + (.plural) }
       verb: GET
       headers:

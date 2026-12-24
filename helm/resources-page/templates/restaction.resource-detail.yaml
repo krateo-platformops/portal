@@ -167,14 +167,14 @@ spec:
 {{- end }}
     {{/* 3b) THE OWNING COMPOSITION when the object itself was not read (RES-2, board Resource_States "Open the owning composition"):
          without the object there are no ownerReferences, so the compositions of the route's namespace are listed AS THE CALLER (the
-         CompositionDefinitions it may list, then one namespaced LIST per generated kind, each continueOnError) and the one whose
+         CompositionDefinitions it may list, then one namespaced LIST per generated kind, once per kind and not once per definition version, each continueOnError) and the one whose
          status.managed names this resource is the owner. Exactly one match is offered; none, several, or a refused list say nothing
          (no guess). Only the compositions' name, namespace, kind and apiVersion leave the step. */}}
     {{- include "portal.crdsStage" . | nindent 4 }}
     - name: ownerComps
       dependsOn:
         name: crds
-        iterator: '(.namespace // "") as $ns | [ (.crds // [])[] | select($ns != "") | { version: .version, plural: .plural, ns: $ns } ]'
+        iterator: '(.namespace // "") as $ns | [ (.crds // [])[] ] | group_by([.plural, .kind]) | map(sort_by(((.version // "") | ltrimstr("v") | split("-") | map(tonumber? // 0))) | last) | map(select($ns != "") | { version: .version, plural: .plural, ns: $ns })'
       path: ${ "/apis/composition.krateo.io/" + (.version) + "/namespaces/" + (.ns) + "/" + (.plural) }
       verb: GET
       headers:
