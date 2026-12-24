@@ -107,9 +107,11 @@ spec:
         group: observability.krateo.io
         resourcesFrom: '["incidents"]'
         namespaceFrom: .metadata.name
-      filter: "[ (.readNamespaces.items // [])[] | .metadata.name ]"
+      {{/* [{ns, name}]: the namespace and what the page calls it (tenancy.nameOf), so the scope line can say the name the person chose in the menu. */}}
+      filter: '[ (.readNamespaces.items // [])[] | { ns: .metadata.name, name: ({{ include "tenancy.nameOf" . }}) } ]'
   filter: |
     {{- include "tenancy.platformDefs" . | nindent 4 }}
+    {{- include "tenancy.nameDefs" . | nindent 4 }}
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{ include "portal.tileDefs" . }}
     {{- include "portal.incidentOrdinalDefs" . | nindent 4 }}
@@ -395,14 +397,15 @@ spec:
         {{/* The namespaces the list spans (what the caller may read), and the line the page says about them: one namespace is named, several are counted. A card names its namespace only when the list spans more than one. */}}
         namespaces: ($allRows | map(.namespace) | unique),
         scope: ((($in.listAll // {}) | (if type == "array" then (.[0] // {}) else . end) | .allowed == true) as $all
-                | (if (($in.readNamespacesError // null) != null) then ($allRows | map(.namespace) | unique) else (($in.readNamespaces // []) | unique) end) as $n
+                | (if (($in.readNamespacesError // null) != null) then (($allRows | map(.namespace) | unique) | map({ ns: ., name: "" })) else nsEntries($in.readNamespaces) end) as $entries
+                | ($entries | map(.ns) | unique) as $n
                 | ($projSel | map(select(. != "~platform")) + (if ($projSel | index("~platform")) != null then ($n | map(select(isPlatformNs(.)))) else [] end) | unique) as $projNs
                 | if $failed then { kind: "none" }
-                  elif ($projNs | length) == 1 then { kind: "one", namespace: $projNs[0], count: 1 }
+                  elif ($projNs | length) == 1 then { kind: "one", namespace: $projNs[0], name: (if $projSel == ["~platform"] then "Platform" else nsShown($projNs[0]; $entries) end), count: 1 }
                   elif ($projNs | length) > 1 then { kind: "many", namespace: "", count: ($projNs | length) }
                   elif ($projSel | length) > 0 then { kind: "many", namespace: "", count: 0 }
                   elif $all then { kind: "all", namespace: "", count: 0 }
-                  elif ($n | length) == 1 then { kind: "one", namespace: $n[0], count: 1 }
+                  elif ($n | length) == 1 then { kind: "one", namespace: $n[0], name: nsShown($n[0]; $entries), count: 1 }
                   elif ($n | length) > 1 then { kind: "many", namespace: "", count: ($n | length) }
                   elif (($in.readNamespacesError // null) == null) then { kind: "empty", namespace: "", count: 0 }
                   else { kind: "none" } end),

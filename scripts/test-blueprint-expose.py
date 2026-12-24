@@ -185,9 +185,14 @@ def main():
 
     nsl = [tenant_ns('tenant-a', 'owner-a'), tenant_ns('tenant-b', 'owner-b'), tenant_ns('svc-ns', 'owner-svc')]
     ss = {'items': [{'metadata': {'namespace': 'tenant-a'}}, {'metadata': {'namespace': 'tenant-b'}}, {'metadata': {'namespace': 'tenant-a'}}]}
-    check('a tenant namespace with no SelfserviceKrateo is not offered', [o['label'] for o in options(nsl, ss)], ['tenant-a', 'tenant-b'])
-    check('the value written is the tenant-user label, never the namespace name', [(o['label'], o['value']) for o in options(nsl, ss)], [('tenant-a', 'owner-a'), ('tenant-b', 'owner-b')])
-    check('a tenant namespace without the owner label is not offered', [o['label'] for o in options([tenant_ns('tenant-a', ''), tenant_ns('tenant-b', 'owner-b')], ss)], ['tenant-b'])
+    check('a tenant namespace with no SelfserviceKrateo is not offered', [o['description'] for o in options(nsl, ss)], ['tenant-a', 'tenant-b'])
+    check('the value written is the tenant-user label, never the namespace name; the label is the menu\'s name for it, the namespace its description',
+          [(o['label'], o['value'], o['description']) for o in options(nsl, ss)], [('owner-a', 'owner-a', 'tenant-a'), ('owner-b', 'owner-b', 'tenant-b')])
+    shown = tenant_ns('tenant-a', 'owner-a')
+    shown['metadata']['annotations'] = {'krateo.io/display-name': 'Acme Corp'}
+    check('a display name (annotation) is the label, ahead of the owner label; the value is still the owner label',
+          [(o['label'], o['value'], o['description']) for o in options([shown], ss)], [('Acme Corp', 'owner-a', 'tenant-a')])
+    check('a tenant namespace without the owner label is not offered', [o['description'] for o in options([tenant_ns('tenant-a', ''), tenant_ns('tenant-b', 'owner-b')], ss)], ['tenant-b'])
     check('nothing is offered while no SelfserviceKrateo is readable', options(nsl, {'items': []}), [])
     check('the same set counts for the Stage 3 confirm', state(namespaces=nsl, selfservices=ss)['total'], 2)
 

@@ -474,7 +474,7 @@ def check_tenant_and_admin_namespaces():
            [('Probe', '2', '/alerts/team-b/probe'), ('Probe', '1', '/alerts/team-a/probe'), ('B Only', '1', '/alerts/team-b/b-only')])
     expect(f, 'a tenant: the page names its namespace (a catalog message) and the card carries no namespace tag',
            (tenant['scope'], w('Paragraph', 'alerts-scope', tenant)['textKey'], w('Paragraph', 'alerts-scope', tenant)['textParams'], w('Listy', 'alerts-cards', tenant)['dataSource'][0]['typeTag']),
-           ({'kind': 'one', 'namespace': 'team-a', 'count': 1}, 'app.alerts.scope.one', {'namespace': 'team-a', 'count': 1}, 'Logs'))
+           ({'kind': 'one', 'namespace': 'team-a', 'name': 'team-a', 'count': 1}, 'app.alerts.scope.one-named', {'namespace': 'team-a', 'name': 'team-a', 'count': 1}, 'Logs'))
     expect(f, 'an administrator: several namespaces are counted, and each card names its own',
            (admin['scope'], sorted(c['typeTag'] for c in w('Listy', 'alerts-cards', admin)['dataSource'])), ({'kind': 'many', 'namespace': '', 'count': 2}, ['Logs · team-a', 'Logs · team-b', 'Logs · team-b']))
     # the control: without the filter a tenant's page would hold the other namespace's alerts
@@ -559,7 +559,7 @@ def check_scope_from_the_read_set():
         out = resolve({}, [] if alerts is None else alerts, incidents=[], create=[], read=read, all_ns=all_ns)
         return out['scope'], w('Paragraph', 'alerts-scope', out), items('Flex', 'page-alerts', out)
     k, p, page = scope_of(['tenant-c'])
-    expect(f, 'one readable namespace, no alert: the line names it and is on the page', (k, p['textKey'], p['textParams']['namespace'], 'alerts-scope' in page), ({'kind': 'one', 'namespace': 'tenant-c', 'count': 1}, 'app.alerts.scope.one', 'tenant-c', True))
+    expect(f, 'one readable namespace, no alert: the line names it and is on the page', (k, p['textKey'], p['textParams']['namespace'], 'alerts-scope' in page), ({'kind': 'one', 'namespace': 'tenant-c', 'name': 'tenant-c', 'count': 1}, 'app.alerts.scope.one-named', 'tenant-c', True))
     k, p, page = scope_of(['a', 'b', 'c'], all_ns=True)
     expect(f, 'may list alerts cluster-wide: "every namespace", no count', (k, p['textKey'], 'alerts-scope' in page), ({'kind': 'all', 'namespace': '', 'count': 0}, 'app.alerts.scope.all', True))
     k, p, page = scope_of(['a', 'b', 'c'])

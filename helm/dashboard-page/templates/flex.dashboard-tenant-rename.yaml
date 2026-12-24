@@ -1,0 +1,42 @@
+{{- if (((.Values.tenancy).rename).enabled | default false) }}
+{{/* THE RENAME DRAWER (tenancy.rename.enabled): what the Tenants card's Rename button opens. The form while the Namespace can be read; otherwise one alert that says why (gone, not
+     readable, or could not be read), never a form that would be refused. The row hands it `renameNs`; every widget below reads it and declares it in keyExtras. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-tenant-rename
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [renameNs]
+  apiRef:
+    name: dashboard-tenant-rename
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+      - forms
+      - alerts
+    vertical: true
+    gap: middle
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: (if .state == "ready" then "dashboard-tenant-rename-form" elif .state == "gone" then "dashboard-tenant-rename-unavailable-gone" elif .state == "denied" then "dashboard-tenant-rename-unavailable-denied" else "dashboard-tenant-rename-unavailable-failed" end) } ] }'
+  resourcesRefs:
+    items:
+      - id: dashboard-tenant-rename-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: dashboard-tenant-rename-form
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET
+{{- range $s := list "gone" "denied" "failed" }}
+      - id: dashboard-tenant-rename-unavailable-{{ $s }}
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: dashboard-tenant-rename-unavailable-{{ $s }}
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+{{- end }}
+{{- end }}

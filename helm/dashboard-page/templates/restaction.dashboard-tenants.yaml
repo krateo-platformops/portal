@@ -11,8 +11,10 @@
 
      WHAT A TENANT IS. A namespace labelled `krateo.io/tenant` (the chart value `tenancy.label`: a label key, or `key=value`; helper
      tenancy.label) belongs to a tenant; its name is the namespace's
-     `krateo.io/tenant-user` label (acmp's onboarding policy writes it), or the namespace's own name where that
-     is missing. Namespaces with the same name label are ONE tenant. Unlabelled namespaces are not tenants and are
+     name comes as the namespace menu names it (tenancy.nameOf): the annotation `krateo.io/display-name`, else the
+     `krateo.io/tenant-user` label (the onboarding policy writes it), else the namespace's own name. A tenant with several
+     namespaces takes the name from the first namespace by name that carries the annotation, and `nameTarget` is that
+     namespace (the one a rename writes to), or the first by name when none carries it. Namespaces with the same name label are ONE tenant. Unlabelled namespaces are not tenants and are
      not rows; the Health card above still counts their compositions.
 
      COUNTS use the Health card's words, from the same state every page reads (portal.compositionStateDefs):
@@ -59,7 +61,7 @@ spec:
         group: composition.krateo.io
         resourcesFrom: "[ (.crds // [])[] | .plural ]"
         namespaceFrom: .metadata.name
-      filter: '[.namespaces.items[]? | select({{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant=true") }}) | {ns: (.metadata.name // ""), tenant: ((.metadata.labels // {})["krateo.io/tenant-user"] // "")}]'
+      filter: '[.namespaces.items[]? | select({{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant=true") }}) | {ns: (.metadata.name // ""), tenant: ((.metadata.labels // {})["krateo.io/tenant-user"] // ""), shown: ({{ include "tenancy.displayAnnotation" . }})}]'
       continueOnError: true
       errorKey: namespacesError
     {{/* Every ResourceQuota the caller may read, one cluster-wide list narrowed per item to the caller, as for
@@ -78,6 +80,25 @@ spec:
       filter: '[.quotas.items[]? | {name: (.metadata.name // ""), ns: (.metadata.namespace // ""), hard: (.status.hard // {}), used: (.status.used // {})}]'
       continueOnError: true
       errorKey: quotasError
+{{- if (((.Values.tenancy).rename).enabled | default false) }}
+    {{/* May the caller RENAME each tenant? One check per tenant, not per namespace: `patch` on the Namespace a rename writes to (nameTarget, chosen below
+         exactly as in the filter: the first namespace by name that carries the annotation, else the first by name). It is an `access` stage, the caller's own
+         RBAC answered by the apiserver's authorizer, never a guess from a group name. The row's `mayRename` is that answer: false only on an explicit NO (the
+         action is then greyed out with its reason); no answer (a failed stage, a platform whose RBAC says nothing) is null and leaves the action on, as everywhere. Only
+         when the chart value tenancy.rename.enabled is true; with it off, no check is made and no row carries the field. */}}
+    - name: mayRename
+      dependsOn:
+        name: namespaces
+        iterator: '[ (.namespaces // []) | if type == "array" then . else [] end | group_by(if .tenant != "" then .tenant else .ns end)[] | ([ .[] | select((.shown // "") != "") ] | sort_by(.ns) | first) as $named | { name: (if $named != null then $named.ns else ([ .[].ns ] | unique | first) end) } ]'
+      continueOnError: true
+      errorKey: mayRenameError
+      access:
+        verb: patch
+        group: ""
+        resource: namespaces
+        namespace: ""
+        name: ${ .name }
+{{- end }}
   filter: |
     include "quantity";
     {{- include "portal.adminAccessDefs" . | nindent 4 }}
@@ -106,6 +127,9 @@ spec:
       end;
     isAdmin as $admin
     | (((.projects // "") | tostring | split(",") | map(select(. != "")) | unique)) as $picked
+{{- if (((.Values.tenancy).rename).enabled | default false) }}
+    | ([ (.mayRename // empty) | [ . ] | flatten | .[] | objects ]) as $renameAnswers
+{{- end }}
     | if ($admin | not) then
         { admin: false, show: false, state: "hidden", error: "", total: 0, more: 0, moreRoute: "", summary: "", rows: [] }
       else
@@ -129,10 +153,17 @@ spec:
               ([ $groups[]
                  | . as $g
                  | ([ $g[].ns ] | unique) as $nss
-                 | (if ($g[0].tenant != "") then $g[0].tenant else $g[0].ns end) as $name
+                 | ([ $g[] | select((.shown // "") != "") ] | sort_by(.ns) | first) as $named
+                 | (if $named != null then $named.shown elif ($g[0].tenant != "") then $g[0].tenant else $g[0].ns end) as $name
+                 | (if $named != null then $named.ns else ($nss | first) end) as $nameTarget
                  | ([ $comps[] | select(.ns as $n | $nss | index($n) != null) | .class | bucket ]) as $b
                  | def n($k): [ $b[] | select(. == $k) ] | length;
-                   { name: $name, namespaces: $nss,
+                   { name: $name, nameTarget: $nameTarget, namespaces: $nss,
+{{- if (((.Values.tenancy).rename).enabled | default false) }}
+                     {{/* What the Rename form needs from the row: the explicit name now (the annotation on the target, "" when none) and the answer of the mayRename check for the target. */}}
+                     current: (if $named != null then $named.shown else "" end),
+                     mayRename: ([ $renameAnswers[] | select(.name == $nameTarget) | .allowed ] | first),
+{{- end }}
                      route: ("/dashboard?projects=" + ($nss | join(",") | @uri)),
                      selected: (($picked | length) > 0 and $picked == ($nss | sort)),
                      ready: n("ready"), notReady: n("notReady"), drifting: n("drifting"), creating: n("creating"), degraded: n("degraded"), unknown: n("unknown"), paused: n("paused"),

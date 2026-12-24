@@ -1,0 +1,24 @@
+{{- if (((.Values.tenancy).rename).enabled | default false) }}
+{{/* Shown in the rename drawer in place of the form when the Namespace cannot be read as the caller: one alert per reason, each with its own sentence (and its own catalog key),
+     chosen by the drawer's Flex: gone (404), denied (403), or failed (any other answer). Nothing was changed. */}}
+{{- range $s := list (dict "state" "gone" "text" "It doesn’t exist any more.") (dict "state" "denied" "text" "You can’t read it.") (dict "state" "failed" "text" "It could not be read.") }}
+---
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-tenant-rename-unavailable-{{ $s.state }}
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    type: warning
+    showIcon: true
+    title: This name can’t be changed now
+    titleKey: app.dashboard.tenants.rename-unavailable-title
+    description: {{ $s.text | quote }}
+    descriptionKey: app.dashboard.tenants.rename-unavailable-{{ $s.state }}
+  resourcesRefs:
+    items: []
+{{- end }}
+{{- end }}
