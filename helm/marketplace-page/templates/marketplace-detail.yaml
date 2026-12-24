@@ -162,7 +162,7 @@ spec:
     {{- include "portal.marketplaceComponentDefs" . | nindent 4 }}
     {{- include "portal.marketplaceRequiredKinds" . | nindent 4 }}
     {{- include "portal.marketplaceCreatesDefs" . | nindent 4 }}
-    withLive
+    withLiveOne
     | ((.name // "") | tostring) as $id
     | (($id | split("~")[0]) // "") as $n
     | ( ((.catalog // {}).entries[$id]) // ((.operators // {}).entries[$id]) // [] | [ .[] | objects ] | sort_by(.version // "" | withLiveVer) | reverse ) as $vers

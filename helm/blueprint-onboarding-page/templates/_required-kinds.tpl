@@ -36,7 +36,7 @@
 */}}
 {{- define "portal.marketplaceRequiredKinds" -}}
 {{- include "portal.marketplaceReqKeyDefs" . }}
-def latestAnn: withLive
+def latestAnn: withLiveOne
   | ((.name // "") | tostring) as $n
   | (if $n == "" then [] else (((.catalog // {}).entries[$n]) // ((.operators // {}).entries[$n]) // [] | [ .[] | objects ]) end) as $vers
   | (($vers | sort_by(.version // "" | withLiveVer) | reverse | .[0] // {}).annotations // {});

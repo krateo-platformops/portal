@@ -221,7 +221,7 @@ spec:
     # fallback. Reading the bare catalog first would show the live version and install the catalog's.
     # A live-index version's tarball sits in a GitHub release, not beside index.yaml, so its repo URL
     # is the channel's base it carries as repoBase, not the stripped tarball URL.
-    | (withLive | indexEntry($id)) as $entry
+    | (withLiveOne | indexEntry($id)) as $entry
     | ($entry.version // "") as $ver
     # THE KIND THIS INSTALL WOULD CREATE IS ALREADY CREATED BY ANOTHER SOURCE. core-provider names the kind after the chart (Kind =
     # Pascalize(chart name), the fixed group composition.krateo.io), so the same chart from two registries is ONE cluster-wide kind
@@ -233,7 +233,7 @@ spec:
     # button stays on, because a read can only show what it may read.
     | ((.compdefs // []) | if type == "array" then . else [] end) as $cdsHere
     | (((.compdefsError // null) != null)) as $cdsFailed
-    | (withLive | ((.catalog // {}).entries // {}) + ((.operators // {}).entries // {})) as $allEntries
+    | (withLiveOne | ((.catalog // {}).entries // {}) + ((.operators // {}).entries // {})) as $allEntries
     | servedDisc(.servedGroups; .servedKinds) as $disc
     | (if $entry == null then { state: "ok", holder: null } else kindVerdict($bp; ($allEntries[$id] // []); $cdsHere; $disc) end) as $v0
     # Without the visible definitions, "no install of this source explains the kind" cannot be said: nothing is proven then.

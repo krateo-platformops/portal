@@ -20,6 +20,8 @@ def withLive: ((((.record // {}) | .data // {})["chart.version"] // "") | tostri
         | with_entries(.value |= (if type == "array" then [ .[] | objects | select(((.version // "") | tostring | sub("^v"; "")) == $v) ] else [] end))) }
     end
   | .operators = {};
+{{/* withLiveOne is what the copied _required-*.tpl call; here the record already names the one version, so withLive above is already the one-entry merge and the two are the same. */}}
+def withLiveOne: withLive;
 {{- end -}}
 {{- define "blueprint-onboarding.prereqStages" }}
     {{/* The catalog index, once, as the caller, only for the sandbox step with a record. A failed read leaves the step empty and the page says "can't be checked here". */}}

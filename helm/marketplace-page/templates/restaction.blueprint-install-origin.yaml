@@ -90,7 +90,7 @@ spec:
     # version the form installs. Read from the bare catalog, it named the snapshot's version
     # beside a form that installs the live one (the demo cluster: "v0.2.0" over chart.version 0.3.37).
     # builderChart above keeps the unmerged input, as in the formdef.
-    | (((withLive | indexEntry($id)) // {}) | if type == "object" then . else {} end) as $latest
+    | (((withLiveOne | indexEntry($id)) // {}) | if type == "object" then . else {} end) as $latest
     | { noun: $noun,
         title: ($verb + " " + (if $bp != "" then $bp else $noun end)),
         titleKey: (if $noun == "controller" then "app.marketplace.install.title-register" else "app.marketplace.install.title-install" end),
