@@ -25,13 +25,13 @@
        action  orange a person's step is due: install, register, or configure credentials;
        onboard orange a registered blueprint nobody approved here yet: validate, test, approve (Blueprint Builder);
        ready   olive  a draft previewed and not yet published;
-       draft   dark   a draft not previewed yet;
+       draft   gray   a draft not previewed yet;
        review  blue   a change request open (on screen "Change request open", never PR: GitLab
                       has merge requests), a branch pushed, a publish still committing;
        merged  violet merged, and what is left is the platform's: reconciling, registering,
                       installing;
        live    green  registered (blueprint), Ready (controller): green is for health only;
-       closed  gray   closed without merging (a neutral end, not a failure: a warm colour here would read as the red Failed slice).
+       closed  magenta closed without merging (an end, not a failure: a warm colour here would read as the red Failed slice, and gray is the draft's).
      Needs attention, the default chip, is the first four. */}}
 {{- define "builders.overviews" -}}
 portal:
@@ -85,7 +85,7 @@ controller:
 
 {{/* One colour per state (see THE STATES above), and the colour of a figure that could not be read. */}}
 {{- define "builders.stateColors" -}}
-{failed: red, action: orange, onboard: orange, ready: olive, draft: dark, review: blue, merged: violet, live: green, closed: gray, unread: orange}
+{failed: red, action: orange, onboard: orange, ready: olive, draft: gray, review: blue, merged: violet, live: green, closed: magenta, unread: orange}
 {{- end -}}
 
 {{/* The keys every widget of a builder dashboard declares: the page's filter params

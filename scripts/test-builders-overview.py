@@ -159,8 +159,8 @@ def check_states_and_sources():
            sorted(t), sorted(['vendor-contracts', 'release-calendar', 'finops-weekly', 'old-landing', 'feat: incident-wall',
                               'team-costs', 'onboarding-hub']))
     expect(f, 'portal: states', {n: r['color'] for n, r in t.items()},
-           {'vendor-contracts': 'red', 'release-calendar': 'blue', 'finops-weekly': 'violet', 'old-landing': 'gray',
-            'feat: incident-wall': 'blue', 'team-costs': 'olive', 'onboarding-hub': 'dark'})
+           {'vendor-contracts': 'red', 'release-calendar': 'blue', 'finops-weekly': 'violet', 'old-landing': 'magenta',
+            'feat: incident-wall': 'blue', 'team-costs': 'olive', 'onboarding-hub': 'gray'})
     expect(f, 'portal: an open change request says so, never PR', t['release-calendar']['label'], 'Change request open')
     expect(f, 'portal: the source keeps its word', t['vendor-contracts']['label'], 'Publish failed')
     expect(f, 'portal counts', {k: out['counts'][k] for k in ('failed', 'ready', 'draft', 'review', 'merged', 'closed', 'attention', 'all')},
@@ -168,7 +168,7 @@ def check_states_and_sources():
     bp = by_name(overview('blueprint', {'state': 'all'}))
     expect(f, 'blueprint: merged without a CD and with no registration file is merged; registered is live',
            {n: (r['label'], r['color']) for n, r in bp.items() if n in ('redis-cache', 'kafka-topic', 'postgres-ha')},
-           {'redis-cache': ('Merged', 'violet'), 'kafka-topic': ('Registered', 'green'), 'postgres-ha': ('Draft', 'dark')})
+           {'redis-cache': ('Merged', 'violet'), 'kafka-topic': ('Registered', 'green'), 'postgres-ha': ('Draft', 'gray')})
     expect(f, 'blueprint: the pre-claim change request on the blueprints repository is the Blueprint Builder\'s',
            'legacy-bp' in bp, True)
     ctl = by_name(overview('controller', {'state': 'all'}))
@@ -342,7 +342,7 @@ def check_search_and_charts():
     expect(f, 'by state', out['byState'], [{'state': s, 'count': c} for s, c in
                                           (('Failed', 1), ('Ready to publish', 1), ('Draft', 1), ('Change request open', 2), ('Merged', 1), ('Closed', 1))])
     expect(f, 'the donut\'s legend holds only the states it draws, each in the cards\' colour', out['byStateColors'],
-           {'Failed': 'red', 'Ready to publish': 'olive', 'Draft': 'dark', 'Change request open': 'blue', 'Merged': 'violet', 'Closed': 'gray'})
+           {'Failed': 'red', 'Ready to publish': 'olive', 'Draft': 'gray', 'Change request open': 'blue', 'Merged': 'violet', 'Closed': 'magenta'})
     cards = {r['name']: r['color'] for r in rows(overview('portal', {'state': 'all'}))}
     expect(f, 'one state, one colour: card and slice', (cards['team-costs'], cards['finops-weekly']), ('olive', 'violet'))
     # CHART-1/CHART-3: the bucket that holds now is still filling (partial); time to merge has every bucket
@@ -720,6 +720,31 @@ def check_no_two_states_share_a_colour_in_the_donut():
 
 
 CHECKS.append(check_no_two_states_share_a_colour_in_the_donut)
+
+
+def check_state_colours_are_in_the_palette():
+    """Every colour a hub draws a state in is a NAME of the palette (hack/design-lint's COLOUR_VOCABULARY, the lint's one definition), not
+    a name the frontend happens to draw (`dark` was one): the donut's map, the line chart's map and the colour each overview row and figure carries."""
+    f = []
+    spec = importlib.util.spec_from_file_location('design_lint', os.path.join(HERE, '..', 'hack', 'design-lint', 'lint-portal-consistency.py'))
+    lint = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lint)
+    vocab = lint.COLOUR_VOCABULARY
+    used = {}
+    for key in ('portal', 'blueprint', 'controller'):
+        for state, colour in CH.get('PieChart', f'{key}-builder-by-state')['spec']['widgetData']['colorMap'].items():
+            used.setdefault(colour, []).append(f'{key} donut {state}')
+        ov = overview(key, {'state': 'all'})
+        for r in ov.get('rows', []) + ov.get('table', []):
+            if r.get('color'):
+                used.setdefault(r['color'], []).append(f'{key} row')
+    for colour, where in used.items():
+        expect(f, f'colour {colour} ({where[0]}) is in the palette vocabulary', colour in vocab, True)
+    expect(f, 'CONTROL: the check sees a name outside the vocabulary', 'dark' in vocab, False)
+    return f
+
+
+CHECKS.append(check_state_colours_are_in_the_palette)
 
 
 def check_blueprint_hub_says_what_a_blueprint_is():
