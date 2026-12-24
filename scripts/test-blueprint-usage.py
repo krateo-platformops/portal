@@ -9,7 +9,7 @@ WHAT IT PINS
     the Approve card and in the waiting view, never on a first submission. A changed usage is not "approved".
   - Everything is plain text: a meter's text is carried through unchanged and never put in a markup template.
   - The blueprint-rollout floor is 0.2.98.
-  - Mutation checks (--mutations is on by default, --no-mutations skips them): an unsorted usage row, a wrong key order and a missing approved.usage each make this test fail.
+  - Mutation checks (--mutations is on by default, --no-mutations skips them): an unsorted usage row, a wrong key order and a missing approved.usage each make this test fail. The mutations run side by side, each on its own copy (WORKERS, default the number of CPUs), and print in the order of MUTATIONS.
 NOT HERE (waits on the render service returning the chart's default values and Chart.yaml annotations): Register writing chart.usage, its four refusals and the legacy / both-keys
 cases. The difference box is reachable only once a record's chart.* changes after an approval (the resubmit flow, "FUTURE FLOW" in form.blueprint-register-form.yaml).
 WHAT THIS CANNOT TEST: how the frontend draws anything, snowplow's injection of the groups, and acmp's guard.
@@ -18,6 +18,7 @@ Usage: test-blueprint-usage.py [--no-mutations]. Exit code = failed checks.
 if __name__ == '__main__':
     import _args
     _args.check(flags=('--no-mutations',))
+import concurrent.futures
 import importlib.util
 import json
 import os
@@ -416,30 +417,36 @@ MUTATIONS = {
 }
 
 
+def _one_mutation(item):
+    """Run the test once on a copy of the chart with one change; (failed, line to print)."""
+    label, (path, old, new) = item
+    with tempfile.TemporaryDirectory() as tmp:
+        shutil.copytree(os.path.join(REPO, 'scripts'), os.path.join(tmp, 'scripts'), ignore=shutil.ignore_patterns('fixtures', '__pycache__'))
+        shutil.copytree(os.path.join(REPO, CHART), os.path.join(tmp, CHART))
+        target = os.path.join(tmp, CHART, path)
+        text = open(target).read()
+        if text.count(old) != 1:
+            return 1, f'MUTATION NOT APPLIED ({text.count(old)} matches): {label}'
+        open(target, 'w').write(text.replace(old, new))
+        done = subprocess.run([sys.executable, os.path.join(tmp, 'scripts', 'test-blueprint-usage.py'), '--no-mutations'], capture_output=True, text=True, cwd=tmp)
+        fails = [l for l in done.stdout.splitlines() if l.startswith('FAIL')]
+        if done.returncode != 0 and not fails:
+            # the test itself crashed on the mutated behaviour: still a detection, but say so
+            return 0, f'mutation killed (the test crashed on it): {label}'
+        if done.returncode == 0:
+            return 1, f'MUTATION SURVIVED: {label}'
+        return 0, f'mutation killed ({len(fails)} failing checks): {label}'
+
+
 def mutations():
-    bad = 0
-    for label, (path, old, new) in MUTATIONS.items():
-        with tempfile.TemporaryDirectory() as tmp:
-            shutil.copytree(os.path.join(REPO, 'scripts'), os.path.join(tmp, 'scripts'), ignore=shutil.ignore_patterns('fixtures', '__pycache__'))
-            shutil.copytree(os.path.join(REPO, CHART), os.path.join(tmp, CHART))
-            target = os.path.join(tmp, CHART, path)
-            text = open(target).read()
-            if text.count(old) != 1:
-                print(f'MUTATION NOT APPLIED ({text.count(old)} matches): {label}')
-                bad += 1
-                continue
-            open(target, 'w').write(text.replace(old, new))
-            done = subprocess.run([sys.executable, os.path.join(tmp, 'scripts', 'test-blueprint-usage.py'), '--no-mutations'], capture_output=True, text=True, cwd=tmp)
-            fails = [l for l in done.stdout.splitlines() if l.startswith('FAIL')]
-            if done.returncode != 0 and not fails:
-                # the test itself crashed on the mutated behaviour: still a detection, but say so
-                print(f'mutation killed (the test crashed on it): {label}')
-            elif done.returncode == 0:
-                print(f'MUTATION SURVIVED: {label}')
-                bad += 1
-            else:
-                print(f'mutation killed ({len(fails)} failing checks): {label}')
-    return bad
+    """Every mutation runs in its own copy, so they run side by side (WORKERS, default the number of CPUs); the lines print in the order of MUTATIONS."""
+    workers = max(1, int(os.environ.get('WORKERS') or os.cpu_count() or 1))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        results = list(pool.map(_one_mutation, MUTATIONS.items()))
+    for _, line in results:
+        print(line)
+    print(f'{len(results)} mutations run, {sum(1 for bad, _ in results if bad)} not killed')
+    return sum(bad for bad, _ in results)
 
 
 if __name__ == '__main__':
