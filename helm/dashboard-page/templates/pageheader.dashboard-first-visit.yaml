@@ -26,10 +26,10 @@ spec:
     - buttons
     items:
     - resourceRefId: dashboard-ask-agentiko
-    - resourceRefId: new-composition
+    - resourceRefId: dashboard-new-composition
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "dashboard-ask-agentiko" } ] + (if ((.blueprints // []) | length) > 0 then [ { resourceRefId: "new-composition" } ] else [] end) }'
+    expression: '${ [ { resourceRefId: "dashboard-ask-agentiko" } ] + (if ((.blueprints // []) | length) > 0 then [ { resourceRefId: "dashboard-new-composition" } ] else [] end) }'
   - forPath: subtitleKey
     expression: '${ ((.blueprints // []) | map(.createNs) | unique) as $ns | if ($ns | length) == 1 then "app.dashboard.first-visit.subtitle-ns" elif ($ns | length) > 1 then "app.dashboard.first-visit.subtitle-nss" else "app.dashboard.first-visit.subtitle" end }'
   - forPath: subtitleParams
@@ -42,9 +42,9 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET
-    - id: new-composition
+    - id: dashboard-new-composition
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: new-composition
-      namespace: {{ $.Release.Namespace }}
+      name: dashboard-new-composition
+      namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET

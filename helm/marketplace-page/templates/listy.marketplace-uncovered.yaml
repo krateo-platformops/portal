@@ -1,0 +1,146 @@
+{{/* NOT COVERED YET IN YOUR REGISTRIES (canvas C1): a job with no blueprint for a provider that has one for another job, computed by the catalog RA from the entries
+     (uncoveredHead / uncoveredCells / uncoveredActions). Each part is empty, and so not drawn, when there is nothing to say. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-uncovered-head
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [category, cloud, community, q, section, show, sort, spotlight]
+  apiRef:
+    name: blueprints-catalog
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    hideWhenEmpty: true
+    itemTemplate:
+      rowVariant: default
+      primaryText: '{text}'
+      primaryTextKeyField: key
+      primaryTextStrong: true
+    dataSource: []
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ .uncoveredHead // [] }'
+  resourcesRefs:
+    items: []
+---
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-uncovered-cells
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [category, cloud, community, q, section, show, sort, spotlight]
+  apiRef:
+    name: blueprints-catalog
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    hideWhenEmpty: true
+    itemTemplate:
+      rowVariant: default
+      primaryText: '{title}'
+      primaryTextKeyField: titleKey
+      primaryTextStrong: true
+      subPrimaryText: '{sub}'
+      subPrimaryTextKeyField: subKey
+      secondaryText: '{detail}'
+      secondaryTextKeyField: detailKey
+    dataSource: []
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ .uncoveredCells // [] }'
+  resourcesRefs:
+    items: []
+---
+{{/* The two ways out of a gap, once under the block (not in every cell): drawn only when the catalog RA says there is a gap. Add a registry creates a MarketplaceRegistry, so it is greyed with a reason when the caller's own RBAC says no (mayAddRegistry false); no answer leaves it usable. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-uncovered-actions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [category, cloud, community, q, section, show, sort, spotlight]
+  apiRef:
+    name: blueprints-catalog
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    gap: small
+    wrap: true
+    allowedResources:
+      - buttons
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ if ((.uncoveredActions // []) | length) > 0 then [ { resourceRefId: "marketplace-uncovered-builder" }, { resourceRefId: "marketplace-uncovered-add-registry" } ] else [] end }'
+  resourcesRefs:
+    items:
+      - id: marketplace-uncovered-builder
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-uncovered-builder
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: marketplace-uncovered-add-registry
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-uncovered-add-registry
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+---
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-uncovered-builder
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    label: Open the Blueprint Builder
+    labelKey: app.marketplace.action.open-builder
+    type: default
+    size: middle
+    clickActionId: open
+    actions:
+      navigate:
+        - id: open
+          type: navigate
+          path: /blueprint-builder
+  resourcesRefs:
+    items: []
+---
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-uncovered-add-registry
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [category, cloud, community, q, section, show, sort, spotlight]
+  apiRef:
+    name: blueprints-catalog
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Add new registry
+    labelKey: app.marketplace.action.add-registry
+    type: default
+    size: middle
+    disabledReason: You need permission to add a registry. Ask an administrator for access.
+    clickActionId: add
+    actions:
+      navigate:
+        - id: add
+          type: navigate
+          path: /settings/marketplace/registries/new
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ .mayAddRegistry == false }'
+  resourcesRefs:
+    items: []

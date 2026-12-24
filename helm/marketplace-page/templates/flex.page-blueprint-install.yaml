@@ -30,8 +30,11 @@ spec:
     allowedResources:
       - pageheaders
       - paragraphs
+      - alerts
       - flexes
       - forms
+      - alerts
+      - buttons
     vertical: true
     {{/* P9: one section step across every nav-declared page root — see G10, the gap between
          sections is frame and stays thin. */}}
@@ -42,10 +45,12 @@ spec:
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ [ { resourceRefId: "blueprint-install-page-header" } ]
+        ${ if (.operatorHere // null) != null then [ { resourceRefId: "blueprint-install-page-header" }, { resourceRefId: "blueprint-install-operator-here" }, { resourceRefId: "blueprint-install-operator-open" } ]
+        else [ { resourceRefId: "blueprint-install-page-header" } ]
         + (if ((.note // "") != "") then [ { resourceRefId: "blueprint-install-origin" } ] else [] end)
+        + (if ((.deprecated.on // false) == true) then [ { resourceRefId: "blueprint-install-deprecated" } ] else [] end)
         + [ { resourceRefId: "blueprint-install-prereq-block" } ]
-        + [ { resourceRefId: "blueprint-install-form" } ] }
+        + [ { resourceRefId: "blueprint-install-form" } ] end }
   resourcesRefs:
     items:
       - id: blueprint-install-page-header
@@ -54,11 +59,29 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: pageheaders
         verb: GET
+      - id: blueprint-install-operator-here
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-install-operator-here
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+      - id: blueprint-install-operator-open
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-install-operator-open
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
       - id: blueprint-install-origin
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: blueprint-install-origin
         namespace: {{ $.Values.namespace }}
         resource: paragraphs
+        verb: GET
+      - id: blueprint-install-deprecated
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-install-deprecated
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
         verb: GET
       - id: blueprint-install-prereq-block
         apiVersion: widgets.templates.krateo.io/v1beta1

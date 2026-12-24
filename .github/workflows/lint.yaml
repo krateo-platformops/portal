@@ -180,6 +180,21 @@ jobs:
       # The registries an admin adds in Settings reach the Marketplace grid, Details and Install, with controls.
       - name: marketplace registries wired
         run: python3 scripts/test-marketplace-registries.py
+      # The Operators section: the grid and facets, the sample charts of the publishing guide, and the operator entry page
+      # (states, definitions per pack, the fixed namespace, Delete), each over the chart's own jq.
+      - name: marketplace operators
+        run: python3 scripts/test-marketplace-operators.py
+      - name: marketplace operator samples
+        run: python3 scripts/test-marketplace-operator-samples.py
+      - name: marketplace operator entry page
+        run: python3 scripts/test-marketplace-operator-detail.py
+      # The newest version marked deprecated is not offered for new installations (pill, greyed Install, reason); and creating an operator waits for its definitions.
+      - name: marketplace deprecated versions
+        run: python3 scripts/test-marketplace-deprecated.py
+      - name: operator definitions lock
+        run: python3 scripts/test-operator-definitions-lock.py
+      - name: install form and the clusters
+        run: python3 scripts/test-install-form-targets.py
       - name: undeclared extras
         run: python3 scripts/lint-extras-read.py
       - name: undeclared extras, value switches on
@@ -1502,6 +1517,7 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-dashboard-returning.py
 
+
       # The composition detail page's events feed: each row's deep-link survives every shape the
       # per-group discovery stage can hand the filter (flat, nested, empty, null, garbage). A jq error
       # there empties the feed for every composition. This script existed but no workflow ran it.
@@ -1897,6 +1913,9 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-marketplace-entry.py
+          python3 scripts/test-marketplace-where.py
+          python3 scripts/test-marketplace-evidence.py
+          python3 scripts/test-marketplace-cluster-prereq.py
       # The Marketplace install form says what installing does, lists the prerequisites the chart declares
       # (as declared, not checked) and says a refusal in one sentence. Runs the chart's own jq.
       - name: Marketplace install form summary, prerequisites and refusal, over the chart's own jq

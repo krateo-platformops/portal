@@ -47,6 +47,7 @@ spec:
         + (if ($s.reasoning // false) then [ { resourceRefId: "incident-why-card" } ] else [] end)
         + [ { resourceRefId: "incident-tickets-slot" } ]
         + (if ($s.fix // false) then [ { resourceRefId: "incident-sec-remediation-card" } ] else [] end)
+        + (if ($s.applyRunsUnseen // false) then [ { resourceRefId: "incident-apply-runs-unseen" } ] else [] end)
         + (if ($s.proseNone // false) then [ { resourceRefId: "incident-prose-none" } ] elif ($s.prose // false) then [ { resourceRefId: "incident-prose" } ] else [] end)
         + (if ($s.manifests // false) then [ { resourceRefId: "incident-manifests" } ] else [] end) end }
   resourcesRefs:
@@ -84,6 +85,12 @@ spec:
     - id: incident-no-analysis-other
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incident-no-analysis-other
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: incident-apply-runs-unseen
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-apply-runs-unseen
       namespace: {{ $.Values.namespace }}
       resource: alerts
       verb: GET

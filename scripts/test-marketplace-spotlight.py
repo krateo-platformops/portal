@@ -26,7 +26,8 @@ FIXTURE = os.path.join(HELM, 'portal', 'tests', 'blueprints-catalog', 'input.def
 WIDGETS = ['Button/krateo-marketplace/marketplace-ask-agentiko', 'Listy/krateo-marketplace/marketplace-category-chips',
            'Listy/krateo-marketplace/marketplace-community-toggle',
            'Paragraph/krateo-marketplace/marketplace-count',
-           'PageHeader/krateo-marketplace/marketplace-page-header']
+           'PageHeader/krateo-marketplace/marketplace-page-header',
+           'Listy/krateo-marketplace/marketplace-cloud-chips', 'Listy/krateo-marketplace/marketplace-show-more']
 
 
 def load(path, name):
@@ -79,7 +80,7 @@ def main():
                                 'drop its allowUndeclared entry' % (ident, t['forPath']))
         if 'spotlight' in (w['spec'].get('keyExtras') or []):
             failures.append('%s: declares spotlight, so it should not be allowUndeclared' % ident)
-    print('[%s] the 5 widgets that do not render the catalog cards give the same output with and without spotlight '
+    print('[%s] the 7 widgets that do not render the catalog cards give the same output with and without spotlight '
           '(%d expressions)' % ('FAIL' if failures else 'PASS', checked))
     for f in failures:
         print('        ' + f)

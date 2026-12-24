@@ -78,9 +78,9 @@ def main():
         print('FAIL no `"v" +` concatenation found in any chart: the scan is not looking')
 
     docs = list(yaml.safe_load_all(rendered['marketplace-page']))
-    subtitle = expression(docs, 'PageHeader', 'marketplace-detail-page-header', 'subtitle')
+    subtitle = expression(docs, 'PageHeader', 'marketplace-detail-page-header', 'subtitleParams')   # the subtitle's parts are the parameters of one catalog message ({info})
     for version, want in [('1.4.2', 'v1.4.2'), ('', None), (None, None)]:
-        got = jq(subtitle, {'category': 'uncategorized', 'version': version})
+        got = jq(subtitle, {'category': 'uncategorized', 'version': version})['info']
         parts = [part.strip() for part in got.split('·')]
         if (want and want not in parts) or (not want and any(re.fullmatch(r'v\??', part) for part in parts)):
             bad += 1

@@ -294,7 +294,7 @@ check('several namespaces: all named', (h['subtitleKey'], h['subtitleParams']['n
 check('none: it says nothing about a namespace, never a guess', (head([])['subtitleKey'], head([])['subtitleParams']['namespace']), ('app.dashboard.first-visit.subtitle', ''))
 check('the header\'s Ask Agentiko is secondary, so Create composition is the one primary', named('Button', 'dashboard-ask-agentiko')['spec']['widgetData']['type'], 'default')
 ids = lambda hh: [i['resourceRefId'] for i in hh['items']]  # noqa: E731
-check('the header offers Ask Agentiko and Create composition', ids(head(BP)), ['dashboard-ask-agentiko', 'new-composition'])
+check('the header offers Ask Agentiko and Create composition', ids(head(BP)), ['dashboard-ask-agentiko', 'dashboard-new-composition'])
 check('with no blueprint to create from, Create composition is left out (it would lead nowhere)', ids(head([])), ['dashboard-ask-agentiko'])
 
 empty = lambda **d: resolved('Result', 'dashboard-first-visit-empty-result', d)  # noqa: E731

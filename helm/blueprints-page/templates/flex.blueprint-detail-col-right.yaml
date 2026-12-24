@@ -25,17 +25,16 @@ spec:
       - cards
     items:
       - resourceRefId: card-blueprint-detail-evidence
-      - resourceRefId: card-blueprint-detail-info
       - resourceRefId: card-blueprint-detail-conditions
-  {{/* The canvas's order: the conditions lead while some need attention (what to fix comes first); otherwise they follow the Versions card as one line.
-       Certification evidence, then Versions (About this blueprint sits under the compositions, in the wide column, so the two columns end together; a failed definition has no certification evidence, so About moves here to keep them level). A failed definition keeps the Conditions card: the notice says what is wrong, the card lists every condition, the failing ones first. */}}
+  {{/* The Versions card never stands here: it ends the left column on every blueprint page. The conditions lead while some need attention (what to fix comes first); otherwise they follow the certification evidence; when the left column would be otherwise empty ($moved, the same expression as in the left column's items) the Conditions card is there, directly above Versions, and not here. A failed definition has no certification evidence, so About moves here to keep the columns level; it keeps the Conditions card: the notice says what is wrong, the card lists every condition, the failing ones first. */}}
   widgetDataTemplate:
     - forPath: items
       expression: >-
         ${ (((.conditionsView.attentionCount // 0) > 0) as $condsFirst
-        | (if $condsFirst then [ { resourceRefId: "card-blueprint-detail-conditions" } ] else [] end)
+        | (({{ include "blueprints.detailSparse" . }})) as $moved
+        | (if $condsFirst and ($moved | not) then [ { resourceRefId: "card-blueprint-detail-conditions" } ] else [] end)
         + (if (.evidence.show // false) then [ { resourceRefId: "card-blueprint-detail-evidence" } ] else [] end)
-        + (if ($condsFirst | not) then [ { resourceRefId: "card-blueprint-detail-conditions" } ] else [] end)
+        + (if ($condsFirst | not) and ($moved | not) then [ { resourceRefId: "card-blueprint-detail-conditions" } ] else [] end)
         + (if (.about.show // false) and ((.definitionAlert // null) != null) then [ { resourceRefId: "card-blueprint-detail-about" } ] else [] end)) }
   resourcesRefs:
     items:
@@ -48,12 +47,6 @@ spec:
       - id: card-blueprint-detail-conditions
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: card-blueprint-detail-conditions
-        namespace: {{ $.Values.namespace }}
-        resource: cards
-        verb: GET
-      - id: card-blueprint-detail-info
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: card-blueprint-detail-info
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET

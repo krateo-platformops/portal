@@ -171,6 +171,12 @@
     },
     "Table/krateo-groups/group-people": {
       "refused": "groups-detail answers `refused` only to the page (flex page-group) and to the delete-blocked banner, which declare it in keyExtras; this widget does not use that field (grep of `.refused` in the chart templates: only flex.page-group and the groups-detail filter line). The RESTAction's `refused` filter (restaction.groups-detail.yaml) keeps only in_use/people_changed and returns it as a plain field."
+    },
+    "Listy/krateo-marketplace/marketplace-cloud-chips": {
+      "spotlight": "spotlight only reorders and marks catalog cards; this widget's output doesn't depend on it (probe: scripts/test-marketplace-spotlight.py)"
+    },
+    "Listy/krateo-marketplace/marketplace-show-more": {
+      "spotlight": "spotlight only reorders and marks catalog cards; this widget's output doesn't depend on it (probe: scripts/test-marketplace-spotlight.py)"
     }
   }
 }

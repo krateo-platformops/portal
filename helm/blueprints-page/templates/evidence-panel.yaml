@@ -1,0 +1,2 @@
+{{/* The certification evidence panel of the blueprint page: eight widgets from the ONE source the Marketplace entry page uses too (portal.blueprintEvidenceWidgets). */}}
+{{ include "portal.blueprintEvidenceWidgets" (dict "ctx" $ "prefix" "blueprint-detail" "api" "blueprint-detail" "extras" "[name, namespace]" "onboard" true) }}

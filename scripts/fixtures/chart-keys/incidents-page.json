@@ -218,6 +218,12 @@
     ]
   },
   "fields": {
+    "Alert/incident-apply-runs-unseen": {
+      "title": [
+        "app.incidents.apply-runs.title-denied",
+        "app.incidents.apply-runs.title-unread"
+      ]
+    },
     "Alert/incident-error": {
       "title": "app.incidents.detail.analysis-failed"
     },

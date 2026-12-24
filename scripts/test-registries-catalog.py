@@ -118,7 +118,7 @@ def main():
     expect(not any(k.startswith('ghost') for k in e), '2. a disabled registry adds nothing')
     byname = {x['name']: x for x in r['registries']}
     expect(list(byname) == ['acme', 'other', 'parked', 'fresh', 'flaky'], '3. every registry reports, in order')
-    expect(byname['acme'] == {'name': 'acme', 'enabled': True, 'ok': True, 'result': 'OK', 'lastFetch': '2026-12-14T04:30:00Z', 'total': 3, 'listed': 2, 'added': 3, 'clashes': ['aws-rds']},
+    expect(byname['acme'] == {'name': 'acme', 'enabled': True, 'ok': True, 'result': 'OK', 'lastFetch': '2026-12-14T04:30:00Z', 'generated': '', 'total': 3, 'listed': 2, 'added': 3, 'clashes': ['aws-rds']},
            f'4. acme: total 3, listed 2, added 3, one clash ({byname["acme"]})')
     expect(byname['other']['clashes'] == [] and byname['other']['added'] == 2 and byname['other']['listed'] == 0, '4. other: two charts, none clashing with the catalog')
     expect(byname['parked']['enabled'] is False and byname['parked']['added'] == 0 and byname['parked']['result'] == 'Disabled', '3. parked: reported, adds nothing')

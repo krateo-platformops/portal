@@ -100,7 +100,7 @@ def marketplace_failures(mdocs):
     about = expr(mdocs[('Descriptions', 'descriptions-marketplace-detail-about')], 'items')
     desc = expr(mdocs[('Paragraph', 'marketplace-detail-description')], 'text')
     title = expr(mdocs[('Card', 'card-marketplace-detail-contents')], 'titleKey')   # the title is a computed catalog key (the installed version in its params)
-    subtitle = expr(mdocs[('PageHeader', 'marketplace-detail-page-header')], 'subtitle')
+    subtitle = expr(mdocs[('PageHeader', 'marketplace-detail-page-header')], 'subtitleParams')   # the subtitle is one catalog message; its parameters carry the parts ({info})
     bad = []
 
     def check(label, got, want):
@@ -134,7 +134,7 @@ def marketplace_failures(mdocs):
     # Category: the annotation, title-cased as the card shows it; else no row (MKT-5).
     check('no category: no row, not "uncategorized"', 'Category' in rows, False)
     # (`created` left out: the subtitle's age parses RFC 3339 with gojq's fromdate, which jq 1.7 refuses.)
-    check('no category: not in the subtitle', jq(subtitle, dict(out, created='')), 'v0.1.1')
+    check('no category: not in the subtitle', jq(subtitle, dict(out, created=''))['info'], 'v0.1.1')
     out, rows = page('acme-feedback', [entry('0.1.1', keywords=['krateo'], annotations={'krateo.io/category': 'compute'})], [])
     check('category: the annotation, as the card shows it', rows.get('Category'), 'Compute')
     # A name the catalog does not hold, a platform component of that name installed (MKT-3).
@@ -201,19 +201,18 @@ def latest_failures(by, prog):
     # Installed above the catalog: no "update" to an older version.
     out, rows, tag = page(dict(helm_repo, version='0.2.0'), {'acme-feedback': [entry('acme-feedback', '0.1.0')]})
     check('installed above the catalog', (out['updateAvailable'], tag), (False, 'app.blueprints.detail.versions-uptodate'))
-    # An OCI install: nothing here reads its registry, so the latest version is not known.
+    # An OCI install: its own registry is not read here, but the catalog's entry of the same name counts (decision of 25 Nov): the latest and the update come from it.
     oci = {'url': 'oci://ghcr.io/krateo-blueprints/charts/acme-feedback', 'version': '0.1.0'}
     out, rows, tag = page(oci, {'acme-feedback': [entry('acme-feedback', '0.1.1')]})
-    check('OCI install: not known, no tag', (out['latestVersion'], out['updateAvailable'], tag), ('', False, ''))
-    check('OCI install: the row says why, and what the Marketplace lists', rows['Latest in registry'],
-          'not known: installed from an OCI registry, which is not read here (the Marketplace lists acme-feedback 0.1.1 from its own catalog)')
+    check('OCI install: the catalog entry of the same name gives the latest and the update', (out['latestVersion'], out['updateAvailable'], tag), ('0.1.1', True, 'app.blueprints.detail.versions-update-available'))
+    check('OCI install: the row names it', rows['Latest in registry'], '0.1.1')
     out, rows, tag = page(dict(oci, url='oci://ghcr.io/krateo-platformops/charts/observability-page'), {})
-    check('OCI install, nothing of that name in the catalog', rows['Latest in registry'], 'not known: installed from an OCI registry, which is not read here')
+    check('OCI install, nothing of that name in the catalog', rows['Latest in registry'], 'Not known. Installed from an OCI registry, which is not read here.')
     # The catalog could not be read.
     out, rows, tag = page(helm_repo, {}, catalogError=[{'message': 'configmaps "blueprints-catalog-index" not found'}])
-    check('catalog unread', (rows['Latest in registry'], tag), ('not known: the catalog could not be read', ''))
+    check('catalog unread', (rows['Latest in registry'], tag), ('Not known. The registry could not be read.', ''))
     out, rows, tag = page(helm_repo, {})
-    check('not in the catalog', (rows['Latest in registry'], tag), ('not known: this chart is not in the catalog', ''))
+    check('not in the catalog', (rows['Latest in registry'], tag), ('Not known. This chart is not in the registry.', ''))
     # The Versions card (canvas, Detail pages): installed, latest in the registry, served versions, upgrade policy. No Created row: the card is about versions.
     check('Versions has no Created row', 'Created' in rows, False)
     return bad

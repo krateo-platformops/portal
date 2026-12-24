@@ -1,0 +1,154 @@
+{
+ "apiVersion": "v1",
+ "entries": {
+  "krateo-aws-ack-ec2": [
+   {
+    "annotations": {
+     "krateo.io/definitions-chart": "krateo-aws-ack-ec2-crds",
+     "krateo.io/display-name": "Amazon EC2",
+     "krateo.io/install-namespace": "ack-system",
+     "krateo.io/kind": "operator",
+     "krateo.io/manages": "aws",
+     "krateo.io/provides-component": "ec2-chart",
+     "krateo.io/requires-crd": "capacityreservations.ec2.services.k8s.aws, dhcpoptions.ec2.services.k8s.aws, egressonlyinternetgateways.ec2.services.k8s.aws, elasticipaddresses.ec2.services.k8s.aws, flowlogs.ec2.services.k8s.aws, instances.ec2.services.k8s.aws, internetgateways.ec2.services.k8s.aws, launchtemplates.ec2.services.k8s.aws, managedprefixlists.ec2.services.k8s.aws, natgateways.ec2.services.k8s.aws, networkacls.ec2.services.k8s.aws, routetables.ec2.services.k8s.aws, securitygroups.ec2.services.k8s.aws, subnets.ec2.services.k8s.aws, transitgateways.ec2.services.k8s.aws, transitgatewayvpcattachments.ec2.services.k8s.aws, vpcendpoints.ec2.services.k8s.aws, vpcendpointserviceconfigurations.ec2.services.k8s.aws, vpcpeeringconnections.ec2.services.k8s.aws, vpcs.ec2.services.k8s.aws",
+     "krateo.io/requires-ec2-chart-crd": ">= 1.28.0",
+     "krateo.io/setup": "Create a Secret with an AWS credentials file in the operator's namespace and name it in the form, or use an IAM role for its service account. Set the AWS region too."
+    },
+    "description": "The AWS Controllers for Kubernetes (ACK) EC2 operator, for provisioning AWS EC2 resources from Krateo Compositions.",
+    "digest": "1bb2113681d2366d7654d3989e4698e6aad15e371b134b61c933716e15ebe83f",
+    "name": "krateo-aws-ack-ec2",
+    "urls": [
+     "https://github.com/krateo-blueprints/charts/releases/download/krateo-aws-ack-ec2-0.5.0/krateo-aws-ack-ec2-0.5.0.tgz"
+    ],
+    "version": "0.5.0"
+   }
+  ],
+  "krateo-aws-ack-ec2-crds": [
+   {
+    "annotations": {
+     "krateo.io/install-namespace": "ack-system",
+     "krateo.io/kind": "definitions"
+    },
+    "description": "Definitions (CRDs) of the ACK EC2 operator. Install and update it before krateo-aws-ack-ec2.",
+    "digest": "86177e44039617c2a7cff2cfd8253b5d7dc5ce1dc2a9ff1506cb987e6ded986b",
+    "name": "krateo-aws-ack-ec2-crds",
+    "urls": [
+     "https://github.com/krateo-blueprints/charts/releases/download/krateo-aws-ack-ec2-crds-0.5.0/krateo-aws-ack-ec2-crds-0.5.0.tgz"
+    ],
+    "version": "0.5.0"
+   }
+  ],
+  "krateo-aws-ack-eks": [
+   {
+    "annotations": {
+     "krateo.io/definitions-chart": "krateo-aws-ack-eks-crds",
+     "krateo.io/display-name": "Amazon EKS",
+     "krateo.io/install-namespace": "ack-system",
+     "krateo.io/kind": "operator",
+     "krateo.io/manages": "aws",
+     "krateo.io/provides-component": "eks-chart",
+     "krateo.io/requires-crd": "accessentries.eks.services.k8s.aws, addons.eks.services.k8s.aws, capabilities.eks.services.k8s.aws, clusters.eks.services.k8s.aws, fargateprofiles.eks.services.k8s.aws, identityproviderconfigs.eks.services.k8s.aws, nodegroups.eks.services.k8s.aws, podidentityassociations.eks.services.k8s.aws",
+     "krateo.io/requires-eks-chart-crd": ">= 1.29.2",
+     "krateo.io/setup": "Create a Secret with an AWS credentials file in the operator's namespace and name it in the form, or use an IAM role for its service account. Set the AWS region too."
+    },
+    "description": "The AWS Controllers for Kubernetes (ACK) EKS operator, for provisioning AWS EKS resources from Krateo Compositions.",
+    "digest": "f2cf43f55772c6c4135ae1189631cfc55b0d4296c772c5a188c43995bfd9e57c",
+    "name": "krateo-aws-ack-eks",
+    "urls": [
+     "https://github.com/krateo-blueprints/charts/releases/download/krateo-aws-ack-eks-0.5.0/krateo-aws-ack-eks-0.5.0.tgz"
+    ],
+    "version": "0.5.0"
+   }
+  ],
+  "krateo-aws-ack-eks-crds": [
+   {
+    "annotations": {
+     "krateo.io/install-namespace": "ack-system",
+     "krateo.io/kind": "definitions"
+    },
+    "description": "Definitions (CRDs) of the ACK EKS operator. Install and update it before krateo-aws-ack-eks.",
+    "digest": "cb494b2b2aca7dddf881f71da06eb37ff361f92cba0189d6027b6de3f2b138c9",
+    "name": "krateo-aws-ack-eks-crds",
+    "urls": [
+     "https://github.com/krateo-blueprints/charts/releases/download/krateo-aws-ack-eks-crds-0.5.0/krateo-aws-ack-eks-crds-0.5.0.tgz"
+    ],
+    "version": "0.5.0"
+   }
+  ],
+  "krateo-aws-ack-elbv2": [
+   {
+    "annotations": {
+     "krateo.io/definitions-chart": "krateo-aws-ack-elbv2-crds",
+     "krateo.io/display-name": "AWS Elastic Load Balancing",
+     "krateo.io/install-namespace": "ack-system",
+     "krateo.io/kind": "operator",
+     "krateo.io/manages": "aws",
+     "krateo.io/provides-component": "elbv2-chart",
+     "krateo.io/requires-crd": "listeners.elbv2.services.k8s.aws, loadbalancers.elbv2.services.k8s.aws, rules.elbv2.services.k8s.aws, targetgroups.elbv2.services.k8s.aws",
+     "krateo.io/requires-elbv2-chart-crd": ">= 1.13.0",
+     "krateo.io/setup": "Create a Secret with an AWS credentials file in the operator's namespace and name it in the form, or use an IAM role for its service account. Set the AWS region too."
+    },
+    "description": "The AWS Controllers for Kubernetes (ACK) Elastic Load Balancing operator, for provisioning AWS Elastic Load Balancing resources from Krateo Compositions.",
+    "digest": "66f0bc1f0cc456b307a03e0b799ea1ab0da03d17ed80634070b01e87c3d0f986",
+    "name": "krateo-aws-ack-elbv2",
+    "urls": [
+     "https://github.com/krateo-blueprints/charts/releases/download/krateo-aws-ack-elbv2-0.5.0/krateo-aws-ack-elbv2-0.5.0.tgz"
+    ],
+    "version": "0.5.0"
+   }
+  ],
+  "krateo-aws-ack-elbv2-crds": [
+   {
+    "annotations": {
+     "krateo.io/install-namespace": "ack-system",
+     "krateo.io/kind": "definitions"
+    },
+    "description": "Definitions (CRDs) of the ACK Elastic Load Balancing operator. Install and update it before krateo-aws-ack-elbv2.",
+    "digest": "ba9f2dcec4aeed9bb5ba8a5cacb37e856d8f0514f2c4465d4c56c9d210f7d8fb",
+    "name": "krateo-aws-ack-elbv2-crds",
+    "urls": [
+     "https://github.com/krateo-blueprints/charts/releases/download/krateo-aws-ack-elbv2-crds-0.5.0/krateo-aws-ack-elbv2-crds-0.5.0.tgz"
+    ],
+    "version": "0.5.0"
+   }
+  ],
+  "krateo-aws-ack-s3": [
+   {
+    "annotations": {
+     "krateo.io/definitions-chart": "krateo-aws-ack-s3-crds",
+     "krateo.io/display-name": "Amazon S3",
+     "krateo.io/install-namespace": "ack-system",
+     "krateo.io/kind": "operator",
+     "krateo.io/manages": "aws",
+     "krateo.io/provides-component": "s3-chart",
+     "krateo.io/requires-crd": "buckets.s3.services.k8s.aws",
+     "krateo.io/requires-s3-chart-crd": ">= 1.17.0",
+     "krateo.io/setup": "Create a Secret with an AWS credentials file in the operator's namespace and name it in the form, or use an IAM role for its service account. Set the AWS region too."
+    },
+    "description": "The AWS Controllers for Kubernetes (ACK) S3 operator, for provisioning AWS S3 resources from Krateo Compositions.",
+    "digest": "795886c270d6def5511102e1249edf7b3533f19cffea1515ece759e57f665d63",
+    "name": "krateo-aws-ack-s3",
+    "urls": [
+     "https://github.com/krateo-blueprints/charts/releases/download/krateo-aws-ack-s3-0.5.0/krateo-aws-ack-s3-0.5.0.tgz"
+    ],
+    "version": "0.5.0"
+   }
+  ],
+  "krateo-aws-ack-s3-crds": [
+   {
+    "annotations": {
+     "krateo.io/install-namespace": "ack-system",
+     "krateo.io/kind": "definitions"
+    },
+    "description": "Definitions (CRDs) of the ACK S3 operator. Install and update it before krateo-aws-ack-s3.",
+    "digest": "5ce50225bec47d0b2c2396dbdc330796e0b9dccb585f2e03c2bf0179c917350e",
+    "name": "krateo-aws-ack-s3-crds",
+    "urls": [
+     "https://github.com/krateo-blueprints/charts/releases/download/krateo-aws-ack-s3-crds-0.5.0/krateo-aws-ack-s3-crds-0.5.0.tgz"
+    ],
+    "version": "0.5.0"
+   }
+  ]
+ },
+ "generated": "2026-12-23T11:03:56.82267591Z"
+}

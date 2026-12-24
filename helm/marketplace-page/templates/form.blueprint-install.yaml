@@ -143,15 +143,15 @@ spec:
     {{/* A chart the Controller Builder published is registered, not installed (its builder calls */}}
     {{/* the step Register); the formdef's `noun` says which this is. */}}
     - forPath: buttonConfig.primary.labelKey
-      expression: '${ if .noun == "controller" then "app.marketplace.install.register-controller" else "app.marketplace.install.install-blueprint" end }'
+      expression: '${ if .noun == "controller" then "app.marketplace.install.register-controller" elif .noun == "operator" then "app.marketplace.install.install-operator" elif .noun == "definitions" then "app.marketplace.install.install-definitions" else "app.marketplace.install.install-blueprint" end }'
     - forPath: actions.rest[0].successMessageKey
-      expression: '${ if .noun == "controller" then "app.marketplace.install.controller-registered" else "app.marketplace.install.blueprint-installed" end }'
+      expression: '${ if .noun == "controller" then "app.marketplace.install.controller-registered" elif .noun == "operator" then "app.marketplace.install.operator-installed" elif .noun == "definitions" then "app.marketplace.install.definitions-installed" else "app.marketplace.install.blueprint-installed" end }'
     - forPath: actions.rest[2].confirmation.titleParams
       expression: '${ { version: (.waiting.version // "") } }'
     - forPath: actions.rest[2].confirmation.messageParams
       expression: '${ { version: (.waiting.version // "") } }'
     - forPath: actions.rest[2].successMessageKey
-      expression: '${ if .noun == "controller" then "app.marketplace.install.controller-registered" else "app.marketplace.install.blueprint-installed" end }'
+      expression: '${ if .noun == "controller" then "app.marketplace.install.controller-registered" elif .noun == "operator" then "app.marketplace.install.operator-installed" elif .noun == "definitions" then "app.marketplace.install.definitions-installed" else "app.marketplace.install.blueprint-installed" end }'
     - forPath: initialValues
       expression: '${ .initialValues }'
     {{/* The name the form proposes is held by a definition installed from another place: the button is off (and the notice says from where). */}}

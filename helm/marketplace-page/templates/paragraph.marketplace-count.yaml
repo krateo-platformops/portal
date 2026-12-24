@@ -9,7 +9,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [category, community, q, sort]
+  keyExtras: [category, cloud, community, q, section, show, sort]
   apiRef:
     name: blueprints-catalog
     namespace: {{ $.Values.namespace }}
@@ -18,7 +18,7 @@ spec:
     type: secondary
   widgetDataTemplate:
     - forPath: textKey
-      expression: '${ .countKey // "app.marketplace.grid.count" }'
+      expression: '${ .countKey // "app.marketplace.grid.count-v2" }'
     - forPath: textParams
       expression: '${ .countParams // {} }'
   resourcesRefs:

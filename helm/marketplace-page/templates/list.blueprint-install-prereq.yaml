@@ -20,16 +20,33 @@ spec:
     size: small
     hideWhenEmpty: true
     itemTemplate:
-      primaryText: '{name}'
+      primaryText: '{title}'
+      primaryTextKeyField: titleKey
+      primaryTextParamsField: titleParams
+      subPrimaryText: '{sub}'
       subPrimaryTextMono: true
+      rowActionsDisplay: buttons
+      rowActions:
+        {{/* A row of resource kinds that a definitions chart of this catalog provides and that are not all here: its install page. */}}
+        - actionId: install-defs
+          label: Install the definitions
+          labelKey: app.marketplace.detail.install-definitions
+          icon: fa-download
+          type: default
+          visibleWhenKey: defsVisible
       secondaryText: '{stateText}'
       secondaryTextAsTag: true
       secondaryTextKeyField: stateKey
       secondaryTextParamsField: stateParams
       color:
         value: '{tone}'
+    actions:
+      navigate:
+        - id: install-defs
+          type: navigate
+          path: /${actionPath}
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ [ (.prereq.rows // [])[] | . + { stateKey: ({ "met": "app.marketplace.install.prereq-state-met", "notmet": "app.marketplace.install.prereq-state-notmet", "notfound": "app.marketplace.install.prereq-state-notfound", "unreadable": "app.marketplace.install.prereq-state-unreadable", "unchecked": "app.marketplace.install.prereq-state-unchecked", "notunderstood": "app.marketplace.install.prereq-state-notunderstood", "didyoumean": "app.marketplace.install.prereq-state-didyoumean", "crdfound": "app.marketplace.install.prereq-state-found" }[.state] // "app.marketplace.install.prereq-state-declared"), stateParams: { found: .found }, stateText: ({ "met": "Met", "notmet": "Not met", "notfound": "Not found here", "unreadable": "Could not be read", "unchecked": "Can not be checked with your access", "notunderstood": "Not understood", "didyoumean": "Not understood, did you mean {found}?", "crdfound": "Found" }[.state] // "Not checked from here") } ] }'
+      expression: '${ [ (.prereq.rows // [])[] | . + { stateKey: ({ "met": "app.marketplace.install.prereq-state-met", "notmet": "app.marketplace.install.prereq-state-notmet", "notfound": "app.marketplace.install.prereq-state-notfound", "unreadable": "app.marketplace.install.prereq-state-unreadable", "unchecked": "app.marketplace.install.prereq-state-unchecked", "notunderstood": "app.marketplace.install.prereq-state-notunderstood", "didyoumean": "app.marketplace.install.prereq-state-didyoumean", "crdfound": "app.marketplace.install.prereq-state-found", "partial": "app.marketplace.detail.row-crds-partial" }[.state] // "app.marketplace.install.prereq-state-declared"), stateParams: { found: .found, missing: (.missing // 0), count: (.count // 0) }, stateText: ({ "met": "Met", "notmet": "Not met", "notfound": "Not found here", "unreadable": "Could not be read", "unchecked": "Can not be checked with your access", "notunderstood": "Not understood", "didyoumean": "Not understood, did you mean {found}?", "crdfound": "Found", "partial": "Not all found here" }[.state] // "Not checked from here") } ] }'
   resourcesRefs:
     items: []

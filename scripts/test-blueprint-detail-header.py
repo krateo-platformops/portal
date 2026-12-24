@@ -36,7 +36,7 @@ def main():
     healthy = v.HEALTHY
 
     def run(conds=healthy, entry=None, record=None, rollout=None, versions=('1.3.0',), **extra):
-        entries = [dict({'version': x}, **(entry or {})) if x == '1.3.0' else {'version': x} for x in versions]
+        entries = [dict({'version': x, 'urls': ['https://ex.example/charts/shop-%s.tgz' % x]}, **(entry or {})) if x == '1.3.0' else {'version': x, 'urls': ['https://ex.example/charts/shop-%s.tgz' % x]} for x in versions]
         data = {'name': 'shop', 'namespace': 'krateo-system', 'compdef': v.cd(conds), 'catalog': {'entries': {'shop': entries}}, 'comps': {'items': []},
                 'rollout': rollout or {}}
         if record is not None:

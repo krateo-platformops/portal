@@ -2,7 +2,7 @@
    (only when the blueprint runs on more than one definition or on a remote cluster) */}}
 {{/* + the Running compositions card (the blueprint's live instances — IA followup F1). Above them, */}}
 {{/* only after a migration left something to say, the values-check Alert (core-provider #623). */}}
-{{/* The Versions card (with the update flow) ends this column, so a page with few inputs and no running compositions has less empty space on the left, where the right column holds the certification evidence and the Conditions card. */}}
+{{/* The Versions card (with the update flow) ends this column on every blueprint page. When nothing else would stand on the left (no running composition, no input table, nothing it creates, no About, no Deployed on, and certification evidence to show) the Conditions card joins it, directly above Versions, so the wide column is not one short card over empty space and the right column keeps only the evidence; otherwise the Conditions card stands in the right column. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -30,13 +30,15 @@ spec:
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ (if (.migratedValues.alert // null) != null then [ { resourceRefId: "alert-blueprint-detail-migrated" } ] else [] end)
-        + (if (.inputsView.count // 0) > 0 then [ { resourceRefId: "card-blueprint-detail-inputs" } ] else [] end)
+        ${ (({{ include "blueprints.detailSparse" . }})) as $moved
+        | ((if (.migratedValues.alert // null) != null then [ { resourceRefId: "alert-blueprint-detail-migrated" } ] else [] end)
+        + (if (.inputsView.count // 0) > 0 or (.inputsView.denied // false) or (.inputsView.unread // false) then [ { resourceRefId: "card-blueprint-detail-inputs" } ] else [] end)
         + (if (.contents.state // "none") != "none" then [ { resourceRefId: "card-blueprint-detail-contents" } ] else [] end)
         + [ { resourceRefId: "card-blueprint-detail-compositions" } ]
         + (if (.about.show // false) and ((.definitionAlert // null) == null) then [ { resourceRefId: "card-blueprint-detail-about" } ] else [] end)
         + (if (.deployedOn.show // false) then [ { resourceRefId: "card-blueprint-detail-deployed-on" } ] else [] end)
-        + [ { resourceRefId: "card-blueprint-detail-info" } ] }
+        + (if $moved then [ { resourceRefId: "card-blueprint-detail-conditions" } ] else [] end)
+        + [ { resourceRefId: "card-blueprint-detail-info" } ]) }
   resourcesRefs:
     items:
       - id: alert-blueprint-detail-migrated
@@ -78,6 +80,12 @@ spec:
       - id: card-blueprint-detail-info
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: card-blueprint-detail-info
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
+      - id: card-blueprint-detail-conditions
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-blueprint-detail-conditions
         namespace: {{ $.Values.namespace }}
         resource: cards
         verb: GET

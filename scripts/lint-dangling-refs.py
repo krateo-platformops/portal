@@ -11,7 +11,7 @@ live on the demo cluster for the whole 1.8.78-1.8.81 window:
   obs-stat-card-healthy      -> stat-healthy @ krateo-system      (it had moved to krateo-dashboard)
   obs-stat-card-failed       -> stat-failed  @ krateo-system       (likewise)
   compositions-page-header   -> new-composition @ krateo-compositions  (shell-owned, stayed put)
-  dashboard-page-header      -> new-composition @ krateo-dashboard     (likewise)
+  dashboard-page-header      -> dashboard-new-composition @ krateo-dashboard  (the dashboard's own copy)
 
 WHY NO GATE SAW THEM. Two reasons, and both are the point of this script:
 

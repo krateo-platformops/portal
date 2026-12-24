@@ -353,9 +353,9 @@ check('blueprints grid: at most one filled action', sum(1 for _, t in _acts if t
 # --- /blueprints/{namespace}/{name} ----------------------------------------------------------------
 detail_prog = named(bpage, 'RESTAction', 'blueprint-detail')['spec']['filter']
 CD = {'metadata': {'name': 'web-app', 'namespace': 'krateo-system'},
-      'spec': {'chart': {'repo': 'web-app', 'version': '1.4.2'}},
+      'spec': {'chart': {'repo': 'web-app', 'url': 'https://charts.example/blueprints', 'version': '1.4.2'}},
       'status': {'conditions': [{'type': 'Ready', 'status': 'True'}, {'type': 'Synced', 'status': 'True'}]}}
-CATALOG = {'entries': {'web-app': [{'version': '1.5.0'}, {'version': '1.4.2'}]}}
+CATALOG = {'entries': {'web-app': [{'version': '1.5.0', 'urls': ['https://charts.example/blueprints/web-app-1.5.0.tgz']}, {'version': '1.4.2', 'urls': ['https://charts.example/blueprints/web-app-1.4.2.tgz']}]}}
 ITEMS = [{'metadata': {'name': f'c{i}', 'namespace': 'team-alpha', 'creationTimestamp': f'2026-11-0{i + 1}T00:00:00Z'},
           'status': {'conditions': [{'type': 'Ready', 'status': 'False' if i == 0 else 'True'}]}} for i in range(3)]
 d = jq(detail_prog, {'name': 'web-app', 'namespace': 'krateo-system', 'compdef': CD, 'catalog': CATALOG, 'comps': {'items': ITEMS}})
@@ -365,7 +365,7 @@ check('blueprint detail: -> the prompt', prompt,
       'Explain blueprint "web-app" in namespace "krateo-system": it is at version 1.4.2 (latest 1.5.0), Ready=True, Synced=True, '
       'and 3 compositions run from it (1 not ready). Is it healthy, should I upgrade it, and what would an upgrade change for those compositions?')
 _, prompt = ask(jq(detail_prog, {'name': 'web-app', 'namespace': 'krateo-system', 'compdef': CD,
-                                 'catalog': {'entries': {'web-app': [{'version': '1.4.2'}]}}, 'compsError': ERR403})['askHref'])
+                                 'catalog': {'entries': {'web-app': [{'version': '1.4.2', 'urls': ['https://charts.example/blueprints/web-app-1.4.2.tgz']}]}}, 'compsError': ERR403})['askHref'])
 check('blueprint detail: at latest, compositions refused -> says both', prompt.split(': it is at ')[1].split('. Is it')[0],
       f'version 1.4.2 (the catalog\'s latest), Ready=True, Synced=True, and the compositions running from it could not be listed (access was denied)')
 missing = jq(detail_prog, {'name': 'gone', 'namespace': 'krateo-system'})
@@ -453,7 +453,7 @@ out = run_cat(community='1')
 href, prompt = ask(out['askHref'])
 check('marketplace: unfiltered -> self page', href, '/marketplace?community=1')
 check('marketplace: unfiltered -> the prompt', prompt,
-      "Help me choose from the Marketplace: it shows 3 outcome blueprints; 1 other catalog entries are single resources or operators. "
+      "Help me choose from the Marketplace: it shows 3 outcome blueprints; 0 other catalog entries are single resources. "
       "2 shown here are installed. What should I install for this platform, and why?")
 check('marketplace: never "newer" or "behind"', any(w in prompt for w in ('newer', 'behind')), False)
 href, prompt = ask(run_cat(category='database', q='red is', sort='recent', community='1')['askHref'])
@@ -519,8 +519,8 @@ check('tile, an OCI chart of another name -> not installed', (other['kafka']['in
 grid = named(mpage, 'Listy', 'marketplace-grid')['spec']
 check('grid, the card has Install and Open, each by catalog key and shown row by row', [(a['actionId'], a['label'], a['labelKey'], a['visibleWhenKey']) for a in grid['widgetData']['itemTemplate']['rowActions']],
       [('install', 'Install', 'app.shared.action.install', 'installVisible'), ('open', 'Open', 'app.marketplace.grid.action-open', 'openVisible')])
-check('grid, Install is the primary button and Open (installed) the outlined one', [(a['actionId'], a['type']) for a in grid['widgetData']['itemTemplate']['rowActions']], [('install', 'primary'), ('open', 'default')])
-check('grid, the tag and the certification footer are named by key fields', [grid['widgetData']['itemTemplate'][k] for k in ('secondaryTextKeyField', 'subSecondaryTextKeyField')], ['needKey', 'certKey'])
+check('grid, Install and Open are both outlined (twelve filled buttons in one grid make none the main one; the filled Install is on the detail page)', [(a['actionId'], a['type']) for a in grid['widgetData']['itemTemplate']['rowActions']], [('install', 'default'), ('open', 'default')])
+check('grid, the tag and the certification footer are named by key fields', [grid['widgetData']['itemTemplate'][k] for k in ('secondaryTextKeyField', 'subSecondaryTextKeyField')], ['needKey', 'footKey'])
 check('grid, the route is the row\'s (a leading "${" would be jq over the widget)',
       [a['path'] for a in grid['widgetData']['actions']['navigate'] if a['id'] == 'install'], ['/${actionPath}'])
 row = jq(expr_of(named(mpage, 'Listy', 'marketplace-grid'), 'dataSource'), {'cards': [cards['kafka']]})[0]
@@ -600,13 +600,13 @@ check('tile: one glyph per category, so the icon and the tag agree',
       {c['category']: c['icon'] for c in cat_cards.values() if c['category']},
       {'Database': 'fa-database', 'Security': 'fa-shield-halved', 'Compute': 'fa-server', 'Network': 'fa-network-wired', 'Storage': 'fa-hard-drive'})
 tmpl = named(mpage, 'Listy', 'marketplace-grid')['spec']['widgetData']['itemTemplate']
-check('tile: two title lines, the tag and the version badge (every icon 48 px)', (tmpl.get('secondaryText'), tmpl.get('subPrimaryText')), ('{needLabel}', 'v{version}'))
-check('tile: the footer names the certification level', tmpl.get('subSecondaryText'), '{certLabel}')
+check('tile: two title lines, the tag and the version badge (every icon 48 px)', (tmpl.get('secondaryText'), tmpl.get('subPrimaryText')), ('{needLabel}', '{versionLine}'))
+check('tile: the footer is the certification level (a blueprint) or the needed-by line (an operator)', tmpl.get('subSecondaryText'), '{footLabel}')
 check('tile: tinted by category, not by type', tmpl.get('color', {}).get('value'), '{categoryKey}')
 check('tile: the type tint is gone from the catalog', any('typeColor' in c for c in cat_cards.values()), False)
 row = jq(expr_of(named(mpage, 'Listy', 'marketplace-grid'), 'dataSource'), {'cards': [cat_cards['acm-chart']]})[0]
-check('tile: the row carries what the template reads', {k: row.get(k) for k in ('version', 'certLabel')},
-      {'version': '1.0.0', 'certLabel': 'Community'})
+check('tile: the row carries what the template reads', {k: row.get(k) for k in ('version', 'footLabel')},
+      {'version': '1.0.0', 'footLabel': 'Community'})
 check('tile: the installed check keeps its colour', tmpl.get('status', {}).get('color'), '{installedColor}')
 
 cat_details = {n: jq(detail_prog, {'name': n, 'catalog': CAT_INDEX, 'operators': CAT_OPS, 'compdefs': []}) for n in WANT_CAT}
@@ -649,7 +649,7 @@ def filters_checks():
     out = fx()
     check('filters: only outcomes, and Krateo certified ones by default', sorted(c['name'] for c in out['cards']), ['aws-vm', 'gcp-vm', 'gke'])
     check('filters: the count says what is hidden and where the rest went', (out['countKey'], out['countParams']),
-          ('app.marketplace.grid.count', {'count': 3, 'hidden': 2, 'other': 3}))
+          ('app.marketplace.grid.count-v2', {'count': 3, 'hidden': 2, 'other': 2}))
     out = fx(community='1')
     check('filters: Include community shows the community outcomes too', sorted(c['name'] for c in out['cards']), ['aws-vm', 'azure-vm', 'gcp-vm', 'gke', 'pg'])
     check('filters: certification on every card', {c['name']: c['certLabel'] for c in out['cards']},
@@ -667,7 +667,9 @@ def filters_checks():
     inst = [{'name': 'azure-vm', 'ns': 'team', 'version': '1.0.0', 'repo': '', 'url': 'oci://ghcr.io/x/charts/azure-vm'}]
     lab = lambda **kw: {c['name']: c['certLabel'] for c in fx(community='1', **kw)['cards']}['azure-vm']
     check('certification: Approved here from the onboarding evidence, installed', lab(records=[rec], rollout=ro, compdefs=inst), 'Approved here')
-    check('certification: not installed -> Community', lab(records=[rec], rollout=ro), 'Community')
+    check('certification: not installed, approved at this entry\'s digest -> Approved here (the approval belongs to the digest, as the entry page says)', lab(records=[rec], rollout=ro), 'Approved here')
+    check('certification: CONTROL not installed, approved at another digest -> Community', lab(records=[dict(rec, data=dict(rec['data'], **{'chart.digest': 'x', 'approved.digest': 'x'}))], rollout=ro), 'Community')
+    check('certification: CONTROL not installed, no record -> Community', lab(), 'Community')
     check('certification: an approval at another digest -> Community', lab(records=[dict(rec, data=dict(rec['data'], **{'chart.digest': 'x', 'approved.digest': 'x'}))], rollout=ro, compdefs=inst), 'Community')
     check('certification: a new version submitted, this one still approved -> Approved here', lab(records=[dict(rec, data=dict(rec['data'], **{'chart.digest': 'x', 'chart.by': 'cy', 'validated.digest': 'x'}))], rollout=ro, compdefs=inst), 'Approved here')
     check('certification: a record from before the rule (no approved.digest) -> Community', lab(records=[dict(rec, data={k: v for k, v in rec['data'].items() if k != 'approved.digest'})], rollout=ro, compdefs=inst), 'Community')
@@ -678,7 +680,7 @@ def filters_checks():
           ('/marketplace', ['category=database', 'community=1']))
     check('filters: the toggle route keeps the filters and turns it off', qs_of(out['communityToggle'][0]['route']), ('/marketplace', ['category=virtual-machine']))
     check('filters: no outcome in the catalog -> the reason, not an empty page', (fx(catalog={'entries': {'plain': FX['entries']['plain']}})['countKey'],
-          fx(catalog={'entries': {'plain': FX['entries']['plain']}})['countParams']), ('app.marketplace.grid.empty-no-outcome', {'other': 2}))
+          fx(catalog={'entries': {'plain': FX['entries']['plain']}})['countParams']), ('app.marketplace.grid.empty-no-outcome-v2', {'other': 1}))
     check('filters: every outcome community and the toggle off -> says so', (fx(catalog={'entries': {'pg': FX['entries']['pg']}})['countKey'],
           fx(catalog={'entries': {'pg': FX['entries']['pg']}})['countParams']), ('app.marketplace.grid.empty-community', {'count': 1}))
     check('filters: no toggle when every outcome is certified', fx(catalog={'entries': {'gke': FX['entries']['gke']}})['communityToggle'], [])
@@ -697,11 +699,11 @@ def filters_checks():
     check('filters: no category at all -> no what-you-need row', fx(catalog={'entries': {'x': fxentry('x')}}, community='1')['categoryFacets'], [])
     check('filters: the orders the index supports', fx()['sorts'], [{'value': 'name', 'label': 'Name (A–Z)'}, {'value': 'recent', 'label': 'Recently updated'}])
     page_items = items_of(named(mpage, 'Flex', 'page-marketplace'))
-    check('filters: page order', page_items, ['marketplace-page-header', 'marketplace-filters-row', 'marketplace-count', 'marketplace-registries', 'marketplace-active-search', 'marketplace-grid'])
+    check('filters: page order', page_items, ['marketplace-page-header', 'marketplace-section', 'marketplace-filters-row', 'marketplace-count', 'marketplace-registries', 'marketplace-active-search', 'marketplace-grid', 'marketplace-show-more', 'marketplace-uncovered-head', 'marketplace-uncovered-cells', 'marketplace-uncovered-actions'])
     row = named(mpage, 'Row', 'marketplace-filters-row')['spec']['widgetData']['items']
     check('filters: the toolbar, filters left and search right',
           [(i['resourceRefId'], i['size'], i.get('xs')) for i in row], [('marketplace-facets', 18, 24), ('marketplace-search-wrap', 6, 24)])
-    check('filters: the filters', items_of(named(mpage, 'Flex', 'marketplace-facets')), ['marketplace-category-chips', 'marketplace-community-toggle'])
+    check('filters: the filters', items_of(named(mpage, 'Flex', 'marketplace-facets')), ['marketplace-category-chips', 'marketplace-cloud-chips', 'marketplace-community-toggle'])
     check('filters: no keyword select, no type chips', [d['metadata']['name'] for d in mpage if d['metadata']['name'] in ('marketplace-keyword', 'marketplace-source-toggle')], [])
     header = named(mpage, 'PageHeader', 'marketplace-page-header')['spec']
     check('filters: no count beside the title', [t['forPath'] for t in header.get('widgetDataTemplate') or [] if t['forPath'] in ('counter', 'counterLabel')], [])
@@ -710,7 +712,7 @@ def filters_checks():
           (grid_t['color']['value'], sorted(grid_t['color']['map']), grid_t['color']['default'], 'red' in grid_t['color']['map'].values()),
           ('{categoryKey}', ['database', 'environment', 'kubernetes-cluster', 'network', 'storage', 'virtual-machine'], 'gray', False))
     check('grid: one verb per card (Install or Open, never both), no Details button', [a['actionId'] for a in grid_t['rowActions']], ['install', 'open'])
-    check('every card shows exactly one of them, and one certification key', all((r['installVisible'], r['openVisible']) in (('true', 'false'), ('false', 'true')) and r['certKey'] in ('app.marketplace.grid.cert-krateo', 'app.marketplace.grid.cert-approved', 'app.marketplace.grid.cert-community') for r in jq(expr_of(named(mpage, 'Listy', 'marketplace-grid'), 'dataSource'), out)), True)
+    check('every card shows exactly one of them, and one certification key', all((r['installVisible'], r['openVisible']) in (('true', 'false'), ('false', 'true')) and r['footKey'] in ('app.marketplace.grid.cert-krateo', 'app.marketplace.grid.cert-approved', 'app.marketplace.grid.cert-community') for r in jq(expr_of(named(mpage, 'Listy', 'marketplace-grid'), 'dataSource'), out)), True)
     rows = jq(expr_of(named(mpage, 'Listy', 'marketplace-grid'), 'dataSource'), out)
     check('grid: each row carries its need as the tint key', all(r.get('categoryKey') == c.get('need', '') for r, c in zip(rows, out['cards'])) and len(rows) > 0, True)
     check('filters: the category chips read categoryFacets', jq(expr_of(named(mpage, 'Listy', 'marketplace-category-chips'), 'dataSource'), out), out['categoryFacets'])
@@ -718,8 +720,8 @@ def filters_checks():
           {d['metadata']['name']: sorted(set(d['spec']['keyExtras']) - {'spotlight'}) for d in mpage
            # marketplace-registries is "From N registries": it counts the registries that were read, which no filter changes, so it is not a view of the filtered catalog.
            if d.get('kind') != 'RESTAction' and (d.get('spec', {}).get('apiRef') or {}).get('name') == 'blueprints-catalog' and d['metadata']['name'] != 'marketplace-registries'},
-          {n: ['category', 'community', 'q', 'sort'] for n in ('marketplace-grid', 'marketplace-category-chips',
-                                                                         'marketplace-community-toggle', 'marketplace-count', 'marketplace-page-header', 'marketplace-ask-agentiko')})
+          {n: ['category', 'cloud', 'community', 'q', 'section', 'show', 'sort'] for n in ('marketplace-category-chips', 'marketplace-cloud-chips', 'marketplace-community-toggle',
+                                                                          'marketplace-page-header', 'marketplace-ask-agentiko', 'marketplace-grid', 'marketplace-count', 'marketplace-show-more', 'marketplace-uncovered-head', 'marketplace-uncovered-cells', 'marketplace-uncovered-actions', 'marketplace-uncovered-add-registry')})
 
 
 # Run as one unit: on code without the filters a missing key is one failure, not a traceback.

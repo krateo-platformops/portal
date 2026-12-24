@@ -526,16 +526,37 @@ def _():
 def _():
     def b(**kw):
         d = resolved('dashboard-customize', 'Button', layout_out(**kw))
-        return d['disabled'], d['tooltip']
+        return d['disabled'], (d['disabledReasonKey'] if d['disabled'] else '')
     check('usable', b(), (False, ''))
-    check('not enabled: disabled, with the sentence', b(error=STATUS(404)), (True, "Personalization isn't enabled on this installation"))
-    check('forbidden: the same', b(error=STATUS(403)), (True, "Personalization isn't enabled on this installation"))
-    check('unreadable: disabled, and not said to be "not enabled"', b(error=STATUS(500)), (True, 'Your layout could not be read. Try again in a moment.'))
+    check('not enabled: disabled, with its reason', b(error=STATUS(404)), (True, 'app.dashboard.customize.reason-not-enabled'))
+    check('forbidden: disabled, and the reason is the person\'s access (not "not enabled")', b(error=STATUS(403)), (True, 'app.dashboard.customize.reason-no-access'))
+    check('unreadable: disabled, and not said to be "not enabled"', b(error=STATUS(500)), (True, 'app.dashboard.customize.reason-unreadable'))
+    check('the English beside the key is the sentence of the commonest cause', named(DASH, 'Button', 'dashboard-customize')['spec']['widgetData']['disabledReason'], "Personalization isn't enabled on this installation")
     act = named(DASH, 'Button', 'dashboard-customize')['spec']['widgetData']['actions']['openDrawer'][0]
     check('it opens the drawer', (act['type'], act['resourceRefId'], act['title']), ('openDrawer', 'dashboard-customize-body', 'Customize dashboard'))
     header = named(DASH, 'PageHeader', 'dashboard-page-header')['spec']['widgetData']['items']
-    check('it is in the page header, before Ask Agentiko and New composition', [i['resourceRefId'] for i in header], ['dashboard-customize', 'dashboard-ask-agentiko', 'new-composition'])
+    check('it is in the page header, before Ask Agentiko and New composition', [i['resourceRefId'] for i in header], ['dashboard-customize', 'dashboard-ask-agentiko', 'dashboard-new-composition'])
 
+
+
+@case('Create composition is greyed, with the reason, only when the caller may create in no namespace; with no answer it stays usable')
+def _():
+    def b(out):
+        d = resolved('dashboard-new-composition', 'Button', out)
+        return d['disabled']
+    check('a namespace to create in', b({'blueprints': [{'name': 'a'}], 'noNamespace': False}), False)
+    check('blueprints ready but no namespace to create in: greyed', b({'blueprints': [], 'noNamespace': True}), True)
+    check('no blueprint at all (not the same answer): usable', b({'blueprints': [], 'none': True, 'noNamespace': False}), False)
+    check('the blueprint list could not be read: usable, the picker says what it finds', b({'readFailed': True}), False)
+    check('no answer at all: usable', b({}), False)
+    for m in MARKERS:
+        check(f'{m["reason"]}: the marker of a failed apiRef is no answer: usable', b(m), False)
+    w = named(DASH, 'Button', 'dashboard-new-composition')['spec']['widgetData']
+    check('the reason is by key, with its English beside it', (w['disabledReason'], w['disabledReasonKey']), ('Not available with your access', 'app.dashboard.new-composition.no-namespace'))
+    check('it opens the same picker as the shell\'s button', (w['actions']['openDrawer'][0]['resourceRefId'], w['clickActionId']), ('compositions-picker', 'new-composition-open'))
+    refs = {r['id']: r for r in named(DASH, 'Button', 'dashboard-new-composition')['spec']['resourcesRefs']['items']}
+    check('the picker ref points at the compositions page namespace', (refs['compositions-picker']['namespace'], refs['compositions-picker']['name']), ('krateo-compositions', 'compositions-picker'))
+    check('it reads the dashboard\'s own createable-blueprints', named(DASH, 'Button', 'dashboard-new-composition')['spec']['apiRef']['name'], 'createable-blueprints')
 
 # --- 6b. the layout cannot be computed at all ------------------------------------------------------------
 # snowplow#1697: a widget annotated `krateo.io/api-ref-on-error: template` whose apiRef fails (the RESTAction
@@ -545,7 +566,6 @@ def _():
 # marker never does.
 MARKERS = [{'available': False, 'reason': 'JQCompile', 'status': 0}, {'available': False, 'reason': 'Upstream5xx', 'status': 503},
            {'available': False, 'reason': 'Timeout', 'status': 0}, {'available': False, 'reason': 'Forbidden', 'status': 403}]
-COULDNT = "Personalization couldn't be loaded"
 
 
 @case('every widget that reads the layout survives its failure: it declares it, and the marker is not an answer of the RESTAction')
@@ -572,13 +592,14 @@ def _():
         check(f'{m["reason"]}: every section shown', items, DEFAULT_UNREAD)
         check(f'{m["reason"]}: no default Namespace, as for any default', root['queryDefaults'], [{'name': 'projects', 'value': ''}])
         d = resolved('dashboard-customize', 'Button', m)
-        check(f'{m["reason"]}: Customize disabled with the reason', (d['disabled'], d['tooltip']), (True, COULDNT))
+        check(f'{m["reason"]}: Customize disabled with the reason', (d['disabled'], d['disabledReasonKey']), (True, 'app.dashboard.customize.reason-not-loaded'))
     # the states of the RESTAction keep their own words, and none of them says "couldn't be loaded"
     def tip(**kw):
-        return resolved('dashboard-customize', 'Button', layout_out(**kw))['tooltip']
-    check('not enabled keeps its sentence', tip(error=STATUS(404)), "Personalization isn't enabled on this installation")
-    check('unreadable keeps its sentence', tip(error=STATUS(500)), 'Your layout could not be read. Try again in a moment.')
-    check('anonymous keeps its sentence', tip(user=None), "Personalization isn't enabled on this installation")
+        d = resolved('dashboard-customize', 'Button', layout_out(**kw))
+        return d['disabledReasonKey'] if d['disabled'] else ''
+    check('not enabled keeps its reason', tip(error=STATUS(404)), 'app.dashboard.customize.reason-not-enabled')
+    check('unreadable keeps its reason', tip(error=STATUS(500)), 'app.dashboard.customize.reason-unreadable')
+    check('anonymous keeps its reason', tip(user=None), 'app.dashboard.customize.reason-not-enabled')
     check('usable: no reason', tip(), '')
 
 

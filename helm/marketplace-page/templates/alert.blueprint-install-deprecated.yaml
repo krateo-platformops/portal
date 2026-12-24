@@ -1,0 +1,25 @@
+{{/* A DEPRECATED blueprint, said on its install page: the newest version carries `deprecated: true` in the index (marketplace.deprecatedDefs). The words are the index's own
+     reason when it gives one, and the chart to use instead when it names one the catalog holds, as a link. The form under it has its button off. Mounted only for a deprecated entry. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-install-deprecated
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: blueprint-install-origin
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: warning
+    showIcon: true
+    title: Not offered for new installations.
+    titleKey: app.marketplace.deprecated.not-offered
+  widgetDataTemplate:
+    {{/* The lines under the title: the reason as the index writer's own line (data, shown as delivered), then "Use X instead." as a LINK to X when the catalog holds it. */}}
+    - forPath: rowItems
+      expression: '${ (if (.deprecated.reason // "") != "" then [ { text: .deprecated.reason } ] else [] end) + (if (.deprecated.successor // "") != "" then [ { text: ("Use " + .deprecated.successor + " instead."), textKey: "app.marketplace.deprecated.use-successor", textParams: { successor: .deprecated.successor }, href: ("/marketplace/" + .deprecated.successorId) } ] else [] end) }'
+  resourcesRefs:
+    items: []

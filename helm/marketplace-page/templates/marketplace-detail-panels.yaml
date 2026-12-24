@@ -29,6 +29,7 @@ spec:
         ${ [ { resourceRefId: "paragraph-marketplace-detail-installed" } ]
         + (if (.compositionsState // "none") == "listed" then [ { resourceRefId: "list-marketplace-detail-compositions" }, { resourceRefId: "button-marketplace-detail-compositions-link" } ]
            elif (.compositionsState // "none") == "none" then []
+           elif (.operator // false) and (.compositionsState // "") == "empty" then []
            else [ { resourceRefId: "paragraph-marketplace-detail-compositions-note" } ] end) }
   resourcesRefs:
     items:
@@ -159,8 +160,8 @@ spec:
     name: marketplace-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    label: All compositions
-    labelKey: app.marketplace.detail.comps-all
+    label: "{count, plural, one {Open the blueprint page} other {All # compositions on the blueprint page}}"
+    labelKey: app.marketplace.detail.comps-open
     type: link
     size: middle
     clickActionId: open
@@ -200,7 +201,7 @@ spec:
     - forPath: items
       expression: >-
         ${ [ { resourceRefId: "paragraph-marketplace-detail-prereqs" } ]
-        + (if ((.prerequisites // []) | length) > 0 then [ { resourceRefId: "list-marketplace-detail-prereqs" } ] else [] end) }
+        + (if ((.prerequisites // []) | length) > 0 then [ { resourceRefId: "list-marketplace-detail-prereqs" } ] + (if (.prerequisitesUnmet // false) then [ { resourceRefId: "paragraph-marketplace-detail-prereqs-unmet" } ] else [] end) + [ { resourceRefId: "paragraph-marketplace-detail-prereqs-how" } ] else [] end) }
   resourcesRefs:
     items:
       - id: paragraph-marketplace-detail-prereqs
@@ -215,6 +216,54 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: listies
         verb: GET
+      - id: paragraph-marketplace-detail-prereqs-unmet
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-detail-prereqs-unmet
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: paragraph-marketplace-detail-prereqs-how
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-detail-prereqs-how
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+---
+{{/* WHAT HAPPENS IF YOU INSTALL WITH A PREREQUISITE NOT MET (canvas C2/C3), only the part that is true: nothing refuses it. No controller reads the chart's krateo.io/requires-* declarations
+     (core-provider and composition-dynamic-controller carry no code that reads them: only the portal's pages and the installer's release check do), so the install is not stopped and not
+     delayed. What a missing part then breaks depends on the blueprint, and the page does not guess it. Drawn only when some prerequisite is not met or not found. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-detail-prereqs-unmet
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  widgetData:
+    text: "You can still install it: the platform shows these prerequisites but doesn’t enforce them."
+    textKey: app.marketplace.detail.prereq-unmet-proceed
+    type: secondary
+  resourcesRefs:
+    items: []
+---
+{{/* HOW THE ROWS ABOVE WERE CHECKED (canvas C2/C3), said once under them: now, as the person asking, against what is installed on this cluster. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-detail-prereqs-how
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  widgetData:
+    text: 'Checked now, with your access, against the kinds and components installed on this cluster.'
+    textKey: app.marketplace.detail.prereq-how-checked
+    type: secondary
+  resourcesRefs:
+    items: []
 ---
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -255,94 +304,41 @@ spec:
     dataSource: []
     itemLayout: horizontal
     split: false
+    {{/* "Open" on a component row only when an operator of this catalog provides it (provides-component, by equality) and the row is not met; no provider, no button, never a dead link. */}}
     itemTemplate:
-      primaryText: '{name}'
+      primaryText: '{title}'
+      primaryTextKeyField: titleKey
+      primaryTextParamsField: titleParams
       secondaryText: '{label}'
+      secondaryTextKeyField: labelKey
+      secondaryTextParamsField: labelParams
       subPrimaryText: '{why}'
+      rowActionsDisplay: buttons
+      rowActions:
+        - actionId: open-operator
+          label: Open
+          labelKey: app.marketplace.grid.action-open
+          icon: fa-arrow-up-right-from-square
+          type: default
+          visibleWhenKey: openVisible
+        {{/* One button on a row of resource kinds that a definitions chart of this catalog provides and that are not all here: it opens that chart's install page. */}}
+        - actionId: install-defs
+          label: Install the definitions
+          labelKey: app.marketplace.detail.install-definitions
+          icon: fa-download
+          type: default
+          visibleWhenKey: defsVisible
+    actions:
+      navigate:
+        - id: open-operator
+          type: navigate
+          path: /${actionPath}
+        - id: install-defs
+          type: navigate
+          path: /${actionPath}
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ .prerequisites // [] }'
-  resourcesRefs:
-    items: []
----
-{{/* "Certification evidence": what can be said BEFORE the chart is part of this platform. Krateo certified is earned */}}
-{{/* automatically by one criterion, a successful install test of this exact digest, read from the catalog entry (no */}}
-{{/* support window: certified blueprints stay supported), so the evidence is one row. Approved here is recorded per */}}
-{{/* registered blueprint, so before install it cannot exist and the line under the row says so. */}}
-kind: Card
-apiVersion: widgets.templates.krateo.io/v1beta1
-metadata:
-  name: card-marketplace-detail-cert
-  namespace: {{ $.Values.namespace }}
-  annotations:
-    "krateo.io/verbose": "true"
-spec:
-  keyExtras: [name]
-  widgetData:
-    title: Certification evidence
-    titleKey: app.marketplace.detail.cert-title
-    items:
-      - resourceRefId: descriptions-marketplace-detail-cert-krateo
-      - resourceRefId: paragraph-marketplace-detail-cert-approved
-  resourcesRefs:
-    items:
-      - id: descriptions-marketplace-detail-cert-krateo
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: descriptions-marketplace-detail-cert-krateo
-        namespace: {{ $.Values.namespace }}
-        resource: descriptions
-        verb: GET
-      - id: paragraph-marketplace-detail-cert-approved
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: marketplace-detail-cert-approved
-        namespace: {{ $.Values.namespace }}
-        resource: paragraphs
-        verb: GET
----
-kind: Descriptions
-apiVersion: widgets.templates.krateo.io/v1beta1
-metadata:
-  name: descriptions-marketplace-detail-cert-krateo
-  namespace: {{ $.Values.namespace }}
-  annotations:
-    "krateo.io/verbose": "true"
-spec:
-  keyExtras: [name]
-  apiRef:
-    name: marketplace-detail
-    namespace: {{ $.Values.namespace }}
-  widgetData:
-    column: 1
-    variant: form
-    bordered: false
-    size: small
-    items: []
-  widgetDataTemplate:
-    - forPath: items
-      expression: >-
-        ${ [ { label: "Krateo certified", labelKey: "app.marketplace.grid.cert-krateo",
-               value: (if (.certified // false) then "Real install test passed for this exact version" else "No install test recorded for this version" end),
-               valueKey: (.certKrateoKey // "app.marketplace.detail.cert-krateo-value-no"), valueStyle: "text" } ] }
-  resourcesRefs:
-    items: []
----
-kind: Paragraph
-apiVersion: widgets.templates.krateo.io/v1beta1
-metadata:
-  name: marketplace-detail-cert-approved
-  namespace: {{ $.Values.namespace }}
-  annotations:
-    "krateo.io/verbose": "true"
-spec:
-  keyExtras: [name]
-  apiRef:
-    name: marketplace-detail
-    namespace: {{ $.Values.namespace }}
-  widgetData:
-    text: ""
-  widgetDataTemplate:
-    - forPath: textKey
-      expression: '${ .certApprovedKey // "app.marketplace.detail.cert-approved-after-install" }'
+      expression: '${ (.prerequisites // []) | map(. + { title: (.title // .name) }) }'
   resourcesRefs:
     items: []
 ---

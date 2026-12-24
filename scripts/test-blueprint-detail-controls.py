@@ -114,20 +114,30 @@ def confirmation_failures(docs, ra):
                          'conditions': [{'type': 'Ready', 'status': 'True'}, {'type': 'Synced', 'status': 'True'}]}}
         return jq(prog, dict({'name': 'acme-feedback', 'namespace': 'krateo-system', 'compdef': cd, 'catalog': {'entries': {}}}, **more))
 
+    def strip(c):
+        # the tag's catalog key is the page-wide state key (compositionStateKey); what the tag says is compared, not which key
+        if isinstance(c, dict) and isinstance(c.get('alert'), dict) and 'items' in c['alert']:
+            c = dict(c, alert=dict(c['alert'], items=[{k: v for k, v in i.items() if k != 'tagKey'} for i in c['alert']['items']]))
+        return c
+
     def check(label, got, want):
+        got = strip(got)
         if got != want:
             f.append(f'confirmation, {label}: {got!r} != {want!r}')
 
-    head = {'title': 'Uninstall acme-feedback?', 'message': 'This removes the blueprint acme-feedback from the Platform.', 'okLabel': 'Uninstall'}
+    head = {'title': 'Uninstall acme-feedback?', 'titleKey': 'app.blueprints.detail.uninstall-title', 'titleParams': {'name': 'acme-feedback'},
+            'message': 'This removes the blueprint acme-feedback from the Platform.', 'messageKey': 'app.blueprints.detail.uninstall-message', 'messageParams': {'name': 'acme-feedback'},
+            'okLabel': 'Uninstall', 'okLabelKey': 'app.blueprints.detail.uninstall'}
     check('one composition (the mockup)', page(comps={'items': [comp('acme-feedback-controller', paused=True)]}).get('confirmation'),
-          dict(head, alert={'type': 'warning', 'message': '1 composition was created from it.',
+          dict(head, alert={'type': 'warning', 'message': '1 composition was created from it.', 'messageKey': 'app.blueprints.detail.uninstall-comps', 'messageParams': {'count': 1},
                             'items': [{'label': 'acme-feedback-controller · krateo-system', 'href': '/compositions/krateo-system/acme-feedback-controller', 'tag': 'Paused'}]}))
     two = page(comps={'items': [comp('a'), comp('bb', ready='False')]}).get('confirmation') or {}
+    check('twelve and two carry the plural key and the count', ((two.get('alert') or {}).get('messageKey'), (two.get('alert') or {}).get('messageParams')), ('app.blueprints.detail.uninstall-comps', {'count': 2}))
     check('two: plural, newest first, each its state', ((two.get('alert') or {}).get('message'), [(i['label'], i['tag']) for i in (two.get('alert') or {}).get('items', [])]),
           ('2 compositions were created from it.', [('bb · krateo-system', 'Not ready'), ('a · krateo-system', 'Ready')]))
     check('none: no Alert', page(comps={'items': []}).get('confirmation'), head)
     check('not listed: says so, never "none"', page(compsError=[{'message': 'forbidden'}]).get('confirmation'),
-          dict(head, alert={'type': 'warning', 'message': 'The compositions created from it could not be listed.'}))
+          dict(head, alert={'type': 'warning', 'message': 'The compositions created from it could not be listed.', 'messageKey': 'app.blueprints.detail.uninstall-comps-failed'}))
     many = page(comps={'items': [comp('c' * (i + 1)) for i in range(12)]}).get('confirmation') or {}
     check('twelve: ten listed, the count is all of them', ((many.get('alert') or {}).get('message'), len((many.get('alert') or {}).get('items', []))),
           ('12 compositions were created from it. The ten most recent are listed.', 10))

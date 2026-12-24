@@ -1,0 +1,471 @@
+{{/* ============================================================================= */}}
+{{/* OPERATOR half of the Marketplace detail page (route /marketplace/{name}, an entry the chart marks `krateo.io/kind: operator`). */}}
+{{/* Everything is shaped by the marketplace-detail RESTAction (opState, opParts, opNotice, opNeededBy, operatorAction); these widgets only slice it. */}}
+{{/* Status comes from the operator's COMPOSITION (the person's own list), never from the CompositionDefinition; the not-ready message is the Composition's, word for word. */}}
+{{/* The columns choose between the blueprint cards and these by `.operator` (marketplace-detail.yaml). */}}
+{{/* ============================================================================= */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-operator-notice
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: warning
+    showIcon: true
+    title: Not ready
+    titleKey: app.marketplace.operator.status-failed
+    description: ""
+  widgetDataTemplate:
+    - forPath: type
+      expression: '${ (.opNotice // {}).type // "warning" }'
+    - forPath: titleKey
+      expression: '${ ({ failed: "app.marketplace.operator.status-failed", degraded: "app.marketplace.operator.status-degraded", drift: "app.shared.composition-state.drift", pending: "app.shared.composition-state.pending", paused: "app.shared.composition-state.paused", unknown: "app.marketplace.operator.status-unknown" }[.opState] // "app.marketplace.operator.status-failed") }'
+    - forPath: description
+      expression: '${ (.opNotice // {}).description // "" }'
+  resourcesRefs:
+    items: []
+---
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-operator-older
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: warning
+    showIcon: true
+    title: The definitions are older than the operator
+    titleKey: app.marketplace.operator.notice-older-title
+    description: "The operator needs definitions {range}, this cluster has {version}. Update the definitions first; until then, new settings have no effect."
+    descriptionKey: app.marketplace.operator.notice-older
+  widgetDataTemplate:
+    - forPath: descriptionParams
+      expression: '${ (.opNotice // {}).params // {} }'
+  resourcesRefs:
+    items: []
+---
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-operator-notsetup
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: info
+    showIcon: true
+    title: Installed, not set up yet
+    titleKey: app.marketplace.operator.notice-notsetup-title
+    description: ""
+  widgetDataTemplate:
+    - forPath: description
+      expression: '${ (.opNotice // {}).description // "" }'
+  resourcesRefs:
+    items: []
+---
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-marketplace-operator-parts
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Parts
+    titleKey: app.marketplace.operator.parts-title
+    items:
+      - resourceRefId: list-marketplace-operator-parts
+  resourcesRefs:
+    items:
+      - id: list-marketplace-operator-parts
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: list-marketplace-operator-parts
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+---
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: list-marketplace-operator-parts
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    dataSource: []
+    itemLayout: horizontal
+    split: false
+    itemTemplate:
+      iconVariant: dot
+      color:
+        value: '{color}'
+        map:
+          green: green
+          red: red
+          orange: orange
+          gray: gray
+        default: gray
+      primaryText: '{part}'
+      primaryTextKeyField: partKey
+      subPrimaryText: '{detail}'
+      secondaryText: '{stateLabel}'
+      secondaryTextKeyField: stateKey
+      secondaryTextAsTag: true
+      rowActionsDisplay: buttons
+      rowActions:
+        - actionId: install-definitions
+          label: Install the definitions
+          labelKey: app.marketplace.operator.definitions-install
+          icon: fa-download
+          type: default
+          visibleWhenKey: installVisible
+    actions:
+      navigate:
+        - id: install-definitions
+          type: navigate
+          path: /${actionPath}
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ .opParts // [] }'
+  resourcesRefs:
+    items: []
+---
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-marketplace-operator-needed-by
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Blueprints that need it
+    titleKey: app.marketplace.operator.needed-by-title
+    items:
+      - resourceRefId: list-marketplace-operator-needed-by
+  resourcesRefs:
+    items:
+      - id: list-marketplace-operator-needed-by
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: list-marketplace-operator-needed-by
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+---
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: list-marketplace-operator-needed-by
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    dataSource: []
+    itemLayout: horizontal
+    split: false
+    itemTemplate:
+      navigateTo: '{navHref}'
+      primaryText: '{title}'
+      subPrimaryText: '{detail}'
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ .opNeededBy // [] }'
+  resourcesRefs:
+    items: []
+---
+{{/* The "..." menu of an installed operator: Delete, and nothing else. It is mounted only for a caller whose DELETE the authorizer has not refused (opMayDelete, as the blueprint page does it). */}}
+kind: Dropdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-operator-more
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+      - buttons
+    ariaLabel: More actions
+    ariaLabelKey: app.marketplace.operator.more-aria
+    placement: bottomRight
+    items:
+      - resourceRefId: marketplace-operator-delete
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: (if (.opDeleteBlocked // false) then "marketplace-operator-delete-blocked" else "marketplace-operator-delete" end) } ] }'
+  resourcesRefs:
+    items:
+      - id: marketplace-operator-delete
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-operator-delete
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: marketplace-operator-delete-blocked
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-operator-delete-blocked
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+---
+{{/* Delete: DELETE on the operator's CompositionDefinition (the target resolved by the RESTAction, .opGvr), behind the engine's confirmation. The confirmation says what stays and, when blueprints need the operator, lists them. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-operator-delete
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Delete
+    labelKey: app.marketplace.operator.delete
+    icon: fa-trash
+    type: default
+    danger: true
+    size: middle
+    clickActionId: delete
+    actions:
+      rest:
+        - id: delete
+          type: rest
+          resourceRefId: delete-operator-compdef
+          headers:
+            - 'Accept: application/json'
+          requireConfirmation: true
+          successMessage: Operator deleted
+          successMessageKey: app.marketplace.operator.deleted
+          onSuccessNavigateTo: /marketplace
+          loading:
+            display: true
+  widgetDataTemplate:
+    - forPath: actions.rest[0].confirmation
+      expression: '${ .opDeleteConfirmation }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+    - template:
+        id: delete-operator-compdef
+        apiVersion: ${ .opGvr.apiVersion }
+        resource: ${ .opGvr.resource }
+        name: ${ .opGvr.name }
+        namespace: ${ .opGvr.namespace }
+        verb: DELETE
+---
+{{/* With a Composition made from the operator, Delete is off and says why; nothing is sent. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-operator-delete-blocked
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Delete
+    labelKey: app.marketplace.operator.delete
+    icon: fa-trash
+    type: default
+    danger: true
+    size: middle
+    disabled: true
+    tooltip: Delete its composition first
+    tooltipKey: app.marketplace.operator.delete-blocked
+    clickActionId: none
+    actions:
+      navigate:
+        - id: none
+          type: navigate
+          path: /marketplace
+  resourcesRefs:
+    items: []
+---
+{{/* The operator's fixed namespace (krateo.io/install-namespace), said before the form. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-operator-ns-create
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: warning
+    showIcon: true
+    title: "This operator is always installed in {namespace}, which doesn’t exist yet. Create it first, then set the operator up."
+    titleKey: app.marketplace.operator.ns-absent-create
+  widgetDataTemplate:
+    - forPath: titleParams
+      expression: '${ { namespace: ((.opNs.params // {}).namespace) } }'
+  resourcesRefs:
+    items: []
+---
+{{/* The operator's fixed namespace (krateo.io/install-namespace), said before the form. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-operator-ns-ask
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: warning
+    showIcon: true
+    title: "This operator is always installed in {namespace}, which doesn’t exist yet. Ask a platform administrator to create it."
+    titleKey: app.marketplace.operator.ns-absent-ask
+  widgetDataTemplate:
+    - forPath: titleParams
+      expression: '${ { namespace: ((.opNs.params // {}).namespace) } }'
+  resourcesRefs:
+    items: []
+---
+{{/* The operator's fixed namespace (krateo.io/install-namespace), said before the form. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-operator-ns-nocomp
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: warning
+    showIcon: true
+    title: "You can’t create the composition in {namespace}."
+    titleKey: app.marketplace.operator.ns-no-create
+  widgetDataTemplate:
+    - forPath: titleParams
+      expression: '${ { namespace: ((.opNs.params // {}).namespace) } }'
+  resourcesRefs:
+    items: []
+---
+{{/* The operator's fixed namespace (krateo.io/install-namespace), said before the form. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-operator-ns-invalid
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: warning
+    showIcon: true
+    title: "The chart names a namespace that isn’t valid: “{value}”. Choose one yourself."
+    titleKey: app.marketplace.operator.ns-invalid
+  widgetDataTemplate:
+    - forPath: titleParams
+      expression: '${ { value: ((.opNs.params // {}).value) } }'
+  resourcesRefs:
+    items: []
+---
+{{/* Create the operator's fixed namespace: one POST /call as the signed-in person (their own rights, never the portal's), a plain namespace with no label and no annotation. Shown only when the namespace is missing and the check said the person may create namespaces. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-operator-create-ns
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Create namespace
+    labelKey: app.marketplace.operator.ns-create
+    icon: fa-plus
+    type: primary
+    size: middle
+    clickActionId: create-ns
+    actions:
+      rest:
+        - id: create-ns
+          type: rest
+          resourceRefId: create-operator-ns
+          headers:
+            - 'Content-Type: application/json'
+          successMessage: Namespace created
+          successMessageKey: app.marketplace.operator.ns-created
+          loading:
+            display: true
+  widgetDataTemplate:
+    - forPath: actions.rest[0].payload
+      expression: '${ { apiVersion: "v1", kind: "Namespace", metadata: { name: ((.opNs // {}).name // "") } } }'
+    - forPath: actions.rest[0].onSuccessNavigateTo
+      expression: '${ "/marketplace/" + (.name // "") }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+    - template:
+        id: create-operator-ns
+        apiVersion: v1
+        resource: namespaces
+        verb: POST

@@ -24,3 +24,27 @@ def installedKinds:
       | select(.apiVersion != "" and .resource != "" and (.apiVersion | test("^[^/]+/[^/]+$")))
       | { group: (.apiVersion | split("/")[0]), version: (.apiVersion | split("/")[1]), resource: .resource } ];
 {{- end -}}
+
+{{/* The CompositionDefinition of the chart installed here, as the {namespace, name} the access probe of the operator page's Delete asks about (the delete a person's own RBAC allows or not). Needs withLive, installedOf, as installedKinds does. */}}
+{{- define "portal.marketplaceInstalledCd" -}}
+def installedCd:
+  withLive
+  | ((.name // "") | tostring) as $id
+  | (($id | split("~")[0]) // "") as $n
+  | (if $n == "" then [] else (((.catalog // {}).entries[$id]) // ((.operators // {}).entries[$id]) // [] | [ .[] | objects ]) end) as $vers
+  | (if $n == "" then null else installedOf($n; $vers; (.compdefs // [])) end) as $inst
+  | [ $inst | objects | { namespace: (.ns // ""), name: (.name // "") } | select(.namespace != "" and .name != "") ];
+{{- end -}}
+
+{{/* The namespace the operator is always installed in, and the resource its Composition is made of, as the rows the namespace read and the create-right probe iterate. Needs catalogDefs, operatorDefs, installedDefs. One row when the newest entry is an operator naming a valid install-namespace; none otherwise (and for the create-right: none until the definition is installed). */}}
+{{- define "portal.marketplaceInstallNs" -}}
+def installNsLatest:
+  withLive
+  | ((.name // "") | tostring) as $id
+  | ( ((.catalog // {}).entries[$id]) // ((.operators // {}).entries[$id]) // [] | [ .[] | objects ] | sort_by(.version // "" | withLiveVer) | reverse | (.[0] // {}) ) as $latest
+  | (($id | split("~")[0]) // "") as $n
+  | ( ((.catalog // {}).entries[$id]) // ((.operators // {}).entries[$id]) // [] | [ .[] | objects ] ) as $vers
+  | { latest: $latest, ns: ($latest | installNsOf).name, inst: (if $n == "" then null else installedOf($n; $vers; (.compdefs // [])) end) };
+def installNsRows: installNsLatest | if (.latest | isOperator) and .ns != "" then [ { ns: .ns } ] else [] end;
+def installNsCompRows: installNsLatest | if (.latest | isOperator) and .ns != "" and .inst != null and ((.inst.resource // "") != "") then [ { ns: .ns, resource: .inst.resource } ] else [] end;
+{{- end -}}

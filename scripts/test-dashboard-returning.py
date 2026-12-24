@@ -158,7 +158,7 @@ check('the header: all ready; some need them; some on their way',
       ('app.dashboard.returning.subtitle-ready', 'app.dashboard.returning.subtitle-needs', 'app.dashboard.returning.subtitle-progress'))
 check('the header says how many and where, as parameters', hdr(total=4, ready=2, needs=1, progress=1, namespaces=['alex', 'beta'])['subtitleParams'], {'total': 4, 'ready': 2, 'needs': 1, 'progress': 1, 'namespaces': 'alex, beta'})
 check('a failed read draws the base line, never a count', hdr(readFailed=True)['subtitleKey'], 'app.dashboard.returning.subtitle')
-check('the header has Customize, Ask Agentiko and Create composition', [i['resourceRefId'] for i in named('PageHeader', 'dashboard-returning-header')['spec']['widgetData']['items']], ['dashboard-customize', 'dashboard-ask-agentiko', 'new-composition'])
+check('the header has Customize, Ask Agentiko and Create composition', [i['resourceRefId'] for i in named('PageHeader', 'dashboard-returning-header')['spec']['widgetData']['items']], ['dashboard-customize', 'dashboard-ask-agentiko', 'dashboard-new-composition'])
 
 banner = lambda a: resolved('Card', 'dashboard-returning-attention-card', {'attention': a}).get('hidden', False)  # noqa: E731
 check('the banner: drawn only when a composition needs the person (the card is hidden otherwise, and there is no Flex around it)', (banner({'name': 'b'}), banner(None), [d['metadata']['name'] for d in DOCS if d.get('kind') == 'Flex' and d['metadata']['name'] == 'dashboard-returning-attention']), (False, True, []))

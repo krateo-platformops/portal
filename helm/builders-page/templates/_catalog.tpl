@@ -226,14 +226,14 @@ def withRegistries:
        | (($idx[$n + ".json"] // "") | if type == "string" then (fromjson? // {}) else {} end) as $i
        | ((($i.entries // {}) | if type == "object" then . else {} end)) as $e
        | { name: $n, enabled: (.enabled != false), ok: (.ok == true), result: (.result // ""),
-           lastFetch: (.lastFetch // ""), url: ((.url // "") | sub("/+$"; "")), entries: ($e | with_entries(select((.value | type) == "array"))) } ]) as $rs
+           lastFetch: (.lastFetch // ""), generated: ($i.generated // ""), url: ((.url // "") | sub("/+$"; "")), entries: ($e | with_entries(select((.value | type) == "array"))) } ]) as $rs
   | (reduce $rs[] as $r ({ add: {}, per: [] };
       ([ $r.entries | keys[] ]) as $names
       | .add += (if $r.enabled then ($r.entries | with_entries(
             .key as $k
             | .key = ($k + "~" + $r.name)
             | .value |= (map(select(type == "object") | . + { registry: $r.name, repoBase: $r.url }) | sort_by(.version | withLiveVer) | reverse))) else {} end)
-      | .per += [ { name: $r.name, enabled: $r.enabled, ok: $r.ok, result: $r.result, lastFetch: $r.lastFetch,
+      | .per += [ { name: $r.name, enabled: $r.enabled, ok: $r.ok, result: $r.result, lastFetch: $r.lastFetch, generated: $r.generated,
                     total: ($names | length),
                     listed: ([ $r.entries | to_entries[] | select(.value | regListed) ] | length),
                     added: (if $r.enabled then ($names | length) else 0 end),

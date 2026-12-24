@@ -18,7 +18,7 @@ spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   {{/* `spotlight` = a global-search catalog hit's hand-off (?spotlight=<name>): the */}}
   {{/* catalog RA sorts that card first + stamps its status glyph (orange star). */}}
-  keyExtras: [category, community, q, sort, spotlight]
+  keyExtras: [category, cloud, community, q, section, show, sort, spotlight]
   apiRef:
     name: blueprints-catalog
     namespace: {{ $.Values.namespace }}
@@ -58,19 +58,31 @@ spec:
       {{/* second title line (subPrimaryText), as blueprints-grid has it, so every card has two title */}}
       {{/* lines and the frontend draws every icon tile at 48 px (ListView tileSpansTitles); a card */}}
       {{/* with a category tag was 48 px and one without 32 px, and the rows did not line up. */}}
-      subPrimaryText: 'v{version}'
+      subPrimaryText: '{versionLine}'
+      subPrimaryTextKeyField: whereKey
+      subPrimaryTextParamsField: whereParams
       {{/* The footer names the type in words, Blueprint or Operator, which only the tint told. */}}
       {{/* The installed version and, when the catalog has a newer one, the update on offer: "Installed here 1.3.0 · update 1.4.0" (frontend 1.8.225 cardInstalled). */}}
       cardInstalled:
         version: '{installedVersion}'
         latest: '{version}'
-      subSecondaryText: '{certLabel}'
-      subSecondaryTextKeyField: certKey
+      subSecondaryText: '{footLabel}'
+      subSecondaryTextKeyField: footKey
+      subSecondaryTextParamsField: footParams
       {{/* The category tag: the one rule the glyph, the chips and the detail page use */}}
       {{/* (portal.marketplaceCategoryDefs). A card with no category resolves empty → no tag. */}}
       secondaryText: '{needLabel}'
       secondaryTextAsTag: true
       secondaryTextKeyField: needKey
+      {{/* DEPRECATED: a second pill beside the category tag, drawn only when the newest version says so (marketplace.deprecatedDefs). The tile stays and works as before. */}}
+      extraTag:
+        text: '{deprecatedLabel}'
+        textKeyField: deprecatedKey
+        color:
+          value: '{deprecated}'
+          map:
+            "true": orange
+          default: gray
       description: '{description}'
       {{/* ONE NEUTRAL TINT for every tile, as the Blueprints list has (decided 2026-11-25): the footer */}}
       {{/* word and the category glyph tell the types apart, and colour stays for exceptions (the */}}
@@ -116,7 +128,8 @@ spec:
           label: Install
           labelKey: app.shared.action.install
           icon: fa-download
-          type: primary
+          {{/* Outlined, not filled: twelve filled buttons in one grid make none of them the main one (the filled Install is on the detail page). */}}
+          type: default
           visibleWhenKey: installVisible
           {{/* Another registry's chart of this name already creates the same kind: the tile stays, Install is off and says why. */}}
           disabledWhenKey: installBlocked
@@ -140,7 +153,9 @@ spec:
           type: navigate
           path: /${actionPath}
   widgetDataTemplate:
+    - forPath: pagination.pageSize
+      expression: '${ .pageSize // 24 }'
     - forPath: dataSource
-      expression: '${ [ .cards[] | { id, name, title, registry, version, certLabel, needLabel, categoryKey: (.need // ""), needKey, certKey, installVisible, openVisible, installBlocked, installBlockedKey, installBlockedParams, source, tags, installed, installedVersion, installedNs, installedName, installedIcon, installedColor, installedTooltip, actionLabel, actionIcon, actionPath, repoUrl, icon, description } ] }'
+      expression: '${ [ .cards[] | { id, name, title, registry, version, versionLine, whereKey, whereParams, footLabel: (if .operator then .neededLabel else .certLabel end), footKey: (if .operator then .neededKey else .certKey end), footParams: (if .operator then .neededParams else {} end), needLabel, categoryKey: (.need // ""), needKey, installVisible, openVisible, installBlocked, deprecatedLabel, deprecatedKey, deprecated, installBlockedKey, installBlockedParams, source, tags, installed, installedVersion, installedNs, installedName, installedIcon, installedColor, installedTooltip, actionLabel, actionIcon, actionPath, repoUrl, icon, description } ] }'
   resourcesRefs:
     items: []

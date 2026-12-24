@@ -20,8 +20,10 @@ spec:
     variant: outlined
     allowedResources:
       - descriptions
+      - paragraphs
     items:
       - resourceRefId: descriptions-blueprint-detail-about
+      - resourceRefId: blueprint-detail-about-foot
   resourcesRefs:
     items:
       - id: descriptions-blueprint-detail-about
@@ -29,4 +31,10 @@ spec:
         name: descriptions-blueprint-detail-about
         namespace: {{ $.Values.namespace }}
         resource: descriptions
+        verb: GET
+      - id: blueprint-detail-about-foot
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-about-foot
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
         verb: GET

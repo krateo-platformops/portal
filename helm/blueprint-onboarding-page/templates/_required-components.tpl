@@ -16,7 +16,7 @@
     notfound     no Deployment the caller may read carries the component's name
     unreadable   the list failed or was refused, and nothing was found
     unparsed     the range is not one this reads (operators: >= > <= < = != , comma-separated)
-  `requires-namespace` and `requires-provider` name OBJECTS and are read by _required-kinds.tpl, never here. A requirement named like `<x>-crd` is a CRD pack's version, not a component, and is left as declared. Any other `requires-<x>` is a
+  `requires-namespace` and `requires-provider` name OBJECTS and are read by _required-kinds.tpl, never here. A requirement named like `<x>-crd` is the range of the definitions an operator needs (the operator page reads it): not a component, left as declared. Any other `requires-<x>` is a
   component: an unknown name simply reads "not found here" (the vocabulary is the publishing rules', never this file's).
 
   requiredComponents      the iterator: [{component}] for each valid requirement of the newest entry (needs withLive).

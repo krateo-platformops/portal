@@ -1,0 +1,26 @@
+{{/* An operator whose definitions are missing or partial (marketplace.definitionsLockDefs): the step that creates it would refuse, so it is locked, and this says why and where to go (the definitions chart's Marketplace page). The operator is already registered on these pages, so the sentence says only what to install first. Mounted only when the read says clearly missing or partial; unread locks nothing. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: alert-blueprint-detail-definitions
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: warning
+    showIcon: true
+    title: Its definitions are missing.
+    titleKey: app.blueprints.definitions.title-missing
+  widgetDataTemplate:
+    - forPath: titleKey
+      expression: '${ if (.definitions.state // "") == "partial" then "app.blueprints.definitions.title-partial" else "app.blueprints.definitions.title-missing" end }'
+    {{/* The line under the title names the definitions chart and, when the catalog has a Marketplace page for it, is a link to that page, a row of its own after the sentence; with no page there is one plain line. */}}
+    - forPath: rowItems
+      expression: '${ if (.definitions.packId // "") != "" then [ { text: ("Install " + (.definitions.pack // "") + " first."), textKey: "app.blueprints.definitions.install-first", textParams: { pack: (.definitions.pack // "") }, href: ("/marketplace/" + .definitions.packId) } ] else [ { text: ("Install " + (.definitions.pack // "") + " first."), textKey: "app.blueprints.definitions.install-first", textParams: { pack: (.definitions.pack // "") } } ] end }'
+  resourcesRefs:
+    items: []

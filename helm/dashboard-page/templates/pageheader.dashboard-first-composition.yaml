@@ -24,7 +24,7 @@ spec:
     items:
     - resourceRefId: dashboard-customize
     - resourceRefId: dashboard-ask-agentiko
-    - resourceRefId: new-composition
+    - resourceRefId: dashboard-new-composition
   widgetDataTemplate:
   - forPath: subtitleKey
     expression: '${ if (.readFailed // false) then "app.dashboard.returning.subtitle" elif (.needs // 0) > 0 then "app.dashboard.returning.subtitle-first-failed" elif (.progress // 0) > 0 then "app.dashboard.returning.subtitle-first-creating" elif (.ready // 0) > 0 then "app.dashboard.returning.subtitle-first-ready" else "app.dashboard.returning.subtitle" end }'
@@ -42,9 +42,9 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET
-    - id: new-composition
+    - id: dashboard-new-composition
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: new-composition
-      namespace: {{ $.Release.Namespace }}
+      name: dashboard-new-composition
+      namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET

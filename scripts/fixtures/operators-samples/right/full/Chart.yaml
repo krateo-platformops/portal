@@ -1,0 +1,11 @@
+apiVersion: v2
+name: full
+version: 0.1.0
+appVersion: "0.1.0"
+annotations:
+  krateo.io/kind: operator
+  krateo.io/manages: "ovhcloud,openstack"
+  krateo.io/provides-component: "example-operator,example-operator-webhook"
+  krateo.io/definitions-chart: "example-definitions"
+  krateo.io/setup: "Create the credentials Secret in the operator's namespace before installing a blueprint."
+  krateo.io/requires-example-operator-crd: ">= 1.2.0, < 2.0.0"

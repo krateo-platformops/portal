@@ -1,0 +1,47 @@
+{{/* "CREATE COMPOSITION" in the dashboard's header: the shell's button of the same name (helm/portal), with one difference: it knows when
+     the caller may create a composition in NO namespace. restaction.createable-blueprints (the read the page's other create surfaces already
+     make, as the caller) answers `noNamespace` only when blueprints are ready to use and the caller may create from them in no Namespace at
+     all: a clear answer, not an empty one. Then the button is greyed, with the reason on hover and focus, instead of opening a picker that has
+     nothing to offer. With no answer (the read failed, or the marker of a failed apiRef) it stays usable: the picker says what it finds. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-new-composition
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/api-ref-on-error": "template"
+spec:
+  keyExtras: [projects, source, state, view]
+  identityContext: [username]
+  apiRef:
+    name: createable-blueprints
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Create composition
+    labelKey: app.dashboard.new-composition.label
+    type: primary
+    icon: fa-plus
+    disabledReason: Not available with your access
+    disabledReasonKey: app.dashboard.new-composition.no-namespace
+    clickActionId: new-composition-open
+    actions:
+      openDrawer:
+        - id: new-composition-open
+          type: openDrawer
+          resourceRefId: compositions-picker
+          title: Create composition
+          titleKey: app.dashboard.new-composition.picker-title
+          size: default
+  widgetDataTemplate:
+  - forPath: disabled
+    expression: '${ (.noNamespace // false) == true }'
+  resourcesRefs:
+    items:
+      {{/* The picker lives in the compositions page's namespace, as the shell's button reaches it. */}}
+      - id: compositions-picker
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: compositions-picker
+        namespace: {{ .Values.inboxPages.compositions.namespace }}
+        resource: flexes
+        verb: GET

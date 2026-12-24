@@ -23,6 +23,7 @@ spec:
     type: default
     size: middle
     disabled: true
+    disabledReason: Personalization isn't enabled on this installation
     clickActionId: customize
     actions:
       openDrawer:
@@ -35,8 +36,11 @@ spec:
   widgetDataTemplate:
   - forPath: disabled
     expression: '${ .available | not }'
-  - forPath: tooltip
-    expression: '${ if .available then "" elif (.state == null) then "Personalization couldn''t be loaded" elif .state == "unreadable" then "Your layout could not be read. Try again in a moment." else "Personalization isn''t enabled on this installation" end }'
+  - forPath: disabledReasonKey
+    expression: '${ if (.state == null) then "app.dashboard.customize.reason-not-loaded" elif .state == "unreadable" then "app.dashboard.customize.reason-unreadable" elif (.refused // false) then "app.dashboard.customize.reason-no-access" else "app.dashboard.customize.reason-not-enabled" end }'
+  {{/* WHY IT IS DISABLED, by key (`disabledReason` is the English the key falls back to; it is drawn only while the button is disabled). The cause
+       decides the key: no layout to change here, the person's own layout refused (403: their access), unreadable for another reason, or not
+       computed at all. */}}
   resourcesRefs:
     items:
     - id: dashboard-customize-body
