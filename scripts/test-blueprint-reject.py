@@ -136,6 +136,13 @@ LA = DOCS[('Alert', 'blueprint-reject-lost')]
 lst = _raw(record=rec(extra=REJ))
 check('the line carries the four texts by one key and names who, which version and when', (tpl(LA, jq(RA['spec']['filter'], {**lst, 'lostRace': 'reject'}), 'titleParams'), LA['spec']['widgetData']['titleKey'].rsplit('.', 1)[1]),
       ({'which': 'rr', 'version': '1.4.2', 'by': 'grace', 'at': '{moment:2026-12-23T09:12:00Z}'}, 'lost'))
+APP = {'approved.by': 'alan', 'approved.at': '2026-12-23T09:12:00Z', 'approved.version': '1.4.2', 'approved.digest': D1, 'approved.metering': 'host'}
+lt = lambda approved: (lambda ans: (tpl(LA, ans, 'titleKey'), tpl(LA, ans, 'titleParams')))(jq(RA['spec']['filter'], {**_raw(record=rec(approved=approved)), 'lostRace': 'approve'}))  # noqa: E731
+check('a decision with a time uses the message with the time', lt(APP)[0], 'app.blueprint-onboarding.reject.lost')
+# A rejection is only read with all five of its keys, so its time is never empty; an approval is read without one (an older record).
+check('an approval whose time the record does not hold uses the message without one, and carries no `at` (never a raw {moment:})',
+      (lt({**APP, 'approved.at': ''})[0], 'at' in lt({**APP, 'approved.at': ''})[1], lt({**APP, 'approved.at': ''})[1]['by']), ('app.blueprint-onboarding.reject.lost-no-time', False, 'alan'))
+check('the English literal of the line reads "on {at}" in all four variants', LA['spec']['widgetData']['title'].count(', on {at}.'), 4)
 fl = lambda extra, **kw: [i['resourceRefId'] for i in tpl(flex, jq(RA['spec']['filter'], {**_raw(**kw), **({'lostRace': extra} if extra else {})}), 'items')]  # noqa: E731
 check('the line stands under the rail, above the view of the decision, only after a refusal that found one',
       (fl('reject', record=rec(extra=REJ))[:3], 'blueprint-reject-lost' in fl(None, record=rec(extra=REJ)), 'blueprint-reject-lost' in fl('reject')), (['blueprint-rejected-header', 'blueprint-onboard-rail', 'blueprint-reject-lost'], False, False))
