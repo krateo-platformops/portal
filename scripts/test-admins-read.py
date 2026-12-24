@@ -8,7 +8,9 @@ every CRD event queued 200+ UpdateRequests on that one object and starved every 
     portal.krateo.io/aggregate-to-admins-read=<release> whose portal.krateo.io/admins-read-group label is NOT the hash of a
     denied group (the selector is rendered from adminReadDenyGroups);
   * ClusterRole `<r>-admins-read-core`: the core resources minus adminReadDenyCoreResources (secrets), and apiregistration.k8s.io;
-  * a policies.kyverno.io/v1 GeneratingPolicy creates one ClusterRole per APIService (CREATE only, synchronized).
+  * ClusterRole `<r>-admins-read-compositions`: composition.krateo.io, the group the pages read compositions from; labelled with the
+    group hash like a generated role (the deny-list applies), named outside `<r>-admins-read-api-*` (the names the policy writes);
+  * a policies.kyverno.io/v1 GeneratingPolicy creates one ClusterRole per APIService (CREATE and UPDATE, synchronized).
 
 This guard checks what the chart RENDERS and then SIMULATES the cluster with the render: Kubernetes' label-selector semantics
 and aggregation, a generated role per APIService the way the policy's template writes it, over a fixture of groups:
@@ -18,8 +20,8 @@ and aggregation, a generated role per APIService the way the policy's template w
      length of the group name (a label value holds 63 characters; a group name is not bound by that);
   2. the core role: exactly the pinned core list minus the deny list; never secrets; get/list/watch;
      (with --kubeconfig: the pinned list is compared with `kubectl api-resources --api-group=''` of that cluster);
-  3. the GeneratingPolicy: trigger APIService, operations exactly [CREATE] (an UPDATE trigger would fire on every no-op
-     re-apply), synchronize on, the generated role named after the trigger (one APIService, one role), apiGroups = the
+  3. the GeneratingPolicy: trigger APIService, operations exactly [CREATE, UPDATE] (a write of the APIService re-evaluates its
+     role; its status is a subresource and is not matched), its name (a rename leaves the generated roles without an owner), synchronize on, the generated role named after the trigger (one APIService, one role), apiGroups = the
      trigger's group, get/list/watch only, labelled for the aggregation with the group hash, the core APIService (which
      has no spec.group) skipped without an evaluation error;
   4. simulation: a denied group is never readable (also one whose name is far longer than 63 characters), secrets never,
@@ -49,6 +51,7 @@ import _admin_reads as ar
 ADMINS_GROUP = 'admins'
 REL = 'x'
 NAME = f'{REL}-admins-read'
+COMP_GROUP = 'composition.krateo.io'
 
 
 def reader(name):
@@ -149,6 +152,13 @@ def simulate(docs, name, f):
     roles = [core] + [r for r in (generated(pol, a) for a in apiservices) if r] + [
         {'metadata': {'name': 'other', 'labels': {}}, 'rules': [{'apiGroups': ['unlabelled.example.com'], 'resources': ['*'], 'verbs': READ}]},
         {'metadata': {'name': 'other-release', 'labels': {AGG: 'someone-else'}}, 'rules': [{'apiGroups': ['elsewhere.example.com'], 'resources': ['*'], 'verbs': READ}]}]
+    comp = get(docs, 'ClusterRole', name + '-compositions')
+    # compositions are readable from the chart's own role alone, before the policy has written anything; not when the group is denied
+    if comp is None or not can(readable([core, comp], agg), COMP_GROUP, 'widgets', 'list'):
+        f.append(f'simulation: {COMP_GROUP} must be readable without any generated role')
+    if can(readable([core], agg), COMP_GROUP, 'widgets', 'list'):
+        f.append(f'simulation: {COMP_GROUP} is readable without its role, so this check proves nothing')
+    roles += [comp] if comp else []
     grants = readable(roles, agg)
     for g in SERVED:
         denied = g in DENIED_GROUPS or g == LONG_GROUP
@@ -239,7 +249,18 @@ def check(docs, name, cluster_core=None):
             missing = sorted(set(cluster_core) - set(CORE))
             if missing:
                 f.append(f'core resources this cluster serves that the chart does not list (add them to the template and to CORE here): {missing}')
-    # (3) the GeneratingPolicy
+    # (2b) the static role of the compositions' group
+    comp = get(docs, 'ClusterRole', name + '-compositions')
+    if comp is None:
+        f.append(f'no ClusterRole {name}-compositions rendered')
+    else:
+        if comp['metadata'].get('labels') != {AGG: REL, GL: h(COMP_GROUP)}:
+            f.append(f'{name}-compositions must carry exactly {AGG}={REL} and {GL}=<hash of {COMP_GROUP}>, got {comp["metadata"].get("labels")}')
+        if comp.get('rules') != [{'apiGroups': [COMP_GROUP], 'resources': ['*'], 'verbs': READ}]:
+            f.append(f'{name}-compositions must be one rule: {COMP_GROUP}, resources ["*"], verbs {READ}; got {comp.get("rules")}')
+        if comp['metadata']['name'].startswith(name + '-api-'):
+            f.append('the static role must not have a name the policy writes')
+    # (3) the GeneratingPolicy. Its name is pinned: Kyverno finds the roles it generated by it.
     if pol is None:
         return f + [f'no GeneratingPolicy {name} rendered: nothing generates the per-group roles']
     if not pol['apiVersion'].startswith('policies.kyverno.io/'):
@@ -248,8 +269,8 @@ def check(docs, name, cluster_core=None):
     rr = (spec.get('matchConstraints') or {}).get('resourceRules') or []
     if len(rr) != 1 or rr[0].get('resources') != ['apiservices'] or rr[0].get('apiGroups') != ['apiregistration.k8s.io']:
         f.append(f'the policy must match only apiservices of apiregistration.k8s.io, got {rr}')
-    elif rr[0].get('operations') != ['CREATE']:
-        f.append(f'the policy must match CREATE only (an UPDATE trigger fires on every no-op re-apply), got {rr[0].get("operations")}')
+    elif rr[0].get('operations') != ['CREATE', 'UPDATE']:
+        f.append(f'the policy must match CREATE and UPDATE (a write of an APIService re-evaluates its role), got {rr[0].get("operations")}')
     ev = spec.get('evaluation') or {}
     if (ev.get('synchronize') or {}).get('enabled') is not True:
         f.append('synchronize must be enabled: a role goes when its APIService does')
@@ -360,6 +381,14 @@ def main():
     noreg = ar.render('portal', REPO, base + ['adminReadDenyGroups={apiregistration.k8s.io,k8s.keycloak.org}'])
     if ((get(noreg, 'ClusterRole', NAME + '-core') or {}).get('rules')) != STATIC_RULES[:2]:
         fails.append('a denied apiregistration.k8s.io must not be in the static role')
+    # the policy's UPDATE trigger needs an admission policy that admits the roles it writes: the floor is declared, with its reason
+    ann = yaml.safe_load(open(f'{REPO}/helm/portal/Chart.yaml')).get('annotations') or {}
+    if ann.get('krateo.io/requires-krateo-capability-roles') != '>= 0.11.0' or not ann.get('krateo.io/requires-krateo-capability-roles-reason'):
+        fails.append('Chart.yaml must declare krateo.io/requires-krateo-capability-roles ">= 0.11.0" with its -reason')
+    # a denied compositions group: no static role either
+    nocomp = ar.render('portal', REPO, base + ['adminReadDenyGroups={composition.krateo.io,k8s.keycloak.org}'])
+    if get(nocomp, 'ClusterRole', NAME + '-compositions') is not None or get(nocomp, 'ClusterRoleBinding', NAME) is None:
+        fails.append('a denied composition.krateo.io must leave out exactly its static role')
     agg = ['adminReadAggregatedApis[0].group=metrics.k8s.io']
     for what, extra in (('a denied group', ['adminReadAggregatedApis[0].group=k8s.keycloak.org', 'adminReadAggregatedApis[0].resources={x}']),
                         ('a `*` resource', agg + ['adminReadAggregatedApis[0].resources={*}']),
@@ -418,7 +447,16 @@ def main():
             'a core resource missing': lambda d: get(d, 'ClusterRole', NAME + '-core')['rules'][0]['resources'].remove('pods'),
             'apiregistration.k8s.io not covered': lambda d: get(d, 'ClusterRole', NAME + '-core')['rules'].pop(1),
             'static role not aggregated': lambda d: get(d, 'ClusterRole', NAME + '-core')['metadata'].pop('labels'),
-            'trigger on UPDATE too': lambda d: pspec(d)['matchConstraints']['resourceRules'][0].update(operations=['CREATE', 'UPDATE']),
+            'trigger on CREATE only': lambda d: pspec(d)['matchConstraints']['resourceRules'][0].update(operations=['CREATE']),
+            'trigger on DELETE too': lambda d: pspec(d)['matchConstraints']['resourceRules'][0].update(operations=['CREATE', 'UPDATE', 'DELETE']),
+            'trigger on the status subresource': lambda d: pspec(d)['matchConstraints']['resourceRules'][0].update(resources=['apiservices', 'apiservices/status']),
+            'the policy renamed': lambda d: get(d, 'GeneratingPolicy', NAME)['metadata'].update(name=NAME + '-v2'),
+            'the compositions role dropped': lambda d: d.remove(get(d, 'ClusterRole', NAME + '-compositions')),
+            'the compositions role not aggregated': lambda d: get(d, 'ClusterRole', NAME + '-compositions')['metadata']['labels'].pop(AGG),
+            'the compositions role without the group label (the deny-list would not reach it)': lambda d: get(d, 'ClusterRole', NAME + '-compositions')['metadata']['labels'].pop(GL),
+            'a write verb in the compositions role': lambda d: get(d, 'ClusterRole', NAME + '-compositions')['rules'][0]['verbs'].append('delete'),
+            'every group in the compositions role': lambda d: get(d, 'ClusterRole', NAME + '-compositions')['rules'][0]['apiGroups'].__setitem__(0, '*'),
+            'the compositions role named like a generated one': lambda d: get(d, 'ClusterRole', NAME + '-compositions')['metadata'].update(name=NAME + '-api-compositions'),
             'trigger on CustomResourceDefinition': lambda d: pspec(d)['matchConstraints']['resourceRules'][0].update(apiGroups=['apiextensions.k8s.io'], resources=['customresourcedefinitions']),
             'no synchronize': lambda d: pspec(d)['evaluation'].pop('synchronize'),
             'no generateExisting': lambda d: pspec(d)['evaluation'].pop('generateExisting'),

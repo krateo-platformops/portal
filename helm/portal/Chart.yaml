@@ -46,6 +46,9 @@ annotations:
   # release that adds them: 1.8.134).
   # Installer's check-chart-requires-floors refuses a pin below it; lint-pinned-crds checks it still holds.
   krateo.io/requires-frontend-crd: ">= 1.8.236"
+  # The read policy (rbac.admins-read.yaml) evaluates an APIService when it is created and when it is updated.
+  krateo.io/requires-krateo-capability-roles: ">= 0.11.0"
+  krateo.io/requires-krateo-capability-roles-reason: "the read policy also reacts to updates of a served API; the admission policy of an older capability-roles does not admit the role it then writes"
   krateo.io/requires-snowplow-crd: ">= 1.12.92"
   krateo.io/requires-snowplow-crd-reason: "the chart ships RESTActions (templates.krateo.io/v1), a kind only the snowplow-crds chart defines; 1.9.0, the first released snowplow-crds, admits every one of them (server-side dry-run of the released versions, scripts/test-server-dry-run.py); 1.12.92 is the first with the `access` stage field that agentiko-licence-access and blueprint-palette declare (spec.api[].access): an older RESTAction CRD prunes it when the RESTAction is applied, so the stage never gets an answer (the rail keeps Activate licence, the palette cannot tell a refusal from an empty list)"
   krateo.io/requires-authn-crd: ">= 0.26.0"
