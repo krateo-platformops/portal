@@ -335,8 +335,8 @@ def check_evidence(chart):
     expect(f, 'resources columns', [c['title'] for c in w['incident-evidence-resources']['columns']], ['#', 'Name', 'Type', 'Namespace'])
     expect(f, 'resource rows: cited objects numbered, then the uncited read', [(r['num'], r['type'], r['name'], r['namespace'], r['route']) for r in rows(w)],
            [('5', 'alerts', ALERT, NS, f'/resources/{NS}/observability.krateo.io/v1alpha1/alerts/{ALERT}'),
-            ('6', 'pods', CH, NS, f'/resources/{NS}/core/v1/pods/{CH}'),
-            ('7', 'nodes', NODE, '—', f'/resources/cluster/core/v1/nodes/{NODE}'),
+            ('6', 'Pod', CH, NS, f'/resources/{NS}/core/v1/pods/{CH}'),
+            ('7', 'Node', NODE, '—', f'/resources/cluster/core/v1/nodes/{NODE}'),
             ('8', 'krateoobservabilities', 'krateo-observability', NS, f'/compositions/{NS}/krateo-observability')])
     expect(f, 'trace cites the numbers shown, sorted, duplicates and out-of-range dropped',
            [s['content'].rpartition(' · ')[2] if ' · Evidence ' in s['content'] else '' for s in w['incident-trace']['items']],
@@ -366,8 +366,8 @@ def check_evidence(chart):
 def check_object_refs(chart):
     """Which refs read as one object: only a type-object source in <gvr>/<namespace>/<name>."""
     f = []
-    cases = [('object', 'apps/v1/deployments/shop/web', ('deployments', 'web', 'shop', '/resources/shop/apps/v1/deployments/web')),
-             ('object', 'v1/nodes/node-1', ('nodes', 'node-1', '—', '/resources/cluster/core/v1/nodes/node-1')),
+    cases = [('object', 'apps/v1/deployments/shop/web', ('Deployment', 'web', 'shop', '/resources/shop/apps/v1/deployments/web')),
+             ('object', 'v1/nodes/node-1', ('Node', 'node-1', '—', '/resources/cluster/core/v1/nodes/node-1')),
              ('object', 'composition.krateo.io/v0-1-45/krateoobservabilities/krateo-system/krateo-observability',
               ('krateoobservabilities', 'krateo-observability', 'krateo-system', '/compositions/krateo-system/krateo-observability')),
              ('object', 'kubectl get deployments.apps web -n shop', None),

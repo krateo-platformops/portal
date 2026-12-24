@@ -831,6 +831,10 @@ jobs:
       - name: Incidents dashboard and Agentiko prompt, evaluated and validated
         run: python3 scripts/test-incidents-list.py --crds "$RUNNER_TEMP/crds/frontend-crds"
 
+      # Which object an incident is about (observability.krateo.io/group): the page's first meta row and the card's second line.
+      - name: Incident affected object, on the page and in the list
+        run: python3 scripts/test-incident-affected.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+
       # The incident page for a person who may only view it (access reviews as the caller, fail closed) and the link to the
       # composition it is about (its own labels, else its alert's; none when neither has them).
       - name: Incident page, viewer and composition link

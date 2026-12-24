@@ -122,7 +122,8 @@ spec:
       dependsOn:
         name: alert
         iterator: >-
-          [ ( ((.incident.metadata.labels // {}) | .["krateo.io/composition-group"] // "") as $gi
+          [ select(((((.alert | objects | .metadata.annotations) // {}) | .["observability.krateo.io/about-composition"]) // "") != "false")
+            | ( ((.incident.metadata.labels // {}) | .["krateo.io/composition-group"] // "") as $gi
               | ((.alert.metadata.labels // {}) | .["krateo.io/composition-group"] // "") as $ga
               | (if $gi != "" then $gi else $ga end) ) as $g
             | select($g | test("^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$"))
@@ -153,7 +154,8 @@ spec:
       dependsOn:
         name: alert
         iterator: >-
-          [ (.incident.metadata.namespace // "") as $ns
+          [ select(((((.alert | objects | .metadata.annotations) // {}) | .["observability.krateo.io/about-composition"]) // "") != "false")
+          | (.incident.metadata.namespace // "") as $ns
           | ( [ .incident, .alert ][] | objects | (.metadata.labels // {}) as $l
               | select(all(["namespace", "name", "kind", "group", "resource"][]; ($l["krateo.io/composition-" + .] // "") != "")) | $l ) as $l
           | select($ns != "" and $l["krateo.io/composition-namespace"] == $ns)
@@ -172,6 +174,7 @@ spec:
     {{- include "portal.accessAnswerDefs" . | nindent 4 }}
     {{- include "portal.incidentOrdinalDefs" . | nindent 4 }}
     {{- include "portal.compositionLinkDefs" . | nindent 4 }}
+    {{- include "incidents.affectedDefs" . | nindent 4 }}
     {{ include "portal.alertWords" . }}
     # fromdateiso8601 takes `...SSZ` only: drop a fractional part and fold a +00:00 offset to Z.
     def epoch: (if type == "string" then (sub("\\.[0-9]+"; "") | sub("(\\+00:?00)$"; "Z")) else "" end) | (fromdateiso8601? // null);
@@ -250,7 +253,7 @@ spec:
     | (allowed("accessCreateAlert")) as $mayCreateAlert
     # The composition this incident is about: its own labels, else its alert's. A tenant's incident links only to a composition in its
     # own namespace (portal.compositionLinkDefs: no cross-namespace link is built, and none unless all five labels are set).
-    | (compLabels($r) // (if $alert != null then compLabels($alert) else null end)) as $cl0
+    | (if aboutNo($alert) then null else (compLabels($r) // (if $alert != null then compLabels($alert) else null end)) end) as $cl0
     | allowed("compaccess") as $mayReadComp
     | (if $mayReadComp then compLink($cl0; $ns; compVersion(.compgroup; .compversions; ($cl0.resource // ""))) else compLink(null; $ns; "") end) as $clink
     | ($st.state // "Analyzing") as $state
@@ -522,7 +525,7 @@ spec:
             | select(.gvr != "" and .name != "")
             | select([.gvr, .namespace, .name] as $k | any($citedKeys[]; . == $k) | not) ]
           | to_entries | map(.value + { num: (($sources | length) + .key + 1 | tostring) }))
-       | map(. + { type: (.gvr | split("/") | last), route: objroute })) as $resourceRows
+       | map(. + { type: (.gvr | split("/") | last | kindOfPlural(.)), route: objroute })) as $resourceRows
     | ($r | if length > 0 then del(.metadata.managedFields) else null end) as $incidentObj
     | ($alert | if . != null then del(.metadata.managedFields) | (if $mayCreateAlert then . else del(.spec.where, .spec.value, .status.hyperdxAlertId, .status.hyperdxDashboardId, .status.error) end) else null end) as $alertObj
     | {
@@ -656,7 +659,9 @@ spec:
           (((($staleCond.message // "") | rtrimstr(".")) | if . == "" then "Apply targets an apiVersion or resource this cluster does not serve" else . end)
            + ". A new analysis has been requested automatically.") else "" end),
         applyAction: (if $aaOk then { verb: $aaVerb, apiVersion: $aa.apiVersion, resource: $aa.resource, namespace: ($aa.namespace // ""), name: $aa.name, payload: (if $aaVerb == "DELETE" then null else $aa.payload end) } else null end),
-        metaItems: ([ # Started is in the line under the title; times are tokens the browser writes in the viewer's language and zone.
+        metaItems: ([ # Affected: the object the incident is about (observability.krateo.io/group, alert-provider >= 0.2.110), plain text, first; no row without it.
+                      (affected(($r.metadata.annotations // {})["observability.krateo.io/group"] // "") as $aff | if $aff.text == "" then empty else { label: "Affected", labelKey: "app.incidents.meta.affected", value: $aff.text, valueStyle: "text" } + (if $aff.href != "" then { href: $aff.href } else {} end) end),
+                      # Started is in the line under the title; times are tokens the browser writes in the viewer's language and zone.
                       # When it was analyzed is a chip of the line under the title (analyzedLabel), or the header's progress line while Open.
                                            (if $reanalysisPending then { label: "Re-analysis", labelKey: "app.incidents.meta.reanalysis", value: "Requested, waiting to start", valueKey: "app.incidents.meta.reanalysis-pending" }
                        elif $reanalysingStale then { label: "Re-analysing", labelKey: "app.incidents.meta.reanalysing", value: "The previous fix targeted a version the cluster does not serve", valueKey: "app.incidents.meta.reanalysis-stale" }
@@ -777,15 +782,17 @@ spec:
         sections: {
           # An assessed owner is a Summary row even when the analysis left nothing else structured.
           # A Summary of the Fix line alone (no Why, no owner) is no card: the How to fix card below says the same (its own step 2), so the line is left out.
-          summary: (($structured or $owner != "") and ($fixOnly | not)),
+          # Without an analysis (no agent here, or a person looks into it) a Summary with no cause, no fix and no owner would say a third time that there is nothing: it is left out.
+          summary: (($structured or $owner != "") and ($fixOnly | not) and (($noAnalysis | not) or ($rc.statement // "") != "" or $hasFix or $owner != "")),
           evidence: ((($logRows | length) > 0) or (($resourceRows | length) > 0)),
           evidenceLogs: (($logRows | length) > 0),
-          evidenceResources: (($resourceRows | length) > 0),
+          evidenceResources: ((($noAnalysis | not) and ($resourceRows | length) > 0) or (($citedRows | length) > 0)),
           evidenceResourceFacts: (($resourceRows | length) == 1),
           gaps: ((($gaps | length) > 0) or (($assump | length) > 0)),
           trace: (($trace | length) > 0),
           # The Reasoning card: any of its three tabs has data.
-          reasoning: ((($trace | length) > 0) or (($logRows | length) > 0) or (($resourceRows | length) > 0) or (($gaps | length) > 0) or (($assump | length) > 0)),
+          # Without an analysis the objects in analyzedResources are the alert's group, not something read: they are the affected object (the Affected line), so only what a source cites counts.
+          reasoning: ((($trace | length) > 0) or (($logRows | length) > 0) or ((($noAnalysis | not) and ($resourceRows | length) > 0) or (($citedRows | length) > 0)) or (($gaps | length) > 0) or (($assump | length) > 0)),
           fix: $hasFix,
           error: ($err != ""),
           noAnalysis: ($noAnalysis or $analysisPossible),

@@ -34,6 +34,10 @@
       "app.incidents.chart.hours",
       "app.incidents.chart.minutes"
     ],
+    "Listy/incidents-cards dataSource": [
+      "app.incidents.tag.category",
+      "app.incidents.tag.category-namespace"
+    ],
     "PieChart/incidents-by-state legendLabels": [
       "app.incidents.state.analyzing",
       "app.incidents.state.closed",
@@ -67,6 +71,7 @@
       "app.incidents.fix-step.title-precondition",
       "app.incidents.fix-step.title-rollback",
       "app.incidents.fix-step.title-verify",
+      "app.incidents.meta.affected",
       "app.incidents.meta.reanalysing",
       "app.incidents.meta.reanalysis",
       "app.incidents.meta.reanalysis-count",
@@ -149,8 +154,13 @@
       "app.incidents.awaiting.detail-not-opened",
       "app.incidents.awaiting.detail-value-no-incidents",
       "app.incidents.awaiting.firing-since",
+      "app.incidents.cards.affected",
       "app.incidents.cards.opened-ago",
       "app.incidents.cards.opened-number",
+      "app.incidents.cause.analyzing",
+      "app.incidents.cause.failed",
+      "app.incidents.cause.human",
+      "app.incidents.cause.no-agent",
       "app.incidents.severity.critical",
       "app.incidents.severity.high",
       "app.incidents.severity.low",

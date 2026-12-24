@@ -59,9 +59,10 @@ def incident(labels=None, ns=TENANT):
     return inc
 
 
-def alert(labels=None, ns=TENANT):
+def alert(labels=None, ns=TENANT, about=None):
+    ann = {} if about is None else {'observability.krateo.io/about-composition': about}
     return {'apiVersion': 'observability.krateo.io/v1alpha1', 'kind': 'Alert',
-            'metadata': {'name': 'sre-probe-failing', 'namespace': ns, 'labels': dict(labels or {})}, 'spec': {'displayName': 'Probe failing'}, 'status': {'state': 'ALERT'}}
+            'metadata': {'name': 'sre-probe-failing', 'namespace': ns, 'labels': dict(labels or {}), 'annotations': ann}, 'spec': {'displayName': 'Probe failing'}, 'status': {'state': 'ALERT'}}
 
 
 def resolve(chart, inc, alert_obj=None, access=None, discovery=DISCOVERY, label='', comp=({'allowed': True},), versions=VERSIONS):
@@ -265,6 +266,7 @@ def check_access_checks_have_teeth(chart):
         f.append('control "compVersion takes the preferred version only": the composition link check passed on it, it is not looking')
     # The composition link's gate: with it taken out (the link built whatever the caller may read) check_composition_link must fail.
     for label, mutant in (('the link drawn without the access gate', broken('RESTAction', 'incident-detail', 'allowed("compaccess") as $mayReadComp', 'true as $mayReadComp')),
+                          ('the about-composition "false" ignored', broken('RESTAction', 'incident-detail', 'if aboutNo($alert) then null else', 'if false then null else')),
                           ('the link gated on any answer, not a yes', broken('RESTAction', 'incident-detail', 'allowed("compaccess") as $mayReadComp', 'answered("compaccess") as $mayReadComp'))):
         try:
             got = check_composition_link(mutant)
@@ -286,6 +288,19 @@ def check_composition_link(chart):
     expect(f, 'no labels on the incident (opened before alert-provider 0.2.96): the alert\'s, the same five', out['compRoute'], route)
     out, w = resolve(chart, incident(), alert_obj=alert(), label='neither')
     expect(f, 'neither has them: no link at all, not a broken one', (out['compRoute'], 'incident-composition-link' in [i['resourceRefId'] for i in w['incident-detail-chips']['items']]), ('', False))
+    # The alert says it is NOT about the composition that brings it (observability.krateo.io/about-composition: "false"): no link, from the
+    # incident's own labels or from the alert's. Anything else (true, empty, another spelling, no annotation, an alert that was not read) links as before.
+    out, w = resolve(chart, incident(LABELS), alert_obj=alert(LABELS, about='false'), label='about false, incident labels')
+    expect(f, 'about-composition "false" with the five labels on the INCIDENT: no link, no button', (out['compRoute'], 'incident-composition-link' in [i['resourceRefId'] for i in w['incident-detail-chips']['items']]), ('', False))
+    out, _ = resolve(chart, incident(), alert_obj=alert(LABELS, about='false'), label='about false, alert labels')
+    expect(f, 'about-composition "false" with the five labels on the ALERT: no link', out['compRoute'], '')
+    for val in ('true', '', 'False', 'no'):
+        out, _ = resolve(chart, incident(LABELS), alert_obj=alert(LABELS, about=val), label=f'about {val!r}')
+        expect(f, f'about-composition {val!r} is not exactly "false": the link', out['compRoute'], route)
+    out, _ = resolve(chart, incident(LABELS), alert_obj=alert(LABELS), label='about absent')
+    expect(f, 'no about-composition annotation: the link (the control)', out['compRoute'], route)
+    out, _ = resolve(chart, incident(LABELS), label='alert unreadable')
+    expect(f, 'the alert was not read: the incident\'s own labels link as today', out['compRoute'], route)
     part = {k: v for k, v in LABELS.items() if not k.endswith('-resource')}
     out, _ = resolve(chart, incident(part), label='partial')
     expect(f, 'all or none: four of the five is none', out['compRoute'], '')
