@@ -34,7 +34,7 @@ CHART = os.environ.get('CHART_DIR', os.path.join(REPO, 'helm', 'compositions-pag
 JQ = os.environ.get('JQ', 'jq')
 
 
-def render():
+def render(*sets):
     with tempfile.TemporaryDirectory() as tmp:
         copy = os.path.join(tmp, 'chart')
         subprocess.run(['cp', '-r', CHART, copy], check=True)
@@ -43,7 +43,7 @@ def render():
             text = fh.read().replace('CHART_VERSION', '0.0.0-test')
         with open(meta, 'w', encoding='utf-8') as fh:
             fh.write(text)
-        proc = subprocess.run(['helm', 'template', 'c', copy, '--set', 'namespace=krateo-composition'],
+        proc = subprocess.run(['helm', 'template', 'c', copy, '--set', 'namespace=krateo-composition'] + [a for v in sets for a in ('--set', v)],
                               capture_output=True, text=True, check=False)
         if proc.returncode != 0:
             raise RuntimeError(f'helm template failed:\n{proc.stderr.strip()}')
@@ -346,6 +346,15 @@ def main():
     check('marketplace: an access stage (no verb, path, payload or endpointRef, so the RESTAction is still stored and pushed) asking list on the marketplace pages\' namespace, for the caller',
           ({k: st.get(k) for k in ('verb', 'path', 'payload', 'endpointRef')}, st['access'], st.get('continueOnError'), st.get('errorKey')),
           ({'verb': None, 'path': None, 'payload': None, 'endpointRef': None}, {'verb': 'list', 'group': 'widgets.templates.krateo.io', 'resource': 'flexes', 'namespace': 'krateo-marketplace'}, True, 'mayMarketplaceError'))
+    # marketplacePageNamespace: the default asks about krateo-marketplace (checked above), a set value asks about that namespace, and an EMPTY value leaves the stage out of
+    # both RESTActions (an empty namespace would ask about every namespace); no answer is plain text, as for a stage that failed.
+    for what, sets, want in (('set', ('marketplacePageNamespace=my-market',), 'my-market'), ('empty', ('marketplacePageNamespace=',), None)):
+        docs2 = render(*sets)
+        got = []
+        for ra_name in ('composition-detail', 'composition-detail-catalog'):
+            st2 = [x for x in named(docs2, 'RESTAction', ra_name)['spec']['api'] if x['name'] == 'mayMarketplace']
+            got.append(st2[0]['access']['namespace'] if st2 else None)
+        check(f'marketplace: marketplacePageNamespace {what}: the stage of both RESTActions asks about {want!r}' if want else 'marketplace: an EMPTY marketplacePageNamespace leaves the mayMarketplace stage out of both RESTActions', got, [want, want])
     ap = next(s for s in stage if s['name'] == 'mayApprove')
     check('approve: an access stage asking patch on the CompositionDefinition the labels name, by name, one check, none when no definition is named',
           ({k: ap.get(k) for k in ('verb', 'path', 'payload', 'endpointRef')}, ap['access'], ap.get('continueOnError'), ap.get('errorKey'), jq(ap['dependsOn']['iterator'], {'found': [labelled()]}), jq(ap['dependsOn']['iterator'], {'found': []})),
