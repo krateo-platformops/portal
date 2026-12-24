@@ -820,6 +820,7 @@ def check_scope_is_the_explicit_audit_grant(c):
     expect(p, 'no grant, Raise a request in the menu: Request access, to the service desk form',
            (bar(out_sd, 'scope bar (no grant, menu)'), req['label'], req['labelKey'], req['actions']['navigate'][0]['path']),
            (['audit-scope-pill', 'audit-scope-request'], 'Request access', 'app.audit.scope.request', '/service-desk/new'))
+    expect(p, 'no grant: asking for access, so no topic is chosen for it', req['actions']['navigate'][0]['path'], '/service-desk/new')
     expect(p, 'no grant: the records card says why once (the empty line), without the scope line, and no button to nowhere',
            [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Card', 'audit-list-card', out, {}, 'records card (no grant)')['spec']['widgetData']['items']],
            ['audit-outcome-chips', 'audit-empty', 'audit-completeness'])
@@ -2205,7 +2206,7 @@ def check_filter_chips(c):
     expect(p, 'member with Raise a request in the menu: Request access to another namespace, to the service desk form',
            (req['label'], req['labelKey'], req['actions']['navigate'][0]['path'],
             [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-scope-bar', rec_sd, {}, 'scope bar (member, menu)')['spec']['widgetData']['items']]),
-           ('Request access', 'app.audit.scope.request-more', '/service-desk/new', ['audit-scope-pill', 'audit-scope-request']))
+           ('Request access', 'app.audit.scope.request-more', '/service-desk/new?topic=another-namespace', ['audit-scope-pill', 'audit-scope-request']))
     many = dict(rec_ab, namespaces=[f'ns-{i}' for i in range(10)])
     pill = tbi.resolved_widget(c, 'Tag', 'audit-scope-pill', many, {}, 'scope pill (ten namespaces)')['spec']['widgetData']
     expect(p, 'ten namespaces: eight named, then "and 2 more"', (pill['label'], pill['labelKey'], pill['labelParams']['more'], pill['labelParams']['count']),
@@ -2560,6 +2561,8 @@ def check_figures(c):
     stats = wd(c, 'Listy', 'audit-stats', out)
     cards = wd(c, 'Listy', 'audit-cards', out)
     cmap = cards['itemTemplate']['color']
+    reqb = tbi.resolved_widget(c, 'Button', 'audit-scope-request', out, {}, 'request access button')['spec']['widgetData']
+    expect(p, 'Request access is outlined: Ask Agentiko in the header is the one filled button', reqb.get('type'), 'default')
     expect(p, 'figures are statistic tiles, colour and border from the data (portal.tileDefs)',
            (stats['itemTemplate']['rowVariant'], stats['itemTemplate']['color'], stats['itemTemplate'].get('highlight')),
            ('statistic', {'value': '{color}'}, '{highlight}'))

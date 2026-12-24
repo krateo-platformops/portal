@@ -62,7 +62,7 @@
   THE COLOURS FOLLOW THE STATUS-PILL RULE, as the Ticket queue did. New and Open are slate (a state,
   not a health). Pending, On-hold and "Filing…" are orange, because they are waiting. Solved and
   Closed recede to faint. Nothing is green: a request never asserts health, and the portal's
-  indicators are exception-only. "Refused by Zendesk" is red and "Held" orange, because a person has
+  indicators are exception-only. "Refused by the service desk" is red and "Held" orange, because a person has
   to act. These are palette NAMES, resolved per theme by getColorCode.
 
   THE STATUS WORDS ARE ZENDESK'S, verbatim (New, Open, Pending, On-hold, Solved, Closed): the portal
@@ -125,7 +125,7 @@ def requestView:
      elif $state == "filed" then { label: "Filed", color: "slate", labelKey: "app.service-desk.status-filed.label" }
      elif $state == "unreachable" then { label: "Not filed", color: "gray", labelKey: "app.service-desk.status-not-filed.label" }
      elif $state == "filing" then { label: "Filing…", color: "orange", labelKey: "app.service-desk.status-filing.label" }
-     elif $state == "refused" then { label: "Refused by Zendesk", color: "red", labelKey: "app.service-desk.status-refused.label" }
+     elif $state == "refused" then { label: "Refused by the service desk", color: "red", labelKey: "app.service-desk.status-refused.label" }
      elif $state == "stalled" then { label: "Needs attention", color: "red", labelKey: "app.service-desk.status-attention.label" }
      elif $state == "held" then { label: "Held", color: "orange", labelKey: "app.service-desk.status-held.label" }
      else { label: (if $rr != "" then $rr elif $rs != "" then ("Ready=" + $rs) else "Unknown" end), color: "gray", labelKey: "" } end) as $pill

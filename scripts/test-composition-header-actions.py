@@ -56,9 +56,10 @@ def main():
     more = docs[('Dropdown', 'composition-detail-more')]
     menu = more['spec']['widgetData']
     check('menu items', [i['resourceRefId'] for i in menu['items']],
-          ['composition-detail-blueprint', 'composition-detail-pin', 'composition-detail-pause', 'composition-detail-delete'])
+          ['composition-detail-blueprint', 'composition-detail-pin', 'composition-detail-support', 'composition-detail-pause', 'composition-detail-delete'])
     check('menu name', menu['ariaLabel'], 'More actions')
     expr = next(t['expression'] for t in more['spec']['widgetDataTemplate'] if t['forPath'] == 'items').strip().removeprefix('${').removesuffix('}').strip()
+    expr_items = expr
     for label, cluster, want in [
         ('this platform', {'name': 'This platform', 'hub': True}, []),
         ('no cluster', {}, []),
@@ -66,13 +67,28 @@ def main():
     ]:
         got = json.loads(subprocess.run(_jqprog.argv(JQ, expr), input=json.dumps({'cluster': dict(cluster, openable=True), 'blueprintOpenable': True}), capture_output=True, text=True, check=True).stdout)
         check(f'menu, {label}', [i['resourceRefId'] for i in got],
-              ['composition-detail-blueprint'] + want + ['composition-detail-pin', 'composition-detail-pause', 'composition-detail-delete'])
+              ['composition-detail-blueprint'] + want + ['composition-detail-pin', 'composition-detail-support', 'composition-detail-pause', 'composition-detail-delete'])
     # DET-1: a caller who cannot open the blueprint or the cluster page gets no entry for it (their name is plain text in the Metadata card).
     got = json.loads(subprocess.run(_jqprog.argv(JQ, expr), input=json.dumps({'cluster': {'name': 'prod-eu', 'hub': False, 'openable': False}, 'blueprintOpenable': False}), capture_output=True, text=True, check=True).stdout)
-    check('menu, nothing the caller can open', [i['resourceRefId'] for i in got], ['composition-detail-pin', 'composition-detail-pause', 'composition-detail-delete'])
+    check('menu, nothing the caller can open', [i['resourceRefId'] for i in got], ['composition-detail-pin', 'composition-detail-support', 'composition-detail-pause', 'composition-detail-delete'])
     declared = {r['id'] for r in more['spec']['resourcesRefs']['items']}
     check('every menu item is declared', declared >= {'composition-detail-blueprint', 'composition-detail-cluster',
-                                                       'composition-detail-pause', 'composition-detail-delete'}, True)
+                                                       'composition-detail-support', 'composition-detail-pause', 'composition-detail-delete'}, True)
+    # "Raise a support request" sits between Pin and Pause. It is LEFT OUT only when the cluster does not serve the ZendeskRequest kind (`support.served` is false: no
+    # service desk installed); a caller who may not open the Raise a request page keeps the entry, greyed with the reason (below); no answer at all keeps it too.
+    for label, support, present in [('service desk served', {'served': True, 'allowed': True}, True), ('service desk not installed', {'served': False, 'allowed': None}, False),
+                                    ('may not raise requests: the entry stays, greyed', {'served': True, 'allowed': False}, True), ('no answer about the service desk', None, True)]:
+        data = {'blueprintOpenable': True} if support is None else {'blueprintOpenable': True, 'support': support}
+        got = json.loads(subprocess.run([JQ, '-c', expr_items], input=json.dumps(data), capture_output=True, text=True, check=True).stdout)
+        check(f'menu, {label}', [i['resourceRefId'] for i in got],
+              ['composition-detail-blueprint', 'composition-detail-pin'] + (['composition-detail-support'] if present else []) + ['composition-detail-pause', 'composition-detail-delete'])
+    support = docs[('Button', 'composition-detail-support')]['spec']
+    sup_t = {t['forPath']: t['expression'].strip().removeprefix('${').removesuffix('}').strip() for t in support['widgetDataTemplate']}
+    for label, data, disabled, reason_key in [('refused', {'support': {'allowed': False}}, True, 'app.compositions.detail.raise-request-denied'),
+                                             ('allowed', {'support': {'allowed': True}}, False, ''), ('no answer', {}, False, '')]:
+        out = {k: json.loads(subprocess.run([JQ, '-c', sup_t[k]], input=json.dumps(data), capture_output=True, text=True, check=True).stdout) for k in ('disabled', 'disabledReasonKey')}
+        check(f'support entry, {label}: locked, and why', (out['disabled'], out['disabledReasonKey']), (disabled, reason_key))
+    check('support entry carries the sentence for a refusal', bool(support['widgetData'].get('disabledReason')), True)
 
     buttons = {name: docs[('Button', name)]['spec']['widgetData'] for name in
                ['composition-detail-blueprint', 'composition-detail-diagnose', 'composition-detail-edit']}

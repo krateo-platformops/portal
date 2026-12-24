@@ -20,7 +20,7 @@ spec:
     status: info
     title: No requests yet
     titleKey: app.service-desk.first.title
-    subTitle: Raise a request when something is broken or you need a change. It is filed with Zendesk, and the support team answers it there. You will find it here with its Zendesk number and status.
+    subTitle: Raise a request when something is broken or you need a change. It is filed with the service desk, and the support team answers it there. You will find it here with its request number and status.
     subTitleKey: app.service-desk.first.body
   resourcesRefs:
     items: []

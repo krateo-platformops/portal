@@ -1,0 +1,40 @@
+{{/* "Raise a support request", in the header's "..." menu: opens the service desk's Raise a request page for THIS composition. The page's own
+     RESTAction (service-desk-page request-raise-context) reads the composition AS THE CALLER and fills in the subject and the description; this button
+     only carries the composition's name, namespace and kind in the address (`supportHref`), nothing read from the composition and nothing about the person.
+     Left out of the menu when the cluster does not serve the ZendeskRequest kind (the dropdown's template). Greyed, with the reason, only when the caller's
+     access check explicitly refuses the Raise a request page (`.support.allowed == false`); no answer leaves it usable, and the apiserver still decides every
+     read and the write the form makes. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-support
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Raise a support request
+    labelKey: app.compositions.detail.support-request
+    disabledReason: You can’t raise requests for this organization.
+    icon: fa-life-ring
+    type: default
+    size: middle
+    clickActionId: support
+    actions:
+      navigate:
+        - id: support
+          type: navigate
+          path: /service-desk/new
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ .support.allowed == false }'
+    - forPath: disabledReasonKey
+      expression: '${ if .support.allowed == false then "app.compositions.detail.raise-request-denied" else "" end }'
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "support", type: "navigate", path: (if (.supportHref // "") != "" then .supportHref else "/service-desk/new" end) } ] } }'
+  resourcesRefs:
+    items: []

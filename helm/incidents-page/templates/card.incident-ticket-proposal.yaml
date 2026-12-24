@@ -60,7 +60,7 @@ spec:
     name: incident-tickets
     namespace: {{ $.Values.namespace }}
   widgetData:
-    markdown: "**Agentiko suggests raising a request** · The fix is yours to make. It goes to your organisation's service desk."
+    markdown: "**Agentiko suggests raising a request** · The fix is yours to make. It goes to your organization’s service desk."
   widgetDataTemplate:
     - forPath: markdownKey
       expression: '${ { customer: "app.incidents.tickets.proposal-customer", krateo: "app.incidents.tickets.proposal-krateo" }[.owner // ""] // "" }'

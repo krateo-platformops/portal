@@ -1,5 +1,5 @@
 {{/* The /service-desk/{namespace}/{name} header: the request's subject as the title, its Zendesk
-     number as the one line of context ("No Zendesk number yet" before the provider has filed it),
+     number as the one line of context ("No request number yet" before the provider has filed it),
      and "Ask Agentiko →".
 
      NO "OPEN IN ZENDESK" AND NO OTHER ACTION. The requester Zendesk records is the organisation's

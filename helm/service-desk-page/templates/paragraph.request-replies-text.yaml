@@ -13,7 +13,7 @@ spec:
     name: zendesk-request
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: Replies aren’t available on this installation. Agents answer in Zendesk.
+    text: Replies aren’t available on this installation. The support team answers in its own system.
     textKey: app.service-desk.replies-unavailable.text
     type: secondary
   widgetDataTemplate:

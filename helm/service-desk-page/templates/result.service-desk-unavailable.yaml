@@ -23,7 +23,7 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     status: warning
-    title: Zendesk requests could not be read
+    title: Service desk requests could not be read
     subTitle: ""
   widgetDataTemplate:
     - forPath: status

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 test-incident-tickets — the incident page's owner verdict, Agentiko's proposal to raise a Zendesk
-request and the "Zendesk requests for this incident" card, evaluated end to end.
+request and the "Service desk requests for this incident" card, evaluated end to end.
 
 WHAT IT GUARDS:
   - status.rootCause.owner (incident-provider 0.10.0) is the Summary's "Who fixes it" row: "Krateo",
@@ -10,7 +10,7 @@ WHAT IT GUARDS:
     Verifying, the request list came back holding no ZendeskRequest for this incident, and it is not
     dismissed (`krateo.io/ticket-proposal: dismissed`, a name kept so past dismissals hold); each
     condition, flipped, hides it. A list that did not come back is never "no request".
-  - "Review and raise" and "Raise a Zendesk request" open service-desk-page's raise form with the
+  - "Review and raise" and "Raise a service desk request" open service-desk-page's raise form with the
     incident in the query string; FOLLOWED INTO THAT FORM, it reads the incident as the caller,
     pre-fills from it, files the ZendeskRequest through the organisation's configuration with the
     label `krateo.io/incident-uid`, and that request reads back on this page's card. Dismiss
@@ -312,7 +312,7 @@ def check_proposal_conditions(chart):
     expect(f, 'shown: the first thing in the requests card', ids(w['incident-tickets-card']['items']), ['incident-ticket-proposal'])
     expect(f, 'shown: the sentence and the two answers', ids(w['incident-ticket-proposal']['items']),
            ['incident-ticket-proposal-text', 'incident-ticket-proposal-actions'])
-    expect(f, 'shown: the sentence is the customer entry', (w['incident-ticket-proposal-text']['markdownKey'], 'Zendesk' in w['incident-ticket-proposal-text']['markdown']),
+    expect(f, 'shown: the sentence is the customer entry', (w['incident-ticket-proposal-text']['markdownKey'], 'Request #' in w['incident-ticket-proposal-text']['markdown']),
            ('app.incidents.tickets.proposal-customer', False))
     expect(f, 'shown: the card header draws no second raise (one entry to the form)', w['incident-tickets-card'].get('extraRefId'), '')
     _, _, w2 = page(chart, incident(annotations={'krateo.io/ticket-proposal': 'dismissed'}, **base), EMPTY, 'dismissed-raise')
@@ -380,7 +380,8 @@ def check_proposal_actions(chart, desk_chart):
              and ((d.get('metadata') or {}).get('annotations') or {}).get('krateo.io/nav-path') == path]
     expect(f, 'the link lands on a route service-desk-page serves', len(roots), 1)
     form_doc = desk_chart.get('Form', 'request-new')
-    expect(f, 'its form keys its cell on the link\'s parameters', sorted(form_doc['spec'].get('keyExtras') or []), sorted(params))
+    expect(f, 'its form keys its cell on the link\'s parameters (and the composition link\'s four, test-service-desk.py)', sorted(form_doc['spec'].get('keyExtras') or []),
+           sorted(list(params) + ['compositionName', 'compositionNamespace', 'compositionApiVersion', 'compositionKind', 'compositionCluster', 'topic']))
     raise_ex = dict({k: v[0] for k, v in params.items()}, username='maria.rossi@acme.example')
     inc = incident(owner='customer', evidence=EVIDENCE)
     ctx, dialled = tsd.resolve(desk_chart, 'request-raise-context',
@@ -439,7 +440,7 @@ def check_tickets_card(chart):
     expect(f, 'a filed row', rows[1], {'name': 'zr-maria-rossi-1', 'namespace': ORG_NS, 'subject': 'Subject of zr-maria-rossi-1',
                                        'label': 'Open', 'color': 'slate', 'labelKey': 'app.service-desk.status-open.label', 'zendesk': '#48213', 'zendeskKey': '', 'updatedAt': '2026-10-02T20:00:00Z'})
     expect(f, 'a row still filing', (rows[0]['label'], rows[0]['color'], rows[0]['zendesk'], rows[0]['zendeskKey'], rows[0]['namespace']),
-           ('Filing…', 'orange', 'No Zendesk # yet', 'app.incidents.requests.no-zendesk-number', 'tern-logistics'))
+           ('Filing…', 'orange', 'No request number yet', 'app.incidents.requests.no-zendesk-number', 'tern-logistics'))
     tmpl = w['incident-tickets-list']['itemTemplate']
     expect(f, 'Status, Zendesk #, Subject, Updated', (tmpl['primaryText'], tmpl['subPrimaryText'], tmpl['secondaryText'], tmpl['subSecondaryText']),
            ('{subject}', '{zendesk}', '{label}', '{updatedAt}'))
