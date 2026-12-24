@@ -159,9 +159,17 @@ def reg(name, url, enabled=True, cred=None, gen=1):
     return {'metadata': {'name': name, 'generation': gen}, 'spec': spec}
 
 
-def run(fix, port, mode, name='', cred_ns='creds', max_bytes=None):
+def run(fix, port, mode, name='', cred_ns='creds', max_bytes=None, curl_time=None):
     bindir = os.path.join(fix, 'bin')
     os.makedirs(bindir, exist_ok=True)
+    # curl_time: the real curl does the fetch, and only the time it reports is replaced, so a very fast answer can be tested on any machine.
+    c = os.path.join(bindir, 'curl')
+    if os.path.exists(c):
+        os.remove(c)
+    if curl_time is not None:
+        with open(c, 'w') as f:
+            f.write(f'#!/bin/sh\nout=$("{shutil.which("curl")}" "$@"); rc=$?\nprintf "%s" "$out" | sed "s/^\\([0-9]*\\) [0-9.]* /\\1 {curl_time} /"\nexit $rc\n')
+        os.chmod(c, 0o755)
     k = os.path.join(bindir, 'kubectl')
     with open(k, 'w') as f:
         f.write(STUB)
@@ -314,6 +322,10 @@ def main():
                f'6. probe: Succeeded, 3 found, 2 listed, 1 clash, nothing in the ConfigMap ({st})')
         expect(sorted(st.get('listed', [])) == ['aws-rds-postgres-stack', 'redis-cache'], '6. probe names the charts it would list')
         expect(isinstance(st.get('fetchMilliseconds'), int) and 0 < st['fetchMilliseconds'] < 60000, f"6. probe: curl's own time for the index is recorded in whole milliseconds ({st.get('fetchMilliseconds')})")
+        for reported, want in (('0.000312', 1), ('0.000500', 1), ('0.045123', 45), ('0.000000', None), ('x', None)):
+            p, log = run(fix, port, 'probe', 'p-ok', curl_time=reported)
+            got = writes(log)[0][1]['status']
+            expect(got['phase'] == 'Succeeded' and got.get('fetchMilliseconds') == want, f'6. probe: curl reports {reported} s, recorded as {want} ({got.get("fetchMilliseconds")})')
         p, log = run(fix, port, 'probe', 'p-401')
         st = writes(log)[0][1]['status']
         expect(st['phase'] == 'Failed' and st['message'] == '401 Unauthorized', f'6. probe: a 401 is Failed with the registry\'s words ({st["message"]})')

@@ -159,7 +159,7 @@ fetch() {
   code=${out%% *}
   rest=${out#* }
   # curl's own time for the index file, whole request (every redirect followed included), as whole milliseconds. Left empty when curl wrote
-  # no usable number: no value is better than a wrong one.
+  # no usable number: no value is better than a wrong one. A fetch faster than half a millisecond counts as 1, it was measured.
   secs=${rest%% *}
   where=$(printf '%s' "${rest#* }" | tr -d '[:cntrl:]' | head -c 300)
   case "$code" in
@@ -215,7 +215,7 @@ fetch() {
   fi
   jq -c '.index' "$WORK/trim.json" > "$WORK/index.json"
   SKIPPED=$(jq -r '.skipped' "$WORK/trim.json")
-  FETCH_MS=$(jq -n --arg t "$secs" '$t | tonumber | . * 1000 | round | select(. > 0)' 2> /dev/null || true)
+  FETCH_MS=$(jq -n --arg t "$secs" '$t | tonumber | select(. > 0) | [(. * 1000 | round), 1] | max' 2> /dev/null || true)
   FETCH_OK=true FETCH_MSG=OK
 }
 
