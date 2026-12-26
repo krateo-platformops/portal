@@ -1,0 +1,27 @@
+{{/* The create page for a blueprint that is not installed (the route names a CompositionDefinition that answers 404): one sentence and the way back to Blueprints, in place of the steps and the form, which have nothing to build from. blueprint-formdef's `missing`. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-create-missing
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  widgetData:
+    type: warning
+    showIcon: true
+    title: This blueprint is not installed
+    titleKey: app.blueprints.create.missing-title
+    description: There is no installed blueprint at this address, so there is nothing to create. Pick one from the list of blueprints.
+    descriptionKey: app.blueprints.create.missing
+    actions:
+    - resourceRefId: blueprint-create-missing-back
+  resourcesRefs:
+    items:
+    - id: blueprint-create-missing-back
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-create-missing-back
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

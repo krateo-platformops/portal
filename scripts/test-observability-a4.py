@@ -163,8 +163,23 @@ SPANS = [recon('Portal', 'krateo-system', 'portal', NOW_S - 70, 1189, 40),
          recon('FireworksApp', 'team-z', 'deleted', NOW_S - 50)]          # no live composition
 
 
-def recon_out(c, extras=None, spans=SPANS, lists=None, ch_down=False, crds=CDS):
-    resp = {'crds': crds, 'comps': LISTS if lists is None else lists}
+# The compositions are read twice (portal.compositionsRead): the list as the caller (crds, comps) and by name what only `get` reaches
+# (sharedVersions: the group's discovery; sharedKinds: each served version's resources; sharedCompositions: each kind read by name). A quiet
+# platform answers all of them, and the by-name read finds the same rows the list did. A step the fixture leaves unanswered is a failed
+# read (resolve: "a request with no response fails"), and the page then says it could not read everything: a read that failed, not a quiet list.
+GROUP = 'composition.krateo.io'
+SHARED_VERSIONS = {'kind': 'APIGroup', 'name': GROUP,
+                   'versions': [{'groupVersion': GROUP + '/v0-3-0', 'version': 'v0-3-0'}, {'groupVersion': GROUP + '/v1-8-106', 'version': 'v1-8-106'}]}
+SHARED_KINDS = {'/apis/%s/v0-3-0' % GROUP: {'kind': 'APIResourceList', 'groupVersion': GROUP + '/v0-3-0', 'resources': [{'name': 'fireworksapps'}]},
+                '/apis/%s/v1-8-106' % GROUP: {'kind': 'APIResourceList', 'groupVersion': GROUP + '/v1-8-106', 'resources': [{'name': 'portals'}]}}
+
+
+def recon_out(c, extras=None, spans=SPANS, lists=None, ch_down=False, crds=CDS, shared=True, more=None):
+    resp = dict({'crds': crds, 'comps': LISTS if lists is None else lists}, **(more or {}))
+    if shared:
+        resp.update({'sharedVersions': SHARED_VERSIONS, 'sharedKinds': SHARED_KINDS, 'sharedCompositions': resp['comps']})
+        if isinstance(shared, dict):
+            resp.update(shared)
     if not ch_down and spans is not None:
         resp['last'] = ch(spans)
     return gates.resolve(c.get('RESTAction', 'obs-reconciliation'), extras or {}, resp)
@@ -292,8 +307,15 @@ def check_recon_figures(c, on):
         expect(f, f'{label}: the overdue figure says why', (s['value'], s['caption'], s['tone']), want)
         expect(f, f'{label}: with no count to show, the overdue figure stays orange and highlighted', looks(o)[4], ('orange', True))
         expect(f, f'{label}: nothing dated, nothing overdue', o['counts']['overdue'], 0)
-        expect(f, f'{label}: the note says it', 'The compositions themselves are not affected.' in o['note'], True)
+        expect(f, f'{label}: the note says it', ('themselves are not affected.' in o['note'] or 'themselves aren’t affected.' in o['note']), True)
         expect(f, f'{label}: the note shows', 'obs-recon-note' in items(on, 'Card', 'obs-recon-list-card', o), True)
+    # The sentence is said by its key (request 456) where it stands alone; English as the key's own literal.
+    _, _, down = recon_out(on, ch_down=True)
+    expect(f, 'ClickHouse down: the note is the keyed sentence', (down['note'], down.get('noteKey')),
+           ('The reconcile traces couldn’t be read, so last-reconcile times can’t be shown right now. The compositions themselves aren’t affected.', 'app.observability.recon.traces-unread'))
+    expect(f, 'the note paragraph reads the key', wd(on, 'Paragraph', 'obs-recon-note', down).get('textKey'), 'app.observability.recon.traces-unread')
+    _, _, calm_note = recon_out(on, spans=SPANS)
+    expect(f, 'no note, no key', (calm_note.get('note'), calm_note.get('noteKey') or ''), ('', ''))
     _, _, bad = recon_out(on, crds={'__status__': {'kind': 'Status', 'code': 403, 'message': 'compositiondefinitions is forbidden'}}, lists={})
     expect(f, 'a failed read: every figure "could not be read", never 0',
            {(s['value'], s['caption'], s['tone']) for s in bad['stats']}, {('', 'could not be read', 'unread')})
@@ -301,7 +323,7 @@ def check_recon_figures(c, on):
     expect(f, 'a failed read: the line, as a warning', (items(on, 'Card', 'obs-recon-list-card', bad)[-1:],
                                                          wd(on, 'Alert', 'obs-reconciliation-unavailable', bad)['type']),
            (['obs-reconciliation-unavailable'], 'warning'))
-    expect(f, 'a failed read: no chart', (bad['byState'], bad['byKind'], bad['byNamespace']), ([], [], []))
+    expect(f, 'a failed read: no chart', (bad['byKind'], bad['byNamespace']), ([], []))
     _, _, part = recon_out(on, lists={PT: LISTS[PT]})
     expect(f, 'a list unread: what was read is shown, and the note says some may be missing',
            (part['failed'], part['live'], 'may be missing' in part['note']), (False, 1, True))
@@ -312,8 +334,15 @@ def check_recon_layout(c, on):
     f = []
     expect(f, 'the tab, without tracing', static_items(c, 'Col', 'obs-tab-reconciliation'),
            ['obs-sec-reconciliation-desc', 'obs-recon-stats', 'obs-recon-main', 'obs-recon-side'])
-    expect(f, 'the tab, with tracing: the latency card closes it', static_items(on, 'Col', 'obs-tab-reconciliation'),
-           ['obs-sec-reconciliation-desc', 'obs-recon-stats', 'obs-recon-main', 'obs-recon-side', 'obs-latency-row'])
+    expect(f, 'the tab, with tracing: the tracing cards have their own row, the latency card closes it', static_items(on, 'Col', 'obs-tab-reconciliation'),
+           ['obs-sec-reconciliation-desc', 'obs-recon-stats', 'obs-recon-main', 'obs-recon-trend', 'obs-recon-side', 'obs-latency-row'])
+    _, _, tab_out = recon_out(on)
+    expect(f, 'the tab as drawn (the template list, with tracing): the charts row is in it, between the list and the latency card',
+           items(on, 'Col', 'obs-tab-reconciliation', tab_out),
+           ['obs-sec-reconciliation-desc', 'obs-recon-stats', 'obs-recon-main', 'obs-recon-trend', 'obs-recon-side', 'obs-latency-row'])
+    expect(f, 'the tab as drawn, without tracing: the charts row closes it',
+           items(c, 'Col', 'obs-tab-reconciliation', recon_out(c)[2]),
+           ['obs-sec-reconciliation-desc', 'obs-recon-stats', 'obs-recon-main', 'obs-recon-side'])
     row = c.get('Row', 'obs-recon-main')['spec']['widgetData']
     expect(f, 'the list over the full width, the charts in a row of their own', [(i['resourceRefId'], i['size'], i['xs']) for i in row['items']],
            [('obs-recon-list-card', 24, 24)])
@@ -325,13 +354,37 @@ def check_recon_layout(c, on):
     _, _, tbl = recon_out(on, {'view': 'table'})
     expect(f, '?view=table: the full list', items(on, 'Card', 'obs-recon-list-card', tbl, {'view': 'table'}),
            ['obs-recon-state-chips', 'obs-recon-table'])
-    expect(f, 'the side, with tracing', items(on, 'Row', 'obs-recon-side', out),
-           ['obs-recon-by-state-card', 'obs-throughput-card', 'obs-phases-card', 'obs-by-kind-card', 'obs-by-namespace-card'])
+    # The by-name read is part of what "quiet" means. All answered, or the discovery naming no version (the by-name steps have nothing to
+    # iterate: no key, no error): no note. A by-name step that was asked and not answered is a read that failed: the note, with the page still listing.
+    _, _, nothing = recon_out(on, shared={'sharedVersions': {'kind': 'APIGroup', 'name': GROUP, 'versions': []}, 'sharedKinds': None})
+    expect(f, 'the by-name read has nothing to iterate: no note, the same list',
+           (nothing.get('note') or '', len(items(on, 'Card', 'obs-recon-list-card', nothing)) > 0, nothing['failed']),
+           ('', True, False))
+    _, _, unread = recon_out(on, shared=False)
+    expect(f, 'CONTROL: the by-name read unanswered: the note says so and the list stays',
+           (unread['failed'], 'could not be read' in (unread.get('note') or ''), 'obs-recon-note' in items(on, 'Card', 'obs-recon-list-card', unread)),
+           (False, True, True))
+    expect(f, 'the charts: the tracing cards in their own row, kind and namespace in the side row (no "by state": it repeats the figures above)',
+           (items(on, 'Row', 'obs-recon-trend', out), items(on, 'Row', 'obs-recon-side', out)),
+           (['obs-throughput-card', 'obs-phases-card'], ['obs-by-kind-card', 'obs-by-namespace-card']))
+    expect(f, 'the charts: two by two on a desktop, one under the other on a phone', sorted({(i['size'], i['lg'], i['xs']) for r_ in ('obs-recon-trend', 'obs-recon-side') for i in wd(on, 'Row', r_, out)['items']}),
+           [(12, 12, 24)])
+    # No useless empty space: the throughput chart is as tall as the time card with its four phases; where the phases are missing the time card is
+    # shorter and keeps its own height (alignment top), so neither card has a gap at its bottom.
+    expect(f, 'the tracing row: aligned to the top, the chart tall enough to fill the card beside the phases', (wd(on, 'Row', 'obs-recon-trend', out)['alignment'], on.get('LineChart', 'obs-reconcile-throughput')['spec']['widgetData']['height']), ('top', 258))
+    expect(f, 'nothing draws a "by state" card or donut on this tab any more', [n for k, n in (('Card', 'obs-recon-by-state-card'), ('PieChart', 'obs-recon-by-state')) if any(d.get('kind') == k and d['metadata']['name'] == n for d in on.docs)], [])
+    expect(f, 'the side: the cards of a line are as tall as the tallest (no gap beside the shorter one)', wd(on, 'Row', 'obs-recon-side', out)['alignment'], 'stretch')
     _, _, off = recon_out(c, spans=None)
-    expect(f, 'the side, without tracing', items(c, 'Row', 'obs-recon-side', off),
-           ['obs-recon-by-state-card', 'obs-by-kind-card', 'obs-by-namespace-card'])
+    expect(f, 'the side, without tracing', items(c, 'Row', 'obs-recon-side', off), ['obs-by-kind-card', 'obs-by-namespace-card'])
+    expect(f, 'without tracing there is no tracing row', [d['metadata']['name'] for d in c.docs if d.get('kind') == 'Row' and d['metadata']['name'] == 'obs-recon-trend'], [])
     expect(f, 'where reconcile time goes: p50/p95/p99 over the phases', static_items(on, 'Card', 'obs-phases-card'),
-           ['obs-perf-stat-row', 'obs-reconcile-phases'])
+           ['obs-perf-stats', 'obs-reconcile-phases'])
+    expect(f, 'the time card with phases: the percentiles, then the phases', items(on, 'Card', 'obs-phases-card', {'n': 40, 'phases': [{'metric': 'x.get.duration_seconds', 'mean_ms': '12.5'}]}),
+           ['obs-perf-stats', 'obs-reconcile-phases'])
+    expect(f, 'the time card with no phase: one sentence, not an empty list', items(on, 'Card', 'obs-phases-card', {'n': 40, 'phases': []}),
+           ['obs-perf-stats', 'obs-phases-empty'])
+    expect(f, 'the empty-phases sentence is a keyed paragraph', (wd(on, 'Paragraph', 'obs-phases-empty', {})['text'], wd(on, 'Paragraph', 'obs-phases-empty', {})['textKey']),
+           ('The controller sent no step timings (queue wait, fetching the object, RBAC generate and apply) in this window.', 'app.observability.phases.empty'))
     # The strip's tile counts the whole platform, NotReady only; on the Reconciliation tab it links nowhere (it would open the page you are on).
     _, _, here = recon_out(on, extras={'tab': 'Reconciliation'})
     _, _, first = recon_out(on)
@@ -339,9 +392,6 @@ def check_recon_layout(c, on):
     expect(f, 'the health tile links to Reconciliation from other tabs only',
            (here['health']['route'], first['health']['route'], here['health']['detailKey'], elsewhere['health']['route'] != '', elsewhere['health']['detailKey']),
            ('', '', 'app.observability.health.compositions-detail-here', True, 'app.observability.health.compositions-detail'))
-    expect(f, 'by state, as /compositions\' donut', wd(on, 'PieChart', 'obs-recon-by-state', out)['data'],
-           [{'state': 'NotReady', 'count': 1}, {'state': 'Degraded', 'count': 1}, {'state': 'Drift', 'count': 1},
-            {'state': 'Pending', 'count': 1}, {'state': 'Ready', 'count': 2}])
     kinds = wd(on, 'Listy', 'obs-by-kind-list', out)['dataSource']
     expect(f, 'by kind: largest first, attention counted, a row searches for it',
            [(k['name'], k['count'] + ' · ' + k['note'], k['tone'], k['route']) for k in kinds],
@@ -352,9 +402,9 @@ def check_recon_layout(c, on):
     many = {FW: {'items': [comp('FireworksApp', 'team-a', f'c{i:02d}', '2026-11-01T09:00:00Z', READY) for i in range(30)]}, PT: {'items': []}}
     _, _, big = recon_out(c, lists=many, spans=None)
     expect(f, 'more than 24: the cards and the line under them',
-           (len(big['rows']), items(c, 'Card', 'obs-recon-list-card', big)[-2:], wd(c, 'Paragraph', 'obs-recon-more', big)['text']),
-           (24, ['obs-recon-cards', 'obs-recon-more'], '24 of 30 shown here. Full list has all 30.'))
-    for kind, name in (('Card', 'obs-recon-by-state-card'), ('Card', 'obs-by-kind-card'), ('Card', 'obs-by-namespace-card'),
+           (len(big['rows']), items(c, 'Card', 'obs-recon-list-card', big)[-2:], (lambda w: (w['textKey'], w['textParams']))(wd(c, 'Paragraph', 'obs-recon-more', big))),
+           (24, ['obs-recon-cards', 'obs-recon-more'], ('app.observability.more.all', {'cap': 24, 'total': 30})))
+    for kind, name in (('Row', 'obs-recon-trend'), ('Card', 'obs-by-kind-card'), ('Card', 'obs-by-namespace-card'),
                        ('Paragraph', 'obs-sec-reconciliation-desc'), ('Row', 'obs-recon-main'), ('Col', 'obs-tab-reconciliation')):
         wd(on, kind, name, out)
     return f
@@ -368,7 +418,9 @@ def check_recon_cards_and_table(c, on):
     rows = {r['name']: r for r in wd(on, 'Listy', 'obs-recon-cards', out)['dataSource']}
     expect(f, 'a NotReady card: the reason, the reconcile health',
            (rows['broken']['stateLabel'], rows['broken']['description'], rows['broken']['foot']),
-           ('NotReady', 'deployment orders-api has 0 of 2 ready', 'team-a · reconciled {ago:2026-11-10T12:00:00Z} · p95 41.2 s'))
+           ('NotReady', 'deployment orders-api has 0 of 2 ready', 'team-a · reconciled {ago:2026-11-10T12:00:00Z} · too few samples: 3'))
+    expect(f, 'a card with 3 samples: the foot is the catalog message with the count, no p95', (rows['broken']['footKey'], rows['broken']['footParams']['count'], 'p95' in rows['broken']['footParams']), ('app.observability.recon-card.foot-reconciled-too-few', 3, False))
+    expect(f, 'a card with 40 samples keeps its p95', rows['portal']['footKey'], 'app.observability.recon-card.foot-reconciled-p95')
     expect(f, 'a composition with no span in the window', rows['creating']['foot'], 'team-b · no reconcile in the trace window')
     expect(f, 'a healthy one', (rows['portal']['foot'], rows['portal']['description']),
            ('krateo-system · reconciled {ago:2026-11-10T13:58:50Z} · p95 1.2 s', 'Ready and in sync'))
@@ -382,7 +434,8 @@ def check_recon_cards_and_table(c, on):
     first = {x['valueKey']: x for x in t['dataSource'][0]}
     expect(f, 'its first row', (first['composition']['stringValue'], first['state']['stringValue'], first['state']['color'],
                                 first['last']['stringValue'], first['p95']['stringValue']),
-           ('team-a/broken', 'NotReady', 'red', '2026-11-10T12:00:00Z', '41.2 s'))
+           ('team-a/broken', 'NotReady', 'red', '2026-11-10T12:00:00Z', 'Too few samples: 3'))
+    expect(f, 'its p95 cell is the catalog message, gray', (first['p95']['stringValueKey'], first['p95']['stringValueParams'], first['p95']['color']), ('app.observability.samples.too-few', {'count': 3}, 'gray'))
     for row in t['dataSource']:
         # Two cells are not columns: the namespace and name (hidden) and, since the link names the kind, the row's whole route.
         if len(row) - 3 != len(t['columns']):
@@ -426,7 +479,7 @@ def check_recon_chips_and_search(c, on):
     _, _, none = recon_out(on, {'q': 'zzz'})
     expect(f, 'nothing matches: said', (items(on, 'Card', 'obs-recon-list-card', none)[-2:], (none)['emptyText']),
            (['obs-recon-empty', 'obs-state-actions-search-reconciliation'], 'No composition matches "zzz".'))
-    expect(f, 'nothing matches: no chart', items(on, 'Row', 'obs-recon-side', none), ['obs-throughput-card', 'obs-phases-card'])
+    expect(f, 'nothing matches: the tracing cards stay, kind and namespace are left out', (items(on, 'Row', 'obs-recon-trend', none), items(on, 'Row', 'obs-recon-side', none)), (['obs-throughput-card', 'obs-phases-card'], []))
     return f
 
 
@@ -617,10 +670,9 @@ def check_recon_query(on):
 
 # The window each range chip names, as every query on the page must read it (`now() - INTERVAL <iv>`).
 WINDOWS = {'1h': '1 HOUR', '6h': '6 HOUR', '24h': '24 HOUR', '7d': '7 DAY'}
-# The Telemetry tab still folds 6h into 24h, and says so on its "Window read" figure ("the logs are
-# read per 1 h, 24 h or 7 d"); it moves with that figure. The SLOs tab sends its window as
+# The SLOs tab sends its window as
 # param_start/param_end and has its own test (test-obs-slo.py; its trend charts, test-obs-slo-series.py).
-WINDOW_EXEMPT = {'obs-error-log-digest', 'obs-log-stream', 'obs-slo', 'obs-slo-series', 'obs-slo-diagnostics'}
+WINDOW_EXEMPT = {'obs-log-stream', 'obs-slo', 'obs-slo-series', 'obs-slo-diagnostics'}
 
 
 def check_range_windows(on):
@@ -760,6 +812,19 @@ def check_telemetry(c, on):
     narrowed = gates.resolve(c.get('RESTAction', 'obs-resource-usage'), {'q': 'other'}, {'pods': ch([{'ns': 'other', 'pod': 'x-1', 'cpu_m': 1, 'mem_mib': 1},
                                                                                                     {'ns': 'k', 'pod': 'y', 'cpu_m': 1, 'mem_mib': 1}])})[2]
     expect(f, 'the pods follow the search', [p['name'] for p in narrowed['top']], ['x-1'])
+    # Every range the chip offers is a window the digest knows: the errors tile, its empty line and the prompt name the window the SQL read.
+    # The tile counts LOG LINES, so its title says so (the failed calls beside it are a different count).
+    tile = digest(c, {'range': '6h'})['health']
+    expect(f, 'the errors tile is titled as a count of log lines, with the key', (tile['title'], tile['titleKey'], tile['titleParams']),
+           ('Error lines in the logs · 6 h', 'app.observability.health.error-lines-title', {'range': '6 h'}))
+    nodata6 = wd(c, 'Listy', 'obs-health-errors', {}, {'range': '6h'}, 'obs-health-errors (no answer)')['dataSource'][0]
+    expect(f, 'the errors tile with no answer is titled the same', (nodata6['title'], nodata6['titleKey']), ('Error lines in the logs · 6 h', 'app.observability.health.error-lines-title'))
+    for rng, short, kind in (('1h', '1 h', 'none-1h'), ('6h', '6 h', 'none-6h'), ('24h', '24 h', 'none-24h'), ('7d', '7 d', 'none-7d')):
+        quiet = digest(c, {'range': rng}, rows=[], tot=ch([{'total': '0', 'distinct_problems': '0'}]))
+        expect(f, f'range={rng}: the errors tile and the empty line name the window the chip names', (quiet['health']['titleParams'], quiet['emptyKind']), ({'range': short}, kind))
+        expect(f, f'range={rng}: the empty line is the catalog message of that window', wd(c, 'Paragraph', 'obs-tel-empty', quiet)['textKey'], f'app.observability.tel-empty.{kind}')
+        nodata = wd(c, 'Listy', 'obs-health-errors', {}, {'range': rng}, f'obs-health-errors range={rng} (no answer)')['dataSource']
+        expect(f, f'range={rng}: the errors tile with no answer still names the window', [x['titleParams'] for x in nodata], [{'range': short}])
     for kind, name in (('Card', 'obs-errors-by-service-card'), ('Listy', 'obs-errors-by-service'), ('Segmented', 'obs-tel-view'),
                        ('Paragraph', 'obs-sec-logs-desc'), ('Col', 'obs-tab-telemetry')):
         wd(c, kind, name, out)
@@ -785,6 +850,25 @@ DEPS = {'items': [dep('snowplow', 2, 2, 'ghcr.io/krateoplatformops/snowplow:1.12
 def comps(c, extras=None, deps=DEPS):
     resp = {} if deps is None else {'deployments': deps}
     return gates.resolve(c.get('RESTAction', 'obs-components'), extras or {}, resp)[2]
+
+
+def check_refused_is_not_zero(c, on):
+    """A caller who may list none of what a tab counts gets an EMPTY list with no error from a userAccessFilter stage. That read "0 / 0" and "0 kind", a quiet platform, over something the person
+    cannot see. An access answer of "no" with nothing listed is a refused read: every figure "could not be read". A "yes" (really nothing there) or no answer stays a 0."""
+    f = []
+    no, yes = [{'allowed': False}], [{'allowed': True}]
+    empty = {'items': []}
+    for label, kw, want in (('refused', {'mayListDefinitions': no}, True), ('allowed, really empty', {'mayListDefinitions': yes}, False), ('no answer', {}, False)):
+        out = recon_out(on, lists=empty, crds=empty, spans=None, more=kw)[2]
+        expect(f, f'reconciliation, nothing listed, {label}: failed', out['failed'], want)
+        if want:
+            expect(f, 'reconciliation, refused: every figure says it could not be read, none is a 0', [(s['value'], s['caption']) for s in out['stats']], [('', 'could not be read')] * len(out['stats']))
+    seen = recon_out(on)[2]
+    expect(f, 'reconciliation, compositions listed: a refused answer beside rows changes nothing', recon_out(on, more={'mayListDefinitions': no})[2]['failed'], seen['failed'])
+    for label, kw, want in (('refused', {'mayListDeployments': no}, True), ('allowed, really empty', {'mayListDeployments': yes}, False), ('no answer', {}, False)):
+        out = gates.resolve(c.get('RESTAction', 'obs-components'), {}, dict({'deployments': empty}, **kw))[2]
+        expect(f, f'components, nothing listed, {label}: failed', out['failed'], want)
+    return f
 
 
 def check_components(c):
@@ -871,11 +955,6 @@ def check_components(c):
     expect(f, 'the unread sentence names what it leaves out, by its own key', wd(c, 'Paragraph', 'obs-pins-unread', nopins)['textKey'], 'app.observability.pins.unread-card')
     card = wd(c, 'Card', 'obs-components-list-card', dict(nopins, view='table'))
     expect(f, 'the unread note is one widget under the table', [x['resourceRefId'] for x in card['items'] if 'unread' in x['resourceRefId']], ['obs-pins-unread'])
-    # Degraded and Drift are two slices of one family: two tones, so they can be told apart; the legend lists only what has a slice.
-    rec = recon_out(c)[2]
-    cm = wd(c, 'PieChart', 'obs-recon-by-state', rec)['colorMap']
-    expect(f, 'recon donut: Degraded and Drift have different tones', cm['Degraded'] != cm['Drift'], True)
-    expect(f, 'recon donut: the colour map is cut to the states with a slice', set(cm), {x['state'] for x in rec['byState']})
     expect(f, 'replicas ready: the ones short of replicas first, then the bigger ones',
            [(x['name'], x['count'], x['percent'], x['tone']) for x in out['readiness']],
            [('frontend', '0/1', 0, 'notready'), ('snowplow', '2/2', 100, 'ready'), ('core-provider', '1/1', 100, 'ready')])
@@ -957,8 +1036,8 @@ def check_traces(c):
     expect(f, 'nothing matches: said', wd(c, 'Paragraph', 'obs-traces-empty', none)['text'], 'No span matches "zzz".')
     many = [dict(traces.LIST_ROWS[0], trace_id=f'{i:032x}') for i in range(30)]
     big = spans(c, rows=many)
-    expect(f, 'more than 24', (len(big['cards']), items(c, 'Card', 'obs-traces-list-card', big)[-1], wd(c, 'Paragraph', 'obs-traces-more', big)['text']),
-           (24, 'obs-traces-more', '24 of 30 shown here. Full list has all 30.'))
+    expect(f, 'more than 24', (len(big['cards']), items(c, 'Card', 'obs-traces-list-card', big)[-1], (lambda w: (w['textKey'], w['textParams']))(wd(c, 'Paragraph', 'obs-traces-more', big))),
+           (24, 'obs-traces-more', ('app.observability.more.all', {'cap': 24, 'total': 30})))
     for kind, name in (('Card', 'obs-traces-by-status-card'), ('Card', 'obs-traces-by-service-card'), ('Card', 'obs-traces-slowest-card'),
                        ('Listy', 'obs-traces-by-service'), ('Listy', 'obs-traces-slowest'), ('Segmented', 'obs-traces-view')):
         wd(c, kind, name, out)
@@ -1249,7 +1328,7 @@ def check_surface_states(c, docs):
     expect(f, 'the four health tiles are two per row on a phone, four on a wide screen', {(i['xs'], i['lg']) for i in hs}, {(12, 6)})
     # A health tile whose RESTAction gave nothing at all is still a tile, with its title and "could not be read", never a loose empty drawing.
     for name, title in (('obs-health-components', 'Components ready'), ('obs-health-compositions', 'Compositions not ready'),
-                        ('obs-health-availability', 'API availability'), ('obs-health-errors', 'Errors · 24 h')):
+                        ('obs-health-availability', 'API availability'), ('obs-health-errors', 'Error lines in the logs · 24 h')):
         ds = wd(c, 'Listy', name, {}, {}, f'{name} (no answer)')['dataSource']
         expect(f, f'{name}: no answer still draws its tile', [(x['title'], x['value'], x['detail'], x['detailKey'], x['color']) for x in ds],
                [(title, '—', 'could not be read', 'app.observability.health.unread', 'orange')])
@@ -1611,9 +1690,18 @@ def check_failed_reads_are_not_numbers(on):
     for label, resp in (('percentiles down', {'pctl': CH_DOWN, 'phases': ch([])}), ('phases down', {'pctl': ch([]), 'phases': CH_DOWN})):
         out = ra('obs-reconcile-perf', {'range': '24h'}, resp)
         expect(f, f'reconcile time, {label}', (out['failed'], wd(on, 'Card', 'obs-phases-card', out)['extraKey'],
-                                              wd(on, 'Statistic', 'obs-perf-p95', out)['value']), (True, UNREAD, '—'))
+                                              [t['value'] for t in wd(on, 'Listy', 'obs-perf-stats', out)['dataSource']]), (True, UNREAD, ['—', '—', '—']))
     out = ra('obs-reconcile-perf', {'range': '24h'}, {'pctl': ch([]), 'phases': ch([])})
     expect(f, 'reconcile time, control: no rows', (out['failed'], wd(on, 'Card', 'obs-phases-card', out)['extraKey']), (False, 'app.observability.phases-extra.avg'))
+    # Too few samples: p50, p95 and p99 alike have no figure and no colour, "—" with the reason in small text below, by key.
+    for n, few in ((19, True), (20, False)):
+        out = ra('obs-reconcile-perf', {'range': '24h'}, {'pctl': ch([{'p50_ms': 100, 'p95_ms': 800, 'p99_ms': 900, 'avg_ms': 150, 'n': n}]), 'phases': ch([])})
+        tiles = wd(on, 'Listy', 'obs-perf-stats', out)['dataSource']
+        expect(f, f'reconcile p50/p95/p99 from {n} samples', [(t['titleKey'], t['value'], t.get('color', ''), t.get('detail', ''), t.get('detailKey', ''), t.get('detailParams', {})) for t in tiles],
+               [(k, '—', '', f'Too few samples: {n}', 'app.observability.samples.too-few', {'count': n}) for k in ('app.observability.perf.p50', 'app.observability.perf.p95', 'app.observability.perf.p99')] if few
+               else [('app.observability.perf.p50', '100 ms', 'cyan', '', '', {}), ('app.observability.perf.p95', '800 ms', 'orange', '', '', {}), ('app.observability.perf.p99', '900 ms', 'red', '', '', {})])
+    out = ra('obs-reconcile-perf', {'range': '24h'}, {'pctl': ch([{'p50_ms': 0, 'p95_ms': 0, 'p99_ms': 0, 'avg_ms': 0, 'n': 0}]), 'phases': ch([])})
+    expect(f, 'reconcile percentiles from no sample: a dash, no reason line', [(t['value'], t.get('detail', '')) for t in wd(on, 'Listy', 'obs-perf-stats', out)['dataSource']], [('—', '')] * 3)
     # Resource usage: the totals and the pods.
     zero = ch([{'cpu_cores': 0, 'mem_gib': 0, 'pods': 0}])
     for label, resp in (('totals down', {'pods': ch([]), 'totals': CH_DOWN}), ('pods down', {'pods': CH_DOWN, 'totals': zero})):
@@ -1829,7 +1917,7 @@ def check_wired_keys(c, on):
            ('app.observability.recon-tile.kinds', {'count': 2}, 'app.observability.recon-tile.attention-failed-degraded-drift', {'failed': 1, 'degraded': 1, 'drift': 1}))
     expect(f, 'tiles: overdue with none in the window', (st['Reconcile overdue']['detailKey'], st['Reconcile overdue']['detailParams']), ('app.observability.recon-tile.overdue-never', {'count': 1}))
     foots = {r['name']: r['footKey'] for r in rec['rows']}
-    expect(f, 'cards: footers by key (reconciled with p95, never)', (foots['broken'], foots['creating']),
+    expect(f, 'cards: footers by key (reconciled with p95, never)', (foots['portal'], foots['creating']),
            ('app.observability.recon-card.foot-reconciled-p95', 'app.observability.recon-card.foot-never'))
     expect(f, 'cards: the healthy sentence and a reason with no message are keyed', {r['name']: r['descriptionKey'] for r in rec['rows'] if r['name'] in ('portal', 'creating')},
            {'portal': 'app.observability.recon-card.healthy', 'creating': 'app.observability.recon-reason.creating'})
@@ -1842,6 +1930,31 @@ def check_authored(c, on):
             if d.get('apiVersion', '').startswith('widgets.') and d['metadata']['name'].startswith(('obs-', 'page-observability')):
                 tbi.RESOLVED.append((f'{d["kind"]} {d["metadata"]["name"]} as rendered ({label})', copy.deepcopy(d)))
     return []
+
+
+def check_latency_tables_stack(on):
+    """At a phone's width the main figure of the three latency tables (p95, and with it "Too few samples") stays in view: the first column
+    and p95 are never stacked, every other column stacks below 520 under the name, as the traces table does."""
+    f = []
+    for name, first in (('obs-reconcile-by-composition', 'name'), ('obs-reconcile-by-controller', 'controller'), ('obs-slo-latency', 'objective')):
+        cols = on.get('Table', name)['spec']['widgetData']['columns']
+        expect(f, f'{name}: the first column is the name', cols[0]['valueKey'], first)
+        got = {c_['valueKey']: c_.get('stackBelow') for c_ in cols}
+        want = {k: (None if k in (first, 'p95') else 520) for k in got}
+        expect(f, f'{name}: stacking', got, want)
+        # The spare width belongs to the first column (the name); p95 takes only what it needs. The two reconcile tables measure it (sizeToContent);
+        # the SLO table's p95 also holds the longest empty-state sentence, which measured would leave the name 90 px on a phone, so it has a
+        # width of its own and wraps. The stacked figures take only theirs.
+        slo = name == 'obs-slo-latency'
+        p95 = next(c_ for c_ in cols if c_['valueKey'] == 'p95')
+        expect(f, f'{name}: p95 is sized to its text, or (SLO table) has its own width and wraps',
+               (bool(p95.get('sizeToContent')), p95.get('width'), bool(p95.get('wrap'))), (False, 190, True) if slo else (True, None, False))
+        others = {c_['valueKey']: bool(c_.get('sizeToContent')) for c_ in cols if c_['valueKey'] not in (first, 'p95')}
+        expect(f, f'{name}: the stacked figures are sized to content', others, {k: True for k in others})
+        expect(f, f'{name}: the name column takes the spare width (not sized, no fixed width)', (bool(cols[0].get('sizeToContent')), cols[0].get('width')), (False, None))
+        if slo:
+            expect(f, f'{name}: the name keeps a floor of its own', cols[0].get('minWidth'), 100)
+    return f
 
 
 def main():
@@ -1860,6 +1973,7 @@ def main():
     docs = traces.render(values={'telemetryDocsUrl': 'https://docs.example/telemetry'})
     checks = [
         ('the page: header, toolbar (range | search), tabs', lambda: check_page(c, on)),
+        ('the latency tables stack their secondary columns on a phone, p95 stays', lambda: check_latency_tables_stack(on)),
         ('filter-keys: every widget the root reaches declares them', lambda: check_filter_keys(c, on)),
         ('Reconciliation: the figures and their colours; failed and partial reads', lambda: check_recon_figures(c, on)),
         ('Reconciliation: the layout, the side, the cap', lambda: check_recon_layout(c, on)),
@@ -1874,6 +1988,7 @@ def main():
         ('every query a range chip drives reads the window the chip names', lambda: check_range_windows(on)),
         ('Telemetry: figures, errors as cards, the stream as the full list, the side, the search', lambda: check_telemetry(c, on)),
         ('Components: figures, chips, cards, the full list, the side, the search', lambda: check_components(c)),
+        ('A caller who may list nothing gets "could not be read", not 0 (reconciliation and components)', lambda: check_refused_is_not_zero(c, on)),
         ('Traces: figures, status chips, cards, the full list, the side, the search', lambda: check_traces(c)),
         ('State tiles open their state chip\'s route; totals, metrics and failed reads do not', lambda: check_state_tiles(c, on)),
         ('Summary | Full list is the Segmented on each tab', lambda: check_view_switches(c)),

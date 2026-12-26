@@ -64,7 +64,7 @@ def main():
           ['composition-detail-status-slot', 'card-composition-detail-spec', 'composition-detail-resources'])
     side = docs[('Flex', 'composition-detail-side')]
     check('right column', [i['resourceRefId'] for i in side['spec']['widgetData']['items']],
-          ['card-composition-detail-built-from', 'card-composition-detail-health', 'card-composition-detail-events', 'card-composition-detail-details'])
+          ['card-composition-detail-built-from', 'card-composition-detail-health', 'card-composition-detail-events', 'card-composition-detail-details', 'composition-requests-slot'])  # the last is the service desk requests slot: a flex that draws nothing without its card
     expr = next(t['expression'] for t in side['spec']['widgetDataTemplate'] if t['forPath'] == 'items').strip().removeprefix('${').removesuffix('}').strip()
 
     def column(data):

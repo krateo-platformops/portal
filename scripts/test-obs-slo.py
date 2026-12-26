@@ -125,7 +125,7 @@ def check_one_layout(c):
 def check_rules(c):
     p = []
     bounds = [25, 50, 100, 250, 500, 750, 1000, 1500, 2000, 2500, 5000, 10000]
-    row = lambda lo, up, ok, n=10: {'bounds_ms': bounds, 'n': n, 'p95_lower_ms': lo, 'p95_upper_ms': up, 'p95_within_target': ok}
+    row = lambda lo, up, ok, n=100: {'bounds_ms': bounds, 'n': n, 'p95_lower_ms': lo, 'p95_upper_ms': up, 'p95_within_target': ok}
     for label, r, want in [
         # OBS-5: the interval in words, not "(2.5 s, 5.0 s]".
         ('overflow is "above the last bound"', row(10000, 'inf', 0), ('above', 'above 10.0 s')),
@@ -133,9 +133,16 @@ def check_rules(c):
         ('an interval that straddles the target', row(250, 1000, 0), ('atTarget', 'between 250 ms and 1.0 s')),
         ('upper equal to the target is met (le)', row(250, 500, 1), ('met', 'between 250 ms and 500 ms')),
         ('64-bit counts may arrive quoted', dict(row(0, 25, 1), n='307317'), ('met', 'between 0 ms and 25 ms')),
+        # A p95 from fewer than 20 samples is no verdict (neutral, never above): the bucket edge of a handful of samples proves nothing.
+        ('19 samples: too few, whatever the interval says', row(500, 750, 0, n=19), ('fewSamples', 'Too few samples: 19')),
+        ('19 samples in a met interval: still too few', row(0, 25, 1, n=19), ('fewSamples', 'Too few samples: 19')),
+        ('20 samples is enough', row(500, 750, 0, n=20), ('above', 'between 500 ms and 750 ms')),
     ]:
         _, out = resolve(c, {}, dict(WEEK, apiLat=ch([r])))
         expect(p, label, (out['latency'][0]['state'], out['latency'][0]['p95']), want)
+        if want[0] == 'fewSamples':
+            expect(p, label + ': the params carry the count', out['latency'][0]['p95Params'], {'kind': 'few', 'count': int(want[1].rsplit(' ', 1)[1])})
+            continue
         words = want[1].split(' ')
         expect(p, label + ': the sentence by its params (the English is only the fallback)', out['latency'][0]['p95Params'],
                {'kind': 'above', 'hi': ' '.join(words[1:])} if words[0] == 'above' else {'kind': 'between', 'lo': ' '.join(words[1:3]), 'hi': ' '.join(words[4:])})
@@ -168,6 +175,8 @@ def check_30d(c):
     a = av(out)
     expect(p, '30d mode', (out['mode'], out['availTitle']), ('30d', 'Availability · target ≥ 99.9 % over 30 days'))
     expect(p, 'API over 30 days', (a['snowplow']['value'], a['snowplow']['below'], a['snowplow']['showBar']), ('99.9867 %', False, False))
+    # The strip's tile reads the same figure with two decimals, rounded down, in this mode too (the picture of 24 Dec showed a dash).
+    expect(p, '30d mode: the health tile has the figure, two decimals rounded down', (out['health']['value'], out['health']['detailKey']), ('99.98 %', 'app.observability.health.availability-detail'))
     expect(p, 'fewer than 30 days: the count, no bar', a['snowplow']['budget'], 'Budget from 30 days of data: 2 of 30 so far.')
     expect(p, 'an overspent budget says so, in red', (a['krateo-frontend']['budget'], a['krateo-frontend']['budgetColor'], a['krateo-frontend']['below']),
            ('Error budget spent: availability below 99.9 % over 30 days.', 'red', True))
@@ -358,6 +367,11 @@ def check_widgets(c):
     api = cell['API · every snowplow request']
     expect(p, 'a figure row: the interval is {lo}/{hi}, the samples are a number the message formats',
            (api['p95']['stringValueParams'], api['samples']['stringValueParams']), ({'kind': 'between', 'lo': '100 ms', 'hi': '250 ms', 'state': 'met'}, {'n': 1614}))
+    _, few = resolve(c, {'range': '24h'}, dict(WEEK, apiLat=ch([{'bounds_ms': [25, 50, 100, 250, 500], 'n': 7, 'p95_lower_ms': 250, 'p95_upper_ms': 500, 'p95_within_target': 1}])))
+    fewcell = {d['valueKey']: d for d in next(r for r in tbi.resolved_widget(c, 'Table', 'obs-slo-latency', few, {'range': 'x'}, 'latency table (few)')['spec']['widgetData']['dataSource'] if r[0]['stringValue'] == 'API · every snowplow request')}
+    expect(p, 'too few samples: the whole p95 cell is the catalog message with the count, gray, no verdict',
+           (fewcell['p95']['stringValue'], fewcell['p95']['stringValueKey'], fewcell['p95']['stringValueParams'], fewcell['p95'].get('color')),
+           ('Too few samples: 7', 'app.observability.samples.too-few', {'count': 7}, 'gray'))
     stat = tbi.resolved_widget(c, 'Statistic', 'obs-slo-avail-api-value', week, {'range': 'x'}, 'api value')['spec']['widgetData']
     expect(p, 'the tile value', (stat['value'], stat.get('valueStyle')), ('99.9845 %', {}))
     full = fx('30d-1-two-classes')
@@ -436,7 +450,16 @@ def check_health_tile(c):
     p = []
     _, out = resolve(c, {'range': '7d'})
     h = out['health']
-    expect(p, 'week: the figure, meeting the target, plain', (h['value'], h['color'], h['highlight']), ('99.9845 %', '', False))
+    # The strip's tile is narrow: two decimals, ROUNDED DOWN (never up over the target); the SLOs tab keeps its four.
+    expect(p, 'week: the figure, two decimals, meeting the target, plain', (h['value'], h['color'], h['highlight']), ('99.98 %', '', False))
+    expect(p, 'week: the SLOs tab keeps four decimals', next(a['value'] for a in out['availability'] if a['key'] == 'snowplow'), '99.9845 %')
+    for label, got, want in (('0.99999', 0.99999, '99.99 %'), ('0.998999', 0.998999, '99.89 %'), ('1', 1, '100 %')):
+        edge = copy.deepcopy(WEEK)
+        for r in edge['avail']['data']:
+            if r.get('sli_service') == 'snowplow':
+                r['availability'] = got
+        _, o = resolve(c, {'range': '7d'}, edge)
+        expect(p, f'availability {label}: the tile rounds down, never up', o['health']['value'], want)
     expect(p, 'week: the title, detail and route', (h['titleKey'], h['detailKey'], h['route']),
            ('app.observability.health.availability-title', 'app.observability.health.availability-detail', '/observability?tab=SLOs'))
     down = copy.deepcopy(WEEK)

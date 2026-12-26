@@ -39,25 +39,32 @@ def templateLabels: ([ (.spec? | objects | .template? | objects | .metadata? | o
 def graphState($s): ({ healthy: "done", drift: "done", failed: "done", terminal: "done", notFound: "done", pending: "waiting", converging: "waiting", unread: "unreadable", noReadiness: "unknown", unknown: "unknown", notObserved: "unknown", readyNotSet: "unknown" }[$s] // "unknown");
 def graphOf($objs; $rows):
   ($objs | map(select((.rkind // "") != "" and (.rname // "") != ""))) as $o
+  {{/* EACH LIST IS SEARCHED ONCE: the rows, the objects by kind and name, and the pod-template labels are read into one object each (from_entries is linear; the key is
+       the JSON text of an array, so no two names collide). A search of a list for every object grew with the square of the resources: 1,000 took 1.5 s. */}}
+  | ($rows | reverse | map({ key: ([.name, .ns, .kind] | tojson), value: . }) | from_entries) as $rowBy
+  | ($o | group_by([.rkind, .rname] | tojson) | map({ key: (.[0] | [.rkind, .rname] | tojson), value: . }) | from_entries) as $byKN
+  | ([ $o[] | select((.tlabels // null) != null) ]) as $wl
+  | ([ $wl[] | . as $w | ($w.tlabels | to_entries[]) | { key: ([.key, .value] | tojson), value: $w } ] | group_by(.key) | map({ key: .[0].key, value: map(.value) }) | from_entries) as $byLabel
   | def uidOf: "g:" + .rkind + "/" + (.rns // "") + "/" + .rname;
-    def stateRowOf: . as $x | ([ $rows[] | select(.name == $x.rname and .ns == ($x.rns // "") and .kind == $x.rkind) ][0]);
-    def stateOf: . as $x | ([ $rows[] | select(.name == $x.rname and .ns == ($x.rns // "") and .kind == $x.rkind) | .state ][0] // "unknown") | graphState(.);
-    def exception: . as $x | ([ $rows[] | select(.name == $x.rname and .ns == ($x.rns // "") and .kind == $x.rkind) | .state ][0] // "") | if . == "failed" or . == "terminal" or . == "notFound" then "NotReady" elif . == "drift" then "NotSynced" else "" end;
+    def stateRowOf: . as $x | $rowBy[([$x.rname, ($x.rns // ""), $x.rkind] | tojson)];
+    def stateOf: . as $x | ($rowBy[([$x.rname, ($x.rns // ""), $x.rkind] | tojson)].state // "unknown") | graphState(.);
+    def exception: . as $x | ($rowBy[([$x.rname, ($x.rns // ""), $x.rkind] | tojson)].state // "") | if . == "failed" or . == "terminal" or . == "notFound" then "NotReady" elif . == "drift" then "NotSynced" else "" end;
     {{/* ONLY the composition's own managed children can be its topology: an object that is not one of $rows (managed) is never read, even if it carries the label, because
          two compositions can share a namespace. */}}
     {{/* THE REFERENCES GRAPH, always computed: it is the graph when no topology is declared, and the fallback when the declared one cannot be read (the author's mistake
          must not hide real references). Null when no reference reaches a sibling. */}}
     ( [ $o[] | . as $src | ((.refs // [])[]
-          | . as $r | [ $o[] | select(.rkind == $r.kind and .rname == $r.name and ($r.ns == "" or .rns == $r.ns or (.rns // "") == "") and (uidOf != ($src | uidOf))) ] | .[0:1][]
+          | . as $r | [ ($byKN[([$r.kind, $r.name] | tojson)] // [])[] | select(($r.ns == "" or .rns == $r.ns or (.rns // "") == "") and (uidOf != ($src | uidOf))) ] | .[0:1][]
           | { from: ($src | uidOf), to: uidOf, inferred: $r.inferred, relation: $r.key }),
-        ((.sels // [])[] | . as $sel | $o[] | select((.tlabels // null) != null and (uidOf != ($src | uidOf)) and (($src.rns // "") == "" or (.rns // "") == ($src.rns // ""))
+        ((.sels // [])[] | . as $sel | (if ($sel | length) == 0 then $wl else ($sel | to_entries | .[0] | ($byLabel[([.key, .value] | tojson)] // [])) end)[] | select((uidOf != ($src | uidOf)) and (($src.rns // "") == "" or (.rns // "") == ($src.rns // ""))
                                                     and (. as $w | $sel | to_entries | all(. as $e | $w.tlabels[$e.key] == $e.value)))
           | { from: ($src | uidOf), to: uidOf, inferred: true, relation: "selector" }) ]
         | unique_by([.from, .to]) | .[0:200] ) as $edges
   | ( if ($edges | length) == 0 then null
       else ( [ $edges[] | .from, .to ] | unique ) as $used
+        | ($used | map({ key: ., value: true }) | from_entries) as $usedBy
         | { source: "refs", notice: "", why: "", edges: $edges,
-            nodes: ( ( [ $o[] | select(uidOf as $u | any($used[]; . == $u)) ] + [ $o[] | select(uidOf as $u | any($used[]; . == $u) | not) ] ) | map({ uid: uidOf, kind: .rkind, name: .rname, namespace: (.rns // ""), label: "", state: stateOf, exception: exception }) | .[0:60]
+            nodes: ( ( [ $o[] | select($usedBy[uidOf] == true) ] + [ $o[] | select($usedBy[uidOf] != true) ] ) | map({ uid: uidOf, kind: .rkind, name: .rname, namespace: (.rns // ""), label: "", state: stateOf, exception: exception }) | .[0:60]
                      | map(. as $n | . + { parents: [ $edges[] | select(.to == $n.uid) | .from ] }) ) } end ) as $refg
     {{/* ONLY the composition's own managed children can be its topology: an object that is not one of $rows (managed) is never read, even if it carries the label, because
          two compositions can share a namespace. */}}

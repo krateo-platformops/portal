@@ -16,6 +16,7 @@ Usage: test-blueprint-reject.py. Exit code = failed checks.
 if __name__ == '__main__':
     import _args
     _args.check()
+import json
 import os
 import sys
 
@@ -99,12 +100,24 @@ hd = DOCS[('PageHeader', 'blueprint-rejected-header')]
 check('header: approved version arrow rejected version, subtitle params', (tpl(hd, rs, 'title'), tpl(hd, rs, 'subtitleParams')), (NAME + ' 1.4.0 → 1.4.2', {'approved': '1.4.0', 'version': '1.4.2'}))
 check('header with nothing approved: says none', tpl(hd, state(settings=ENF, record=rec(extra=REJ)), 'subtitleParams')['approved'], 'none')
 al = DOCS[('Alert', 'blueprint-rejected')]
-check('the strip: who and which version in the title, the time and the reason word for word', (tpl(al, rs, 'titleParams'), tpl(al, rs, 'description')),
-      ({'version': '1.4.2', 'by': 'grace'}, '{moment:2026-12-23T09:12:00Z} · The ingress is open to the world.'))
+check('the strip: who and which version in the title, the time and the reason word for word (one keyed line)', (tpl(al, rs, 'titleParams'), tpl(al, rs, 'descriptionKey'), tpl(al, rs, 'descriptionParams')),
+      ({'version': '1.4.2', 'by': 'grace'}, 'app.blueprint-onboarding.reject.rejected-detail', {'at': '{moment:2026-12-23T09:12:00Z}', 'reason': 'The ingress is open to the world.'}))
 rail = DOCS[('Steps', 'blueprint-onboard-rail')]
 items = tpl(rail, rs, 'items')
 check('rail: step 4 is grey with who and when', (items[3]['status'], items[3]['description']), ('wait', 'Rejected by grace · {moment:2026-12-23T09:12:00Z}'))
 check('rail: step 4 of an unrejected version is as before', tpl(rail, st, 'items')[3]['status'], 'process')
+
+
+# --- WHO REJECTED: only a caller who may patch the records (the mayDecide access stage) sees the name; everyone else sees that, when and why
+mem = state(settings=ENF, record=rec(approved=APPROVED_OLD, extra={**REJ, 'rejected.by': 'zed.zed'}), step='approve', may=False)
+check('without the right: the rejection is there, its name is not (not in the answer at all)', (mem['rejection']['version'], mem['rejection']['reason'], mem['rejection']['by'], 'zed.zed' in json.dumps(mem)), ('1.4.2', 'The ingress is open to the world.', '', False))
+for lbl, m in (('no answer', None), ('a refused stage', {'allowed': False, 'evaluated': False}), ('an answer that is not an object', 'x')):
+    check('the same with ' + lbl + ': no name', state(settings=ENF, record=rec(extra=REJ), step='approve', may=m)['rejection']['by'], '')
+check('with the right: the name, as before', state(settings=ENF, record=rec(extra=REJ), step='approve', may=True)['rejection']['by'], 'grace')
+check('the strip without the right: the title without the name, the date and the reason as one keyed sentence', (tpl(al, mem, 'titleKey'), al['spec']['widgetData']['description'], tpl(al, mem, 'descriptionKey'), tpl(al, mem, 'descriptionParams')),
+      ('app.blueprint-onboarding.reject.rejected-title-anon', '', 'app.blueprint-onboarding.reject.rejected-why', {'date': '{date:2026-12-23T09:12:00Z}', 'reason': 'The ingress is open to the world.'}))
+check('the strip with the right: unchanged', (tpl(al, rs, 'titleKey'), tpl(al, rs, 'descriptionKey')), ('app.blueprint-onboarding.reject.rejected-title', 'app.blueprint-onboarding.reject.rejected-detail'))
+check('the rail without the right names nobody', 'by' in json.dumps(tpl(rail, mem, 'items')[3]) and 'grace' in json.dumps(tpl(rail, mem, 'items')[3]), False)
 
 # --- Submit again
 ag = DOCS[('Button', 'blueprint-rejected-again')]
@@ -121,7 +134,7 @@ def lostst(extra, **kw):
     st_ = dict(kw)
     return jq(RA['spec']['filter'], {**_raw(**st_), 'lostRace': extra} if extra is not None else _raw(**st_))['lost']
 def _raw(record='DEFAULT', settings='DEFAULT', username=VIEWER):
-    d = {'name': NAME, 'step': 'approve', 'username': username, 'groups': ['admins'], 'record': rec() if record == 'DEFAULT' else record, 'rollout': CMAP(PASSED), 'approverSettings': CMAP(ENF if settings == 'DEFAULT' else settings)}
+    d = {'name': NAME, 'step': 'approve', 'username': username, 'groups': ['admins'], 'record': rec() if record == 'DEFAULT' else record, 'rollout': CMAP(PASSED), 'approverSettings': CMAP(ENF if settings == 'DEFAULT' else settings), 'mayDecide': {'allowed': True, 'evaluated': True}}
     return d
 check('Reject refused, the other person approved it first: who, which version and when', lostst('reject', record=rec(approved={'approved.by': 'alan.turing', 'approved.at': '2026-12-23T09:11:00Z', 'approved.version': '1.4.2', 'approved.digest': D1, 'approved.metering': 'host'})),
       {'which': 'ra', 'by': 'alan.turing', 'at': '2026-12-23T09:11:00Z', 'version': '1.4.2'})

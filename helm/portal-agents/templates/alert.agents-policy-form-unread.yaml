@@ -1,0 +1,21 @@
+{{/* THE POLICY FORM CANNOT BE BUILT: its definition (the AgentgatewayPolicy CRD) could not be read as the caller (agents-kinds `policyFormUnread`: a refusal or a
+     failure, never a 404, which is "not installed" and says so in alert.agents-policy-kind-absent). Said ONCE, in place of a locked form with no fields and of the
+     ownership card, which explains a form that is not there. Where to go is the page's own way back (the Agents entry of the menu): no button of its own. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agents-policy-form-unread
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, kind, status, owner, q, view, range, group]
+  widgetData:
+    title: The policy form is not available right now
+    titleKey: app.agents.policy-form-unread.title
+    description: The policy definition could not be read, so there is nothing to fill in. Reload the page in a moment, or go back to Policies.
+    descriptionKey: app.agents.policy-form-unread.text
+    type: warning
+    showIcon: true
+  resourcesRefs:
+    items: []

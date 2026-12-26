@@ -1,7 +1,10 @@
 {
   "dataKeys": [
+    "Button/marketplace-detail-action disabledReason",
+    "Paragraph/marketplace-detail-description text",
     "Paragraph/marketplace-detail-evidence-head-approved text",
-    "Paragraph/marketplace-detail-evidence-head-krateo text"
+    "Paragraph/marketplace-detail-evidence-head-krateo text",
+    "Paragraph/marketplace-index-note text"
   ],
   "emitted": {
     "Alert/blueprint-install-deprecated rowItems": [
@@ -27,18 +30,28 @@
       "app.marketplace.detail.label-registry",
       "app.marketplace.detail.registry-value",
       "app.marketplace.detail.where-value",
+      "app.marketplace.level.about-test",
+      "app.marketplace.level.about-tested-version",
+      "app.marketplace.level.expired",
+      "app.marketplace.level.foot-tested",
+      "app.marketplace.level.maturity-expired",
       "app.marketplace.operator.about-manages",
       "app.marketplace.operator.about-manages-unknown",
       "app.marketplace.operator.about-setup"
+    ],
+    "Flex/marketplace-detail-col-right items": [
+      "app.marketplace.detail.installed-none"
     ],
     "Listy/blueprint-install-prereq-list dataSource": [
       "app.marketplace.detail.row-crds-partial",
       "app.marketplace.install.prereq-state-declared",
       "app.marketplace.install.prereq-state-didyoumean",
       "app.marketplace.install.prereq-state-found",
-      "app.marketplace.install.prereq-state-met",
+      "app.marketplace.install.prereq-state-met-found",
+      "app.marketplace.install.prereq-state-met-plain",
       "app.marketplace.install.prereq-state-notfound",
-      "app.marketplace.install.prereq-state-notmet",
+      "app.marketplace.install.prereq-state-notmet-found",
+      "app.marketplace.install.prereq-state-notmet-plain",
       "app.marketplace.install.prereq-state-notunderstood",
       "app.marketplace.install.prereq-state-unchecked",
       "app.marketplace.install.prereq-state-unreadable"
@@ -52,16 +65,23 @@
     "RESTAction/blueprint-install-formdef": [
       "app.marketplace.detail.creates-unreadable",
       "app.marketplace.detail.creates-unreadable-some",
+      "app.marketplace.detail.not-in-catalog",
       "app.marketplace.detail.row-crd-missing",
       "app.marketplace.detail.row-crds",
       "app.marketplace.detail.row-crds-from",
       "app.marketplace.detail.row-didyoumean",
       "app.marketplace.detail.row-found",
+      "app.marketplace.detail.row-none-set-up",
       "app.marketplace.detail.row-notready",
       "app.marketplace.detail.row-notunderstood",
       "app.marketplace.detail.row-ready",
       "app.marketplace.detail.row-unchecked",
+      "app.marketplace.grid.cert-approved",
+      "app.marketplace.grid.cert-community",
+      "app.marketplace.grid.cert-krateo",
+      "app.marketplace.install.catalog-unread",
       "app.marketplace.install.creates",
+      "app.marketplace.install.entry-incomplete",
       "app.marketplace.install.field-chart-name",
       "app.marketplace.install.field-chart-source",
       "app.marketplace.install.field-chart-url",
@@ -99,6 +119,19 @@
       "app.marketplace.install.summary-controller",
       "app.marketplace.install.summary-definitions",
       "app.marketplace.install.summary-operator",
+      "app.marketplace.level.detail-valid",
+      "app.marketplace.level.detail-valid-alpha",
+      "app.marketplace.level.detail-valid-beta",
+      "app.marketplace.level.detail-valid-stable",
+      "app.marketplace.level.expired",
+      "app.marketplace.level.foot-alpha",
+      "app.marketplace.level.foot-beta",
+      "app.marketplace.level.foot-stable",
+      "app.marketplace.level.foot-tested",
+      "app.marketplace.level.not-approved-yet",
+      "app.marketplace.level.tested-alpha",
+      "app.marketplace.level.tested-beta",
+      "app.marketplace.level.tested-stable",
       "app.marketplace.where.any-cluster",
       "app.marketplace.where.aws",
       "app.marketplace.where.azure",
@@ -149,11 +182,15 @@
       "app.marketplace.card.version-where",
       "app.marketplace.deprecated.not-offered",
       "app.marketplace.deprecated.tag",
+      "app.marketplace.detail.where-value",
       "app.marketplace.grid.any",
+      "app.marketplace.grid.approved-denied",
+      "app.marketplace.grid.approved-unread",
       "app.marketplace.grid.cert-approved",
       "app.marketplace.grid.cert-community",
       "app.marketplace.grid.cert-krateo",
       "app.marketplace.grid.count-v2",
+      "app.marketplace.grid.count-v3",
       "app.marketplace.grid.empty-community",
       "app.marketplace.grid.empty-filters",
       "app.marketplace.grid.empty-no-outcome-v2",
@@ -171,14 +208,28 @@
       "app.marketplace.grid.need-virtual-machine",
       "app.marketplace.grid.registries-failed",
       "app.marketplace.grid.registries-unreadable",
+      "app.marketplace.grid.unread-part",
+      "app.marketplace.grid.unread-text",
+      "app.marketplace.grid.unread-title",
+      "app.marketplace.level.detail-valid",
+      "app.marketplace.level.detail-valid-alpha",
+      "app.marketplace.level.detail-valid-beta",
+      "app.marketplace.level.detail-valid-stable",
+      "app.marketplace.level.expired",
+      "app.marketplace.level.foot-alpha",
+      "app.marketplace.level.foot-beta",
+      "app.marketplace.level.foot-stable",
+      "app.marketplace.level.foot-tested",
+      "app.marketplace.level.not-approved-yet",
+      "app.marketplace.level.tested-alpha",
+      "app.marketplace.level.tested-beta",
+      "app.marketplace.level.tested-stable",
       "app.marketplace.operators.count",
       "app.marketplace.operators.empty-filters",
       "app.marketplace.operators.empty-none",
       "app.marketplace.operators.needed-by",
       "app.marketplace.operators.show-more",
       "app.marketplace.uncovered.detail",
-      "app.marketplace.uncovered.not-needed",
-      "app.marketplace.uncovered.other-providers",
       "app.marketplace.uncovered.title",
       "app.marketplace.where.any-cluster",
       "app.marketplace.where.aws",
@@ -192,8 +243,10 @@
       "app.blueprints.detail.evidence-admins-only",
       "app.blueprints.detail.evidence-before-approval",
       "app.blueprints.detail.evidence-contract",
+      "app.blueprints.detail.evidence-contract-none",
       "app.blueprints.detail.evidence-contract-not-followed",
       "app.blueprints.detail.evidence-contract-not-followed-detail",
+      "app.blueprints.detail.evidence-contract-other-detail",
       "app.blueprints.detail.evidence-contract-unread",
       "app.blueprints.detail.evidence-contract-unread-detail",
       "app.blueprints.detail.evidence-contract-v2",
@@ -225,11 +278,13 @@
       "app.blueprints.detail.evidence-second-none",
       "app.blueprints.detail.evidence-second-not",
       "app.blueprints.detail.evidence-second-rejected",
+      "app.blueprints.detail.evidence-second-rejected-why",
       "app.blueprints.detail.evidence-unread",
       "app.blueprints.detail.evidence-validated",
       "app.blueprints.detail.evidence-validated-met",
       "app.blueprints.detail.evidence-validated-moved",
       "app.blueprints.detail.evidence-validated-none",
+      "app.marketplace.detail.catalog-unread",
       "app.marketplace.detail.cert-approved-after-install",
       "app.marketplace.detail.cert-approved-incomplete",
       "app.marketplace.detail.cert-approved-norecord",
@@ -243,6 +298,8 @@
       "app.marketplace.detail.installed-in-unversioned",
       "app.marketplace.detail.installed-none",
       "app.marketplace.detail.installed-unknown",
+      "app.marketplace.detail.not-in-catalog",
+      "app.marketplace.detail.not-in-catalog-installed",
       "app.marketplace.detail.prereq-cluster-title",
       "app.marketplace.detail.prereq-counts",
       "app.marketplace.detail.prereq-none",
@@ -259,6 +316,7 @@
       "app.marketplace.detail.row-didyoumean",
       "app.marketplace.detail.row-found",
       "app.marketplace.detail.row-met",
+      "app.marketplace.detail.row-none-set-up",
       "app.marketplace.detail.row-notfound",
       "app.marketplace.detail.row-notmet",
       "app.marketplace.detail.row-notready",
@@ -270,6 +328,39 @@
       "app.marketplace.detail.version-installed",
       "app.marketplace.detail.version-latest",
       "app.marketplace.detail.version-latest-installed",
+      "app.marketplace.grid.approved-denied",
+      "app.marketplace.grid.approved-unread",
+      "app.marketplace.grid.cert-approved",
+      "app.marketplace.grid.cert-community",
+      "app.marketplace.grid.cert-krateo",
+      "app.marketplace.grid.need-database",
+      "app.marketplace.grid.need-environment",
+      "app.marketplace.grid.need-identity",
+      "app.marketplace.grid.need-kubernetes-cluster",
+      "app.marketplace.grid.need-network",
+      "app.marketplace.grid.need-storage",
+      "app.marketplace.grid.need-virtual-machine",
+      "app.marketplace.level.attestation-missing",
+      "app.marketplace.level.attestation-title",
+      "app.marketplace.level.detail-expired",
+      "app.marketplace.level.detail-valid",
+      "app.marketplace.level.detail-valid-alpha",
+      "app.marketplace.level.detail-valid-beta",
+      "app.marketplace.level.detail-valid-stable",
+      "app.marketplace.level.expired",
+      "app.marketplace.level.foot-alpha",
+      "app.marketplace.level.foot-beta",
+      "app.marketplace.level.foot-stable",
+      "app.marketplace.level.foot-tested",
+      "app.marketplace.level.not-approved-yet",
+      "app.marketplace.level.row-expired",
+      "app.marketplace.level.row-missing",
+      "app.marketplace.level.row-valid",
+      "app.marketplace.level.tested-alpha",
+      "app.marketplace.level.tested-beta",
+      "app.marketplace.level.tested-stable",
+      "app.marketplace.level.version-latest-tested",
+      "app.marketplace.level.version-not-tested",
       "app.marketplace.operator.delete",
       "app.marketplace.operator.delete-message",
       "app.marketplace.operator.delete-needed",
@@ -346,6 +437,10 @@
     "Alert/blueprint-install-deprecated": {
       "title": "app.marketplace.deprecated.not-offered"
     },
+    "Alert/blueprint-install-no-access": {
+      "description": "app.marketplace.install.no-access",
+      "title": "app.marketplace.install.no-access-title"
+    },
     "Alert/blueprint-install-operator-here": {
       "title": "app.marketplace.install.operator-here"
     },
@@ -400,6 +495,7 @@
       "label": "app.marketplace.action.ask-agentiko"
     },
     "Button/marketplace-detail-action": {
+      "disabledReason": [],
       "label": [
         "app.marketplace.detail.create-composition",
         "app.marketplace.detail.install-blueprint",
@@ -454,7 +550,10 @@
       ]
     },
     "Card/card-marketplace-detail-evidence": {
-      "title": "app.blueprints.detail.evidence-title"
+      "title": [
+        "app.blueprints.detail.evidence-title",
+        "app.marketplace.detail.evidence-title-tests"
+      ]
     },
     "Card/card-marketplace-detail-installed": {
       "title": "app.marketplace.detail.installed-title"
@@ -528,6 +627,11 @@
       "subtitle": "app.marketplace.header.subtitle-with-operators",
       "title": "app.marketplace.header.title"
     },
+    "Paragraph/marketplace-approval-note": {
+      "text": [
+        "app.marketplace.grid.approved-unread"
+      ]
+    },
     "Paragraph/marketplace-count": {
       "text": [
         "app.marketplace.grid.count-v2"
@@ -587,6 +691,9 @@
         "app.marketplace.detail.creates-unreadable"
       ]
     },
+    "Paragraph/marketplace-detail-description": {
+      "text": []
+    },
     "Paragraph/marketplace-detail-evidence-contract-head": {
       "text": "app.blueprints.detail.evidence-contract-head"
     },
@@ -596,13 +703,24 @@
     "Paragraph/marketplace-detail-evidence-head-krateo": {
       "text": []
     },
+    "Paragraph/marketplace-detail-evidence-head-tested": {
+      "text": [
+        "app.marketplace.level.tested-alpha"
+      ]
+    },
     "Paragraph/marketplace-detail-evidence-rule": {
-      "text": "app.blueprints.detail.evidence-rule"
+      "text": [
+        "app.blueprints.detail.evidence-rule",
+        "app.marketplace.detail.evidence-rule-community"
+      ]
     },
     "Paragraph/marketplace-detail-installed": {
       "text": [
         "app.marketplace.detail.installed-none"
       ]
+    },
+    "Paragraph/marketplace-detail-no-description": {
+      "text": "app.marketplace.detail.no-description"
     },
     "Paragraph/marketplace-detail-prereqs": {
       "text": [
@@ -618,8 +736,12 @@
     "Paragraph/marketplace-detail-versions-note": {
       "text": [
         "app.marketplace.detail.versions-note-installed-unlisted",
+        "app.marketplace.detail.versions-note-list",
         "app.marketplace.detail.versions-note-single"
       ]
+    },
+    "Paragraph/marketplace-index-note": {
+      "text": []
     },
     "Segmented/marketplace-section": {
       "ariaLabel": "app.marketplace.section.aria",

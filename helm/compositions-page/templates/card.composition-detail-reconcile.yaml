@@ -10,7 +10,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name, namespace, apiVersion, kind]
+  keyExtras: [name, namespace, apiVersion, kind, plural]
   apiRef:
     name: composition-reconcile-perf
     namespace: {{ $.Values.namespace }}

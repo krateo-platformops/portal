@@ -1,0 +1,48 @@
+{{/* GUARDED by observability.reconcileTracing, matching the Reconciliation tab (col.obs-tab-reconciliation), which wraps */}}
+{{/* both the items entry and the resourcesRefs entry that reach this CR. */}}
+{{- if (.Values.observability | default dict).reconcileTracing }}
+{{/* The two tracing cards of the Reconciliation tab, side by side on a desktop and one under the other on a phone: the reconcile
+     throughput and the reconcile time (p50/p95/p99 and the phases). Aligned to the top, not stretched: the chart has the height that
+     makes the throughput card as full as the time card with its four phases, and where the phases are missing the time card is shorter
+     and keeps its own height, with no gap at the bottom of either. The tab names this row in its own `items` template (it is drawn only
+     where the traces are read): the list the template writes replaces the static one. */}}
+kind: Row
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-recon-trend
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  apiRef:
+    name: obs-reconciliation
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - cards
+    alignment: top
+    items:
+    - resourceRefId: obs-throughput-card
+      size: 12
+      xs: 24
+      lg: 12
+    - resourceRefId: obs-phases-card
+      size: 12
+      xs: 24
+      lg: 12
+  resourcesRefs:
+    items:
+    - id: obs-throughput-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-throughput-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+    - id: obs-phases-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-phases-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET
+{{- end }}

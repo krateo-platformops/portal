@@ -1,0 +1,74 @@
+{{/* Clear values: writes an EMPTY document into `values.yaml` of the saved values' ConfigMap (_sandbox-values-contract.tpl) as the caller, with a merge PATCH carrying the resourceVersion that was read, after the engine's confirmation, worded here. The platform counts an empty document as "no typed values" (the guard requires exactly the one key, so the key is not removed, and no delete right is needed); values somebody saved meanwhile are not overwritten: that is a 409. A second-factor refusal is left to the portal's own step-up flow. The next run uses the chart's own file and defaults. Offered only to an approver, with values saved and the
+platform's statement present (`sandboxValues.can.clear`); otherwise blueprint-sandbox-values-clear-off stands in, disabled. The page then reloads this step. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-values-clear
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-sandbox-values
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Clear values
+    labelKey: app.blueprint-onboarding.sandbox-values.clear
+    type: default
+    danger: true
+    icon: fa-trash
+    clickActionId: clear
+    actions:
+      rest:
+      - id: clear
+        type: rest
+        resourceRefId: clear-values
+        headers:
+        - 'Content-Type: application/merge-patch+json'
+        requireConfirmation: true
+        payload: {}
+        successMessage: The saved values are cleared
+        successMessageKey: app.blueprint-onboarding.sandbox-values.cleared
+        errorMessage: The saved values could not be cleared. Try again.
+        errorMessageKey: app.blueprint-onboarding.sandbox-values.clear-failed
+        errorMessageCases:
+        - when: '${ ((.response | tostring) | contains("{{ include "blueprint-onboarding.sv.codePrefix" . }}not-approver]")) }'
+          key: app.blueprint-onboarding.sandbox-values.error-forbidden
+          fallback: You are not allowed to change the saved values.
+        - status: "403"
+          when: '${ ((.response | tostring) | contains("krateo:step-up-required") | not) }'
+          key: app.blueprint-onboarding.sandbox-values.error-forbidden
+          fallback: You are not allowed to change the saved values.
+        - status: "404"
+          key: app.blueprint-onboarding.sandbox-values.error-gone
+          fallback: The saved values are already gone. Look at the step again.
+        - status: "409"
+          key: app.blueprint-onboarding.sandbox-values.error-changed
+          fallback: Someone saved these values meanwhile. Look at the step again.
+        loading:
+          display: true
+        confirmation:
+          title: Clear the saved test values?
+          titleKey: app.blueprint-onboarding.sandbox-values.clear-confirm-title
+          message: The next sandbox test uses only the chart’s own sandbox-values.yaml and its defaults. This cannot be undone from the portal.
+          messageKey: app.blueprint-onboarding.sandbox-values.clear-confirm-message
+          okLabel: Clear values
+          okLabelKey: app.blueprint-onboarding.sandbox-values.clear
+  widgetDataTemplate:
+  - forPath: actions.rest[0].payload
+    expression: '${ { metadata: { resourceVersion: (.sandboxValues.write.resourceVersion // "") }, data: { "{{ include "blueprint-onboarding.sv.key" . }}": "" } } }'
+  - forPath: actions.rest[0].onSuccessNavigateTo
+    expression: '${ "/blueprints/onboard?name=" + (.name | @uri) + "&step=sandbox" }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+  - iterator: '${ [ select(.sandboxValues.can.clear == true and (.username // "") != "") ] }'
+    template:
+      id: clear-values
+      apiVersion: v1
+      resource: configmaps
+      namespace: {{ include "blueprint-onboarding.sv.ns" . }}
+      name: ${ "{{ include "blueprint-onboarding.sv.prefix" . }}" + .name }
+      verb: PATCH

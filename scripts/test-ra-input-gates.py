@@ -658,7 +658,7 @@ def check_degraded_reads(charts):
             f.append(f'alert-editdef, {label}: {exc}')
             continue
         schema = (out or {}).get('schemaSpec') or {}
-        if schema.get('title') != 'The Alert schema could not be read' or not schema.get('description'):
+        if schema.get('title') != 'The form can’t be shown' or not schema.get('description'):
             f.append(f'alert-editdef, {label}: schemaSpec {schema}')
         if out.get('values') != alert['spec'] or out.get('gvr', {}).get('name') != 'a1':
             f.append(f'alert-editdef, {label}: values/gvr {out.get("values")} {out.get("gvr")}')
@@ -744,7 +744,14 @@ def check_nav_discovery(charts):
     everywhere = {'items': [i for items in roots.values() for i in items]}
     cluster_ns = nav_namespaces(*sorted(set(roots) | {NS, 'team-a', 'kube-system'}))
 
+    class Refusing(dict):
+        # a path with no entry is a page list the apiserver answered 404 to: a Failure envelope WITH its code (sidebar-nav treats 403 and 404 as
+        # an answer and anything else as a failed read). The harness's bare "not found" string is a read that failed, which is another case.
+        def get(self, key, default=None):
+            return super().get(key) if key in self else {'__status__': {'kind': 'Status', 'status': 'Failure', 'code': 404, 'message': 'not found'}}
+
     def run(label, caller, ns_resp, pages):
+        pages = Refusing(pages) if label in ('the namespaces stage failed', 'no namespace is readable') else pages
         try:
             reqs, _, out = resolve(ra, {}, {'namespaces': ns_resp, 'pages': pages}
                                    if ns_resp is not None else {'pages': pages}, caller)
@@ -983,9 +990,9 @@ def check_alert_about_card(charts):
         'healthy: the description alone': ({'description': desc}, {**synced, 'state': 'OK'}, [], None, None, None),
         'healthy, no description: what it watches': ({}, {**synced, 'state': 'OK'}, [], None, None, None),
         'not accepted by HyperDX': ({'description': desc}, {'state': 'PENDING', 'error': 'x'}, [], None,
-                                    ('Not running', "HyperDX hasn't accepted this alert, so nothing checks it. The Manifest tab shows the error."), None),
+                                    ('Not running', "HyperDX hasn’t accepted this alert, so nothing checks it. The Manifest tab shows the error."), None),
         'not accepted, no error': ({'description': desc}, {'state': 'PENDING'}, [], None,
-                                   ('Not running', "HyperDX hasn't accepted this alert, so nothing checks it."), None),
+                                   ('Not running', "HyperDX hasn’t accepted this alert, so nothing checks it."), None),
         'firing, no incident': ({'description': desc}, {**synced, 'state': 'ALERT'}, [], None,
                                 None, None),
         'firing, an open incident': ({'description': desc}, {**synced, 'state': 'ALERT'},

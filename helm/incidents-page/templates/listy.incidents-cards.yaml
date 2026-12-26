@@ -47,6 +47,10 @@ spec:
       subSecondaryTextParamsField: openedLineParams
       description: '{cause}'
       descriptionKeyField: causeKey
+      {{/* WHY this card is gray or red: "Alert back to OK 5 hours ago · waiting for a person" or "Alert still firing", on a line of its own (frontend 1.8.242 `statusNote`), so the cause above and the Affected line below stay. Empty for an alert that was not read, is not evaluated, paused or gone. */}}
+      statusNote: '{alertLine}'
+      statusNoteKeyField: alertLineKey
+      statusNoteParamsField: alertLineParams
       descriptionNote: '{affectedNote}'
       descriptionNoteKeyField: affectedNoteKey
       descriptionNoteParamsField: affectedNoteParams
@@ -54,9 +58,10 @@ spec:
       cardCtaKey: app.incidents.cards.open
       navigateTo: '/incidents/{namespace}/{name}'
       color:
-        value: '{state}'
+        value: '{stateTone}'
         map:
           Open: red
+          OpenOver: gray
           Analyzing: blue
           Verifying: orange
           Resolved: green

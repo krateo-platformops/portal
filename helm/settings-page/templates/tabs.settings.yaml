@@ -13,13 +13,16 @@ spec:
     allowedResources:
     - flexes
     items:
-    - label: Users
+    - key: users
+      label: Users
       labelKey: app.settings.tabs.users
       resourceRefId: settings-tab-users
-    - label: Platform
+    - key: platform
+      label: Platform
       labelKey: app.settings.tabs.platform
       resourceRefId: settings-tab-platform
-    - label: Marketplace
+    - key: marketplace
+      label: Marketplace
       labelKey: app.settings.tabs.marketplace
       resourceRefId: settings-tab-marketplace
   resourcesRefs:

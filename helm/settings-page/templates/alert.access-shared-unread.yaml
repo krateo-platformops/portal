@@ -1,0 +1,24 @@
+{{/* In place of the shared-compositions table when the shared Roles or RoleBindings could not be read: one warning, by the CLASS of the failure, never the backend's text. An empty table
+     would read "Nothing is shared yet", and a failed RoleBinding read would make every share read "Not in effect". A 404 on the list (the kinds are not served) is a real empty list. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-shared-unread
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [username, ns]
+  apiRef:
+    name: access-share
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: The shared compositions could not be read because of an unexpected error. None is shown, and that does not mean none is shared.
+    titleKey: app.settings.access-shared.unread-unexpected
+    type: warning
+    showIcon: true
+  widgetDataTemplate:
+  - forPath: titleKey
+    expression: '${ if .sharedUnreadCause == "denied" then "app.settings.access-shared.unread-denied" elif .sharedUnreadCause == "unreachable" then "app.settings.access-shared.unread-unreachable" else "app.settings.access-shared.unread-unexpected" end }'
+  resourcesRefs:
+    items: []

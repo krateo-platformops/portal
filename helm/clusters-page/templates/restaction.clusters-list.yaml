@@ -165,6 +165,18 @@ spec:
               plural: (.status.resource // ""),
               version: ((.status.apiVersion // "") | split("/") | .[1] // "") }
           | select(.target != "") ]
+    {{/* WHETHER THE CALLER MAY LIST BLUEPRINTS AT ALL: the compdefs read goes through the user-access filter, which answers an empty list, not an error, to a caller who may
+         list none, so "no blueprint targets this cluster" and "you may not list them" look the same. Blueprints live in the release namespace, so the caller's own access
+         review for `list` there tells them apart (the same stage as blueprints-list-state's mayList). Whoever may not list them gets the figures that depend on the
+         definitions (blueprints, compositions per cluster) as "could not be read", not as 0. A check that could not be evaluated says nothing. */}}
+    - name: mayListDefs
+      continueOnError: true
+      errorKey: mayListDefsError
+      access:
+        verb: list
+        group: core.krateo.io
+        resource: compositiondefinitions
+        namespace: {{ .Release.Namespace | quote }}
     {{/* The INSTANCES of those blueprints, read as the caller: one cluster-scope LIST per generated */}}
     {{/* Kind (the shape compositions-list's allCompositions uses; the iterator is the distinct */}}
     {{/* plural + version of the remote blueprints, so a Kind shared by several blueprints is read */}}
@@ -275,8 +287,9 @@ spec:
     | accessAnswers(.mayPatchEach) as $pAll
     | (.compdefs // [] | if type == "array" then . else [] end) as $cd
     | {{ include "portal.twinMerge" (dict "base" "(.compositions // [] | if type == \"array\" then flatten else [] end)" "shared" "(.compositionsShared // [] | if type == \"array\" then flatten else [] end)" "key" ".uid") }} as $cm
-    | ($cErr != "") as $cdFailed
-    | ($cErr != "" or $kErr != "") as $cmFailed
+    | (accessVerdict(.mayListDefs) == false) as $defsDenied
+    | ($cErr != "" or $defsDenied) as $cdFailed
+    | ($cdFailed or ({{ include "portal.compositionsRead" (dict "ctx" . "errors" (list ".compositionsError" "(.compositionsSharedError | if notServed(.) then null else . end)") "rows" "$cm") }}).state != "ok") as $cmFailed
     {{/* WHERE EACH COMPOSITION RUNS, one reading (portal.compositionPlace, _placement.tpl) shared with the cluster
          detail and the dashboard: the definition its labels name, its targetRef, in that definition's namespace;
          else the target its status.placement names. NEVER by kind: one CD per cluster of the same chart share a
@@ -429,14 +442,14 @@ spec:
         matched: ($shown | length),
         registry: $registry,
         unavailable: (if $absent then
-                        { status: "info", title: "Remote clusters are not available on this platform",
-                          subTitle: "The portal can’t find the KubernetesTarget kind (core.krateo.io/v1alpha1), so it can’t list clusters or register one. This isn’t an empty registry. An administrator installs a core-provider that serves it." }
+                        { status: "info", titleKey: "app.clusters.unavailable.absent-title", subTitleKey: "app.clusters.unavailable.absent-text", subTitleParams: {}, title: "Remote clusters are not available on this platform",
+                          subTitle: "The part of the platform that manages remote clusters isn’t installed, so clusters can’t be listed or registered here. An administrator can install it." }
                       elif $denied then
-                        { status: "warning", title: "Your access to clusters could not be confirmed",
-                          subTitle: "So this is not an empty registry: it is nothing at all. Tell an administrator." }
+                        { status: "warning", titleKey: "app.clusters.unavailable.denied-title", subTitleKey: "app.clusters.unavailable.denied-text", subTitleParams: {}, title: "Your access to clusters couldn’t be confirmed",
+                          subTitle: "This doesn’t mean there are no clusters. Ask an administrator to check your access." }
                       elif $failed then
-                        { status: "error", title: "The cluster registry could not be read.",
-                          subTitle: ("The request to list clusters failed (" + ($tErr | cap(300)) + "). Nothing was changed. Reload in a minute, or ask Agentiko what the error means.") }
+                        { status: "error", titleKey: "app.clusters.unavailable.failed-title", subTitleKey: "app.clusters.unavailable.failed-text", subTitleParams: {}, title: "The clusters couldn’t be read.",
+                          subTitle: "Nothing was changed. Reload the page in a minute; if it stays like this, tell an administrator." }
                       else { status: "info", title: "", subTitle: "" } end),
         partial: (if ($hidden | length) == 0 then { show: false, title: "", description: "" }
                   else { show: true,
@@ -453,7 +466,7 @@ spec:
         # read, where "no clusters" would be a claim about a list nobody managed to read.
         emptyTitle: (if $failed or ($shown | length) > 0 then ""
                      elif $registry == 0 then "No cluster is registered yet."
-                     elif ($valid | not) then "That is not a health state"
+                     elif ($valid | not) then "That isn’t a health state"
                      elif $q != "" and $total == 0 then "No cluster matches \"" + ($qRaw | cap(80)) + "\"."
                      elif $sel == "attention" then "No cluster needs attention."
                      elif $sel == "down" then "No cluster is Down."
@@ -467,6 +480,23 @@ spec:
                     elif $sel == "attention" then (if $total == 1 then "The one cluster here is Healthy. Use Show all to see it." else "Every cluster here is Healthy. Use Show all to see them." end)
                     elif $total == 1 then "1 cluster has another health. Use Show all to see it."
                     else ($total | tostring) + " clusters have another health. Use Show all to see them." end),
+        # The same sentences as catalog messages: a slug-free pair of keys the page reads (`emptyTitleKey`, `emptyTextKey`) and the values they fill ({q}, {total}). The English above stays the fallback.
+        emptyTitleKey: (if $failed or ($shown | length) > 0 then ""
+                     elif $registry == 0 then "app.clusters.empty.title"
+                     elif ($valid | not) then "app.clusters.empty.title-invalid"
+                     elif $q != "" and $total == 0 then "app.clusters.empty.title-search"
+                     elif $sel == "attention" then "app.clusters.empty.title-attention"
+                     elif $sel == "down" then "app.clusters.empty.title-down"
+                     elif $sel == "unknown" then "app.clusters.empty.title-unknown"
+                     elif $sel == "healthy" then "app.clusters.empty.title-healthy"
+                     else "app.clusters.empty.title-other" end),
+        emptyTextKey: (if $failed or ($shown | length) > 0 then ""
+                    elif $registry == 0 then "app.clusters.empty.subtitle"
+                    elif ($valid | not) then "app.clusters.empty.text-invalid"
+                    elif $q != "" and $total == 0 then "app.clusters.empty.text-search"
+                    elif $sel == "attention" then "app.clusters.empty.text-attention"
+                    else "app.clusters.empty.text-other-health" end),
+        emptyParams: { q: ($qRaw | cap(80)), total: $total },
         askHref: ("/clusters?ask=" + ($prompt | @uri)),
         # The clusters the picked state leaves out, and the route that shows them all: "Show all" under the list.
         hidden: (if $valid and $sel != "all" then ($total - ($shown | length)) else 0 end),

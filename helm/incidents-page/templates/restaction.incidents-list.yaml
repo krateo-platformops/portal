@@ -163,6 +163,11 @@ spec:
       ((.incidents.items) // [] | map(select(inScope(.metadata.namespace // "{{ $.Release.Namespace }}")))) as $items
     | ((.alerts.items) // [] | map(select(inScope(.metadata.namespace // "{{ $.Release.Namespace }}")))) as $alerts
     | (.alertsError != null) as $alertsFailed
+    {{/* An alert is OVER when HyperDX evaluates it, it is not paused and it says OK. Only then is an Open incident of it shown gray: the incident is still open (the word stays), but nothing is firing now. An alert that could not be read, one that no longer exists and an incident with no alert are never "over": they stay red. */}}
+    | ($alerts | map({ key: ((.metadata.namespace // "{{ $.Release.Namespace }}") + "/" + (.metadata.name // "")),
+                       value: ((((.status.hyperdxAlertId // "") != "") and (((.metadata.annotations // {})["krateo.io/paused"] // "") != "true")) as $live
+                              | { over: ($live and ((.status.state // "") == "OK")), firing: ($live and ((.status.state // "") == "ALERT")),
+                                  since: ((.status.okSince // .status.stateSince // "") | tostring) } ) }) | from_entries) as $alertInfo
     | ($alerts | map({ key: ((.metadata.namespace // "{{ $.Release.Namespace }}") + "/" + (.metadata.name // "")), value: ((.spec.displayName // "") | dispname) }) | from_entries) as $alertBy
     | now as $now
     # Each incident's place among its alert's incidents, counted over every incident read (not only
@@ -203,6 +208,25 @@ spec:
                        elif $state == "Analyzing" then "app.incidents.cause.analyzing"
                        else "" end),
             state: $state,
+            stateTone: (if $state == "Open" and ($alertsFailed | not) and $alert != "" and (($alertInfo[$ns + "/" + $alert].over) // false) then "OpenOver" else $state end),
+            # WHY the card is gray or red, in one line (Open incidents of an alert that was read: back to OK, or still firing). No line for an alert that was not read, is not
+            # evaluated, is paused, or is gone: the incident stays red and says nothing about the alert.
+            alertLineKey: (if $state != "Open" or $alertsFailed or $alert == "" then ""
+                           elif (($alertInfo[$ns + "/" + $alert].over) // false) then (if (($alertInfo[$ns + "/" + $alert].since) // "") != "" then "app.incidents.cards.alert-over" else "app.incidents.cards.alert-over-nowhen" end)
+                           elif (($alertInfo[$ns + "/" + $alert].firing) // false) then "app.incidents.cards.alert-firing" else "" end),
+            alertLine: (if $state != "Open" or $alertsFailed or $alert == "" then ""
+                        elif (($alertInfo[$ns + "/" + $alert].over) // false) then (if (($alertInfo[$ns + "/" + $alert].since) // "") != "" then "Alert back to OK {when} · waiting for a person" else "Alert back to OK · waiting for a person" end)
+                        elif (($alertInfo[$ns + "/" + $alert].firing) // false) then "Alert still firing" else "" end),
+            alertLineParams: { when: (if (($alertInfo[$ns + "/" + $alert].since) // "") != "" then ("{ago:" + $alertInfo[$ns + "/" + $alert].since + "}") else "" end) },
+            # The TABLE's shorter cell under the "Alert" heading (the card keeps the long sentence above). Same rules; and where the alert could not be READ the cell says so, never a dash: a dash means no text is planned (paused, not evaluated, gone, no alert).
+            alertCellKey: (if $state != "Open" or $alert == "" then ""
+                           elif $alertsFailed then "app.incidents.table.alert-unread"
+                           elif (($alertInfo[$ns + "/" + $alert].over) // false) then (if (($alertInfo[$ns + "/" + $alert].since) // "") != "" then "app.incidents.table.alert-over" else "app.incidents.table.alert-over-nowhen" end)
+                           elif (($alertInfo[$ns + "/" + $alert].firing) // false) then "app.incidents.table.alert-firing" else "" end),
+            alertCell: (if $state != "Open" or $alert == "" then ""
+                        elif $alertsFailed then "Couldn’t be read"
+                        elif (($alertInfo[$ns + "/" + $alert].over) // false) then (if (($alertInfo[$ns + "/" + $alert].since) // "") != "" then "Back to OK {when}" else "Back to OK" end)
+                        elif (($alertInfo[$ns + "/" + $alert].firing) // false) then "Still firing" else "" end),
             stateKey: ($state | ascii_downcase),
             stateText: $state,
             # The card's state pill: only where the list mixes states (All). Under one state's filter every card would say the same thing, and the chip above already does.
@@ -270,12 +294,17 @@ spec:
     | ($rows | map(select($sel == "all" or instate($sel)))) as $shown
     # ~PLATFORM NEEDS THE PLATFORM'S NAMESPACES (tenancy.platformStage): when the read that tells them failed, the selection is not known, so it is a failed
     # read, not a quiet list. Only when ~platform is chosen; read and really empty is as before.
-    | ([ .incidentsError ] + {{ if eq (include "tenancy.tenantsBy" .) "label" }}(if (($projSel | index("~platform")) != null) then [ .platformCrdsError, .platformNsError ] else [] end){{ else }}[]{{ end }} | map(select(. != null and . != [] and . != ""))) as $srcErrs
+    | ([ .incidentsError ] + {{ if eq (include "tenancy.tenantsBy" .) "label" }}(if (($projSel | index("~platform")) != null) then [ .platformCrdsError, .platformNsError ] else [] end){{ else }}[]{{ end }} | map(select(. != null and . != [] and . != ""))) as $srcErrs0
+    {{/* NO ANSWER IS NOT "NONE": nothing came back, the namespaces the caller may list in are none, and the cluster-wide question was not answered (missing or failed): it is not known whether there is nothing or the caller may not see it, so it is a failed read (its sentence, its Retry, chips without a number), never a 0. */}}
+    | (((($in.readNamespacesError // null) == null) and (($in.readNamespaces | type) == "array") and ((nsEntries($in.readNamespaces) | length) == 0) and (($allRows | length) == 0) and ((($in.listAllError // null) != null) or ((($in.listAll // {}) | (if type == "array" then (.[0] // {}) else . end) | (if type == "object" then .allowed else null end) | type) != "boolean"))) | if . then [ { code: 500, message: "the cluster-wide access question was not answered" } ] else [] end) as $unans
+    | ($srcErrs0 + $unans) as $srcErrs
     | ($srcErrs | errCause) as $err
     # A FAILED READ IS NOT A QUIET PLATFORM. `continueOnError` plus `// []` turns a refused or
     # failed Incident list into zero rows. The page says so, and the Agentiko prompt must not claim
     # a quiet platform, so the failure is carried out.
     | ($err != "") as $failed
+    {{/* NOTHING SHARED IS NOT NOTHING WRONG: the namespaces the caller may list incidents in were read (no error), there are none, the caller may not list cluster-wide and no row came back. The figures and chips then say nothing instead of 0. */}}
+    | ((($in.readNamespacesError // null) == null) and (($in.readNamespaces | type) == "array") and ((nsEntries($in.readNamespaces) | length) == 0) and (($in.listAllError // null) == null) and ((($in.listAll // {}) | (if type == "array" then (.[0] // {}) else . end) | .allowed) == false) and (($allRows | length) == 0) and ($failed | not)) as $noAccess
     | ($srcErrs | errCause) as $readCause
     | ($srcErrs | readCauseSlug) as $readCauseSlug
     | ($states | map(. as $k | { key: $k, value: ([ $rows[] | select(instate($k)) ] | length) }) | from_entries
@@ -295,11 +324,11 @@ spec:
         { title: "Resolved", titleKey: $stateKeys.resolved, value: ($resolvedIn | length), detail: ("in " + $rangeText), detailKey: $rangeKeys.resolved, tone: "resolved", route: href("resolved"; $range; $tableView) },
         { title: "Time to resolve", titleKey: "app.incidents.stats.title-time-to-resolve", value: (if $ttrMedian == null then "—" else ($ttrMedian | durlabel) end),
           detail: (if $ttrMedian == null then "nothing resolved in " + $rangeText else "median over " + $rangeText end), detailKey: (if $ttrMedian == null then $rangeKeys.none else $rangeKeys.median end), tone: "resolved", route: "" } ]
-      | map(if $failed then { title, titleKey, value: "", detail: "could not be read", detailKey: "app.incidents.stats.detail-unread", tone: "unread", route: "" } else (. + { value: (.value | tostring) } | if .detailKey == null then del(.detailKey) else . end) end)
+      | map(if $failed or $noAccess then { title, titleKey, value: "", detail: "could not be read", detailKey: "app.incidents.stats.detail-unread", tone: "unread", route: "" } else (. + { value: (.value | tostring) } | if .detailKey == null then del(.detailKey) else . end) end)
     # Colour marks an exception (portal.tileDefs): Open, Analyzing and Verifying (an incident not
     # resolved yet) in their colour and highlighted above 0 only; Resolved and Time to resolve neutral.
       # A tile with nothing to say is not drawn: Open always (the page's question), the others only above 0, Time to resolve only with a median; a failed read keeps all five, each saying so.
-      | (map(tilePaint({ open: "red", analyzing: "blue", verifying: "orange" }; {})) | map(select($failed or .title == "Open" or ((.value | tostring) != "0" and (.value | tostring) != "—" and (.value | tostring) != "")))) as $stats
+      | (map(tilePaint({ open: "red", analyzing: "blue", verifying: "orange" }; {})) | map(select($failed or $noAccess or .title == "Open" or ((.value | tostring) != "0" and (.value | tostring) != "—" and (.value | tostring) != "")))) as $stats
     # THE TREND: opened (by triggeredAt) and resolved (by resolution.at) per bucket, the newest
     # bucket the current hour or day, so the chart ends now.
     | (if $range == "24h" then { size: 3600, n: 24, unit: "hour" } elif $range == "30d" then { size: 86400, n: 30, unit: "day" } else { size: 86400, n: 7, unit: "day" } end) as $b
@@ -418,7 +447,7 @@ spec:
         {{/* The namespaces the list spans (what the caller may read), and the line the page says about them: one namespace is named, several are counted. A card names its namespace only when the list spans more than one. */}}
         namespaces: ($allRows | map(.namespace) | unique),
         scope: ((($in.listAll // {}) | (if type == "array" then (.[0] // {}) else . end) | .allowed == true) as $all
-                | (if (($in.readNamespacesError // null) != null) then (($allRows | map(.namespace) | unique) | map({ ns: ., name: "" })) else nsEntries($in.readNamespaces) end) as $entries
+                | (if (($in.readNamespacesError // null) != null) or ((nsEntries($in.readNamespaces) | length) == 0) then (($allRows | map(.namespace) | unique) | map({ ns: ., name: "" })) else nsEntries($in.readNamespaces) end) as $entries
                 | ($entries | map(.ns) | unique) as $n
                 | ($projSel | map(select(. != "~platform")) + (if ($projSel | index("~platform")) != null then ($n | map(select(isPlatformNs(.)))) else [] end) | unique) as $projNs
                 | if $failed then { kind: "none" }
@@ -433,6 +462,8 @@ spec:
         rows: $shown,
         hasSeverity: ([ $shown[] | select((.severityKey // "app.incidents.severity.unset") != "app.incidents.severity.unset") ] | length > 0),
         hasCategory: ([ $shown[] | select((.category // "") != "") ] | length > 0),
+        hasAlertCell: ([ $shown[] | select((.alertCellKey // "") != "") ] | length > 0),
+        hasAlertLine: ([ $shown[] | select((.alertLineKey // "") != "") ] | length > 0),
         hasTarget: ([ $shown[] | select((.target // "") != "") ] | length > 0),
         matched: ($shown | length),
         total: ($rows | length),
@@ -443,9 +474,10 @@ spec:
         counts: $counts,
         stats: $stats,
         chips: ([ { key: "all", label: "All", labelKey: $stateKeys.all }, ($states[] | { key: ., label: $stateNames[.], labelKey: $stateKeys[.] }) ]
-                | map({ label, labelKey, count: ($counts[.key] // 0), active: (.key == $sel), route: href(.key; $range; $tableView) })
+                {{/* NO NAMESPACE IS SHARED WITH THE CALLER (the list was read, the caller may list incidents nowhere, and no row came back): a 0 would claim a quiet platform. The chips carry no count, the scope line says why. */}}
+                | map({ label, labelKey, count: (if $noAccess then null else ($counts[.key] // 0) end), active: (.key == $sel), route: href(.key; $range; $tableView) })
                 # A state with no incident has no chip (it only lists nothing); the picked one stays so the filter is visible, and All always, first as on the other pages.
-                | map(select(.count > 0 or .active or .label == "All"))),
+                | map(select((.count // 0) > 0 or .active or .label == "All"))),
         byState: ([ $states[] | { state: $stateNames[.], count: $counts[.] } | select(.count > 0) ]),
         trend: $trend,
         # Whether the weekly chart has a line to draw: two weeks with a median. With fewer it is left out of the page (the tile says the median) rather than drawn as an empty plot.
@@ -468,6 +500,7 @@ spec:
                             range: $range } end),
         alertsFailed: $alertsFailed,
         failed: $failed,
+        noAccess: $noAccess,
         readError: $err,
         readCause: $readCause,
         readCauseSlug: $readCauseSlug,

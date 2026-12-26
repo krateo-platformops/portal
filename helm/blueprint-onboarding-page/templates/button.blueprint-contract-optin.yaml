@@ -25,6 +25,12 @@ spec:
         headers:
         - 'Content-Type: application/merge-patch+json'
         errorMessage: '${ {{ include "blueprint.guardRefusal" . }}  }'
+        errorMessageCases:
+        - status: '409'
+          when: '${ (.response.message // "") | test("the object has been modified") }'
+          key: app.blueprint-onboarding.record.changed
+        onErrorSetExtras:
+          lostRace: changed
         payload: {}
         confirmation:
           title: Opt the blueprint in to contract v2?
@@ -33,7 +39,7 @@ spec:
           okLabelKey: app.blueprint-onboarding.contract.opt-in-ok
   widgetDataTemplate:
   - forPath: actions.rest[0].payload
-    expression: '${ .contract.optInPatch }'
+    expression: '${ (.contract.optInPatch // {}) + {{ include "blueprint.rvMeta" . }} }'
   - forPath: actions.rest[0].confirmation.title
     expression: '${ "Opt " + .name + " in to contract v2?" }'
   - forPath: actions.rest[0].confirmation.message

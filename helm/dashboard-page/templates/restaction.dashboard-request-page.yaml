@@ -22,4 +22,5 @@ spec:
       filter: '((.raisePage // {}) | (.metadata.name // "")) == "page-request-new"'
       continueOnError: true
       errorKey: raisePageError
-  filter: '{ canRaiseRequest: (.raisePage == true) }'
+  {{/* A SHORTCUT stays when the gate could not be read (the page itself decides) and goes only when it answered no: a refusal or a 404 of the page, or a page that is not the caller's. */}}
+  filter: 'def gateFailed($e): ($e != null) and (([ $e | if type == "array" then .[] else . end | objects ] | any(((.code // 0) | tonumber? // 0) as $c | ($c | IN(401, 403, 404)) or ((.message // "") | test("forbidden|not found"; "i")))) | not); { canRaiseRequest: ((.raisePage == true) or (.raisePage == null and gateFailed(.raisePageError))) }'

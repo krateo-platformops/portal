@@ -3,7 +3,8 @@
     "Alert/compositions-cluster-down description",
     "Alert/compositions-cluster-down title",
     "Paragraph/composition-detail-failure text",
-    "Paragraph/composition-detail-reconcile-unread text"
+    "Paragraph/composition-detail-reconcile-unread text",
+    "Paragraph/composition-requests-note text"
   ],
   "emitted": {
     "Button/composition-detail-pause actions": [
@@ -42,10 +43,6 @@
       "app.compositions.upgrade.error-failed",
       "app.compositions.upgrade.error-forbidden"
     ],
-    "Card/card-composition-detail-status items": [
-      "app.compositions.rollout.failed-install",
-      "app.compositions.rollout.failed-upgrade"
-    ],
     "Descriptions/descriptions-composition-detail-architecture-where items": [
       "app.compositions.detail.state-change-request-open",
       "app.compositions.detail.state-committing",
@@ -54,12 +51,16 @@
       "app.compositions.topology.where-state"
     ],
     "Descriptions/descriptions-composition-detail-built-from items": [
+      "app.compositions.built-from.approved-here",
       "app.compositions.built-from.blueprint",
       "app.compositions.built-from.certification",
       "app.compositions.built-from.certified",
       "app.compositions.built-from.cluster",
+      "app.compositions.built-from.evidence",
+      "app.compositions.built-from.evidence-link",
       "app.compositions.built-from.latest",
       "app.compositions.built-from.marketplace",
+      "app.compositions.built-from.marketplace-in",
       "app.compositions.built-from.version",
       "app.compositions.built-from.versions-behind",
       "app.compositions.cluster.named-placement",
@@ -71,11 +72,14 @@
       "app.compositions.details.chart",
       "app.compositions.details.created",
       "app.compositions.details.first-ready",
+      "app.compositions.details.first-ready-after",
+      "app.compositions.details.first-ready-none",
       "app.compositions.details.helm-release",
       "app.compositions.details.kind",
       "app.compositions.details.managed-by",
       "app.compositions.details.uid",
-      "app.compositions.details.written-by"
+      "app.compositions.details.written-by",
+      "app.compositions.rollout.before-tracking"
     ],
     "Descriptions/descriptions-composition-detail-status-remote-copy items": [
       "app.compositions.built-from.last-mirrored",
@@ -131,6 +135,9 @@
       "app.settings.access-share.subject-name-person",
       "app.settings.access-share.subject-name-title"
     ],
+    "Listy/composition-incidents dataSource": [
+      "app.compositions.incidents.unread"
+    ],
     "Listy/compositions-scope-chips dataSource": [
       "app.compositions.scope.chip-all",
       "app.compositions.scope.chip-platform",
@@ -141,7 +148,11 @@
       "app.compositions.conditions.workload-nothing-running"
     ],
     "Listy/list-composition-detail-events dataSource": [
-      "app.compositions.events.none"
+      "app.compositions.events.none",
+      "app.compositions.events.unread",
+      "app.compositions.events.unread-denied",
+      "app.compositions.events.unread-unexpected",
+      "app.compositions.events.unread-unreachable"
     ],
     "Listy/list-composition-detail-problems dataSource": [
       "app.compositions.status.why-drift",
@@ -164,8 +175,6 @@
       "app.shared.composition-state.unknown"
     ],
     "Paragraph/composition-detail-rollout-headline textParams": [
-      "app.compositions.rollout.failed-install",
-      "app.compositions.rollout.failed-upgrade",
       "app.compositions.rollout.ready"
     ],
     "Paragraph/composition-detail-status-remote textParams": [
@@ -196,11 +205,13 @@
       "app.audit.action.create",
       "app.audit.action.deactivate-user",
       "app.audit.action.delete",
+      "app.audit.action.delete-collection",
       "app.audit.action.export",
       "app.audit.action.grant-exchange",
       "app.audit.action.group-create",
       "app.audit.action.group-delete",
       "app.audit.action.group-describe",
+      "app.audit.action.head",
       "app.audit.action.idp-account-created",
       "app.audit.action.idp-credential-removed",
       "app.audit.action.idp-credential-set",
@@ -213,17 +224,21 @@
       "app.audit.action.idp-setup-link-used",
       "app.audit.action.idp-signin",
       "app.audit.action.idp-signout",
+      "app.audit.action.list",
       "app.audit.action.login",
       "app.audit.action.membership-join",
       "app.audit.action.membership-join-self",
       "app.audit.action.membership-leave",
       "app.audit.action.membership-leave-self",
+      "app.audit.action.options",
       "app.audit.action.pam-replay",
       "app.audit.action.pam-request",
       "app.audit.action.pam-stream",
+      "app.audit.action.read",
       "app.audit.action.revoke-binding",
       "app.audit.action.session-logout",
       "app.audit.action.update",
+      "app.audit.action.watch",
       "app.audit.table.on-server",
       "app.audit.table.outcome-denied",
       "app.audit.table.outcome-failure",
@@ -405,6 +420,9 @@
       "app.shared.reason-composition.chart-renderable-false-values-schema-violation",
       "app.shared.reason-composition.chart-renderable-true-renderable",
       "app.shared.reason-composition.chart-renderable-unknown-grant-not-settled",
+      "app.shared.reason-composition.fields-declared-false-undeclared-fields",
+      "app.shared.reason-composition.fields-declared-true-all-declared",
+      "app.shared.reason-composition.fields-declared-unknown-not-checked",
       "app.shared.reason-composition.rbac-complete-false-apply-failed",
       "app.shared.reason-composition.rbac-complete-false-grant-refused",
       "app.shared.reason-composition.rbac-complete-false-namespace-terminating",
@@ -455,10 +473,40 @@
       "app.compositions.edit.schema-unread-title",
       "app.compositions.edit.text-hidden"
     ],
+    "RESTAction/composition-events": [
+      "app.compositions.events.unread",
+      "app.compositions.events.unread-denied",
+      "app.compositions.events.unread-unexpected",
+      "app.compositions.events.unread-unreachable"
+    ],
     "RESTAction/composition-reconcile-perf": [
       "app.observability.latency-controller.message-failed-denied",
       "app.observability.latency-controller.message-failed-unexpected",
       "app.observability.latency-controller.message-failed-unreachable"
+    ],
+    "RESTAction/composition-requests": [
+      "app.compositions.requests.access-unconfirmed",
+      "app.compositions.requests.no-zendesk-number",
+      "app.compositions.requests.none",
+      "app.compositions.requests.read-failed",
+      "app.service-desk.kind-bug.label",
+      "app.service-desk.kind-feature-request.label",
+      "app.service-desk.priority-high.label",
+      "app.service-desk.priority-low.label",
+      "app.service-desk.priority-normal.label",
+      "app.service-desk.priority-urgent.label",
+      "app.service-desk.status-attention.label",
+      "app.service-desk.status-closed.label",
+      "app.service-desk.status-filed.label",
+      "app.service-desk.status-filing.label",
+      "app.service-desk.status-held.label",
+      "app.service-desk.status-hold.label",
+      "app.service-desk.status-new.label",
+      "app.service-desk.status-not-filed.label",
+      "app.service-desk.status-open.label",
+      "app.service-desk.status-pending.label",
+      "app.service-desk.status-refused.label",
+      "app.service-desk.status-solved.label"
     ],
     "RESTAction/composition-resources": [
       "app.compositions.failure.retried",
@@ -633,6 +681,9 @@
       "app.shared.reason-composition.chart-renderable-false-values-schema-violation",
       "app.shared.reason-composition.chart-renderable-true-renderable",
       "app.shared.reason-composition.chart-renderable-unknown-grant-not-settled",
+      "app.shared.reason-composition.fields-declared-false-undeclared-fields",
+      "app.shared.reason-composition.fields-declared-true-all-declared",
+      "app.shared.reason-composition.fields-declared-unknown-not-checked",
       "app.shared.reason-composition.rbac-complete-false-apply-failed",
       "app.shared.reason-composition.rbac-complete-false-grant-refused",
       "app.shared.reason-composition.rbac-complete-false-namespace-terminating",
@@ -678,6 +729,9 @@
       "app.shared.reason-composition.synced-unknown-not-observed"
     ],
     "RESTAction/composition-share": [
+      "app.common.read-first.gone",
+      "app.common.read-first.recreated",
+      "app.common.read-first.unread",
       "app.compositions.share.refused",
       "app.settings.access-share.conflict-restart",
       "app.settings.access-share.error"
@@ -697,7 +751,8 @@
       "app.settings.access-share.rights-delete",
       "app.settings.access-share.rights-open",
       "app.settings.access-shared.all-of-kind",
-      "app.settings.access-shared.state-unfinished"
+      "app.settings.access-shared.state-unfinished",
+      "app.settings.access-shared.subject-not-in-effect"
     ],
     "Table/compositions-table columns": [
       "app.compositions.reconcile.title",
@@ -819,6 +874,12 @@
       "description": [],
       "title": []
     },
+    "Alert/compositions-no-access": {
+      "title": "app.compositions.empty.read-failed-reason"
+    },
+    "Alert/compositions-partial": {
+      "title": "app.compositions.partial.notice"
+    },
     "Button/composition-detail-access-open-default": {
       "label": "app.compositions.access-open.label"
     },
@@ -837,7 +898,8 @@
       "actions.rest[0].confirmation.title": "app.compositions.detail.delete-confirm-title",
       "actions.rest[0].successMessage": "app.compositions.detail.deleted",
       "disabledReason": [
-        "app.compositions.delete.denied"
+        "app.compositions.delete.denied",
+        "app.compositions.write.version-unknown"
       ],
       "label": "app.compositions.detail.delete"
     },
@@ -866,7 +928,8 @@
       "actions.rest[0].successMessage": "app.compositions.detail.paused",
       "disabledReason": [
         "app.compositions.pause.denied",
-        "app.compositions.resume.denied"
+        "app.compositions.resume.denied",
+        "app.compositions.write.version-unknown"
       ],
       "label": [
         "app.compositions.menu.pause",
@@ -917,7 +980,8 @@
       "tooltip": [
         "app.compositions.sync.deleting",
         "app.compositions.sync.denied",
-        "app.compositions.sync.paused"
+        "app.compositions.sync.paused",
+        "app.compositions.write.version-unknown"
       ]
     },
     "Button/composition-detail-upgrade-button": {
@@ -929,6 +993,10 @@
     },
     "Button/composition-detail-upgrade-review": {
       "label": "app.compositions.upgrade.review"
+    },
+    "Button/composition-requests-retry": {
+      "actions.rest[0].successMessage": "app.compositions.detail.refreshed",
+      "label": "app.common.action.retry"
     },
     "Button/composition-share-manage": {
       "disabledReason": [
@@ -947,6 +1015,10 @@
     },
     "Button/compositions-create": {
       "actions.openDrawer[0].title": "app.compositions.picker.title",
+      "disabledReason": [
+        "app.compositions.picker.no-namespace",
+        "app.compositions.picker.none-shared"
+      ],
       "label": "app.compositions.empty.create"
     },
     "Button/compositions-more-link": {
@@ -964,6 +1036,11 @@
       "title": "app.compositions.topology.title"
     },
     "Card/card-composition-detail-audit": {
+      "extra": [
+        "app.compositions.detail.audit-extra-failed",
+        "app.compositions.detail.audit-extra-not-shared",
+        "app.compositions.detail.audit-extra-window"
+      ],
       "title": "app.compositions.audit.title"
     },
     "Card/card-composition-detail-built-from": {
@@ -1011,6 +1088,9 @@
     },
     "Card/composition-detail-access": {
       "title": "app.compositions.access.title"
+    },
+    "Card/composition-requests-card": {
+      "title": "app.compositions.requests.title"
     },
     "Card/compositions-by-kind-card": {
       "title": "app.compositions.cards.by-kind"
@@ -1060,7 +1140,8 @@
         "app.compositions.incidents.footer-resolved"
       ],
       "header": [
-        "app.compositions.incidents.header"
+        "app.compositions.incidents.header",
+        "app.compositions.incidents.unread-header"
       ]
     },
     "Listy/compositions-cards": {
@@ -1104,6 +1185,9 @@
     "Paragraph/composition-detail-access-ended": {
       "text": "app.compositions.access.ended"
     },
+    "Paragraph/composition-detail-access-second-check": {
+      "text": "app.compositions.access.second-check"
+    },
     "Paragraph/composition-detail-access-when": {
       "text": "app.compositions.access-when.ends"
     },
@@ -1112,6 +1196,7 @@
     },
     "Paragraph/composition-detail-creates": {
       "text": [
+        "app.compositions.creates.catalog-unread",
         "app.compositions.creates.known",
         "app.compositions.creates.known-some-unreadable",
         "app.compositions.creates.unknown",
@@ -1147,6 +1232,9 @@
     },
     "Paragraph/composition-detail-manifest-masked": {
       "text": "app.compositions.manifest.masked"
+    },
+    "Paragraph/composition-detail-paused": {
+      "text": "app.compositions.detail.paused-note"
     },
     "Paragraph/composition-detail-reconcile-unread": {
       "text": []
@@ -1191,13 +1279,9 @@
     "Paragraph/composition-detail-rollout-headline": {
       "text": [
         "app.compositions.rollout.converging-pending",
-        "app.compositions.rollout.creation-stopped",
-        "app.compositions.rollout.failed-install",
-        "app.compositions.rollout.failed-upgrade",
         "app.compositions.rollout.ready",
         "app.compositions.rollout.ready-since",
-        "app.compositions.rollout.unknown",
-        "app.compositions.rollout.upgrade-stopped"
+        "app.compositions.rollout.unknown"
       ]
     },
     "Paragraph/composition-detail-rollout-lagging": {
@@ -1297,6 +1381,9 @@
         "app.compositions.detail.unpin-confirm-message"
       ]
     },
+    "Paragraph/composition-requests-note": {
+      "text": []
+    },
     "Paragraph/composition-share-intro": {
       "text": "app.compositions.share.intro"
     },
@@ -1313,7 +1400,7 @@
       "text": [
         "app.compositions.empty.attention",
         "app.compositions.empty.none",
-        "app.compositions.empty.read-failed",
+        "app.compositions.empty.read-failed-cause",
         "app.compositions.empty.state"
       ]
     },
@@ -1335,6 +1422,7 @@
         "app.compositions.picker.no-match",
         "app.compositions.picker.no-namespace",
         "app.compositions.picker.none",
+        "app.compositions.picker.none-shared",
         "app.compositions.picker.pending",
         "app.compositions.picker.read-failed"
       ]
@@ -1353,6 +1441,13 @@
     },
     "Paragraph/paragraph-composition-detail-architecture-unreadable-composition": {
       "text": "app.compositions.topology.unreadable-kind"
+    },
+    "Paragraph/paragraph-composition-detail-audit-note": {
+      "text": [
+        "app.compositions.detail.audit-note-empty",
+        "app.compositions.detail.audit-note-failed",
+        "app.compositions.detail.audit-note-not-shared"
+      ]
     },
     "Result/compositions-empty-state": {
       "subTitle": "app.compositions.empty.subtitle-actions",
@@ -1387,6 +1482,10 @@
       "actions.rest[1].confirmation.okLabel": "app.settings.access-shared.finish",
       "actions.rest[1].confirmation.title": "app.settings.access-shared.finish-title",
       "actions.rest[1].errorMessage": "app.settings.access-shared.finish-error",
+      "actions.rest[1].readFirst.mustHold[0].message": "app.common.read-first.unread",
+      "actions.rest[1].readFirst.mustHold[1].message": "app.common.read-first.unread",
+      "actions.rest[1].readFirst.mustHold[2].message": "app.common.read-first.gone",
+      "actions.rest[1].readFirst.mustHold[3].message": "app.common.read-first.recreated",
       "actions.rest[1].successMessage": "app.settings.access-shared.finish-success",
       "actions.rest[2].confirmation.message": "app.settings.access-shared.remove-message",
       "actions.rest[2].confirmation.okLabel": "app.settings.access-shared.remove",
@@ -1449,6 +1548,8 @@
   },
   "keyPrefix": "app.compositions.",
   "sharedPrefixes": [
+    "app.common.",
+    "app.service-desk.",
     "app.settings.",
     "app.shared."
   ]

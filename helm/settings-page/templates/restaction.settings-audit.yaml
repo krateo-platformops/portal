@@ -12,7 +12,7 @@
        WHERE <population> AND Timestamp > now() - INTERVAL 30 DAY AND NOT <dryRun>
          AND LogAttributes['k8s.namespace.name'] = '<namespace>' AND LogAttributes['k8s.resource.name'] = '<name>'
          AND LogAttributes['k8s.resource.resource'] = '<resource>' AND LogAttributes['outcome'] = 'success'
-         AND LogAttributes['http.request.method'] IN ('POST', 'PATCH', 'PUT', 'DELETE')
+         AND (LogAttributes['http.request.method'] IN ('POST', 'PATCH', 'PUT', 'DELETE') OR LogAttributes['krateo.audit.verb'] IN ('create', 'update', 'patch', 'delete', 'deletecollection', 'post', 'put'))
          AND LogAttributes['krateo.action'] != 'export' ORDER BY Timestamp DESC LIMIT 1 FORMAT JSON
 
      WHO SEES IT is the /audit page's rule, unchanged: _audit.tpl is a byte-for-byte copy of audit-page's
@@ -59,7 +59,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ $.Release.Namespace }}
-      path: '${ "/?query={{ include "audit.enc" $select }}{{ $pop }}30%20DAY{{ include "audit.enc" (printf " AND NOT %s AND LogAttributes['k8s.namespace.name'] = '" $dry) }}" + .ns + "{{ include "audit.enc" "' AND LogAttributes['k8s.resource.name'] = '" }}" + .n + "{{ include "audit.enc" (printf "' AND LogAttributes['k8s.resource.resource'] = '%s' AND LogAttributes['outcome'] = 'success' AND LogAttributes['http.request.method'] IN ('POST', 'PATCH', 'PUT', 'DELETE') AND LogAttributes['krateo.action'] != 'export' ORDER BY Timestamp DESC LIMIT 1 FORMAT JSON" $o.resource) }}" }'
+      path: '${ "/?query={{ include "audit.enc" $select }}{{ $pop }}30%20DAY{{ include "audit.enc" (printf " AND NOT %s AND LogAttributes['k8s.namespace.name'] = '" $dry) }}" + .ns + "{{ include "audit.enc" "' AND LogAttributes['k8s.resource.name'] = '" }}" + .n + "{{ include "audit.enc" (printf "' AND LogAttributes['k8s.resource.resource'] = '%s' AND LogAttributes['outcome'] = 'success' AND (LogAttributes['http.request.method'] IN ('POST', 'PATCH', 'PUT', 'DELETE') OR LogAttributes['krateo.audit.verb'] IN ('create', 'update', 'patch', 'delete', 'deletecollection', 'post', 'put')) AND LogAttributes['krateo.action'] != 'export' ORDER BY Timestamp DESC LIMIT 1 FORMAT JSON" $o.resource) }}" }'
       verb: GET
       headers:
         - 'Accept: application/json'

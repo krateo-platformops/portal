@@ -97,12 +97,13 @@ spec:
       {{/* userAccessFilter: snowplow lists as its SA and keeps the items in namespaces where the CALLER */}}
       {{/* may list that kind, so a namespace-scoped tenant still resolves its own compositions (#72). */}}
       {{/* The step filter keeps only THIS composition (the extras' name + namespace). */}}
-      {{/* NOT a per-namespace list (/namespaces/<ns>/<plural>): snowplow's cluster-list collapse */}}
-      {{/* (resolvers/restactions/api/cluster_list.go:156, the GVR from the FIRST element at :664) */}}
-      {{/* replaces an iterator of namespaced lists with ONE cluster list of the first element's kind */}}
-      {{/* for a caller allowed to list it cluster-wide, so every other kind went unread and the page */}}
-      {{/* resolved nothing (portal 1.8.56). A cluster-scope path is not collapsed (:715). Nor a GET */}}
-      {{/* by name per kind: every kind but one 404s, and a stage error declines the L1 refresh. */}}
+      {{/* NOT a per-namespace list (/namespaces/<ns>/<plural>): an iterator over lists of ONE kind may be */}}
+      {{/* answered with one list over the whole cluster for a caller who may list that kind everywhere, */}}
+      {{/* and the namespace would have to be selected again in the filter; the cluster-scope path asks */}}
+      {{/* that question once per kind and the filter keeps this composition. (An iterator with several */}}
+      {{/* kinds stays one read per element: the collapse to the first kind seen in portal 1.8.56 is */}}
+      {{/* gone.) Nor a GET by name per kind: every kind but one 404s, and a stage error declines the */}}
+      {{/* L1 refresh. */}}
       {{/* GATED ON ?extras namespace + name (the input gate, scripts/lint-ra-paths.py): without them */}}
       {{/* the step makes no call. */}}
       path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural }
@@ -150,7 +151,7 @@ spec:
             | (pickItem([ {{ include "compositions.foundRows" . }}[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false))
                           | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace,
                              paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
-                        (.apiVersion // ""); (.kind // "")) | map(.v)[0] // {});
+                        (.apiVersion // ""); hintKind) | map(.v)[0] // {});
           theD as $d
           | (($d.apiVersion // "") | split("/")) as $gv
           | ([ .crds[]? | select((try (.group == $gv[0] and .kind == $d.kind) catch false)) ]) as $rows
@@ -262,6 +263,7 @@ spec:
       filter: '{count: ([ .fleet.items[]? ] | length), versions: [ .fleet.items[]? | ((.metadata.labels // {})["krateo.io/composition-version"] // "") ]}'
   filter: >
     {{- include "portal.accessAnswerDefs" . | nindent 4 }}
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "portal.placementDefs" . | nindent 4 }}
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
     {{- include "portal.compositionStateDefs" . | nindent 4 }}
@@ -294,11 +296,11 @@ spec:
     | (pickItem([ {{ include "compositions.foundRows" . }}[]? | select(.metadata.name == $n and .metadata.namespace == $ns)
                   | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace,
                      paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
-                (.apiVersion // ""); (.kind // "")) | map(.v)) as $hits
+                (.apiVersion // ""); hintKind) | map(.v)) as $hits
     | ($hits[0] // {}) as $d
     | ((try (.jsonschema | if type == "object" then .data else null end | if type == "object" then .["values.schema.json"] else null end) catch null) // null) as $schemaRaw
     | ((($n // "") != "") and (($ns // "") != "") and ($hits | length == 0)) as $missing
-    | ((.crdsError | failed) or (.foundError | failed) or (((.crds // []) | length) == 0)) as $readFailed
+    | ((.crdsError | failed) or (.foundError | failed) or (.foundSharedError | failed) or (((.crds // []) | length) == 0)) as $readFailed
     | readVerdict(.mayGet) as $may
     | ($d.apiVersion // "") as $av
     | ($d.metadata.name // $n) as $cn
@@ -340,6 +342,7 @@ spec:
     | (($st.url // "") | tostring) as $url
     | (($st.plan // "") | tostring) as $plan
     | (($st.urlLabel // "") | tostring) as $urlLabel
+    | (($st.urlRequiresAcr // "") | tostring | . != "") as $second
     | ((($st.expiresAt // "") | tostring | fromdateiso8601?) // null) as $end
     | (if $end == null then "" else ($st.expiresAt | tostring) end) as $endsAt
     | ($reason == "Creating") as $creating
@@ -399,6 +402,7 @@ spec:
           open: $open,
           label: (if $urlLabel != "" then $urlLabel else "Open" end),
           url: (if $open then $url else "" end),
+          secondCheck: ($open and $second),
           plainUrl: (if $url == "" or $open or $creating then "" else $url end),
           {{/* THE PLAN AND ITS END, as data: the card says them through catalog messages (app.compositions.access-plan.*, access-when.*), in
                the person's language, and the browser writes the date in theirs (a {moment:<ISO>} token, which a message takes as a parameter).
@@ -457,6 +461,8 @@ spec:
         healthMessage: ($d.status.healthMessage // ""),
         {{/* The address of every write on this page (Pause, Sync now, Retry, Delete, the edit form): the version the composition is ON, never the one this
              page read it through (compositions.writeTarget). */}}
+        {{/* The version the composition is on could not be checked (the discovery read failed): the address above is a guess, so every write on this page is off. */}}
+        writeUnknown: (writeTarget($root).unknown),
         gvr: {
           apiVersion: (writeTarget($root).apiVersion | if . == "" then $av else . end),
           resource: ([ ((.crds // []) + (.namedkind // []))[]? | select(.group == ($av | split("/")[0]) and .kind == $d.kind) ][0].plural // ""),
@@ -490,6 +496,9 @@ spec:
               definition: (if $served == "" or ($cr.generation // null) == null then "unknown" elif ($cr.ready // false) | not then (if $settled then "problem" else "preparing" end) elif $settled then "ready" else "preparing" end),
               resourceVersion: ($cr.resourceVersion // ""),
               mayApprove: accessVerdict(.mayApprove),
+              {{/* WHETHER THE COUNTS ARE KNOWN. The numbers below ("N behind", "N of M on the new version") come from the fleet list; when that read failed they are not
+                   zero, they are unknown, so the alert drops them (its uncounted sentences) instead of saying 0. */}}
+              fleetRead: ((.fleetError | failed) | not),
               moves: ([ (if $own != "" and $own != $served then 1 else 0 end), $others ] | max),
               {{/* After the click: how many of the compositions the caller can list are on the served version now. Zero behind is "handed to the new version", not "upgraded"; each composition's own Ready says that. */}}
               total: ((((.fleet // []) | if type == "array" then (.[0] // {}) else . end).count) // 0),
@@ -497,7 +506,8 @@ spec:
               cd: { apiVersion: "core.krateo.io/v1alpha1", resource: "compositiondefinitions", name: ($cr.name // ""), namespace: ($cr.ns // "") } }),
         {{/* The blueprint's Marketplace entry: /marketplace/<chart>, a link only for a caller who may open the Marketplace and when the chart is a Helm-repo name. */}}
         marketplace: (([ (.cds // [])[]? | select(.name == $cdn and .ns == $cdns) ][0] // {}) as $cr
-          | (accessVerdict(.mayMarketplace) == true) as $ok
+          {{/* THE MARKETPLACE LINK is a shortcut: it stays when the review could not be answered (the page itself decides) and goes only on a clear no, a refusal or a 404 of the review, or when no review was asked (no value for marketplacePageNamespace). */}}
+          | (accessVerdict(.mayMarketplace) as $v | $v == true or ($v == null and (.mayMarketplaceError // null) != null and (((.mayMarketplaceError | readCauseKind) | IN("denied", "notfound")) | not))) as $ok
           | { chart: ($cr.chart // ""), href: (if $ok and ($cr.chart // "") != "" then ("/marketplace/" + $cr.chart) else "" end) }),
         {{/* THE CHART THIS COMPOSITION WAS INSTALLED FROM, for the Details card (an OCI chart is its address and the installed version, a registry chart its address).
              What the blueprint says about itself (its description, its certification) and what its chart creates come from the catalog, which is not an apiserver

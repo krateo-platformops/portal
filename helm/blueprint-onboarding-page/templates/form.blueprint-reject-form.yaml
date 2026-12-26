@@ -55,13 +55,17 @@ spec:
         onErrorSetExtras:
           lostRace: reject
         errorMessage: '${ {{ include "blueprint.guardRefusal" . }}  }'
+        errorMessageCases:
+        - status: '409'
+          when: '${ (.response.message // "") | test("the object has been modified") }'
+          key: app.blueprint-onboarding.record.changed
         payload: {}
         payloadToOverride:
         - { name: 'data["rejected.reason"]', value: '${ (.json.reason // "") | gsub("^\\s+|\\s+$"; "") }' }
         - { name: 'data["rejected.at"]', value: '${ now | todate }' }
   widgetDataTemplate:
   - forPath: actions.rest[0].payload
-    expression: '${ { data: (.approval.rejectBase // {}) } }'
+    expression: '${ { data: (.approval.rejectBase // {}) } + {{ include "blueprint.rvMeta" . }} }'
   - forPath: actions.rest[0].onSuccessNavigateTo
     expression: '${ "/blueprints/onboard?name=" + .name + "&step=approve" }'
   resourcesRefs:

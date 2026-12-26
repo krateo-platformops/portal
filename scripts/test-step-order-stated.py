@@ -176,20 +176,12 @@ def main():
         failures.append(f'RESTActions named here and rendered nowhere (renamed? update the list): {missing}')
 
     # THE SECOND KIND OF FAILURE: a stage whose endpointRef cannot be resolved (its Secret is missing) ends the whole run whatever continueOnError says, and every
-    # stage after it is missing from the answer. The catalog sources of the marketplace RESTActions are such stages (catalogLive reads the blueprints endpoint even
-    # in the default state), so what runs after one must be what reads it: a step that does not wait for the endpoint stage, in the running order after it, is lost
-    # for nothing. Here: none, in the default state.
-    for name in ('marketplace-detail', 'blueprint-install-formdef', 'composition-detail-catalog', 'dashboard-first-creates'):
+    # stage after it is missing from the answer. The catalog RESTActions used to have such a stage (catalogLive read the blueprints endpoint); they read the catalog
+    # parts, ConfigMaps by name, and no outside stage at all now (scripts/lint-no-outside-stage.py is the rule). Here: the shapes that read the catalog have none.
+    for name in ('marketplace-detail', 'blueprint-install-formdef', 'composition-detail-catalog'):
         api = shapes.get(name)
-        if api:
-            for stage, lost in lost_for_nothing(api):
-                failures.append(f'{name}: {stage} reads an endpoint; if its Secret is missing the run ends there and {lost} (which do not wait for it) are lost with it')
-            old = copy.deepcopy(api)
-            for x in old:
-                if x['name'] in ('compdefs', 'catalogLive'):
-                    x.pop('dependsOn', None)
-            if not lost_for_nothing(old):
-                failures.append(f'CONTROL: {name} without the waits of compdefs and catalogLive must show steps lost for nothing after an endpoint stage')
+        if api and [x['name'] for x in api if 'endpointRef' in x]:
+            failures.append(f'{name}: has an endpoint stage {[x["name"] for x in api if "endpointRef" in x]}: it must not (the catalog is read from the parts)')
 
     # CONTROL: the old shapes, planted, must be seen
     audit = shapes.get('audit-records')
@@ -213,7 +205,7 @@ def main():
         api = shapes.get(name)
         if not api:
             continue
-        sources = [n for n in ('catalog', 'catalogLive', 'registryIndex', 'operators') if any(x['name'] == n for x in api)]
+        sources = [n for n in ('catalog', 'catalogLive0', 'catalogLive1', 'catalogLive2', 'catalogLive3', 'catalogLive4', 'registryIndex', 'operators') if any(x['name'] == n for x in api)]
         by = {x['name']: x for x in api}
         for n in sources:
             if not by[n].get('continueOnError') or not by[n].get('errorKey'):

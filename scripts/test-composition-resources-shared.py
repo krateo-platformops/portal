@@ -85,7 +85,7 @@ def main():
     check('by name: no mineOf / metaOf call takes the route\'s apiVersion / kind extras, each takes empty strings',
           (any(f'{fn}(.found; $n; $ns; (.apiVersion' in x for x in (n_steps2, n_filt2) for fn in ('mineOf', 'metaOf')), n_steps2.count('mineOf(.found; $n; $ns; ""; "")'), n_filt2.count('metaOf(.found; $n; $ns; ""; "")') > 0), (False, 2, True))
     check('control: without focusRoot those calls take the extras (the compositions page)',
-          (all('mineOf(' + FOUND_ROWS + '; $n; $ns; (.apiVersion // ""); (.kind // ""))' in x for x in (d_steps_all,)), 'metaOf(' + FOUND_ROWS + '; $n; $ns; (.apiVersion // ""); (.kind // ""))' in d_filt), (True, True))
+          (all('mineOf(' + FOUND_ROWS + '; $n; $ns; (.apiVersion // ""); hintKind)' in x for x in (d_steps_all,)), 'metaOf(' + FOUND_ROWS + '; $n; $ns; (.apiVersion // ""); hintKind)' in d_filt), (True, True))
     check('by name: the filter does not select by name', ('$n' in nf['filter'] and 'select(.metadata.name == $n' in nf['filter']), False)
     import json
     body = nf['filter']

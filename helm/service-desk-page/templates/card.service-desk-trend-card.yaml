@@ -14,18 +14,20 @@ spec:
     name: zendesk-requests
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: "Opened vs solved"
-    titleKey: app.service-desk.cards.trend
+    title: "Raised vs solved"
+    titleKey: app.service-desk.cards.trend-raised
     titleVariant: eyebrow
     variant: outlined
-    extra: ""
+    extra: in the last 7 days
     allowedResources:
     - barcharts
     items:
     - resourceRefId: service-desk-trend
   widgetDataTemplate:
-  - forPath: extra
-    expression: '${ "in " + (.rangeText // "the last 7 days") }'
+  - forPath: extraKey
+    expression: '${ "app.service-desk.stats-opened.caption" }'
+  - forPath: extraParams
+    expression: '${ { range: (.range // "7d") } }'
   resourcesRefs:
     items:
     - id: service-desk-trend

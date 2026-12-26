@@ -1,0 +1,25 @@
+{{/* What the form does not take, named (never hidden): a credential (a password or token, which the form never accepts) and an input the form cannot draw (a choice between shapes). The list is `sandboxValues.locked`, found in the chart's schema by a rule over the
+schema (a string with `format: password` or `writeOnly`, a list or map of them, or a `oneOf`/`anyOf`/`allOf`), never by a field's name. Each is given in the chart's sandbox-values.yaml. Only the OPTIONAL ones are listed here: a required one is a missing value (counted in the alert, listed in the missing list with the note that only the file can give it), so it is not said twice. */}}
+kind: Descriptions
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-values-locked
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-sandbox-values
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Only the chart’s file can give these
+    titleKey: app.blueprint-onboarding.sandbox-values.locked-title
+    variant: form
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (((.sandboxValues.locked // []) | map(select(.required != true))) as $all | [ $all[] | { section: "Optional, only in the chart’s file", sectionKey: "app.blueprint-onboarding.sandbox-values.locked-section", sectionParams: { count: ($all | length) }, label: .pathText, labelKey: "app.blueprint-onboarding.sandbox-values.row-path", labelParams: { path: .pathText }, value: (if .why == "credential" then "A password or token. The form never takes one." else "A choice between shapes. The form cannot draw it." end), valueKey: (if .why == "credential" then "app.blueprint-onboarding.sandbox-values.locked-credential" else "app.blueprint-onboarding.sandbox-values.locked-choice" end), valueStyle: "text" } ]) | map(with_entries(select(.value != ""))) }'
+  resourcesRefs:
+    items: []

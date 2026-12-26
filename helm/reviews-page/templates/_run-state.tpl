@@ -9,13 +9,19 @@ def rs_running($last): ($last != null and (($last.status.phase // "Pending") == 
 def rs_cronjob($cron): (if $cron == null then null else
   { name: $cron.metadata.name, namespace: ($cron.metadata.namespace // "{{ $.Release.Namespace }}"), uid: ($cron.metadata.uid // ""),
     jobTemplate: { metadata: ($cron.spec.jobTemplate.metadata // {}), spec: $cron.spec.jobTemplate.spec } } end);
-def rs_banner($perr; $last; $cron):
+def rs_banner($perr; $last; $cron; $rerr):
           if ($perr | test("404|not found|could not find"; "i")) then
             { kind: "notinstalled", type: "info", title: "The nightly review is not installed on this cluster",
               description: "This page lists review.krateo.io proposals and review runs, and this cluster serves no such API. Ask a platform administrator to install the nightly review component; once it has run, its proposals appear here." }
           elif ($perr | test("403|forbidden"; "i")) then
             { kind: "denied", type: "warning", title: "Your role cannot read review proposals",
               description: "Listing review.krateo.io proposals in this namespace was refused for your account. Ask a platform administrator to grant read access to proposals and reviewruns." }
+          elif $perr != "" then
+            { kind: "unread", type: "warning", title: "The review proposals could not be read",
+              description: "Whether the nightly review is installed on this cluster is not known: the read was refused and the platform does not say why. Reload the page; if it stays, ask a platform administrator." }
+          elif $rerr != "" then
+            { kind: "runs-unread", type: "warning", title: "The review runs could not be read",
+              description: "Whether a review has run, or is running now, is not known, so Run review now is off. Reload the page to read it again." }
           elif $last == null then
             { kind: (if $cron == null then "norun-ask" else "norun" end), type: "info", title: "No review has run yet",
               description: ("The nightly review reads the last 24 hours of this platform's telemetry and agent sessions. Its proposals appear here, and nothing is applied. "

@@ -84,6 +84,14 @@ def tmpl(docs, kind, name, for_path, data):
     raise AssertionError(f'{kind}/{name} has no template for {for_path}')
 
 
+def tmpl_or(docs, kind, name, for_path, data):
+    """tmpl, but a widget with no such template is a failed check, not a crash."""
+    try:
+        return tmpl(docs, kind, name, for_path, data)
+    except AssertionError as exc:
+        return f'<{str(exc)[:60]}>'
+
+
 def status(code, reason):
     return {'kind': 'Status', 'apiVersion': 'v1', 'status': 'Failure', 'code': code, 'reason': reason, 'message': 'x'}
 
@@ -116,6 +124,9 @@ STATES = {
     'present, no agents': reads(EMPTY),
 }
 ABSENT = {'all404': True}
+
+
+NFORM = [0]
 
 
 def checks(docs):
@@ -171,6 +182,47 @@ def checks(docs):
         check(f'[kinds {state}] /agents/policies/new', items, ['agents-policy-create-page-header', 'agents-policy-kind-absent'] if p_absent
               else ['agents-policy-create-page-header', 'agents-policy-ownership-card', 'agents-policy-create-form-card'])
 
+    # The kind is there (or not known to be absent) but the form's definition cannot be read: ONE alert in place of the locked form (and of the
+    # ownership card / registration panel). A 404 on the CRD is "absent", never "unread".
+    for state, a_crd, p_crd, a_unread, p_unread in (
+            ('crd 403 / 403', [E403], [E403], True, True),
+            ('crd 5xx / 5xx', [E500], [E503], True, True),
+            ('crd 404+403 mix', [E404, E403], [E404, E403], True, True),
+            ('crd 404 / 404', [E404], [E404], False, False),
+            ('crd read', None, None, False, False),
+            ('only the policy crd refused', None, [E403], False, True),
+            ('only the agent crd refused', [E403], None, True, False)):
+        data = {'agents': EMPTY, 'policies': EMPTY}
+        if a_crd: data['agentCrdError'] = a_crd
+        else: data['agentCrd'] = 'agents.kagent.dev'
+        if p_crd: data['policyCrdError'] = p_crd
+        else: data['policyCrd'] = 'agentgatewaypolicies.agentgateway.dev'
+        out = jq(kinds, data)
+        check(f'[form {state}] agentFormUnread', out.get('agentFormUnread'), a_unread)
+        check(f'[form {state}] policyFormUnread', out.get('policyFormUnread'), p_unread)
+        items = [i['resourceRefId'] for i in tmpl(docs, 'Flex', 'page-agent-create', 'items', out)]
+        check(f'[form {state}] /agents/new', items, ['agent-create-page-header', 'agent-form-unread'] if a_unread
+              else ['agent-create-page-header', 'agent-create-form-card', 'agent-create-registration'])
+        items = [i['resourceRefId'] for i in tmpl(docs, 'Flex', 'page-agents-policy-create', 'items', out)]
+        check(f'[form {state}] /agents/policies/new', items, ['agents-policy-create-page-header', 'agents-policy-form-unread'] if p_unread
+              else ['agents-policy-create-page-header', 'agents-policy-ownership-card', 'agents-policy-create-form-card'])
+        NFORM[0] += 1
+    # Every id a page swaps in is declared on the page and its widget exists, carries a catalog key for title and text, and says where to go.
+    for flex, wid in (('page-agent-create', 'agent-form-unread'), ('page-agents-policy-create', 'agents-policy-form-unread')):
+        refs = {r['id']: r for r in named(docs, 'Flex', flex)['spec']['resourcesRefs']['items']}
+        check(f'{flex} declares {wid}', (refs.get(wid) or {}).get('name'), wid)
+        try:
+            w = named(docs, 'Alert', wid)['spec']['widgetData']
+        except AssertionError:
+            check(f'{wid} exists', False, True)
+            continue
+        check(f'{wid} is a warning', w.get('type'), 'warning')
+        check(f'{wid} has both keys', bool(w.get('titleKey')) and bool(w.get('descriptionKey')), True)
+        check(f'{wid} says where to go', 'go back to' in (w.get('description') or ''), True)
+    # Absent wins over unread on the page that already says "not installed".
+    out = jq(kinds, {'agentsError': [E404], 'policiesError': [E404], 'agentCrdError': [E404], 'policyCrdError': [E404]})
+    check('[kinds both 404] /agents/new says not installed', [i['resourceRefId'] for i in tmpl(docs, 'Flex', 'page-agent-create', 'items', out)], ['agent-create-page-header', 'agents-kind-absent'])
+
     # Add policy: disabled while the policy kind is not served (agents-policies).
     pol = named(docs, 'RESTAction', 'agents-policies')['spec']['filter']
     for state, data, want in (('policy kind 404', {'policiesError': [E404], 'routesError': [E404]}, True),
@@ -193,6 +245,66 @@ def checks(docs):
     data = {'name': 'a', 'namespace': NS, 'agentError': [E404], 'peers': EMPTY}
     out = jq(det, data)
     check('[detail: kind served, agent missing] kindAbsent', out.get('kindAbsent'), False)
+
+    # The two create forms read the kind's CRD. A 404 is the kind not being served: an empty form, Save off, no notice (the page says it).
+    # A refusal or a failure is a read that did not work: an empty form, Save off, and the sentence that it could not be built, never "not installed".
+    crd = {'spec': {'versions': [{'name': 'v1alpha2', 'served': True, 'schema': {'openAPIV3Schema': {'properties': {'spec': {'properties': {}}}}}},
+                                 {'name': 'v1alpha1', 'served': True}]}}
+    for rname, form, key, base in (
+            ('agent-formdef', 'agent-create', 'app.agents.form.no-form', {'namespaces': [NS], 'username': 'sam', 'models': EMPTY, 'servers': EMPTY, 'agents': EMPTY}),
+            ('agents-policy-formdef', 'agents-policy-create', 'app.agents.policy-create.no-form', {'namespaces': [NS], 'gateways': EMPTY, 'routes': EMPTY, 'services': EMPTY, 'policies': EMPTY})):
+        fd = named(docs, 'RESTAction', rname)['spec']['filter']
+        for state, extra, want in (('crd served', {'crd': crd}, 'ok'), ('crd 404', {'crdError': [E404]}, 'absent'),
+                                   ('crd 403', {'crdError': [E403]}, 'unread'), ('crd 5xx', {'crdError': [E500]}, 'unread'),
+                                   ('crd 404 + 403', {'crdError': [E404, E403]}, 'unread')):
+            try:
+                out = jq(fd, dict(base, **extra))
+            except (AssertionError, ValueError) as exc:
+                check(f'[{rname} {state}] the filter answers', str(exc)[:80], 'an answer')
+                continue
+            check(f'[{rname} {state}] crdState', out.get('crdState'), want)
+            props = json.loads(out['schemaString'])['properties']
+            check(f'[{rname} {state}] the form draws fields only when the kind is served', bool(props), want == 'ok')
+            check(f'[{rname} {state}] Save is off unless the kind is served', out.get('submitDisabled'), want != 'ok')
+            notes = out.get('notices') or []
+            absent_key = 'app.agents.kind-absent.title' if rname == 'agent-formdef' else 'app.agents.policy-kind-absent.title'
+            check(f'[{rname} {state}] a locked Save always says why: not installed as information, a failed read as a warning',
+                  [(n.get('type'), n.get('titleKey')) for n in notes], {'ok': [], 'absent': [('info', absent_key)], 'unread': [('warning', key)]}[want])
+            check(f'[{rname} {state}] only the 404 says "not installed"', any('not installed' in (n.get('title') or '') for n in notes), want == 'absent')
+            w = named(docs, 'Form', form)
+            check(f'[{form} {state}] Save off, by the formdef', tmpl_or(docs, 'Form', form, 'submitDisabled', out), want != 'ok')
+            check(f'[{form} {state}] the notices, by the formdef', tmpl_or(docs, 'Form', form, 'notices', out), notes)
+
+    for rname in ('agent-formdef', 'agents-policy-formdef'):
+        step = [st for st in named(docs, 'RESTAction', rname)['spec']['api'] if st['name'] == 'crd'][0]
+        check(f'{rname}: the crd step answers with an error key, it does not fail the page', (step.get('continueOnError'), step.get('errorKey')), (True, 'crdError'))
+
+    # The inventory when the assistant is there and the gateway is not: said as information only when the gateway's reads are all 404.
+    lst = named(docs, 'RESTAction', 'agents-list')['spec']['filter']
+    for state, data, kind, typ in (
+            ('gateway 404', reads(EMPTY, routes=[E404], policies=[E404]), 'absent', 'info'),
+            ('gateway 403', reads(EMPTY, routes=[E403], policies=[E403]), 'unchecked', 'warning'),
+            ('gateway 5xx', reads(EMPTY, routes=[E503], policies=[E500]), 'unchecked', 'warning'),
+            ('gateway read, nothing to check against', reads(EMPTY), 'unchecked', 'warning')):
+        out = jq(lst, data)
+        check(f'[agents there, {state}] the inventory names the gateway', (out.get('gatewayNoticeKind'), out.get('gatewayNoticeType') if kind else None), (kind, typ))
+
+    # /agents/policies: with the policy kind not served the sections give way to the one sentence, the header stays.
+    pol = named(docs, 'RESTAction', 'agents-policies')['spec']['filter']
+    for state, data, absent in (('policy kind 404', {'policiesError': [E404], 'routesError': [E404]}, True),
+                                ('policy 403', {'policiesError': [E403], 'routes': EMPTY}, False),
+                                ('policy 5xx', {'policiesError': [E503], 'routes': EMPTY}, False),
+                                ('policy served, none', {'policies': EMPTY, 'routes': EMPTY}, False)):
+        out = jq(pol, data)
+        items = [i['resourceRefId'] for i in tmpl_or(docs, 'Flex', 'agents-policies-groups', 'items', out)]
+        check(f'[policies page: {state}] the sections', items == ['agents-policy-kind-absent'], absent)
+        sub_t = tmpl_or(docs, 'PageHeader', 'agents-policies-page-header', 'subtitle', out)
+        check(f'[policies page: {state}] the header does not call an absent kind a failed read', 'could not be read' in str(sub_t), state in ('policy 403', 'policy 5xx'))
+        check(f'[policies page: {state}] the header says nothing of its own when the kind is absent', sub_t.strip() == '', absent)
+        check(f'[policies page: {state}] no section is drawn next to the sentence', any(i.startswith('agents-policies-card-') for i in items) and 'agents-policy-kind-absent' in items, False)
+    check('the policies page can draw the sentence (an alert it references)',
+          [r['id'] for r in named(docs, 'Flex', 'agents-policies-groups')['spec']['resourcesRefs']['items'] if r.get('resource') == 'alerts'], ['agents-policy-kind-absent'])
+    check('the policies page keeps its header', [i['resourceRefId'] for i in named(docs, 'Flex', 'page-agents-policies')['spec']['widgetData']['items']][0], 'agents-policies-page-header')
 
     # The two Alerts: information, one sentence of who can add them, no provider or install name.
     for name in ('agents-kind-absent', 'agents-policy-kind-absent'):
@@ -258,15 +370,40 @@ CONTROLS = (
     ('the kinds filter reports a 403 as absent', 'RESTAction', 'agents-kinds', sub(['filter'], 'agentKindAbsent: notServed(.agentsError)', 'agentKindAbsent: (.agentsError != null)'), 'kinds'),
     ('/agents/new ignores the flag', 'Flex', 'page-agent-create', tsub('.agentKindAbsent', '.nothing'), '/agents/new'),
     ('/agents/policies/new ignores the flag', 'Flex', 'page-agents-policy-create', tsub('.policyKindAbsent', '.nothing'), '/agents/policies/new'),
+    ('the unread flag fires on a 404', 'RESTAction', 'agents-kinds', sub(['filter'], 'def unread($e): $e != null and (notServed($e) | not);', 'def unread($e): $e != null;'), 'form crd 404'),
+    ('the unread flag never fires', 'RESTAction', 'agents-kinds', sub(['filter'], 'def unread($e): $e != null and (notServed($e) | not);', 'def unread($e): false;'), 'form crd 403'),
+    ('/agents/new keeps the locked form', 'Flex', 'page-agent-create', tsub('.agentFormUnread', '.nothing'), '/agents/new'),
+    ('/agents/policies/new keeps the ownership card', 'Flex', 'page-agents-policy-create', tsub('.policyFormUnread', '.nothing'), '/agents/policies/new'),
+    ('the policy alert loses its keys', 'Alert', 'agents-policy-form-unread', wdrop('titleKey'), 'has both keys'),
+    ('the agent alert does not say where to go', 'Alert', 'agent-form-unread', sub(['widgetData', 'description'], 'go back to Agents', 'try later'), 'says where to go'),
     ('Add policy never disabled', 'Button', 'agents-policy-new', tsub('.policyKindAbsent // false', 'false'), 'agents-policy-new disabled'),
     ('the detail page treats a 5xx as absent', 'RESTAction', 'agent-detail', sub(['filter'], 'notServed(.peersError) as $kindAbsent', '(.peersError != null) as $kindAbsent'), 'detail'),
     ('the detail page ignores the flag', 'Flex', 'page-agent-detail', tsub('.kindAbsent', '.nothing'), 'detail all404'),
+    ('the agent form reads a 404 as a failed read', 'RESTAction', 'agent-formdef', sub(['filter'], 'elif notServed(.crdError) then "absent"', 'elif false then "absent"'), 'agent-formdef crd 404'),
+    ('the agent form reads a 403 as not installed', 'RESTAction', 'agent-formdef', sub(['filter'], 'elif notServed(.crdError) then "absent"', 'elif (.crdError != null) then "absent"'), 'agent-formdef crd 403'),
+    ('the agent form leaves Save on', 'RESTAction', 'agent-formdef', sub(['filter'], 'submitDisabled: (($edit and $srcUnread) or $crdState != "ok")', 'submitDisabled: ($edit and $srcUnread)'), 'agent-formdef crd 404'),
+    ('the agent form draws fields without a CRD', 'RESTAction', 'agent-formdef', sub(['filter'], '(($edit and $srcUnread) or $crdState != "ok") then', '($edit and $srcUnread) then'), 'agent-formdef crd 404'),
+    ('the agent form is silent on a 404', 'RESTAction', 'agent-formdef', sub(['filter'], 'elif $crdState == "absent" then [ {', 'elif $crdState == "absentX" then [ {'), 'agent-formdef crd 404'),
+    ('the policy form is silent on a 404', 'RESTAction', 'agents-policy-formdef', sub(['filter'], 'elif $crdState == "absent" then [ {', 'elif $crdState == "absentX" then [ {'), 'agents-policy-formdef crd 404'),
+    ('the agent form says nothing of a failed read', 'RESTAction', 'agent-formdef', sub(['filter'], 'if $crdState == "unread" then [', 'if false then ['), 'agent-formdef crd 403'),
+    ('the agent form has the crd step fail the page', 'RESTAction', 'agent-formdef', lambda spec: [st.pop('continueOnError') for st in spec['api'] if st['name'] == 'crd'], 'the crd step'),
+    ('the policy form reads a 404 as a failed read', 'RESTAction', 'agents-policy-formdef', sub(['filter'], 'elif notServed(.crdError) then "absent"', 'elif false then "absent"'), 'agents-policy-formdef crd 404'),
+    ('the policy form leaves Save on', 'RESTAction', 'agents-policy-formdef', sub(['filter'], 'submitDisabled: ($crdState != "ok")', 'submitDisabled: false'), 'agents-policy-formdef crd'),
+    ('the policy form says nothing of a failed read', 'RESTAction', 'agents-policy-formdef', sub(['filter'], 'if $crdState == "unread" then [', 'if false then ['), 'agents-policy-formdef crd 403'),
+    ('the create form ignores Save-off', 'Form', 'agent-create', tsub('.submitDisabled // false', 'false'), 'agent-create crd'),
+    ('the policy form ignores the notices', 'Form', 'agents-policy-create', tsub('.notices // []', '[]'), 'agents-policy-create crd 403'),
+    ('the policies page ignores the flag', 'Flex', 'agents-policies-groups', tsub('.policyKindAbsent', '.nothing'), 'policies page: policy kind 404'),
+    ('the policies header calls an absent kind a failed read', 'PageHeader', 'agents-policies-page-header', tsub('(.policyKindAbsent // false)', 'false'), 'policy kind 404'),
+    ('the policies page treats a 403 as absent', 'RESTAction', 'agents-policies', sub(['filter'], 'notServed(.policiesError) as $policyKindAbsent', '(.policiesError != null) as $policyKindAbsent'), 'policies page: policy (403|5xx)'),
+    ('the inventory says the gateway is absent on a 403', 'RESTAction', 'agents-list', sub(['filter'], '(notServed(.routesError) or notServed(.policiesError)) as $gwAbsent', '(.routesError != null or .policiesError != null) as $gwAbsent'), 'gateway 403'),
 )
 
 
 def main():
     docs = render()
+    NFORM[0] = 0
     problems = checks(docs)
+    nform = NFORM[0]
     for p in problems:
         print(f'FAIL {p}')
     bad = 0
@@ -280,7 +417,7 @@ def main():
             print(f'FAIL control "{label}": the checks did not fail on it ({got[:2] or "none"}) -- they are not looking')
             bad += 1
     if not problems:
-        print(f'ok   agents kind absent: {len(STATES)} agents-list states, the create pages, Add policy and the detail page')
+        print(f'ok   agents kind absent: {len(STATES)} agents-list states, the create pages, Add policy and the detail page; {nform} form-definition states')
     return len(problems) + bad
 
 

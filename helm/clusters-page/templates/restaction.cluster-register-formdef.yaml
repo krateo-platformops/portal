@@ -69,16 +69,16 @@ spec:
         blocked: ($unread or $none),
         # A warning first (it stops the person), then what is true of every cluster.
         notices: (
-          (if $unread then [ { type: "warning", title: "The namespaces you may register clusters in could not be read",
+          (if $unread then [ { type: "warning", title: "The namespaces you may register clusters in could not be read", titleKey: "app.clusters.register-note.unread-title",
                                paragraphs: [ { text: "So no namespace is offered, and nothing is guessed. Reload in a minute; if it persists, tell an administrator.", textKey: "app.clusters.register-note.unread-advice", textParams: {} },
                                              { text: ("The error was: " + ($nsErr | cap(300))), textKey: "app.clusters.register-note.unread-error", textParams: { error: ($nsErr | cap(300)) } } ] } ]
-           elif $none then [ { type: "warning", title: "You may not register a cluster in any namespace",
+           elif $none then [ { type: "warning", title: "You may not register a cluster in any namespace", titleKey: "app.clusters.register-note.none-title",
                                paragraphs: [ { text: "Registering a cluster is creating a KubernetesTarget, and your role may not create one in any namespace. Ask an administrator.", textKey: "app.clusters.register-note.none-allowed", textParams: {} } ] } ]
            else [] end)
           # ONE notice for what is true of every cluster, not three stacked above the first field: the reader gets
           # the two things they must have (the credential, the cluster's side), and the detail behind a fold. The
           # reserved name and the namespace rule are the fields' own help, so they are not said twice here.
-          + [ { title: "Before you register",
+          + [ { title: "Before you register", titleKey: "app.clusters.register-note.title",
                 paragraphs: [ { text: "The cluster’s credential must already exist as a Secret: a full kubeconfig, or a token and a server. You type its name, namespace and key below. This page never reads it, so the first check on the cluster’s page tells you if it is missing.", textKey: "app.clusters.register-note.credential", textParams: {} },
                                { text: "The kubeconfig must hold the credential itself. One that signs in through a command, as cloud command-line tools often export it, is refused.", textKey: "app.clusters.register-note.credential-inline", textParams: {} },
                                { text: ("The cluster needs Kubernetes " + targetFloor.label + " or later, an API server this platform can reach, and an identity that may install CRDs, RBAC and Deployments. Blueprint charts must come from a registry the cluster can reach."), textKey: "app.clusters.register-note.cluster-needs", textParams: { floor: targetFloor.label } } ],

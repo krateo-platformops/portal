@@ -1,0 +1,25 @@
+{{/* The inputs the chart requires and no value gives (S1): one row each, the path and, in plain words, what the chart's schema says it is (its title, else its description). `sandboxValues.needs`, which is the Validate step's own list of missing paths
+(phNeedsOf) taken against the chart's defaults, its sandbox-values.yaml and the saved values. The row label is the path, through a catalog entry that is only `{path}`, so a path is never an English label. */}}
+kind: Descriptions
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-values-missing
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-sandbox-values
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Missing values
+    titleKey: app.blueprint-onboarding.sandbox-values.missing-title
+    variant: form
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ ([ (.sandboxValues.needs // [])[] | { label: (.path | map(tostring) | join(".")), labelKey: "app.blueprint-onboarding.sandbox-values.row-path", labelParams: { path: (.path | map(tostring) | join(".")) }, value: (if .text != "" then .text else "No default" end), valueKey: (if .text != "" then "" else "app.blueprint-onboarding.sandbox-values.no-default" end), valueStyle: "text", note: (if .locked == "credential" then "Only the chart’s file can give this: it is a password." elif .locked == "choice" then "Only the chart’s file can give this: the form cannot draw it." else "" end), noteKey: (if .locked == "credential" then "app.blueprint-onboarding.sandbox-values.only-file-credential" elif .locked == "choice" then "app.blueprint-onboarding.sandbox-values.only-file-choice" else "" end) } ]) | map(with_entries(select(.value != ""))) }'
+  resourcesRefs:
+    items: []

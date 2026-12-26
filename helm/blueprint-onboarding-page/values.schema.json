@@ -54,6 +54,11 @@
       "title": "sandboxRequestTtl",
       "type": "string"
     },
+    "sandboxValuesNamespace": {
+      "description": "Where the values typed for a sandbox test are kept can be set.",
+      "title": "sandboxValuesNamespace",
+      "type": "string"
+    },
     "settingsName": {
       "description": "The name of the read-only ConfigMap in `settingsNamespace` that the blueprint-rollout chart publishes (keys `approverGroups`, and `decide.reject` once the release enforces rejecting).",
       "minLength": 1,

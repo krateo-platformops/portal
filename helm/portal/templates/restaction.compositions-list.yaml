@@ -66,6 +66,28 @@ spec:
     filter: "[.targets.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), conn: (.status.connectionStatus // \"\")}]"
     continueOnError: true
     errorKey: targetsError
+  {{/* MAY THE CALLER LIST COMPOSITIONS ANYWHERE: whether they may list CompositionDefinitions cluster-wide (an explicit yes only; no namespace asks at cluster scope), and in which namespaces. Together with "no definition and no composition came back" they tell "nothing is shared with this caller" from "the platform really has none", which the empty list of a userAccessFilter stage cannot. */}}
+  - name: cdListAll
+    continueOnError: true
+    errorKey: cdListAllError
+    access:
+      verb: list
+      group: core.krateo.io
+      resource: compositiondefinitions
+      namespace: ""
+  - name: cdReadNamespaces
+    path: /api/v1/namespaces
+    verb: GET
+    headers:
+    - 'Accept: application/json'
+    continueOnError: true
+    errorKey: cdReadNamespacesError
+    userAccessFilter:
+      verb: list
+      group: core.krateo.io
+      resource: compositiondefinitions
+      namespaceFrom: .metadata.name
+    filter: "[.cdReadNamespaces.items[]? | (.metadata.name // \"\")]"
   {{- include "portal.allCompositionsStage" . | nindent 2 }}
   {{- include "portal.sharedKindsStages" (dict "ctx" . "after" "allCompositions") | nindent 2 }}
   {{- include "portal.sharedCompositionsStage" . | nindent 2 }}
@@ -152,8 +174,12 @@ spec:
     def why: if .state == "failed" then "failed" elif .state == "degraded" then "degraded" else "drifted" end;
     def unhealthy($order): [ .[] | select(.railState | compositionNeedsAttention) ] | sort_by((.railState as $r | $order | index($r)), .kind, .name) | .[0:8] | to_entries | map(((.key + 1) | tostring) + ". " + (.value | (.kind // "") + "/" + (.name // "") + " · " + (.ns // "") + " — " + why)) | join(" ");
     {{/* ~platform needs the platform's namespaces (tenancy.platformStage): when the read that tells them failed, the selection is not known, so it is a failed read, not a quiet list. Only when ~platform is chosen. */}}
-    (([.crdsError, .allCompositionsError] + {{ include "portal.sharedReadErrors" . }} + {{ if eq (include "tenancy.tenantsBy" .) "label" }}(if ((((.projects // "") | tostring | split(",")) | index("~platform")) != null) then [ .platformCrdsError, .platformNsError ] else [] end){{ else }}[]{{ end }}) | map(select(. != null and . != [] and . != "")) | errCause) as $readError
+    {{/* The cluster each composition runs on is read too (cds: its definition's target; targets: the target's health): when either failed, a composition on a remote cluster that is Down reads "Ready" from its own stale status, so the read counts as partial. */}}
+    ({{ include "portal.compositionsRead" (dict "ctx" . "extra" (list "(.cdsError | if notServed(.) then null else . end)" "(.targetsError | if notServed(.) then null else . end)" (include "portal.cdAccessUnanswered" (dict "rows" (include "portal.compositionRows" .))))) }}) as $cread
+    | (($cread.errors + {{ if eq (include "tenancy.tenantsBy" .) "label" }}(if ((((.projects // "") | tostring | split(",")) | index("~platform")) != null) then [ .platformCrdsError, .platformNsError ] else [] end){{ else }}[]{{ end }}) | map(select(. != null and . != [] and . != "")) | errCause) as $readError
     | $readError as $readCause
+    {{/* THE READ AS A VALUE (portal.compositionsRead): failed = nothing found and a read failed, partial = rows found and a read failed; `readState` carries it to the widgets. */}}
+    | $cread.state as $readState
     | (((.projects // "") | split(",") | map(select(. != ""))) as $projSel
      | (.namespace // "") as $proj
      | if ($projSel | length) > 0 then $projSel elif $proj != "" then [$proj] else [] end) as $projects
@@ -206,15 +232,22 @@ spec:
          (the `labelServed` discovery, read only for a label that differs from the version the list read); else the version the list read it through. Never the
          other way: a write through another version moves the composition (compositions.writeTarget, _composition-pick.tpl). The link keeps the version read. */}}
     | ([ (.labelServed | lst)[] | objects | ((.servedVersion // "") + "/" + (.kind // "")) ]) as $lvServed
+    | ((.labelServedError // null) | (. != null and . != [] and . != "")) as $lvFailed
     | def writeAv: (.av // "") as $av | (.lv // "") as $l | (.kind // "") as $k
         | ($av | split("/")) as $p
         | if $l != "" and ($p | length) == 2 and $l != $p[1] and (($lvServed | index($l + "/" + $k)) != null) then ($p[0] + "/" + $l) else $av end;
+      {{/* The label's version was never checked because the discovery read FAILED (not because it answered that the version is not served): the address is a guess,
+           so Pause and Resume are not offered on that row (compositions.writeTarget `unknown`). */}}
+      def writeUnknown: (.av // "") as $av | (.lv // "") as $l | (.kind // "") as $k
+        | ($av | split("/")) as $p
+        | $lvFailed and $l != "" and ($p | length) == 2 and $l != $p[1] and (($lvServed | index($l + "/" + $k)) == null)
+          and ($l | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"));
     def rowTarget: (if (.cd // "") != "" then ($cdPlural[(.cdNs // "") + "/" + .cd] // "") else "" end) as $pl
         | { hasBlueprint: ((.cd // "") != "" and (.cdNs // "") != ""), blueprintNs: (.cdNs // ""), blueprintName: (.cd // ""),
             apiVersion: writeAv, resource: $pl,
-            canPause: ((.railState != "paused") and (.av // "") != "" and $pl != "" and ((.clusterDown // false) | not)),
-            canPauseDown: ((.railState != "paused") and (.av // "") != "" and $pl != "" and (.clusterDown // false)),
-            canResume: ((.railState == "paused") and (.av // "") != "" and $pl != "") };
+            canPause: ((.railState != "paused") and (.av // "") != "" and $pl != "" and ((.clusterDown // false) | not) and (writeUnknown | not)),
+            canPauseDown: ((.railState != "paused") and (.av // "") != "" and $pl != "" and (.clusterDown // false) and (writeUnknown | not)),
+            canResume: ((.railState == "paused") and (.av // "") != "" and $pl != "" and (writeUnknown | not)) };
     ((.targets | lst) | map({key: (.ns + "/" + .name), value: .conn}) | from_entries) as $tgConn
     | def placeOf: ((.cdNs // "") + "/" + (.cd // "")) as $k
         | (if ($cdTarget | has($k)) then $cdTarget[$k] else null end) as $t
@@ -350,7 +383,10 @@ spec:
     | {
         readError: $readError,
         readCause: $readCause,
+        readState: $readState,
+        readSlug: $cread.slug,
         failed: $failed,
+        noAccess: (($failed | not) and ((.cdReadNamespacesError // null) == null) and ((.cdReadNamespaces | type) == "array") and ((.cdReadNamespaces | length) == 0) and ((.cdListAllError // null) == null) and (((.cdListAll // {}) | (if type == "array" then (.[0] // {}) else . end) | .allowed) == false) and (($all | length) == 0) and ((.cdsError // null) == null) and (((.cds // []) | length) == 0)),
         askHref: fx_href("/compositions"; $p + [["ask", $askPrompt]]),
         list: $all,
         assessment: {

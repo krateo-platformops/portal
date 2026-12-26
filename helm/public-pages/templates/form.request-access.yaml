@@ -31,35 +31,25 @@
 {{- $codes = append $codes .code }}
 {{- $options = append $options (dict "const" .code "title" .name) }}
 {{- end }}
-{{/* THE TWO CONSENT LABELS: a generic sentence, translated, unless the operator set its own text.
-     The legal copy names the OPERATOR of the installation, so the chart's default is neutral: a sentence with
-     `operator` and `service` (values requestAccess.*) filled in, keyed in the catalog with those two as params, so
-     a visitor reads it in their language. The English literal beside the key is the same sentence built here, the
-     fallback. An operator whose legal text must be verbatim sets, per label, EITHER a string
-     (`processingConsent`, every language) OR a map of locale to text (`processingConsentI18n`; resolved by the
-     frontend as `titleLocales`: the visitor's locale, else en, else the literal). PRECEDENCE, not a merge: a
-     non-empty map wins, else the string if set, else the generic sentence. A set value carries NO KEY, because a
-     key always replaces the literal beside it with the catalog's sentence. */}}
+{{/* THE FIRST TICK'S STAND-IN TEXT, and the newsletter tick's. The first tick is a NOTICE the person confirms having read ("I have read the
+     privacy notice and I understand how my details are used."), not a consent: the stand-in says so, in the catalog's words (no parameter, so
+     no English reaches another language), and its link phrase ("privacy notice") is the link to the notice. The stand-in is drawn only while the
+     service sends no text for this tick; the service's own text always replaces it. An operator whose legal text must be verbatim sets, per label,
+     EITHER a string (`processingConsent`, every language) OR a map of locale to text (`processingConsentI18n`; resolved by the frontend as
+     `titleLocales`: the visitor's locale, else en, else the literal). PRECEDENCE, not a merge: a non-empty map wins, else the string if set, else
+     the stand-in. A set value carries NO KEY, because a key always replaces the literal beside it with the catalog's sentence. */}}
 {{- $copy := .Values.requestAccess }}
 {{- $processingLocales := $copy.processingConsentI18n | default dict }}
 {{- $processing := or (index $processingLocales "en") $copy.processingConsent "" }}
 {{- $processingGeneric := and (not $processingLocales) (not $copy.processingConsent) }}
-{{/* Named or not: with no `operator` / `service` the sentence says the generic words ("the operator of this platform",
-     "this platform"), and the catalog has its own entry for that wording in each language, with no parameter that would carry
-     English into another language. A name set (an operator, a service) is a parameter of the entry that has a slot for it. */}}
+{{/* The newsletter sentence names the OPERATOR when one is set, the generic words otherwise (a catalog entry of its own for each, with no parameter that
+     would carry English into another language). */}}
 {{- $operatorNamed := ne (toString $copy.operator) "" }}
-{{- $serviceNamed := ne (toString $copy.service) "" }}
-{{/* WITHOUT A PRIVACY POLICY ADDRESS (values requestAccess.privacyPolicy.url empty, the default) the generic sentence does not say "See the privacy policy.", and there is no link: never a link to nowhere. An operator's own wording stays word for word. */}}
+{{/* An address for the notice: values requestAccess.privacyPolicy.url. The link is drawn only with an address, never a link to nowhere. */}}
 {{- $hasPolicy := ne (toString $copy.privacyPolicy.url) "" }}
-{{- $pol := ternary "" "no-policy-" $hasPolicy }}
-{{- $processingKey := (printf "app.public.request-account-fields.consent-processing-%sdefault-title" $pol) }}
-{{- $processingParams := dict }}
-{{- if and $operatorNamed $serviceNamed }}{{ $processingKey = printf "app.public.request-account-fields.consent-processing-%stitle" $pol }}{{ $processingParams = dict "operator" $copy.operator "service" $copy.service }}
-{{- else if $operatorNamed }}{{ $processingKey = printf "app.public.request-account-fields.consent-processing-%soperator-title" $pol }}{{ $processingParams = dict "operator" $copy.operator }}
-{{- else if $serviceNamed }}{{ $processingKey = printf "app.public.request-account-fields.consent-processing-%sservice-title" $pol }}{{ $processingParams = dict "service" $copy.service }}
-{{- end }}
+{{- $processingKey := "app.public.request-account-fields.notice-read-title" }}
 {{- if $processingGeneric }}
-{{- $processing = printf "I agree that %s processes the details in this form to review my request for an account on %s, to create my account if it’s approved, and to contact me about it.%s" (default "the operator of this platform" $copy.operator) (default "this platform" $copy.service) (ternary " See the privacy policy." "" $hasPolicy) }}
+{{- $processing = "I have read the privacy notice and I understand how my details are used." }}
 {{- end }}
 {{- $newsletterLocales := $copy.newsletterConsentI18n | default dict }}
 {{- $newsletter := or (index $newsletterLocales "en") $copy.newsletterConsent "" }}
@@ -119,8 +109,20 @@ spec:
       - name: phone
         text: "Start with + and your country code. Spaces are fine."
         textKey: app.public.request-access.phone-help
+    {{/* THE TEXTS OF THE TWO TICKS COME FROM THE SERVICE (GET /request-access/api/v1/config, block `consent`), in the visitor's language,
+         each with the version that is stored with the request. While the block is not there (a service that does not send it) the form is
+         what it was before: the labels written below, no version sent. While the service cannot be read at all (`submitNeedsSource`) the form
+         cannot be sent and says why: no text of ours stands in for the service's. The second list missing (the newsletter is not offered)
+         leaves its tick out. */}}
+    publicSource:
+      path: /request-access/api/v1/config
+    submitNeedsSource: true
+    sourcePicks:
+      - { name: processing, block: consent, from: processing.texts, fallbackLanguage: defaultLanguage }
+      - { name: newsletter, block: consent, from: newsletter.texts, fallbackLanguage: defaultLanguage }
     checkboxes:
       - name: consentProcessing
+        fromPick: processing
         {{- if $hasPolicy }}
         link:
           {{/* The phrase of the label that becomes the link. A map of locale to phrase (the label's languages) is sent
@@ -130,19 +132,50 @@ spec:
           {{- if $linkLocales }}
           text: {{ or (index $linkLocales "en") $copy.privacyPolicy.text | quote }}
           textLocales: {{ $linkLocales | toJson }}
+          {{- else if and $processingGeneric (eq $copy.privacyPolicy.text "privacy policy") }}
+          text: "privacy notice"
+          textKey: app.public.request-access.notice-read-phrase
           {{- else }}
           text: {{ $copy.privacyPolicy.text | quote }}
-          {{- if and $processingGeneric (eq $copy.privacyPolicy.text "privacy policy") }}
-          textKey: app.public.request-access.privacy-link
-          {{- end }}
           {{- end }}
           href: {{ $copy.privacyPolicy.url | quote }}
         {{- end }}
-        requiredMessage: "Please agree to the processing of your details; we can’t review a request without it."
-        requiredMessageKey: app.public.request-access.consent-required
+        {{/* THE NOTICE THAT GOES WITH THE SERVICE'S TEXT, on its own line under it. Its address is the one the service gives with the SAME text
+             (`noticeUrl` of the chosen entry, in the text's own language, https only); when the service gives none, the address of
+             `requestAccess.privacyPolicy.url`; when neither exists there is no link, never a link to nowhere. The words are the catalogue's
+             unless the operator wrote their own (`requestAccess.privacyPolicy.text`). */}}
+        sourceLink:
+          {{- if or (ne (toString $copy.privacyPolicy.text) "privacy policy") $linkLocales }}
+          text: {{ $copy.privacyPolicy.text | quote }}
+          {{- if $linkLocales }}
+          textLocales: {{ $linkLocales | toJson }}
+          {{- end }}
+          {{- else }}
+          text: "Read the privacy notice"
+          textKey: app.public.request-access.privacy-notice-link
+          {{- end }}
+          from: noticeUrl
+          {{- if $hasPolicy }}
+          href: {{ $copy.privacyPolicy.url | quote }}
+          {{- end }}
+        {{/* NO ADDRESS, NO FORM. The first tick is a notice the person confirms having read, so a form with nothing to link it to is not offered: when this tick,
+             as finally drawn, has no link (the service gave no https address with its text and `requestAccess.privacyPolicy.url` is empty, or, with no text from
+             the service, the stand-in has no address), this sentence stands in place of the form, and the card's own line under it ("Already have an account? Sign
+             in") is the way back. Decided in the browser once the service was read, not here. An operator who wrote their own text for the tick keeps the form as it
+             always was: their legal copy is theirs, with or without an address. */}}
+        {{- if $processingGeneric }}
+        withoutLinkResult:
+          status: info
+          title: "Requests for an account can’t be made here at the moment."
+          titleKey: app.public.request-access.not-offered-title
+        {{- end }}
+        {{/* The service's text may be a notice the person confirms having read or a consent; the form does not know which, so the message does not say "agree". */}}
+        requiredMessage: "Please tick this box first; we can’t review a request without it."
+        requiredMessageKey: app.public.request-access.confirm-required
       {{/* Optional, but the approved mockup draws it without "(optional)": frontend 1.8.44's
            hideOptionalMark (needs frontend-crds 1.8.44 or later). */}}
       - name: consentNewsletter
+        fromPick: newsletter
         hideOptionalMark: true
     {{/* The approved required-field copy (mockup v3, "Validation copy"). The same sentences
          answer the intake's 400 below, so a field reads the same whichever side refused it. */}}
@@ -174,12 +207,16 @@ spec:
           },
           "phone": { "type": "string", "title": "Phone", "titleKey": "app.public.request-access-fields.phone-title" },
           "useCase": { "type": "string", "title": "What would you like to use it for?", "titleKey": "app.public.request-access-fields.use-case-title" },
-          "consentProcessing": { "type": "boolean", "title": {{ $processing | toJson }}{{ if $processingGeneric }}, "titleKey": {{ $processingKey | quote }}{{ if $processingParams }}, "titleParams": {{ $processingParams | toJson }}{{ end }}{{ else if $processingLocales }}, "titleLocales": {{ $processingLocales | toJson }}{{ end }} },
+          "consentProcessing": { "type": "boolean", "title": {{ $processing | toJson }}{{ if $processingGeneric }}, "titleKey": {{ $processingKey | quote }}{{ else if $processingLocales }}, "titleLocales": {{ $processingLocales | toJson }}{{ end }} },
           "consentNewsletter": { "type": "boolean", "title": {{ $newsletter | toJson }}{{ if $newsletterGeneric }}, "titleKey": {{ $newsletterKey | quote }}{{ if $newsletterParams }}, "titleParams": {{ $newsletterParams | toJson }}{{ end }}{{ else if $newsletterLocales }}, "titleLocales": {{ $newsletterLocales | toJson }}{{ end }} }
         }
       }
     submitPost:
       path: /request-access/api/v1/requests
+      {{/* The version of the text that was drawn goes with the request; the newsletter's only with a yes. */}}
+      bodyFromPicks:
+        - { key: processingConsentVersion, pick: processing, field: version }
+        - { key: newsletterConsentVersion, pick: newsletter, field: version, onlyWhenChecked: consentNewsletter }
       responses:
         {{/* Accepted. Never says the account was created: an administrator still decides. */}}
         - when: { status: [202] }
@@ -193,11 +230,9 @@ spec:
             {{/* "Nothing arrived?" right here, where the person is looking: the spam folder, a new link, another address. */}}
             items:
               - resourceRefId: request-access-resend-sent
-            {{/* No dead end: back to sign in, or start again with another address (the form opens empty; a resend needs
-                 a new intake endpoint, tracked separately). */}}
+            {{/* No dead end: start again with another address. `clear` brings the form back at its initial values, ticks included, because the consent given belongs to the address just used (without it the form would come back with its values and ticks kept). No "Back to sign in" here: the card's own line just under it, "Already have an account? Sign in", leads to the same page. */}}
             extra:
-              - { kind: link, label: "Back to sign in", labelKey: app.public.inbox.back-to-sign-in, href: /login }
-              - { kind: reopen, label: "Use a different email", labelKey: app.public.inbox.different-email-action }
+              - { kind: reopen, clear: true, label: "Use a different email", labelKey: app.public.inbox.different-email-action }
         {{/* 400 {fields}: each named field gets its own message, inline under it (mockup 1.2). */}}
         - when: { status: [400] }
           fieldErrors:
@@ -221,6 +256,23 @@ spec:
             description: "We’ve had too many requests in a short time. Wait a while, then try again."
             descriptionKey: app.public.request-access.rate-limited-text
             retryAfterDescription: "We’ve had too many requests in a short time. Try again in {retryAfter}."
+        {{/* 409 ConsentTextChanged: the text of a tick changed while the form was open. The named tick is cleared, the source is read again so
+             the new text is drawn, and what was typed stays. The answer can name both versions. */}}
+        - when: { status: [409], bodyField: code, equals: [ConsentTextChanged] }
+          changedSource:
+            namesFrom: fields
+            fieldMap: { processingConsentVersion: consentProcessing, newsletterConsentVersion: consentNewsletter }
+            fieldMessage: "Confirm the new text"
+            fieldMessageKey: app.public.request-access.consent-reconfirm
+            alert:
+              type: warning
+              title: "The text has changed. Read it and confirm again: your other details are still here."
+              titleKey: app.public.request-access.consent-text-changed
+        {{/* 409 ConsentNotOffered: the newsletter was taken away. Its tick is cleared and, once the source is read again, gone; no message,
+             because the question itself is gone. */}}
+        - when: { status: [409], bodyField: code, equals: [ConsentNotOffered] }
+          changedSource:
+            namesFrom: fields
       {{/* Anything else (a 5xx, a 503 when the intake is full, no answer at all): an inline error
            above the button, and nothing typed is lost (1.5). */}}
       otherwise:

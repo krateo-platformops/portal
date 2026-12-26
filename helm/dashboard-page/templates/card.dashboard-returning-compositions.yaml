@@ -8,6 +8,9 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-returning
+    namespace: {{ $.Values.namespace }}
   widgetData:
     title: Your compositions
     titleKey: app.dashboard.returning.compositions-title
@@ -17,10 +20,21 @@ spec:
     allowedResources:
     - listies
     - buttons
+    - paragraphs
     items:
     - resourceRefId: dashboard-returning-list
+  widgetDataTemplate:
+  {{/* A failed read is not an empty list: the card says it could not read, in place of the list ("No data" would say there is none). */}}
+  - forPath: items
+    expression: '${ if (.readFailed // false) then [ { resourceRefId: "dashboard-returning-unread" } ] else [ { resourceRefId: "dashboard-returning-list" } ] end }'
   resourcesRefs:
     items:
+    - id: dashboard-returning-unread
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: dashboard-returning-unread
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
     - id: dashboard-returning-all
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: dashboard-returning-all

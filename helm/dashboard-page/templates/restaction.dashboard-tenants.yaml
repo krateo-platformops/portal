@@ -123,7 +123,11 @@ spec:
             pct: (if $used == null or $hard <= 0 then null else ([ ($used / $hard * 100 | round), 100 ] | min) end),
             hi: any($per[]; .used != null and .hard > 0 and (.used / .hard) > 0.9),
             full: any($per[]; .used != null and .hard > 0 and .used >= .hard),
-            reading: ((if $used == null then "—" else ($used | fmt) end) + " / " + ($hard | fmt)) }
+            reading: ((if $used == null then "—" else ($used | fmt) end) + " / " + ($hard | fmt)),
+            readingKey: (if $unit == "cores" then (if $used == null then "app.dashboard.tenants.quota-cores-used-unknown" else "app.dashboard.tenants.quota-cores" end)
+                         else (if $used == null then "app.dashboard.tenants.quota-gib-used-unknown" else "app.dashboard.tenants.quota-gib" end) end),
+            readingParams: (def scaled: if $unit == "cores" then (. * 1000 | round) else (((. / 1073741824) | rnd(10)) * 10 | round) end;
+                            { hard: ($hard | scaled) } + (if $used == null then {} else { used: ($used | scaled) } end)) }
       end;
     isAdmin as $admin
     | (((.projects // "") | tostring | split(",") | map(select(. != "")) | unique)) as $picked

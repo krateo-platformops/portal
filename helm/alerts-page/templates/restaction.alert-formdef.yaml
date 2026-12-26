@@ -26,6 +26,10 @@ spec:
       verb: GET
       headers:
         - 'Accept: application/json'
+      {{/* A cluster without the Alert type has no such CRD: the read answers 404, and a step that fails stops the whole answer (424 on the
+           namespaces that depend on it). The filter already reads `.crd.spec...` with `?`, so the form is then the identity fields only. */}}
+      continueOnError: true
+      errorKey: crdError
     {{/* Namespaces the user can `create` an Alert in — RBAC-filtered via snowplow's native */}}
     {{/* userAccessFilter (the SubjectAccessReview the user-bearer token is appended to). Offered as */}}
     {{/* the Namespace field enum; defaults to the portal release namespace when the user can create */}}
@@ -44,7 +48,7 @@ spec:
         group: observability.krateo.io
         resourcesFrom: '["alerts"]'
         namespaceFrom: .metadata.name
-      filter: "[.namespaces.items[] | .metadata.name]"
+      filter: "[.namespaces.items[]? | .metadata.name]"
     {{/* The services the platform collects telemetry from, offered on `where` (portal#228): an */}}
     {{/* author picks a predicate over a ServiceName that is actually populated instead of typing */}}
     {{/* one from memory. Every ServiceName with a log line or a span in the last hour, with both */}}
@@ -73,11 +77,14 @@ spec:
   {{/* a picker over create-permitted namespaces). Underscore-fenced so they never collide with a spec */}}
   {{/* property; the Form routes them to metadata.* via payloadToOverride and del()s ONLY them from spec. */}}
   filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     "v1alpha1" as $ver
     | (.namespaces // []) as $nsAll
     | (if ($nsAll | length) > 0 then $nsAll else ["{{ $.Release.Namespace }}"] end) as $nsOpts
     | (if ($nsOpts | index("{{ $.Release.Namespace }}")) then "{{ $.Release.Namespace }}" else $nsOpts[0] end) as $nsDefault
-    | (.crd.spec.versions[]? | select(.name == $ver) | .schema.openAPIV3Schema.properties.spec) as $spec
+    {{/* `first(..., null)`: a CRD that did not answer (not installed, or the caller may not read it) leaves this generator empty, and `... as $spec` over an empty
+         stream would end the whole filter with no output at all: the widget then got null for every field and snowplow refused it. `objects` keeps an error text out. */}}
+    | (first((.crd | objects | .spec.versions[]? | select(.name == $ver) | .schema.openAPIV3Schema.properties.spec), null)) as $spec
     # Per-user client draft key (localStorage), seeded into initialValues as __owner but never
     # rendered/validated — same mechanism as blueprint-create. .username is the snowplow-injected
     # JWT principal (identityContext: [username] on the form); absent → "anon".
@@ -124,10 +131,16 @@ spec:
          pick("consecutiveWindows"; txt("app.alerts.create.windows-title"; "Checks in a row"; "app.alerts.create.windows-help"; "Fire only after the condition held this many checks in a row. Empty: one.")),
          pick("runbook"; txt("app.alerts.create.runbook-title"; "Runbook"; "app.alerts.create.runbook-help"; "What to check when it fires, in Markdown.")) ]) as $ordered
     | (["__alert_name__", "__alert_namespace__", "__watch__", "where", "__metric_name__", "aggregation", "interval", "thresholdType", "threshold"] | map(select(. as $k | $ordered | any(.[0] == $k)))) as $required
-    | ("{\"type\":\"object\",\"required\":" + ($required | tojson) + ",\"properties\":{" + ($ordered | map((.[0] | tojson) + ":" + (.[1] | tojson)) | join(",")) + "}}") as $stringSchema
+    {{/* No schema (the Alert type is not installed, or the caller may not read it): a form with no fields that says so, Save locked by `schemaMissing`, like the edit form. */}}
+    | (if $spec == null then ({ type: "object", title: "The form can’t be shown", titleKey: "app.alerts.create.schema-missing-title",
+                                descriptionKey: (if (.crdError // null) == null then "app.alerts.create.schema-missing-help" else ((.crdError | readCauseKind) | if . == "denied" then "app.alerts.create.schema-missing-help-denied" elif . == "notfound" then "app.alerts.create.schema-missing-help-notfound" else "app.alerts.create.schema-missing-help-other" end) end),
+                                description: "What the form is built from couldn’t be read. Reload the page. If it stays like this, tell an administrator.",
+                                properties: {} } | tojson)
+       else ("{\"type\":\"object\",\"required\":" + ($required | tojson) + ",\"properties\":{" + ($ordered | map((.[0] | tojson) + ":" + (.[1] | tojson)) | join(",")) + "}}") end) as $stringSchema
     | {
         suggestions: (if ($whereOptions | length) > 0 then [ { name: "where", options: $whereOptions } ] else [] end),
         stringSchema: $stringSchema,
+        schemaMissing: ($spec == null),
         # A service picked on the empty list ("/alerts/new?service=<name>") fills the log condition with its predicate, the same one the
         # form offers for it (a name a SQL string literal cannot hold as it is, or none, fills nothing).
         initialValues: ({ __owner: $draftKey } + (if ((.service // "") | test("^[A-Za-z0-9._/:-]+$")) then { where: ("ServiceName = '" + .service + "'") } else {} end)),

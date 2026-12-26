@@ -6,7 +6,7 @@
 {{/* reconcile-failure count and error rate over the range (from the RA's provider_runtime.reconcile */}}
 {{/* counters — NOT the always-Unset span StatusCode). No p95 here (visual audit OBS-3): it was the */}}
 {{/* newest 10-minute bucket's, "p95 8.4 s" beside the range's "Reconcile p95 12.0 s" in the card */}}
-{{/* below; the range's percentiles are that card's (obs-perf-stat-row). */}}
+{{/* below; the range's percentiles are that card's (obs-perf-stats). */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:

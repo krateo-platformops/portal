@@ -1,0 +1,23 @@
+{{/* The line under the values the test will use: how many more stay as the chart's own defaults (they are counted, never listed). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-values-more
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-sandbox-values
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: The other values stay as the chart’s defaults.
+    textKey: app.blueprint-onboarding.sandbox-values.more-line
+    type: secondary
+  widgetDataTemplate:
+  - forPath: textParams
+    expression: '${ { n: (.sandboxValues.used.more // 0) } }'
+  resourcesRefs:
+    items: []

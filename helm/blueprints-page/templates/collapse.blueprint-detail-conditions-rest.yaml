@@ -21,6 +21,8 @@ spec:
       primaryText: '{type}'
       secondaryText: '{status}'
       secondaryTextAsTag: true
+      {{/* Since when it has been in this state: a {date:<ISO>} token, relative with the full date on hover (portal#551). */}}
+      subSecondaryText: '{since}'
       color:
         value: '{tone}'
         map:

@@ -75,13 +75,20 @@ spec:
       secondaryTextAsTag: true
       secondaryTextKeyField: needKey
       {{/* DEPRECATED: a second pill beside the category tag, drawn only when the newest version says so (marketplace.deprecatedDefs). The tile stays and works as before. */}}
+      {{/* The same pill carries the BADGE when the card is not deprecated (one badge per card, levelBadge, _levels.tpl): Krateo certified violet, Approved here green, the level slate, Test expired orange,
+           Not approved yet and Community gray. A deprecated card shows Deprecated instead. Only on the new list; the old one draws no badge. */}}
       extraTag:
-        text: '{deprecatedLabel}'
-        textKeyField: deprecatedKey
+        text: '{pillLabel}'
+        textKeyField: pillKey
+        textParamsField: pillParams
         color:
-          value: '{deprecated}'
+          value: '{pillColor}'
           map:
-            "true": orange
+            orange: orange
+            violet: violet
+            green: green
+            slate: slate
+            gray: gray
           default: gray
       description: '{description}'
       {{/* ONE NEUTRAL TINT for every tile, as the Blueprints list has (decided 2026-11-25): the footer */}}
@@ -155,6 +162,6 @@ spec:
     - forPath: pagination.pageSize
       expression: '${ .pageSize // 24 }'
     - forPath: dataSource
-      expression: '${ [ .cards[] | { id, name, title, registry, version, versionLine, whereKey, whereParams, footLabel: (if .operator then .neededLabel else .certLabel end), footKey: (if .operator then .neededKey else .certKey end), footParams: (if .operator then .neededParams else {} end), needLabel, categoryKey: (.need // ""), needKey, installVisible, openVisible, installBlocked, deprecatedLabel, deprecatedKey, deprecated, installBlockedKey, installBlockedParams, source, tags, installed, installedVersion, installedNs, installedName, installedIcon, installedColor, installedTooltip, actionLabel, actionIcon, actionPath, repoUrl, icon, description } ] }'
+      expression: '${ [ .cards[] | { id, name, title, registry, version, versionLine, whereKey, whereParams, footLabel: (if .operator then .neededLabel else .footText end), footKey: (if .operator then .neededKey else .footTextKey end), footParams: (if .operator then .neededParams else .footTextParams end), pillLabel: (if .deprecated == "true" then .deprecatedLabel else .badgeLabel end), pillKey: (if .deprecated == "true" then .deprecatedKey else .badgeKey end), pillParams: (if .deprecated == "true" then {} else .badgeParams end), pillColor: (if .deprecated == "true" then "orange" else .badgeColor end), needLabel, categoryKey: (.need // ""), needKey, installVisible, openVisible, installBlocked, deprecatedLabel, deprecatedKey, deprecated, installBlockedKey, installBlockedParams, source, tags, installed, installedVersion, installedNs, installedName, installedIcon, installedColor, installedTooltip, actionLabel, actionIcon, actionPath, repoUrl, icon, description } ] }'
   resourcesRefs:
     items: []

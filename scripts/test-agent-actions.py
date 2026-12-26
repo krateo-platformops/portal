@@ -220,6 +220,33 @@ check('formdef (duplicate): the name is offered, so it can be changed', '__agent
 check('formdef (duplicate): it does not share the new-agent draft key', dp['initialValues']['__owner'].endswith('__agent-duplicate'), True)
 gone = jq(fd, dict(fdbase, copyOf=NS + '/k8s-agent', source={}))
 check('formdef (duplicate of an agent the caller cannot read): opens blank', set(gone['initialValues']), {'__owner'})
+# the source that could not be had is SAID, never a blank form that saves an empty agent as the copy
+check('formdef (duplicate, no source answered or let through): sourceUnread, class missing', (gone['sourceUnread'], gone['sourceUnreadCause']), (True, 'missing'))
+for lbl, err, cause in (('403', [{'code': 403, 'reason': 'Forbidden', 'message': 'forbidden'}], 'denied'), ('404', [{'code': 404, 'reason': 'NotFound', 'message': 'not found'}], 'missing'),
+                        ('500', [{'code': 500, 'reason': 'InternalError', 'message': 'boom'}], 'failed'), ('transport', ['dial tcp: connection refused'], 'failed')):
+    o = jq(fd, dict(fdbase, copyOf=NS + '/k8s-agent', source={}, sourceError=err))
+    check(f'formdef (duplicate, source read {lbl}): unread, class {cause}', (o['sourceUnread'], o['sourceUnreadCause']), (True, cause))
+check('formdef (duplicate, source read): control, the source came: not unread, prefilled', (dp['sourceUnread'], dp['sourceUnreadCause']), (False, ''))
+check('formdef (new agent): control, nothing was to be copied: not unread', (new['sourceUnread'], new['sourceUnreadCause']), (False, ''))
+check('formdef (edit): control, not unread', (ed['sourceUnread'], ed['sourceUnreadCause']), (False, ''))
+check('formdef (edit): control, the source was read: Save is on, no notice, the agent\'s own fields', (ed['submitDisabled'], ed['notices'], sorted(json.loads(ed['schemaString'])['properties']) != []), (False, [], True))
+# EDIT whose source could not be had: the form refuses (a save would patch blanks over a working agent)
+EDITKEYS = {'denied': 'app.agents.action.edit-source-denied', 'missing': 'app.agents.action.edit-source-missing', 'failed': 'app.agents.action.edit-source-failed'}
+for lbl, extra, cause in (('403', dict(source={}, sourceError=[{'code': 403, 'reason': 'Forbidden', 'message': 'forbidden'}]), 'denied'), ('500', dict(source={}, sourceError=[{'code': 500, 'reason': 'InternalError', 'message': 'boom'}]), 'failed'),
+                          ('transport', dict(source={}, sourceError=['dial tcp: connection refused']), 'failed'), ('no answer at all', dict(), 'missing'), ('empty body', dict(source={}), 'missing')):
+    o = jq(fd, dict(fdbase, name='k8s-agent', namespace=NS, **extra))
+    check(f'formdef (edit, source {lbl}): the form refuses: no fields, Save off, the reason by key, nothing of the agent\'s values',
+          (o['sourceUnread'], o['sourceUnreadCause'], o['submitDisabled'], json.loads(o['schemaString'])['properties'], set(o['initialValues']), [n['titleKey'] for n in o['notices']], [n['type'] for n in o['notices']]),
+          (True, cause, True, {}, {'__owner'}, [EDITKEYS[cause]], ['warning']))
+    check(f'formdef (edit, source {lbl}): it still names what it would patch (so a stale click cannot hit another agent)', (o['editName'], o['editNamespace']), ('k8s-agent', NS))
+fe = named(docs, 'Form', 'agent-edit')
+check('the edit form takes Save-off and the notices from the formdef', (jq(template(fe, 'submitDisabled'), {'submitDisabled': True}), jq(template(fe, 'submitDisabled'), {}), jq(template(fe, 'notices'), {})), (True, False, []))
+cardw = named(docs, 'Card', 'agent-create-form-card')
+check('the create card shows the alert in place of the form when the source is unread, the form otherwise',
+      (jq(template(cardw, 'items'), {'sourceUnread': True}), jq(template(cardw, 'items'), {'sourceUnread': False}), jq(template(cardw, 'items'), {})), ([{'resourceRefId': 'agent-source-unread'}], [{'resourceRefId': 'agent-create-form'}], [{'resourceRefId': 'agent-create-form'}]))
+alw = named(docs, 'Alert', 'agent-source-unread')
+check('the alert names its key by class', [jq(template(alw, 'descriptionKey'), {'sourceUnreadCause': c}) for c in ('denied', 'missing', 'failed')],
+      ['app.agents.create.source-unread-denied', 'app.agents.create.source-unread-missing', 'app.agents.create.source-unread-failed'])
 step = [s for s in named(docs, 'RESTAction', 'agent-formdef')['spec']['api'] if s['name'] == 'source'][0]
 it = jq(step['dependsOn']['iterator'], {})
 check('formdef: a plain /agents/new makes no call for the source', it, [])

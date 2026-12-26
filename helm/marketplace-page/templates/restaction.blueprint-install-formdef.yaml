@@ -149,16 +149,19 @@ spec:
     {{- include "portal.builderRegistrationStep" $ | nindent 4 }}
     {{/* The publish's status projection (S12), applied by Install beside the CompositionDefinition. */}}
     {{- include "portal.builderProjectionStep" $ | nindent 4 }}
-    {{/* THE ONBOARDING RECORDS, read as the caller (a caller who may not read them gets nothing, and the install then says nothing about approval): used for one sentence in the confirmation, when
+    {{/* THE ONBOARDING RECORD OF THIS BLUEPRINT, read by name as the caller (a caller who may not read them gets nothing, and the install then says nothing about approval): used for one sentence in the confirmation, when
          the version this form installs is waiting for approval here (portal.waitingApprovalDefs). */}}
     - name: records
-      path: /api/v1/namespaces/{{ $.Values.onboarding.recordsNamespace }}/configmaps
+      dependsOn:
+        name: ""
+        iterator: '[ { name: (((.name // "") | tostring | split("~")[0]) // "") } | select(.name | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")) ]'
+      path: ${ "/api/v1/namespaces/{{ $.Values.onboarding.recordsNamespace }}/configmaps/blueprint-record-" + .name }
       verb: GET
       headers:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: recordsError
-      filter: '[ .records.items[]? | select((.metadata.name // "") | startswith("blueprint-record-")) | { name: .metadata.name, data: (.data // {}) } ]'
+      filter: '[ .records | (if type == "array" then .[] elif type == "object" then (if has("items") then .items[]? else . end) else empty end) | objects | select((.metadata.name // "") | startswith("blueprint-record-")) | { name: .metadata.name, data: (.data // {}) } ]'
     {{/* Namespaces the user may create CompositionDefinitions in → the Namespace select's enum */}}
     {{/* (UAF SubjectAccessReview, mirrors blueprint-formdef). */}}
     - name: namespaces
@@ -173,7 +176,7 @@ spec:
         group: core.krateo.io
         resource: compositiondefinitions
         namespaceFrom: .metadata.name
-      filter: "[.namespaces.items[] | .metadata.name]"
+      filter: "[.namespaces.items[]? | .metadata.name]"
     {{/* Registered spokes (hub-and-spoke P2): the choices for the deploy.targetRef.name field, so the */}}
     {{/* installer PICKS a registered KubernetesTarget instead of typing it — the blueprint then deploys */}}
     {{/* its compositions on that spoke. The filter offers only the targets that can take a deployment */}}
@@ -213,6 +216,8 @@ spec:
     # with restaction.blueprint-install-origin so the note and the pre-fill cannot disagree.
     {{- include "portal.builderRegistrationDefs" . | nindent 4 }}
     {{- include "marketplace.catalogDefs" . | nindent 4 }}
+    {{- include "portal.catalogUnfetchedDef" . | nindent 4 }}
+    {{- include "marketplace.levelDefs" . | nindent 4 }}
     {{- include "marketplace.deprecatedDefs" . | nindent 4 }}
     {{- include "portal.waitingApprovalDefs" . | nindent 4 }}
     {{- include "portal.marketplaceComponentDefs" . | nindent 4 }}
@@ -233,6 +238,8 @@ spec:
     | ($spec0 | .properties = ((.properties // {}) | walk(if (type == "object" and has("required")) then del(.required) else . end))) as $spec
     | (.name // "") as $id
     | (($id | split("~")[0]) // "") as $bp
+    # An index step that answered nothing (null) is UNREAD, not empty: withLive turns it into {} below, so it is captured here.
+    | (.catalog == null or .operators == null or liveUnfetched) as $catUnread
     | .namespaces as $namespaces
     # The clusters this install may deploy on: those registered in the namespace the form installs into
     # by default, that can take a deployment. A cluster in another namespace is not offered (its
@@ -263,8 +270,15 @@ spec:
     # fallback. Reading the bare catalog first would show the live version and install the catalog's.
     # A live-index version's tarball sits in a GitHub release, not beside index.yaml, so its repo URL
     # is the channel's base it carries as repoBase, not the stripped tarball URL.
-    | (withLiveOne | indexEntry($id)) as $entry
-    | ($entry.version // "") as $ver
+    # THE TESTED VERSION (levelDefs, _levels.tpl): on the new list Install uses exactly the listed version and digest, never a newer one the list has not tested; the old list, a blueprint the
+    # list does not carry and a version whose digest differs from the listed one are what they were: the newest version.
+    | levelList(.) as $lstF
+    | levelsLive($lstF) as $liveF
+    | (withLiveOne | indexEntry($id)) as $entry0
+    | (withLiveOne | ((.catalog.entries[$id]?) // (.operators.entries[$id]?) // []) | [ .[]? | objects ] | sort_by(.version // "" | withLiveVer) | reverse) as $versionsF
+    | levelPick($id; $versionsF; $lstF; $liveF) as $pkF
+    | (if ($pkF.drop // false) or ($pkF.level.listed // false | not) then $entry0 else ($pkF.entry // $entry0) end) as $entry
+    | (($entry.version // "") | tostring) as $ver
     # THE KIND THIS INSTALL WOULD CREATE IS ALREADY CREATED BY ANOTHER SOURCE. core-provider names the kind after the chart (Kind =
     # Pascalize(chart name), the fixed group composition.krateo.io), so the same chart from two registries is ONE cluster-wide kind
     # whatever the definition is called and in whichever namespace it is: the second would mix its versions and schema into the first's
@@ -326,6 +340,21 @@ spec:
     | ($b.url // "") as $bUrl
     | ($b.version // "") as $bVer
     # A controller is registered, not installed: the copy follows what the form holds.
+    | (if $bUrl != "" then { url: $bUrl, version: $bVer }
+       elif ($rawUrl | startswith("oci://")) then { url: $rawUrl, version: $ver }
+       else { url: $repoUrl, repo: $bp, version: $ver } end) as $chartInit
+    # THE FORM NEVER OPENS WITH NO CHART TO INSTALL: no address or no version is a form that can only fail. Said when the entry is not found (unread catalog, or read and not in it).
+    | ((($chartInit.url // "") == "") or (($chartInit.version // "") == "")) as $noChart
+    | (($entry == null) or (($entry | length) == 0)) as $noEntry
+    | (if ($noChart | not) then null
+       elif ($noEntry | not)
+       then { type: "warning", title: ($bp + " can’t be installed from here: its Marketplace entry doesn’t say where the chart is or which version to install."),
+              titleKey: "app.marketplace.install.entry-incomplete", titleParams: { name: $bp } }
+       elif $catUnread
+       then { type: "warning", title: ($bp + " can’t be installed at the moment: the Marketplace catalog couldn’t be read. Reload the page in a minute."),
+              titleKey: "app.marketplace.install.catalog-unread", titleParams: { name: $bp } }
+       else { type: "warning", title: ($bp + " is not in the Marketplace catalog."),
+              titleKey: "app.marketplace.detail.not-in-catalog", titleParams: { name: $bp } } end) as $noChartNotice
     | installNoun($bp) as $noun
     # An operator chart is an operator, not a blueprint: the sentence and the button say so (the same noun the controller branches use).
     | (if $entry != null and ($entry | isOperator) then "operator"
@@ -478,9 +507,7 @@ spec:
         initialValues: ({
           name: $bp,
           namespace: "{{ $.Release.Namespace }}",
-          chart: (if $bUrl != "" then { url: $bUrl, version: $bVer }
-                  elif ($rawUrl | startswith("oci://")) then { url: $rawUrl, version: $ver }
-                  else { url: $repoUrl, repo: $bp, version: $ver } end)
+          chart: $chartInit
         } + $specBase + (if $hasTargetField then { deploy: { targetRef: { name: hubLabel } } } else {} end)),
         # Merged UNDER the form's spec on submit (form.blueprint-install), so the policy and the
         # resync are written even when the person never opens the section that shows them.
@@ -489,10 +516,10 @@ spec:
         # clusters left out, with why, only when the field is there to choose from.
         hub: hubLabel,
         prereq: $prereq,
-        submitDisabled: (($verdict.state != "ok" or $opNotice != null) or $dep.on),
+        submitDisabled: (($verdict.state != "ok" or $opNotice != null) or $dep.on or $noChart),
         # What the closed choice of the upgrade policy shows for its values (the posted value stays the raw one).
         optionLabels: (if $hasPolicy then [ { name: "upgradePolicy", options: [ { value: "Automatic", label: "Automatic", labelKey: "app.marketplace.install.policy-automatic" }, { value: "Manual", label: "Manual", labelKey: "app.marketplace.install.policy-manual" }, { value: "Paused", label: "Paused", labelKey: "app.marketplace.install.policy-paused" } ] } ] else [] end),
-        notices: ((if $opNotice == null then [] else [ $opNotice ] end) + (if $takenNotice == null then [] else [ $takenNotice ] end) + (if $unreadNotice == null then [] else [ $unreadNotice ] end) + $intro + (if $hasTargetField then targetNotices($choice; $targetsFailed) elif $targetSchema and $targetsFailed then targetNotices($choice; true) elif $targetSchema and $targetsNotVisible then [ { type: "warning", title: "Clusters are not visible with your access", titleKey: "app.shared.target-health.notice-denied-title", paragraphs: [ { text: "Only this platform can be chosen. Ask a platform admin whether you may list clusters.", textKey: "app.shared.target-health.notice-denied-body" } ] } ] else [] end)),
+        notices: ((if $noChartNotice == null then [] else [ $noChartNotice ] end) + (if $opNotice == null then [] else [ $opNotice ] end) + (if $takenNotice == null then [] else [ $takenNotice ] end) + (if $unreadNotice == null then [] else [ $unreadNotice ] end) + $intro + (if $hasTargetField then targetNotices($choice; $targetsFailed) elif $targetSchema and $targetsFailed then targetNotices($choice; true) elif $targetSchema and $targetsNotVisible then [ { type: "warning", title: "Clusters are not visible with your access", titleKey: "app.shared.target-health.notice-denied-title", paragraphs: [ { text: "Only this platform can be chosen. Ask a platform admin whether you may list clusters.", textKey: "app.shared.target-health.notice-denied-body" } ] } ] else [] end)),
         noun: $noun,
         apiVersion: "core.krateo.io/v1alpha1",
         kind: "CompositionDefinition",

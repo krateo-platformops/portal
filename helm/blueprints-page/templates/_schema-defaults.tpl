@@ -13,8 +13,8 @@
     kind schemaDefaultWithoutValuesKey "path: form default <schema> · no chart value"
     kind valuesValueInvalid           "path: chart value <values> isn't valid for the form"
 
-  schemaDefaultsNotice($sd; $action) -> null, or
-    { title, action, total, rows: [line], rowsFold: {label} | null }
+  schemaDefaultsNotice($sd; $action; $actionKey) -> null, or
+    { title, titleKey, action, actionKey, total, rowItems: [{text, textKey?, textParams?}], rowsFold: {label, labelKey, labelParams} | null }
   total is differ.length + dropped; above 3 the rows are folded under "Show the <total> fields"
   (rowsFold), 3 or fewer carry no rowsFold and are drawn open. "+N more" is the last row, from `dropped`, only when it is above 0. The action
   sentence is the caller's: blueprint-detail takes it from the generated reason table
@@ -23,12 +23,12 @@
   Emits defs only, with no jq `#` comment.
 */}}
 {{- define "portal.schemaDefaultsDefs" -}}
-def sdRow: (.path // "") as $p | (.kind // "") as $k
-  | if $k == "valueDiffers" then $p + ": form " + (.schema | tojson) + " · chart " + (.values | tojson)
-    elif $k == "schemaDefaultWithoutValuesKey" then $p + ": form default " + (.schema | tojson) + " · no chart value"
-    elif $k == "valuesValueInvalid" then $p + ": chart value " + (.values | tojson) + " isn't valid for the form"
-    else $p end;
-def schemaDefaultsNotice($sd; $action):
+def sdItem: (.path // "") as $p | (.kind // "") as $k
+  | if $k == "valueDiffers" then { text: ($p + ": form " + (.schema | tojson) + " · chart " + (.values | tojson)), textKey: "app.blueprints.detail.defaults-row-differs", textParams: { field: $p, form: (.schema | tojson), chart: (.values | tojson) } }
+    elif $k == "schemaDefaultWithoutValuesKey" then { text: ($p + ": form default " + (.schema | tojson) + " · no chart value"), textKey: "app.blueprints.detail.defaults-row-no-chart-value", textParams: { field: $p, form: (.schema | tojson) } }
+    elif $k == "valuesValueInvalid" then { text: ($p + ": chart value " + (.values | tojson) + " isn't valid for the form"), textKey: "app.blueprints.detail.defaults-row-invalid", textParams: { field: $p, chart: (.values | tojson) } }
+    else { text: $p } end;
+def schemaDefaultsNotice($sd; $action; $actionKey):
   if ($sd | type) != "object" then null
   else
     (($sd.differ // []) | map(select(type == "object"))) as $differ
@@ -37,10 +37,12 @@ def schemaDefaultsNotice($sd; $action):
     | if $total == 0 then null
       else {
         title: "Form defaults differ from the chart's values",
+        titleKey: "app.blueprints.detail.defaults-differ-title",
         action: $action,
+        actionKey: $actionKey,
         total: $total,
-        rows: ([ $differ[] | sdRow ] + (if $dropped > 0 then [ "+" + ($dropped | tostring) + " more" ] else [] end)),
-        rowsFold: (if $total > 3 then { label: ("Show the " + ($total | tostring) + " fields") } else null end)
+        rowItems: ([ $differ[] | sdItem ] + (if $dropped > 0 then [ { text: ("+" + ($dropped | tostring) + " more"), textKey: "app.blueprints.detail.defaults-row-more", textParams: { n: $dropped } } ] else [] end)),
+        rowsFold: (if $total > 3 then { label: ("Show the " + ($total | tostring) + " fields"), labelKey: "app.blueprints.detail.defaults-differ-fold", labelParams: { count: $total } } else null end)
       } end
   end;
 {{- end -}}

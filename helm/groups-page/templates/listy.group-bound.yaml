@@ -1,4 +1,6 @@
-{{/* One row per thing that names the group: the name, then its kind and namespace. */}}
+{{/* One row per thing that names the group: the name, then its kind and namespace. A row the portal made itself (Give access) has "Take access away": the RoleBinding is deleted first,
+     then its Role (kept when another role binding still uses it), by the names of the LIVE objects groups-detail read. Every other row has the action greyed with the reason (set up
+     outside the portal, could not be checked, or no right to delete there). */}}
 kind: Listy
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -6,6 +8,8 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
+    krateo.io/admin-write-exempt: "delete-grant-binding,delete-grant-role"
+    krateo.io/admin-write-exempt-reason: "a Role or RoleBinding is deleted by the name in the row; the admins-write role already grants delete on roles and rolebindings"
 spec:
   keyExtras: [id, pageSize]
   identityContext:
@@ -19,14 +23,70 @@ spec:
     itemTemplate:
       iconVariant: dot
       primaryText: '{primary}'
+      primaryTextKeyField: primaryKey
+      primaryTextParamsField: primaryParams
       subPrimaryText: '{secondary}'
       subPrimaryTextKeyField: secondaryKey
       subPrimaryTextParamsField: secondaryParams
       navigateTo: '{href}'
       ellipsis: true
+      rowActionsDisplay: buttons
+      rowActions:
+        - actionId: take-access-away
+          label: Take access away
+          labelKey: app.groups.group-bound.remove
+          icon: fa-user-slash
+          danger: true
+          type: default
+          disabledWhenKey: removeBlocked
+          disabledReason: Set up outside the portal
+          disabledReasonKeyField: removeReasonKey
+          disabledReasonParamsField: removeReasonParams
     dataSource: []
+    actions:
+      rest:
+        - id: take-access-away
+          type: rest
+          resourceRefId: delete-grant-binding
+          headers:
+            - 'Accept: application/json'
+          confirmation:
+            title: Take access away from ${groupName} in ${namespace}?
+            titleKey: app.groups.group-bound.remove-title
+            titleParams:
+              group: ${groupName}
+              namespace: ${namespace}
+            message: "${groupName} loses the access this role binding gives it in ${namespace}. People keep what they have through another group or grant."
+            messageKey: app.groups.group-bound.remove-message
+            messageParams:
+              group: ${groupName}
+              namespace: ${namespace}
+              level: ${level}
+              shared: ${roleShared}
+            okLabel: Take access away
+            okLabelKey: app.groups.group-bound.remove
+            alert:
+              type: info
+              message: It counts at once, from the next request of each person.
+              messageKey: app.groups.group-bound.remove-when
+          {{/* The binding first, then the Role: an interrupted set leaves a Role nobody is bound to, never a binding without its Role. A Role another binding still uses stays. */}}
+          ops:{{ include "access.deletePairOps" (dict "bindingId" "delete-grant-binding" "roleId" "delete-grant-role" "row" true) | nindent 12 }}
+          loading:
+            display: true
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.boundTo // [])[] | { primary: .name, secondary: ((.kind) + (if .namespace != "" then " in " + .namespace else " · whole cluster" end)), secondaryKey: (if .namespace != "" then "app.groups.group-bound.in-namespace" else "app.groups.group-bound.cluster-wide" end), secondaryParams: { kind: .kind, namespace: .namespace }, href: .href } ] }'
+    expression: '${ [ (.boundTo // [])[] | { primary: .title, primaryKey: .titleKey, primaryParams: .titleParams, secondary: (if .grant == "own" then .name else ((.kind) + (if .namespace != "" then " in " + .namespace else " · whole cluster" end)) end), secondaryKey: (if .grant == "own" then "" elif .namespace != "" then "app.groups.group-bound.in-namespace" else "app.groups.group-bound.cluster-wide" end), secondaryParams: { kind: .kind, namespace: .namespace }, href: .href, groupName: .groupName, namespace: .namespace, bindingName: .bindingName, roleName: .roleName, level: .level, roleShared: .roleShared, removeBlocked: .removeBlocked, removeReasonKey: .removeReasonKey, removeReasonParams: .removeReasonParams } ] }'
   resourcesRefs:
-    items: []
+    items:
+      - id: delete-grant-binding
+        apiVersion: rbac.authorization.k8s.io/v1
+        resource: rolebindings
+        name: select-a-grant-pair
+        namespace: {{ $.Release.Namespace }}
+        verb: DELETE
+      - id: delete-grant-role
+        apiVersion: rbac.authorization.k8s.io/v1
+        resource: roles
+        name: select-a-grant-pair
+        namespace: {{ $.Release.Namespace }}
+        verb: DELETE

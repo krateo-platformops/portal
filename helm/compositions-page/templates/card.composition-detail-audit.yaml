@@ -31,8 +31,9 @@ spec:
     items:
       - resourceRefId: list-composition-detail-audit
   widgetDataTemplate:
-    - forPath: extra
-      expression: '${ if .scope == "none" then "not shared with you" elif .failed then "could not be read" else "last 30 days" end }'
+    {{/* The words of the header's right side are a catalog message chosen by what was read; the literal `extra` above is the fallback. */}}
+    - forPath: extraKey
+      expression: '${ if .scope == "none" then "app.compositions.detail.audit-extra-not-shared" elif .failed then "app.compositions.detail.audit-extra-failed" else "app.compositions.detail.audit-extra-window" end }'
     - forPath: items
       expression: '${ if .scope == "none" or .failed or ((.rows // []) | length) == 0 then [ { resourceRefId: "paragraph-composition-detail-audit-note" } ] else [ { resourceRefId: "list-composition-detail-audit" } ] end }'
   resourcesRefs:
@@ -108,11 +109,12 @@ spec:
     name: composition-audit
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: ""
+    {{/* The sentence is a catalog message chosen by what was read (textKey below); this is the one fallback for a frontend without it. */}}
+    text: The audit trail can’t be shown here.
     type: secondary
   widgetDataTemplate:
-    - forPath: text
-      expression: '${ if .scope == "none" then "The audit trail of this namespace is not shared with you. An administrator grants it per namespace (list auditrecords.audit.krateo.io)." elif .failed then "The audit trail could not be read. The /audit page reads the same records." else "No changes to this composition in the last 30 days." end }'
+    - forPath: textKey
+      expression: '${ if .scope == "none" then "app.compositions.detail.audit-note-not-shared" elif .failed then "app.compositions.detail.audit-note-failed" else "app.compositions.detail.audit-note-empty" end }'
     - forPath: type
       expression: '${ if .failed and .scope != "none" then "warning" else "secondary" end }'
   resourcesRefs:

@@ -25,6 +25,12 @@ spec:
         headers:
         - 'Content-Type: application/merge-patch+json'
         errorMessage: '${ {{ include "blueprint.guardRefusal" . }}  }'
+        errorMessageCases:
+        - status: '409'
+          when: '${ (.response.message // "") | test("the object has been modified") }'
+          key: app.blueprint-onboarding.record.changed
+        onErrorSetExtras:
+          lostRace: changed
         payload: {}
         confirmation:
           title: Switch off contract v2?
@@ -34,7 +40,7 @@ spec:
           okLabelKey: app.blueprint-onboarding.contract.switch-off
   widgetDataTemplate:
   - forPath: actions.rest[0].payload
-    expression: '${ .contract.offPatch }'
+    expression: '${ (.contract.offPatch // {}) + {{ include "blueprint.rvMeta" . }} }'
   - forPath: actions.rest[0].confirmation.message
     expression: '${ "This removes contract.version from the record of " + .name + ". The blueprint is then no longer opted in, and the platform stops treating it as a v2 blueprint. You can opt in again later." }'
   resourcesRefs:

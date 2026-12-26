@@ -78,7 +78,13 @@ spec:
             rules: [ $rules[] | { verbs: ((.verbs // []) | join("/")), resources: (((.resources // []) | join(",")) + (if ((.apiGroups // []) | map(select(. != "")) | length) > 0 then " (" + ((.apiGroups // []) | map(select(. != "")) | join(",")) + ")" else "" end)) } ]
           }
       ] | sort_by(.namespace)) as $grants
+    {{/* THE GRANT TO CHANGE WAS NOT READ: a failed read of the bindings or the roles, no grant in this namespace, or its Role is not among the Roles read. The Change form then has nothing to edit: a preset
+         chosen from no rules would read as "viewer" and the patch replaces the whole `rules`. */}}
+    | (([ $grants[] | select(.namespace == $ns) ] | first) as $cur
+       | (((.bindingsError | errCause) != "") or ((.rolesError | errCause) != "") or ($cur == null)
+          or (([ $roles[] | select(.namespace == $ns and .name == ($cur.roleName // "")) ] | length) == 0))) as $grantUnread
     | {
+      unread: $grantUnread,
       username: (.username // ""),
       ns: $ns,
       grants: $grants,
@@ -89,7 +95,8 @@ spec:
         (([ $grants[] | select(.namespace == $ns) ] | first) | .roleName) as $rn
         | (([ $roles[] | select(.namespace == $ns and .name == $rn) ] | first | .rules) // []) as $r
         | ([ $r[] | (.verbs // [])[] ] | unique) as $v
-        | if ($v | length) == 0 then "viewer"
+        | if $grantUnread then ""
+          elif ($v | length) == 0 then "viewer"
           elif ($v | index("*")) != null then "editor"
           elif ($v | index("create")) != null and ($v | index("delete")) == null then "operator"
           elif ([ $v[] | select(. != "get" and . != "list" and . != "watch") ] | length) == 0 then "viewer"

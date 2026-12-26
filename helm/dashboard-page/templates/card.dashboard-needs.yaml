@@ -126,11 +126,13 @@ spec:
     name: dashboard-inbox
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: ""
+    text: Nothing in this state right now.
+    textKey: app.dashboard.needs.empty-other
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ if (.needs.count // 0) == 0 then "Nothing needs you right now." else ({ fault: "No fault right now.", warning: "No warning right now.", todo: "Nothing to do right now." }[.needs.state] // "Nothing in this state right now.") end }'
+  {{/* The sentence is a catalog key chosen from a literal map (no key built by joining); the English line above is the fallback. */}}
+  - forPath: textKey
+    expression: '${ if (.needs.count // 0) == 0 then "app.dashboard.needs.calm" else ({ fault: "app.dashboard.needs.empty-fault", warning: "app.dashboard.needs.empty-warning", todo: "app.dashboard.needs.empty-todo" }[.needs.state] // "app.dashboard.needs.empty-other") end }'
   resourcesRefs:
     items: []
 ---

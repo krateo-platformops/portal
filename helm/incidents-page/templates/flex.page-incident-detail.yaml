@@ -48,7 +48,7 @@ spec:
         + [ { resourceRefId: "incident-tickets-slot" } ]
         + (if ($s.fix // false) then [ { resourceRefId: "incident-sec-remediation-card" } ] else [] end)
         + (if ($s.applyRunsUnseen // false) then [ { resourceRefId: "incident-apply-runs-unseen" } ] else [] end)
-        + (if ($s.proseNone // false) then [ { resourceRefId: "incident-prose-none" } ] elif ($s.prose // false) then [ { resourceRefId: "incident-prose" } ] else [] end)
+        + (if ($s.proseNone // false) then [ { resourceRefId: "incident-prose-none" } ] elif ($s.proseAnalyzing // false) then [ { resourceRefId: "incident-prose-analyzing" } ] elif ($s.prose // false) then [ { resourceRefId: "incident-prose" } ] else [] end)
         + (if ($s.manifests // false) then [ { resourceRefId: "incident-manifests" } ] else [] end) end }
   resourcesRefs:
     items:
@@ -127,6 +127,12 @@ spec:
     - id: incident-prose-none
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incident-prose-none
+      namespace: {{ $.Values.namespace }}
+      resource: markdowns
+      verb: GET
+    - id: incident-prose-analyzing
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-prose-analyzing
       namespace: {{ $.Values.namespace }}
       resource: markdowns
       verb: GET

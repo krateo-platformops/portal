@@ -161,7 +161,7 @@ def resolve(chart, responses, extras=None):
                 # `responses` maps (namespace, name) to allowed (bool), an Err (the stage failed: an error entry and no result) or absent (no answer).
                 blk = {k: (tbi.jq(expr(v), el) if isinstance(v, str) and v.strip().startswith('${') else v) for k, v in step['access'].items()}
                 dialled.append('access:%s:%s:%s' % (blk['verb'], blk['resource'], blk.get('name', '')))
-                ans = (responses.get(name) or {}).get((el['namespace'], el['name']))
+                ans = (responses.get(name) or {}).get((el['namespace'], el['name'])) if it else responses.get(name)
                 if isinstance(ans, Err):
                     data.setdefault(key, []).append(ans.value)
                 elif ans is not None:
@@ -231,13 +231,15 @@ def fleet():
     return targets, cds, comps
 
 
-def run(chart, targets, cds, comps=None, extras=None, register=('krateo-system',), may_patch=None):
+def run(chart, targets, cds, comps=None, extras=None, register=('krateo-system',), may_patch=None, may_list_defs=None):
     # `register` is the registerNs step: the namespaces where the caller may create kubernetestargets
     # (the userAccessFilter's output), or an Err for a read that failed.
     resp = {'targets': targets, 'compdefs': cds, 'compositions': {'by_path': comps or {}},
             'registerNs': register if isinstance(register, Err) else [{'metadata': {'name': n}} for n in register]}
     if may_patch is not None:
         resp['mayPatchEach'] = may_patch
+    if may_list_defs is not None:
+        resp['mayListDefs'] = may_list_defs
     if isinstance(targets, Err):
         resp['targets'] = targets
     if isinstance(cds, Err):
@@ -280,7 +282,7 @@ def check_mixed_health(chart):
     expect(f, 'only remote blueprints\' Kinds are read, each by the list and by the name',
            sorted(d for d in dialled if not d.startswith('access:')), sorted(['/apis/composition.krateo.io/v1-2-0/' + p for p in
                                     ('webs', 'dbs', 'apis', 'caches', 'pays', 'labs', 'strays')] * 2))
-    expect(f, 'and one access check per cluster, patch by name', sorted(d for d in dialled if d.startswith('access:')), sorted('access:patch:kubernetestargets:' + n for n in ('prod-us', 'edge-milan', 'lab-35', 'prod-eu', 'staging')))
+    expect(f, 'and one access check per cluster, patch by name, and the one question whether the caller may list the blueprints', sorted(d for d in dialled if d.startswith('access:')), sorted(['access:list:compositiondefinitions:'] + ['access:patch:kubernetestargets:' + n for n in ('prod-us', 'edge-milan', 'lab-35', 'prod-eu', 'staging')]))
     expect(f, 'versions as the target reports them', {r['name']: r['version'] for r in out['rows']},
            {'prod-us': 'v1.36.1', 'edge-milan': '', 'lab-35': 'v1.35.5', 'prod-eu': 'v1.36.2', 'staging': 'v1.36.0'})
     expect(f, 'below 1.36 is read from the version', {r['name']: r['belowFloor'] for r in out['rows']},
@@ -496,7 +498,7 @@ def check_search_and_routes(chart):
     expect(f, 'Edit credentials: one check failed (an error entry, no result) leaves that card enabled and does not touch the other', {(c['namespace'], c['name']): c['cannotPatch'] for c in o['cards']},
            {('krateo-system', 'twin'): 'false', ('team-payments', 'twin'): 'true'})
     o, d = run(chart, [], [], {}, {'health': 'all'}, may_patch={})
-    expect(f, 'Edit credentials: no cluster is no check (an empty iterator answers an empty list) and no card', ([x for x in d if x.startswith('access:')], o['cards']), ([], []))
+    expect(f, 'Edit credentials: no cluster is no check (an empty iterator answers an empty list) and no card; the one question about the blueprints stays', ([x for x in d if x.startswith('access:')], o['cards']), (['access:list:compositiondefinitions:'], []))
     expect(f, 'one review per cluster, as the caller, patch on that target (the request the edit form makes)',
            [d for d in dialled_reviews(chart)], [('PATCH-access', 'kubernetestargets')])
     lc = widget_data(chart, 'Listy', 'clusters-cards', ac, {'health': 'all'}, 'cards (edit credentials)')
@@ -509,7 +511,7 @@ def check_search_and_routes(chart):
            (cause['prod-us'], cause['prod-eu']), (('DiscoveryFailed', False), ('', False)))
     out, _ = run(chart, targets, cds, comps, {'health': 'nope'})
     expect(f, 'a ?health= that is not one', (out['healthValid'], out['matched'], out['emptyTitle']),
-           (False, 0, 'That is not a health state'))
+           (False, 0, 'That isn’t a health state'))
     for h, title in (('down', 'No cluster is Down.'), ('unknown', 'No cluster’s health is Unknown.'), ('healthy', 'No cluster is Healthy.')):
         t = {'down': [target('a', 'Healthy', 'v1.36.0', probed_ago=5)], 'unknown': [target('a', 'Healthy', 'v1.36.0', probed_ago=5)],
              'healthy': [target('a', 'Down', 'v1.36.0', probed_ago=5, msg=DISCOVERY)]}[h]
@@ -557,9 +559,9 @@ def check_empty_registry(chart):
 def check_a_failed_read_is_not_an_empty_registry(chart):
     f = []
     for label, err, status_, title, subtitle_has in (
-            ('503', UNAVAILABLE_503, 'error', 'The cluster registry could not be read.', 'the read timed out'),
-            ('404', NOT_SERVED, 'info', 'Remote clusters are not available on this platform', 'KubernetesTarget'),
-            ('403', DENIED, 'warning', 'Your access to clusters could not be confirmed', 'nothing at all')):
+            ('503', UNAVAILABLE_503, 'error', 'The clusters couldn’t be read.', 'Nothing was changed'),
+            ('404', NOT_SERVED, 'info', 'Remote clusters are not available on this platform', 'manages remote clusters'),
+            ('403', DENIED, 'warning', 'Your access to clusters couldn’t be confirmed', 'doesn’t mean there are no clusters')):
         out, _ = run(chart, Err(err), [cd('x', 'prod-us', 'Down')], {})
         expect(f, f'{label}: failed', (out['failed'], out['registry']), (True, 0))
         expect(f, f'{label}: the sentence', (out['unavailable']['status'], out['unavailable']['title']), (status_, title))
@@ -572,7 +574,7 @@ def check_a_failed_read_is_not_an_empty_registry(chart):
         expect(f, f'{label}: no warning is claimed over a failed read', out['partial']['show'], False)
     out, _ = run(chart, Err(UNAVAILABLE_503), [], {})
     expect(f, 'the 503 sentence is the frame\'s', out['unavailable']['subTitle'],
-           'The request to list clusters failed (the read timed out). Nothing was changed. Reload in a minute, or ask Agentiko what the error means.')
+           'Nothing was changed. Reload the page in a minute; if it stays like this, tell an administrator.')
     prompt = urllib.parse.parse_qs(out['askHref'].partition('?')[2])['ask'][0]
     expect(f, 'the Ask prompt asks about the error', prompt,
            'The cluster registry could not be read (the read timed out). Explain what that error means and what an administrator has to fix.')
@@ -621,6 +623,23 @@ def check_partial_permission(chart):
            ('app.clusters.partial.title', 'app.clusters.partial.description', 7, 2, 1))
     al = widget_data(chart, 'Alert', 'clusters-partial', out, {}, 'partial alert (keys)')
     expect(f, 'the widget carries them', (al['titleKey'], al['descriptionKey'], al['descriptionParams']['clusters']), ('app.clusters.partial.title', 'app.clusters.partial.description', 'c0 (krateo-system), c1 (krateo-system), c2 (krateo-system), c3 (krateo-system), c4 (krateo-system)'))
+    return f
+
+
+def check_definitions_not_listable_are_unread_not_zero(chart):
+    """A person who may read clusters but may not LIST the blueprints gets an empty `compdefs` (the user-access filter answers [] with no error), and the figures that
+    depend on the definitions read 0 and "No composition ...". The caller's own access review (the stage mayListDefs, the one blueprints-list-state asks) tells the two apart."""
+    f = []
+    targets, _, _ = fleet()
+    unread = {n: (None, None) for n in ('prod-us', 'edge-milan', 'lab-35', 'prod-eu', 'staging')}
+    out, _ = run(chart, targets, [], {}, {'health': 'all'}, may_list_defs=False)
+    expect(f, 'may not list the blueprints, none read: dashes, never 0', {r['name']: (r['blueprintCount'], r['compositionCount']) for r in out['rows']}, unread)
+    st = {s['title']: s for s in out['stats']}
+    expect(f, 'may not list the blueprints: Compositions remote could not be read', (st['Compositions remote']['value'], st['Compositions remote']['caption']), ('', 'could not be read'))
+    out, _ = run(chart, targets, [], {}, {'health': 'all'}, may_list_defs=True)
+    expect(f, 'CONTROL may list them and there are none: the figures are 0', {r['name']: (r['blueprintCount'], r['compositionCount']) for r in out['rows']}['prod-eu'], (0, 0))
+    out_none, _ = run(chart, targets, [], {}, {'health': 'all'})
+    expect(f, 'CONTROL no answer from the check: as before (0), a missing answer never blocks', {r['name']: (r['blueprintCount'], r['compositionCount']) for r in out_none['rows']}['prod-eu'], (0, 0))
     return f
 
 
@@ -832,7 +851,7 @@ def check_two_definitions_of_one_kind_count_apart(chart):
 
 
 CHECKS = [check_mixed_health, check_two_definitions_of_one_kind_count_apart, check_why_labels_are_the_two_known_prefixes, check_structured_reasons_and_the_older_fallback, check_search_and_routes, check_empty_registry,
-          check_a_failed_read_is_not_an_empty_registry, check_partial_permission, check_unread_counts_are_dashes,
+          check_a_failed_read_is_not_an_empty_registry, check_partial_permission, check_unread_counts_are_dashes, check_definitions_not_listable_are_unread_not_zero,
           check_widgets_draw_what_the_data_says, check_header_and_asks_are_unchanged, check_register_follows_the_authorizer, check_every_widget_declares_the_filter_keys,
           check_used_by_is_the_blueprint_count_when_present]
 

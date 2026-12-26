@@ -332,6 +332,17 @@ spec:
         resource: compositiondefinitions
         namespace: ${ .namespace }
         name: ${ .name }
+    {{/* WHO MAY SEE WHO REJECTED A VERSION: a person who may PATCH the onboarding records (the right an approver or a rejecter needs: the decision is ONE patch of the record written as the caller; a
+         reader of the records has `get` only). Asked as the caller with an access stage, never by a group name. The name leaves the data for everyone else: no answer, or a failed stage, is no
+         name. NAMESPACE: the records namespace (onboarding.recordsNamespace), the same the record is read from. */}}
+    - name: mayDecide
+      access:
+        verb: patch
+        group: ""
+        resource: configmaps
+        namespace: {{ $.Values.onboarding.recordsNamespace }}
+      continueOnError: true
+      errorKey: mayDecideError
     - name: mayPatch
       dependsOn:
         name: ""
@@ -369,6 +380,7 @@ spec:
     {{- include "portal.accessAnswerDefs" . | nindent 4 }}
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "portal.catalogLiveDefs" . | nindent 4 }}
+    {{- include "portal.catalogUnfetchedDef" . | nindent 4 }}
     {{- include "marketplace.definitionsLockDefs" . | nindent 4 }}
     {{- include "portal.blueprintEvidenceDefs" . | nindent 4 }}
     {{- include "portal.marketplaceInstalledDefs" . | nindent 4 }}
@@ -397,14 +409,18 @@ spec:
     def condLevel: (cdDisplay[.type + "/" + (.status | tostring) + "/" + (.reason // "")]) as $d | if $d != null then $d elif ((.status | tostring) == "True") or condInformational then "none" else "error" end;
     def condIsProblem: condLevel | IN("warning", "error");
     def condIsHint: condLevel == "info";
+    # SINCE WHEN a condition has been in its state (portal#551): its lastTransitionTime as the {date:<ISO>} token the browser writes as a relative time with the full date on hover, the way the composition page's list does. "" when the object has none.
+    def sinceTok: (.lastTransitionTime // "") | if type == "string" and test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T") then "{date:" + . + "}" else "" end;
     # One row of the checklist: the platform's own message (or the reason) followed by the generated next step for that reason, in the tone and with the icon of its weight.
     {{/* The failed Ready row leaves out the next step: the red box above the page says it, in the person's language. */}}
     def condRow($tone): (if .type == "Ready" and $tone == "failed" then "" else ({ type: .type, status: (.status | tostring), reason: (.reason // "") } | cdReasonAction | (.action // "")) end) as $act
-      | { type: .type, status: (.status | tostring), tone: $tone,
+      | { type: .type, status: (.status | tostring), tone: $tone, since: sinceTok, head: (.type + " · " + (.status | tostring) + (sinceTok as $w | if $w == "" then "" else " · " + $w end)),
           desc: ((if (.message // "") != "" then .message else (.reason // "") end) as $m | $m + (if $act != "" then (if ($m | test("[.!?]$")) then " " else ". " end) + $act else "" end)),
           icon: ({ failed: "fa-xmark", converging: "fa-clock", unknown: "fa-question", warning: "fa-triangle-exclamation", info: "fa-circle-info" }[$tone]) };
     # The catalog as the Marketplace reads it: the ConfigMap catalog with the live index merged in.
-    withLive
+    # Read BEFORE withLive, which turns an absent index into an empty object: a null index is an unread one.
+    (.catalog == null) as $catNull
+    | withLive
     | (.name // "") as $n
     | (.namespace // "") as $ns
     | ((.compdef // {}) | del(.metadata.managedFields, .metadata.annotations["kubectl.kubernetes.io/last-applied-configuration"])) as $d
@@ -414,7 +430,7 @@ spec:
     # THE OPERATOR'S DEFINITIONS: lock = creating it would fail (kinds missing or partial), never for an unread kind (marketplace.definitionsLockDefs).
     | (((.operators.entries[$bp]? // []) | map(objects)) as $ov | (([ $ov[] | select(.version == $cur) ] | first) // $ov[0] // null)) as $opEntry
     | ([ (.defCrds // []) | (if type == "array" then . else [.] end) | flatten | .[] | objects | select((.metadata? // null) != null) | select(any((.status.conditions // [])[]?; .type == "Established" and .status == "True")) | .metadata.name ]) as $defsFound
-    | definitionsLock($opEntry; (.operators // {}); $defsFound; (.defCrdsError // null)) as $defs
+    | (if .operators == null then { state: "unchecked", lock: false, pack: "", packId: "", names: [] } else definitionsLock($opEntry; (.operators // {}); $defsFound; (.defCrdsError // null)) end) as $defs
     {{/* THE CHART'S NAME IN THE CATALOG: the repo name of a helm install; for an OCI install, which names no repo, the last segment of its address (tag and digest dropped), as the Marketplace's tile decides it
          ("same name counts"). */}}
     | (if $bp != "" then $bp elif (($chart.url // "") | tostring | startswith("oci://")) then (($chart.url // "") | installedChartName) else "" end) as $entName
@@ -432,9 +448,9 @@ spec:
     # back to the installed version, which printed "Latest version <installed>" and "Up to date" for
     # every such blueprint without having looked anywhere.
     | (if ($idxVers | length) > 0 then ($idxVers | sort_by(withLiveVer) | last) else "" end) as $latest
-    | (((.catalogError // null) | . != null and . != [] and . != "")) as $catalogFailed
+    | ((((.catalogError // null) | . != null and . != [] and . != "")) or liveUnfetched or $catNull) as $catalogFailed
     # The live registry could not be read (the catalog ConfigMap alone is then the whole index): "up to date" is then only the stale catalog's word, so it is not said in green.
-    | ((.catalogLiveError // null) as $le | ($le != null and $le != [] and $le != "" and (notServed($le) | not))) as $liveFailed
+    | (liveUnfetched or (liveErr as $le | ($le != null and $le != [] and $le != "" and (notServed($le) | not)))) as $liveFailed
     # The chart name an OCI/URL install points at (its last path segment), only to say what the
     # Marketplace lists under that name when this blueprint's own source is not read.
     | (if $bp == "" then (($chart.url // "") | sub("/+$"; "") | split("/") | last // "" | sub(":[^:/]*$"; "")) else "" end) as $urlChart
@@ -509,7 +525,8 @@ spec:
        elif accessVerdict(.mayGet) == false or ($cdCodes | index(403)) != null then "refused"
        elif accessVerdict(.mayGet) == true and (($cdCodes | length) == 0 or ($cdCodes | index(404)) != null) then "gone"
        else "notKnown" end) as $presence
-    | ((.compsError // null) | errCause) as $compsError
+    {{/* BOTH READS OF THE COMPOSITIONS: the list the caller may make and the by-name reads of the ones shared with them. Either one failing makes the count one that may be too low. */}}
+    | ([ (.compsError // null), (.compsSharedError // null) ] | errCause) as $compsError
     | ([ $comps[] | select(.readyLabel != "Ready") ] | length) as $notReady
     | ($d.metadata.name // $n) as $bpName
     | ($d.metadata.namespace // $ns) as $bpNs
@@ -530,8 +547,8 @@ spec:
     | (.peers | if type == "array" then . else [] end) as $peerRows
     | ((.targets | if type == "array" then . else [] end) | map(. + { class: targetClass })) as $tgRows
     | ({{ include "portal.twinMerge" (dict "base" "(.peerComps | if type == \"array\" then flatten else [] end)" "shared" "(.peerCompsShared | if type == \"array\" then flatten else [] end)" "key" ".uid") }} | map(.cdNs + "/" + .cd) | group_by(.) | map({ key: .[0], value: length }) | from_entries) as $cmCount
-    | (((.peersError // null) | . != null and . != [] and . != "") or ((.peerCompsError // null) | . != null and . != [] and . != "")) as $depReadFailed
-    | ((.peerCompsError // null) | . != null and . != [] and . != "") as $cmReadFailed
+    | (((.peersError // null) | . != null and . != [] and . != "") or ((.peerCompsError // null) | . != null and . != [] and . != "") or ((.peerCompsSharedError // null) | . != null and . != [] and . != "")) as $depReadFailed
+    | (((.peerCompsError // null) | . != null and . != [] and . != "") or ((.peerCompsSharedError // null) | . != null and . != [] and . != "")) as $cmReadFailed
     | ({ name: $bpName, ns: $bpNs, target: ($d.spec.deploy.targetRef.name // ""), conds: ($d.status.conditions // []), plural: "", version: "" }) as $originRow
     | (if ($found | not) then [] elif any($peerRows[]; .name == $bpName and .ns == $bpNs) then $peerRows else [ $originRow ] + $peerRows end) as $defRows
     | ([ $defRows[]
@@ -593,7 +610,7 @@ spec:
          unknown: "Check that it still exists and that you may read it." }[$vstate]) as $vmeaning
     | ([ $cl[] | select(condIsProblem) | condRow(if condLevel == "warning" then "warning" elif (.status | tostring) == "False" and (cdReadyVerdict[.reason // ""] == "converging") then "converging" elif (.status | tostring) == "False" then "failed" else "unknown" end) ]) as $attention
     | ([ $cl[] | select(condIsHint) | condRow("info") ]) as $hints
-    | ([ $cl[] | select((condIsProblem or condIsHint) | not) | { type: .type, status: (.status | tostring), desc: (.reason // ""), tone: (if (.status | tostring) == "True" then "healthy" else "unknown" end) } ]) as $restConds
+    | ([ $cl[] | select((condIsProblem or condIsHint) | not) | { type: .type, status: (.status | tostring), desc: (.reason // ""), since: sinceTok, tone: (if (.status | tostring) == "True" then "healthy" else "unknown" end) } ]) as $restConds
     {{/* "1 of 1 pods ready on <cluster>": from the controller Deployment read above (status.readyReplicas of spec.replicas), for the cluster the definition's target names. */}}
     | ((.ctrlDeploy // null) | if type == "object" and .kind == "Deployment" then . else null end) as $cdep
     | (($d.spec.deploy.targetRef.name // "") as $tn | if $tn == "" then hubLabel else $tn end) as $ctrlCluster
@@ -701,7 +718,7 @@ spec:
         presence: $presence,
         askHref: $askHref,
         definitions: $defs,
-        verdict: { state: $vstate, createBlocked: (($vstate | IN("blocked", "failed", "installing")) or $defs.lock), controllerDown: ($ctrlDown or $ctrlLost),
+        verdict: { state: $vstate, createBlocked: ((($vstate | IN("blocked", "failed", "installing")) and (($vstate == "installing" and $d.status != null and ($d | cdWaking)) | not)) or $defs.lock), controllerDown: ($ctrlDown or $ctrlLost),
                    titleKey: (if ($vstate == "ready" and $defs.lock) then "app.blueprints.detail.verdict-definitions" elif ($vstate == "ready" and $defs.state == "unchecked") then "app.blueprints.detail.verdict-definitions-unchecked" else { ready: "app.blueprints.detail.verdict-ready", blocked: "app.blueprints.detail.verdict-blocked", failed: "app.blueprints.detail.verdict-failed", drift: "app.blueprints.detail.verdict-drift", installing: "app.blueprints.detail.verdict-installing", unobserved: "app.blueprints.detail.verdict-unobserved", paused: "app.blueprints.detail.verdict-paused", unknown: "app.blueprints.detail.verdict-unknown" }[$vstate] end), title: (if ($vstate == "ready" and $defs.lock) then "Ready. Creating from it waits for its definitions." elif ($vstate == "ready" and $defs.state == "unchecked") then "Ready. Whether its definitions are installed could not be checked from your account." else $vtitle end),
                    descriptionKey: ({ ready: "", blocked: "app.blueprints.detail.verdict-meaning-blocked", failed: "app.blueprints.detail.verdict-meaning-failed", drift: "app.blueprints.detail.verdict-meaning-drift", installing: "app.blueprints.detail.verdict-meaning-installing", unobserved: "app.blueprints.detail.verdict-meaning-unobserved", paused: "app.blueprints.detail.verdict-meaning-paused", unknown: "app.blueprints.detail.verdict-meaning-unknown" }[$vstate]), description: $vmeaning,
                    type: (if $vstate == "ready" and $defs.lock then "warning" elif $vstate == "ready" and $defs.state == "unchecked" then "info" elif $vstate == "ready" then "success" elif $vstate | IN("blocked", "failed", "unknown") then "danger" else "warning" end) },
@@ -762,6 +779,7 @@ spec:
                           summaryIcon: (if ($attention | length) == 0 then "fa-check" elif all($attention[]; .tone == "failed") then "fa-xmark" else "fa-clock" end),
                           summaryType: (if ($attention | length) == 0 then "success" elif all($attention[]; .tone == "failed") then "danger" else "warning" end),
                           summaryParams: (if ($attention | length) == 0 then { healthy: $nHealthy, total: $nVerdict } else { count: ($attention | length), healthy: $nHealthy } end),
+                          summary: (if $nConds == 0 then "" elif ($attention | length) == 0 then (($nHealthy | tostring) + " of " + ($nVerdict | tostring) + " healthy") elif all($attention[]; .tone == "failed") then (($attention | length | tostring) + " failing, " + ($nHealthy | tostring) + " healthy") else (($attention | length | tostring) + (if ($attention | length) == 1 then " needs" else " need" end) + " attention, " + ($nHealthy | tostring) + " healthy") end),
                           total: $nConds, attention: $attention, hints: $hints, shown: ($attention + $hints), rest: $restConds,
                           attentionCount: ($attention | length), hintCount: ($hints | length), restCount: ($restConds | length),
                           foldKey: (if (($attention | length) + ($hints | length)) > 0 then "app.blueprints.detail.conditions-fold-others" else "app.blueprints.detail.conditions-fold-all" end),
@@ -805,7 +823,7 @@ spec:
         waiting: { show: ($recState == "found" and $apb != "" and $apd != "" and $chd != "" and $chd != $apd and (($rd["chart.version"] // "") | tostring) != ""),
                    version: (($rd["chart.version"] // "") | tostring), href: ("/blueprints/onboard?name=" + $bpName) },
         # The health roll-up over the compositions (BPD-1): one bar, the share that is Ready, before the list.
-        rollup: { show: ($compsError == "" and $nComps > 0), state: (if $compsError != "" then (if ((.compsError // null) | readCauseKind) == "denied" then "denied" else "unread" end) elif $nComps == 0 then "none" else "list" end), percent: (if $nComps == 0 then 0 else (($nReady * 100 / $nComps) | floor) end),
+        rollup: { show: ($compsError == "" and $nComps > 0), state: (if $compsError != "" then (if (([ (.compsError // null), (.compsSharedError // null) ]) | readCauseKind) == "denied" then "denied" else "unread" end) elif $nComps == 0 then "none" else "list" end), percent: (if $nComps == 0 then 0 else (($nReady * 100 / $nComps) | floor) end),
                   color: (if $nBad > 0 then "red" elif $nReady < $nComps then "orange" else "green" end),
                   labelKey: "app.blueprints.detail.rollup-label", label: (($nReady | tostring) + " Ready, " + (($nComps - $nReady) | tostring) + " not ready"),
                   labelParams: { ready: $nReady, other: ($nComps - $nReady) },
@@ -828,7 +846,8 @@ spec:
         # definition owns the chart and before 2.13.137, so absent is null and nothing is drawn. The
         # action sentence is the generated reason table's for SchemaDefaultsDiffer (_reason-actions.tpl).
         schemaDefaults: schemaDefaultsNotice(($d.status.schemaDefaults // null);
-          ({type: "SchemaDefaultsMatchValues", status: "False", reason: "SchemaDefaultsDiffer"} | cdReasonAction | (.action // ""))),
+          ({type: "SchemaDefaultsMatchValues", status: "False", reason: "SchemaDefaultsDiffer"} | cdReasonAction | (.action // ""));
+          ({type: "SchemaDefaultsMatchValues", status: "False", reason: "SchemaDefaultsDiffer"} | cdReasonAction | (.actionKey // ""))),
         # The "Inputs" line (portal.inferredInputsDefs, _inferred-inputs.tpl): "" for an authored
         # schema or no ConfigMap, so the row is left out; a follower says "Defined by another
         # blueprint <ns/name>", linking the owner (core-provider 2.13.126 status.owner).
@@ -840,17 +859,22 @@ spec:
         # Uninstall's confirmation (UX audit BP-4, approved mockup), the rest action's `confirmation`
         # (button.blueprint-detail-delete): the blueprint's name, what it removes, and the compositions
         # created from it, each with the state every page prints and a link to it, in an amber Alert.
-        # With none, no Alert. When they could not be listed the Alert says so: a failed read is not
-        # "none were created". It says nothing about what happens to those compositions when the
-        # definition goes (not verified). At most ten are listed; the message gives the full count.
+        # Deleting the definition deletes the compositions created from it too, usually with their data,
+        # unless another blueprint of the same kind takes them over, so the Alert says that (the words are
+        # the frontend catalog's, and the English fallbacks here are the same text). With none, no Alert.
+        # When they could not be listed the Alert says so: a failed read is not "none were created", and
+        # it carries the same warning for "if there are any". Whenever there are compositions, or they
+        # could not be listed, the person types the blueprint's name before OK is enabled, so a decision
+        # and not a click. At most ten are listed; the message gives the full count.
         confirmation: ({
             title: ("Uninstall " + $bpName + "?"), titleKey: "app.blueprints.detail.uninstall-title", titleParams: { name: $bpName },
             message: ("This removes the blueprint " + $bpName + " from the Platform."), messageKey: "app.blueprints.detail.uninstall-message", messageParams: { name: $bpName },
             okLabel: "Uninstall", okLabelKey: "app.blueprints.detail.uninstall"
-          } + (if $compsError != "" then { alert: { type: "warning", message: "The compositions created from it could not be listed.", messageKey: "app.blueprints.detail.uninstall-comps-failed" } }
+          } + (if $compsError != "" then { typeToConfirm: { value: $bpName }, alert: { type: "warning", message: "The compositions created from it could not be listed. If there are any, they’re deleted too, usually with their data, unless another blueprint of the same kind takes them over.", messageKey: "app.blueprints.detail.uninstall-comps-failed" } }
                elif ($comps | length) == 0 then {}
-               else { alert: { type: "warning",
-                               message: (($comps | length | tostring) + (if ($comps | length) == 1 then " composition was" else " compositions were" end) + " created from it."
+               else { typeToConfirm: { value: $bpName },
+                      alert: { type: "warning",
+                               message: (($comps | length | tostring) + (if ($comps | length) == 1 then " composition was created from it. It’s deleted too, usually with its data, unless another blueprint of the same kind takes it over." else " compositions were created from it. They’re deleted too, usually with their data, unless another blueprint of the same kind takes them over." end)
                                          + (if ($comps | length) > 10 then " The ten most recent are listed." else "" end)),
                                messageKey: (if ($comps | length) > 10 then "app.blueprints.detail.uninstall-comps-ten" else "app.blueprints.detail.uninstall-comps" end),
                                messageParams: { count: ($comps | length) },

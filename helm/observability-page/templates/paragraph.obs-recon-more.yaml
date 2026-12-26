@@ -16,7 +16,9 @@ spec:
     text: ""
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ "24 of " + ((.matched // 0) | tostring) + " shown here. Full list has all " + ((.matched // 0) | tostring) + "." }'
+  - forPath: textKey
+    expression: '${ "app.observability.more.all" }'
+  - forPath: textParams
+    expression: '${ { cap: 24, total: (.matched // 0) } }'
   resourcesRefs:
     items: []

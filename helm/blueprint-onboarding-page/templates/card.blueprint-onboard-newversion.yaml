@@ -28,10 +28,10 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (.update.state // "none") as $s | if $s == "resolved" then (if (.update.count // 0) > 0 then [ { resourceRefId: "blueprint-newversion-rows" } ] else [] end) + (if ((.update.notCompared // []) | length) > 0 then [ { resourceRefId: "blueprint-newversion-notcompared" } ] else [] end) + [ { resourceRefId: "blueprint-newversion-note" }, { resourceRefId: "blueprint-newversion-form" } ] elif $s == "none" then [] else [ { resourceRefId: (if $s == "same" then "blueprint-newversion-same" else "blueprint-newversion-failed" end) } ] end }'
+    expression: '${ (.update.state // "none") as $s | if $s == "resolved" then (if (.update.count // 0) > 0 then [ { resourceRefId: "blueprint-newversion-rows" } ] else [] end) + (if ((.update.notCompared // []) | length) > 0 then [ { resourceRefId: "blueprint-newversion-notcompared" } ] else [] end) + [ { resourceRefId: "blueprint-newversion-note" }, { resourceRefId: "blueprint-newversion-form" } ] + (if (.update.pending // null) != null then [ { resourceRefId: "blueprint-newversion-pending" } ] else [] end) elif $s == "none" then [] else [ { resourceRefId: (if $s == "same" then "blueprint-newversion-same" else "blueprint-newversion-failed" end) } ] end }'
   resourcesRefs:
     items:
-{{- range $id := list "blueprint-newversion-note:paragraphs" "blueprint-newversion-same:alerts" "blueprint-newversion-failed:alerts" "blueprint-newversion-notcompared:alerts" "blueprint-newversion-rows:tables" "blueprint-newversion-form:forms" }}
+{{- range $id := list "blueprint-newversion-note:paragraphs" "blueprint-newversion-same:alerts" "blueprint-newversion-failed:alerts" "blueprint-newversion-notcompared:alerts" "blueprint-newversion-rows:tables" "blueprint-newversion-form:forms" "blueprint-newversion-pending:paragraphs" }}
 {{- $p := splitList ":" $id }}
     - id: {{ index $p 0 }}
       apiVersion: widgets.templates.krateo.io/v1beta1

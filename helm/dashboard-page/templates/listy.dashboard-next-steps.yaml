@@ -1,4 +1,6 @@
-{{/* THE THREE NEXT STEPS once the first composition is Ready (the approved dashboard canvas, frame 3): change its values, see what it is made of, create another. Each is a card that opens
+{{/* "Change its values" is left out only when the caller's own access review (dashboard-guide, `first.may.patch`) answered a clear NO: a person who may only read the composition is not
+     offered a change they cannot make. With no answer (the read failed, a choice not among the two the review asks about) it stays, the apiserver deciding. The other two lead to pages that
+     read; they stay. THE THREE NEXT STEPS once the first composition is Ready (the approved dashboard canvas, frame 3): change its values, see what it is made of, create another. Each is a card that opens
      where it is done: the first two the composition's own page (where Edit values and the resources live), the third the blueprints the person may create from. Placed by
      flex.dashboard-returning-below, only while the guide shows and the first composition is Ready. */}}
 kind: Listy
@@ -38,6 +40,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ if (.first.card // "") != "ready" then [] else [ { icon: "fa-pen", title: "Change its values", titleKey: "app.dashboard.next-steps.change-title", text: "Edit the values you entered. Saving rolls it out again.", textKey: "app.dashboard.next-steps.change-text", href: (.first.href // "/compositions"), color: "cyan" }, { icon: "fa-sitemap", title: "See what it is made of", titleKey: "app.dashboard.next-steps.see-title", text: "The resources it created, live.", textKey: "app.dashboard.next-steps.see-text", href: (.first.href // "/compositions"), color: "cyan" }, { icon: "fa-plus", title: "Create another", titleKey: "app.dashboard.next-steps.another-title", text: "Start the next one from a blueprint shared with you.", textKey: "app.dashboard.next-steps.another-text", href: "/blueprints", color: "cyan" } ] end }'
+    expression: '${ if (.first.card // "") != "ready" then [] else [ (if .first.may.patch == false then empty else { icon: "fa-pen", title: "Change its values", titleKey: "app.dashboard.next-steps.change-title", text: "Edit the values you entered. Saving rolls it out again.", textKey: "app.dashboard.next-steps.change-text", href: (.first.href // "/compositions"), color: "cyan" } end), { icon: "fa-sitemap", title: "See what it is made of", titleKey: "app.dashboard.next-steps.see-title", text: "The resources it created, live.", textKey: "app.dashboard.next-steps.see-text", href: (.first.href // "/compositions"), color: "cyan" }, { icon: "fa-plus", title: "Create another", titleKey: "app.dashboard.next-steps.another-title", text: "Start the next one from a blueprint shared with you.", textKey: "app.dashboard.next-steps.another-text", href: "/blueprints", color: "cyan" } ] end }'
   resourcesRefs:
     items: []

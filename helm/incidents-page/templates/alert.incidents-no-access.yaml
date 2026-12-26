@@ -1,0 +1,22 @@
+{{/* In place of the incidents card's list when the caller may list incidents nowhere (the namespaces they may read were read, there are none, and cluster-wide is not allowed): the read-failed alert in its refused wording (title and the denied body of incidents-read-failed), never "There are no incidents.", which would claim a quiet platform. Nothing to retry, so no button. A read that FAILED is incidents-read-failed; an allowed read that returned nothing stays "There are no incidents." (incidents-empty). */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incidents-no-access
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, status, range, view, q]
+  apiRef:
+    name: incidents-list
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: warning
+    showIcon: true
+    title: Incidents couldn't be read
+    titleKey: app.incidents.read-failed.title
+    description: Access to the incidents was denied. Ask an administrator to grant you read access.
+    descriptionKey: app.incidents.read-failed.denied
+  resourcesRefs:
+    items: []

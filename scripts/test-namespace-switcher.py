@@ -147,5 +147,23 @@ check(f'the Select CRD at the floor ({floor}) declares every field', (floor_erro
 # The Key siblings (labelKey, panelFooterKey, placeholderKey, X2 step 3) are among what 1.8.91 does not declare.
 check('control: 1.8.91 refuses the new fields', refused('1.8.91'), ['group', 'groupKey', 'groupNote', 'groupNoteKey', 'hint', 'hintKey', 'labelKey', 'panelFooterKey', 'panelHeading', 'placeholderKey', 'searchFrom', 'searchPlaceholder',
                                                  'searchPlaceholderKey', 'standalone', 'summary', 'summaryKey', 'summaryWith', 'summaryWithKey'])
+
+# A person who holds `list` on the composition kinds in their own namespace and nothing on compositiondefinitions (the blueprint lives in another namespace) has `crds` = []:
+# the menu would have no entry. The kinds are also read from the API server's discovery as the caller (portal.sharedKindsStages), and the question stays "where may I `list` one of these kinds".
+menu = named[('RESTAction', 'projects')]['spec']['api']
+steps = {a['name']: a for a in menu}
+check('the menu reads the kinds from the discovery too, after crds, and the Namespaces wait for them', ([a['name'] for a in menu], steps['sharedVersions']['dependsOn']['name'], steps['namespaces']['dependsOn']['name']),
+      (['crds', 'sharedVersions', 'sharedKinds', 'namespaces'], 'crds', 'sharedKinds'))
+check('the Namespaces are still those where the caller may LIST a kind (not get: a person shared one composition by name does not get a namespace)', (steps['namespaces']['userAccessFilter']['verb'], steps['namespaces']['userAccessFilter']['group']), ('list', 'composition.krateo.io'))
+def kinds_asked(crds, shared):
+    proc = subprocess.run(_jqprog.argv(JQ, steps['namespaces']['userAccessFilter']['resourcesFrom']), input=json.dumps({'crds': crds, 'sharedKinds': shared}), capture_output=True, text=True, check=False)
+    if proc.returncode:
+        raise SystemExit(f'{JQ}: {proc.stderr}')
+    return json.loads(proc.stdout)
+DISC = [[{'plural': 'webapps', 'version': 'v1'}, {'plural': 'dbs', 'version': 'v1'}], [{'plural': 'caches', 'version': 'v2'}]]
+check('a person who may not list the definitions (crds is []): the kinds are those the discovery names', kinds_asked([], DISC), ['caches', 'dbs', 'webapps'])
+check('an administrator: the kinds the definitions name and the discovery names are the same set as before, once each', kinds_asked(['dbs', 'webapps', 'caches'], DISC), ['caches', 'dbs', 'webapps'])
+check('a platform that restricts discovery keeps what the definitions gave (added, never replaced)', kinds_asked(['dbs'], []), ['dbs'])
+check('nothing readable: nothing asked, no namespace offered', kinds_asked([], []), [])
 print(f'namespace switcher: {failures} failure(s)')
 sys.exit(failures)

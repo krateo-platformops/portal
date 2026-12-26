@@ -26,7 +26,7 @@ metadata:
 spec:
   {{/* The incident a request is raised from rides in the query string (form.request-new.yaml) and
        reaches every widget on this screen. Declared so the screen stays cacheable. */}}
-  keyExtras: [incidentName, incidentNamespace, compositionName, compositionNamespace, compositionApiVersion, compositionKind, compositionCluster, topic]
+  keyExtras: [incidentName, incidentNamespace, compositionName, compositionNamespace, compositionApiVersion, compositionKind, compositionCluster, tenantNamespace, topic]
   apiRef:
     name: request-raise-context
     namespace: {{ $.Values.namespace }}

@@ -36,6 +36,8 @@ def findings(text):
         word, head = nxt.group(1), rest[:nxt.start()]
         if word == 'labelKey':
             continue
+        if head.strip().startswith('(.label |'):
+            continue  # the chart's own `label` field read into the gate model ({capability, acr, label: (.label | str), ...}), not a row label
         # a labelKey may also come after other fields but before the row's value/lines/ok
         if word in ('value', 'lines', 'ok'):
             if IDENT.match(head.strip().rstrip(',').strip()):

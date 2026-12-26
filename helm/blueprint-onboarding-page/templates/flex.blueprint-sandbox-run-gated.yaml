@@ -1,0 +1,42 @@
+{{/* The Run box of the Sandbox card when no run is in flight (phases none, done and expired): the same Run button the card has, or, when the values stop it (`sandboxValues.blocked`), the disabled Run with the reason. It reads
+blueprint-sandbox-values because whether Run is allowed depends on the chart's inputs, which only the inspect answer has. While a run is requested or running the card places blueprint-sandbox-actions instead, which reads blueprint-onboard-state and follows the
+run live. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-run-gated
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-sandbox-values
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - buttons
+    - paragraphs
+    - flexes
+    vertical: true
+    align: stretch
+    gap: small
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if .sandboxValues.blocked == true then [ { resourceRefId: "blueprint-sandbox-run-blocked-box" } ] else [ { resourceRefId: "blueprint-sandbox-run-box" } ] end }'
+  resourcesRefs:
+    items:
+    - id: blueprint-sandbox-run-box
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-run-box
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: blueprint-sandbox-run-blocked-box
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-run-blocked-box
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET

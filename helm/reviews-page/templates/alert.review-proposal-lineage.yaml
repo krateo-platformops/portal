@@ -21,7 +21,7 @@ spec:
       expression: '${ "app.reviews.lineage.superseded-title" }'
     - forPath: descriptionKey
       expression: >-
-        ${ { "superseded": "app.reviews.lineage.superseded-by", "superseded-missing": "app.reviews.lineage.superseded-by-missing",
+        ${ { "superseded": "app.reviews.lineage.superseded-by", "superseded-missing": "app.reviews.lineage.superseded-by-missing", "superseded-unread": "app.reviews.lineage.superseded-by-unread",
            }[.lineageKind // ""] // "" }
     - forPath: descriptionParams
       expression: '${ .lineageParams // {} }'

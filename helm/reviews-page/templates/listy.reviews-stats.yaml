@@ -25,6 +25,7 @@ spec:
   widgetData:
     itemTemplate:
       rowVariant: statistic
+      tileSize: compact
       primaryText: '{title}'
       secondaryText: '{value}'
       subPrimaryText: '{detail}'

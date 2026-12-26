@@ -59,6 +59,13 @@ spec:
     expression: '${ (if .failed then [] else (.trend // []) end) as $rows | (($rows | last) // {} | .t) as $cur | [ $rows[] | . + (if .t == $cur then { slot: "partial" } else {} end) ] }'
   - forPath: scale
     expression: '${ ([ (if .failed then [] else (.trend // []) end)[] | (.v // 0) ] | max // 0) as $m | { "y": { zero: true, domainMin: 0, domainMax: (if $m <= 4 then 4 else (($m / 4) | ceil) * 4 end), tickCount: 5 } } }'
+  # The legend names only the series that has bars: with the runs unreadable the data holds no "Runs failed" rows (an absent series, never a row of zeros), so its entry would be a swatch for nothing.
+  - forPath: legendLabels
+    expression: >-
+      ${ ((.trend // []) | any(.series == "Runs failed")) as $runs
+         | [ { value: "Proposed", label: "Proposed", labelKey: "app.reviews.trend.series-proposed" },
+             { value: "Decided", label: "Decided", labelKey: "app.reviews.trend.series-decided" } ]
+           + (if $runs then [ { value: "Runs failed", label: "Runs failed", labelKey: "app.reviews.trend.series-runs-failed" } ] else [] end) }
   - forPath: xTimeUnit
     expression: '${ if .trendUnit == "hour" then "hour" else "day" end }'
   resourcesRefs:

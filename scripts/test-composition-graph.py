@@ -98,7 +98,8 @@ def main():
           sorted((e['from'], e['to'], e['inferred'], e['relation']) for e in sg['edges']),
           sorted([('g:Service/ns/web', 'g:Deployment/ns/web', True, 'selector'), ('g:PodDisruptionBudget/ns/web', 'g:Deployment/ns/web', True, 'selector'), ('g:NetworkPolicy/ns/web', 'g:Deployment/ns/web', True, 'selector')]))
     check('selectors: another namespace is never selected', run('graphOf(.o; .r)', {'o': [web, dict(svc, rns='elsewhere')], 'r': []}), None)
-    ctrl = defs().replace('select(.rkind == $r.kind and .rname == $r.name and', 'select(true and')
+    ctrl = defs().replace('($byKN[([$r.kind, $r.name] | tojson)] // [])[]', '$o[]')
+    assert ctrl != defs(), 'the control no longer finds the sibling-exists lookup in the graph template'
     dangling = {'o': [obj('Deployment', 'a', refs=[{'name': 'zz', 'ns': '', 'kind': 'Secret', 'inferred': True, 'key': 'k'}]), obj('Service', 'b')], 'r': []}
     if run('graphOf(.o; .r)', dangling, ctrl) == run('graphOf(.o; .r)', dangling):
         bad += 1

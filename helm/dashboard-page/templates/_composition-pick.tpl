@@ -14,27 +14,31 @@
   no rows. mineOf returns that composition's managed rows (never its _meta row). `found` also emits ONE _meta row per matching composition, carrying its trimmed status (_st) so a composition with no managed entries yet (just created, or managed=[]) is still picked and its rollout can be read; metaOf returns it. A row with no _capi/_ckind (nothing else to tell them apart by) belongs to
   one anonymous composition, so a single composition reads as it always did.
 
-  THE KIND THE LINK NAMES. A link into the page may carry `?apiVersion=<group/version>&kind=<Kind>` (they reach the
-  RESTActions as extras, like every query param): the page then shows exactly that composition, whichever of the same
-  name is outermost. Both must be present to count; with either missing the rule above applies, so a link or bookmark
-  that carries no kind reads as it always did. A kind that matches no composition picks none: the page's not-found state,
-  never another composition of that name.
+  THE KIND THE LINK NAMES. A link into the page may carry `?apiVersion=<group/version>&kind=<Kind>`, or only what it knows: the
+  `kind` alone, or the `plural` (with or without the apiVersion). They reach the RESTActions as extras, like every query param. The
+  page then shows exactly the composition of that kind, whichever of the same name is outermost. `hintKind` is the kind the link
+  means: its `kind`, else the kind of the row `crds` or `namedkind` carries for its `plural` (in the apiVersion's group when it names
+  one); a plural no row knows is a kind nothing has, so it picks none. An apiVersion alone names no kind and the rule above applies, as
+  it does to a link that carries no hint at all, so an old link or bookmark reads as it always did. A hint that matches no composition
+  picks none: the page's not-found state, never another composition of that name. Several versions of one kind and name are the same
+  object: the version the link names, else the last.
 
   Every stage that reads the rows (the apiresources and resources iterators, the final filter) begins with these defs, so
   they pick the same composition.
 */}}
 {{- define "compositions.pickComposition" -}}
+def hintKind: ((.kind // "") | select(. != "")) // (if (.plural // "") == "" then "" else ((.plural | tostring) as $p | (((.apiVersion // "") | split("/")[0]) // "") as $g | [ ((.crds | arrays | .[] | objects), (.namedkind | arrays | .[] | objects)) | select((.plural // "") == $p and (.kind // "") != "" and ($g == "" or (.group // "") == $g)) | .kind ] | (.[0] // "(no kind has this plural)")) end);
 def compGrp($a): (($a // "") | split("/")[0]);
 def verKey($a): (($a // "") | split("/") | (.[1] // "") | ltrimstr("v") | split("-") | map(tonumber? // 0));
 def oneVersion($av): group_by([compGrp(.capi), .ckind]) | map(. as $g | (([ $g[] | select(.capi == $av) ] + [ ($g | sort_by(verKey(.capi)) | last) ]) | .[0]));
 def pickComp($rows; $n; $ns; $av; $k):
   [ ($rows // [])[] | select(._cn == $n and ._cns == $ns) ] as $mine
   | ([ $mine[] | {capi: (._capi // ""), ckind: (._ckind // "")} ] | unique) as $comps0
-  | (if ($av // "") != "" and ($k // "") != "" then [ $comps0[] | select(compGrp(.capi) == compGrp($av) and .ckind == $k) ] else $comps0 end | oneVersion($av // "")) as $comps
+  | (if ($k // "") != "" then [ $comps0[] | select(.ckind == $k and (($av // "") == "" or compGrp(.capi) == compGrp($av))) ] else $comps0 end | oneVersion($av // "")) as $comps
   | ([ $comps[] | . as $c
        | select(([ $mine[] | select(((compGrp(._capi) != compGrp($c.capi)) or (._ckind // "") != $c.ckind)
                                     and (._grp // "") == compGrp($c.capi) and ._name == $n and ._rns == $ns) ] | length) == 0) ]) as $outer
-  | (if ($av // "") != "" and ($k // "") != "" then $comps elif ($outer | length) > 0 then $outer else $comps end) | sort_by(.capi + "/" + .ckind) | .[0];
+  | (if ($k // "") != "" then $comps elif ($outer | length) > 0 then $outer else $comps end) | sort_by(.capi + "/" + .ckind) | .[0];
 def mineOf($rows; $n; $ns; $av; $k):
   pickComp($rows; $n; $ns; $av; $k) as $c
   | if $c == null then [] else [ ($rows // [])[] | select(._cn == $n and ._cns == $ns and (._capi // "") == $c.capi and (._ckind // "") == $c.ckind and ((._meta // false) | not)) ] end;
@@ -56,6 +60,7 @@ def metaOf($rows; $n; $ns; $av; $k):
   compositions.writeTarget, below.
 */}}
 {{- define "compositions.pickItem" -}}
+def hintKind: ((.kind // "") | select(. != "")) // (if (.plural // "") == "" then "" else ((.plural | tostring) as $p | (((.apiVersion // "") | split("/")[0]) // "") as $g | [ ((.crds | arrays | .[] | objects), (.namedkind | arrays | .[] | objects)) | select((.plural // "") == $p and (.kind // "") != "" and ($g == "" or (.group // "") == $g)) | .kind ] | (.[0] // "(no kind has this plural)")) end);
 def pickItem($rows; $av; $k):
   ($rows // []) as $mine
   | def grpOf($a): (($a // "") | split("/")[0]);
@@ -63,7 +68,7 @@ def pickItem($rows; $av; $k):
     def oneVer($rs; $want): ([ $rs[] | select(.av == $want) ]) as $e
       | if ($e | length) > 0 then $e else ($rs | sort_by(verKey(.av)) | (last // {}) | .av) as $l | [ $rs[] | select(.av == $l) ] end;
     def collapse($rs; $want): [ $rs | group_by([grpOf(.av), .k])[] | oneVer(.; $want)[] ];
-  if ($av // "") != "" and ($k // "") != "" then collapse([ $mine[] | select(.k == $k and grpOf(.av) == grpOf($av)) ]; $av)
+  if ($k // "") != "" then collapse([ $mine[] | select(.k == $k and (($av // "") == "" or grpOf(.av) == grpOf($av))) ]; $av)
     else ([ $mine[] | . as $h
             | select(([ $mine[] | select(grpOf(.av) != grpOf($h.av) or .k != $h.k) | (.paths // [])[] | tostring | . as $s | split("/") as $p
                         | select(($p | length) >= 5 and $p[1] == "apis" and $p[2] == grpOf($h.av) and $p[-1] == $h.n
@@ -83,20 +88,21 @@ def pickItem($rows; $av; $k):
   filter, so the apiserver's RBAC decides what is visible. Nothing about the definition (name, namespace, blueprint, target) is learned
   here: the rows carry empty cdName/cdNamespace/target.
 
-  Gated on ?extras name, namespace, apiVersion and kind: without them the step makes no call.
+  Gated on ?extras name, namespace, apiVersion and a kind or a plural: without them the step makes no call. (A kind or a plural alone names
+  no version to read, so it is resolved only among the kinds `crds` knows.)
 */}}
 {{- define "compositions.namedKindStage" -}}
 - name: namedkind
   dependsOn:
     name: crds
-    iterator: '(.apiVersion // "") as $av | (.kind // "") as $k | if (.name // "") == "" or (.namespace // "") == "" or ($k | test("^[A-Za-z][A-Za-z0-9]*$") | not) or ($av | test("^composition\\.krateo\\.io/[a-z0-9]([-a-z0-9]*[a-z0-9])?$") | not) then [] else [ { version: ($av | split("/")[1]) } ] end'
+    iterator: '(.apiVersion // "") as $av | (.kind // "") as $k | (.plural // "") as $pl | if (.name // "") == "" or (.namespace // "") == "" or (($k != "" or $pl == "") and ($k | test("^[A-Za-z][A-Za-z0-9]*$") | not)) or ($k == "" and ($pl | test("^[a-z0-9]+$") | not)) or ($av | test("^composition\\.krateo\\.io/[a-z0-9]([-a-z0-9]*[a-z0-9])?$") | not) then [] else [ { version: ($av | split("/")[1]) } ] end'
   path: ${ "/apis/composition.krateo.io/" + .version }
   verb: GET
   headers:
     - 'Accept: application/json'
   continueOnError: true
   errorKey: namedkindError
-  filter: '(.extras.kind // "") as $k | (.extras.apiVersion // "") as $av | [ .namedkind.resources[]? | select((.kind // "") == $k and ((.name // "") | test("/") | not)) | {plural: .name, version: ($av | split("/")[1]), kind: .kind, group: "composition.krateo.io", cdName: "", cdNamespace: "", target: ""} ]'
+  filter: '(.extras.kind // "") as $k | (.extras.plural // "") as $pl | (.extras.apiVersion // "") as $av | [ .namedkind.resources[]? | select((($k != "" and (.kind // "") == $k) or ($k == "" and $pl != "" and (.name // "") == $pl)) and ((.name // "") | test("/") | not)) | {plural: .name, version: ($av | split("/")[1]), kind: .kind, group: "composition.krateo.io", cdName: "", cdNamespace: "", target: ""} ]'
 {{- end -}}
 
 {{/* The kinds a stage may search: the definitions the caller may list, plus the one kind the link names. */}}
@@ -133,7 +139,7 @@ def pickItem($rows; $av; $k):
   A label that is not one path segment is never used (it is spliced into the discovery path).
 
   writeTarget($in) takes the whole input of a RESTAction that has the stages crds, found and labelserved (and the extras name, namespace,
-  apiVersion, kind), picks the composition as pickItem does, and returns {group, kind, version, apiVersion}: apiVersion is the address of a write,
+  apiVersion, kind), picks the composition as pickItem does, and returns {group, kind, version, apiVersion, unknown}: apiVersion is the address of a write, `unknown` is true when the label names a version nothing read shows to be served BECAUSE the discovery read FAILED (labelservedError): the address is then a guess and the writes are off,
   and is the picked object's own apiVersion when nothing above decides. Needs pickItem in the same program.
 */}}
 {{- define "compositions.writeTarget" -}}
@@ -152,7 +158,7 @@ def writeTarget($in):
   ($in.name // "") as $n | ($in.namespace // "") as $ns
   | ([ ($in | {{ include "compositions.foundRows" . }})[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false)) ]) as $mine
   | (pickItem([ $mine[] | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace, paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
-              ($in.apiVersion // ""); ($in.kind // "")) | map(.v)[0] // {}) as $d
+              ($in.apiVersion // ""); ($in | hintKind)) | map(.v)[0] // {}) as $d
   | wvGrp($d.apiVersion) as $g
   | ($d.kind // "") as $k
   | ([ $mine[] | select((.kind // "") == $k and wvGrp(.apiVersion) == $g) | wvOf(.apiVersion) ] | unique) as $read
@@ -164,7 +170,9 @@ def writeTarget($in):
   | ([ $defRows[] | select($cdn != "" and (.cdName // "") == $cdn and (.cdNamespace // "") == $cdns) | .version ] | first // "") as $owner
   | ($defRows | map(.version) | unique) as $defs
   | writeVersion($label; $read; $served; $owner; $defs; wvOf($in.apiVersion)) as $wv
-  | { group: $g, kind: $k, version: $wv, apiVersion: (if $wv == "" or $g == "" then ($d.apiVersion // "") else ($g + "/" + $wv) end) };
+  | (((($in.labelservedError // null) | (. != null and . != [] and . != "")) and $label != "" and wvSegment($label)
+      and (($read | index($label)) == null) and (($served | index($label)) == null))) as $unknown
+  | { group: $g, kind: $k, version: $wv, apiVersion: (if $wv == "" or $g == "" then ($d.apiVersion // "") else ($g + "/" + $wv) end), unknown: $unknown };
 {{- end -}}
 
 {{/*

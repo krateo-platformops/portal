@@ -50,7 +50,7 @@ spec:
        each incident's pre-filled form is its own cache cell: a widget served extras it does not
        declare is never cached, and one that shared a cell across incidents would pre-fill one
        incident's text into another's request. */}}
-  keyExtras: [incidentName, incidentNamespace, compositionName, compositionNamespace, compositionApiVersion, compositionKind, compositionCluster, topic]
+  keyExtras: [incidentName, incidentNamespace, compositionName, compositionNamespace, compositionApiVersion, compositionKind, compositionCluster, tenantNamespace, topic]
   apiRef:
     name: request-raise-context
     namespace: {{ $.Values.namespace }}
@@ -156,6 +156,9 @@ spec:
          every other visit keeps the plain 6. */}}
     - forPath: textareas
       expression: '${ [ { name: "description", rows: (if (.noticeLead // "") == "composition" then 10 else 6 end) } ] }'
+    {{/* What is added to the request: one calm line under Description naming the person's role (request-raise-context, `roleHelp`); none when there is no role to add. */}}
+    - forPath: fieldHelp
+      expression: '${ .roleHelp // [] }'
     - forPath: buttonConfig.secondary.navigateTo
       expression: '${ .cancelTo // "/service-desk" }'
     - forPath: actions.rest[0].payload.metadata.annotations

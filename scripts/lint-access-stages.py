@@ -33,6 +33,7 @@ CLUSTER_WIDE = {
     ('compositions-page', 'composition-share', 'isClusterAdmin'): 'whether the caller is a cluster administrator, which is what lets a group be typed as free text when the platform names no groups: only a cluster-scope create of clusterrolebindings says so, a namespaced grant never does. An answer that cannot be read (the stage continues on error) or is not an explicit yes is read as "not an administrator": the form then offers a person only, never a typed group',
     ('settings-page', 'settings-user-created', 'mayRole'): 'whether "Give access" is offered at all: the form creates a Role in a namespace the person picks later, so the gate asks for create roles at cluster scope (a cluster-wide grant); a narrower grant leaves the button off, as before',
     ('alerts-page', 'obs-alerts', 'listAll'): 'whether the caller may list alerts in EVERY namespace: the scope line says "every namespace" only on an explicit yes, otherwise it counts the namespaces the caller can read',
+    ('portal', 'compositions-list', 'cdListAll'): 'whether the caller may list composition definitions in EVERY namespace: with the namespaces they may list them in, it tells "nothing is shared with this caller" from "the platform has none"; only an explicit no, with no error, counts as "may list nowhere"',
     ('incidents-page', 'incidents-list', 'listAll'): 'whether the caller may list incidents in EVERY namespace: the scope line says "every namespace" only on an explicit yes, otherwise it counts the namespaces the caller can read',
     ('marketplace-page', 'marketplace-detail', 'mayCreateNs'): 'may the caller create a Namespace: a Namespace has no namespace, so creating one is by nature a question about the whole cluster, asked of the caller own RBAC to say whether the missing namespace of an operator install can be created for them',
     ('portal', 'blueprint-palette', 'mayListCrds'): 'may the caller list CustomResourceDefinitions cluster-wide: the same request as the list above it, asked of the caller own RBAC, which is a cluster-wide list',
@@ -45,8 +46,9 @@ SEEN = set()
 
 
 def cluster_scoped_get(a):
-    """`get` of one Namespace by name: a Namespace has no namespace, so the question is about that object, not about the whole cluster."""
-    return a.get('verb') == 'get' and a.get('group', '') == '' and a.get('resource') == 'namespaces' and bool(a.get('name'))
+    """`get` of one Namespace or one CustomResourceDefinition by name: neither has a namespace, so the question is about that object, not about the whole cluster."""
+    kind = (a.get('group', ''), a.get('resource'))
+    return a.get('verb') == 'get' and kind in (('', 'namespaces'), ('apiextensions.k8s.io', 'customresourcedefinitions')) and bool(a.get('name'))
 
 
 def findings(docs, chart):
@@ -93,6 +95,9 @@ def control():
     # A `get` of a Namespace by name needs no namespace (a Namespace is cluster-scoped); the same shape on a namespaced kind, or a list of namespaces, still does.
     nsget = {'access': {'verb': 'get', 'group': '', 'resource': 'namespaces', 'name': 'x'}}
     assert findings(ra(nsget), 'c') == [], 'control: a get of a Namespace by name is flagged'
+    crdget = {'access': {'verb': 'get', 'group': 'apiextensions.k8s.io', 'resource': 'customresourcedefinitions', 'name': 'x.example.io'}}
+    assert findings(ra(crdget), 'c') == [], 'control: a get of a CustomResourceDefinition by name is flagged'
+    assert findings(ra({'access': dict(crdget['access'], verb='list', name='')}), 'c'), 'control: a list of CustomResourceDefinitions with no namespace is not flagged'
     assert findings(ra({'access': {'verb': 'get', 'group': '', 'resource': 'pods', 'name': 'x'}}), 'c'), 'control: a get of a namespaced kind with no namespace is not flagged'
     assert findings(ra({'access': {'verb': 'list', 'group': '', 'resource': 'namespaces'}}), 'c'), 'control: a list of namespaces with no namespace is not flagged'
     assert findings(ra({'access': {'verb': 'get', 'group': '', 'resource': 'namespaces'}}), 'c'), 'control: a get of namespaces with no name is not flagged'

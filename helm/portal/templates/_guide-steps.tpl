@@ -30,7 +30,7 @@ def guideSteps($rolls): ($rolls | length) as $owned | ($rolls[0].ro // null) as 
   | (if $phase == "ready" then (if (any($rolls[]?; .ro.address.open == true)) then "finish" else "process" end) else "wait" end) as $s4
   | (if $owned == 0 then "process" else "finish" end) as $s1
   | (if $owned == 0 then "wait" else "finish" end) as $s2
-  | (([ $rolls[] | select(.ro.phase == "ready") ] | first // null) | if . == null or ((.ns // "") == "") or ((.name // "") == "") then "" else "/compositions/" + .ns + "/" + .name end) as $readyAt
+  | (([ $rolls[] | select(.ro.phase == "ready") ] | first // null) | if . == null or ((.ns // "") == "") or ((.name // "") == "") then "" else "/compositions/" + .ns + "/" + .name + (if ((.av // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end) end) as $readyAt
   | ($rolls[0] // {}) as $nw
   | (($nw.name // "") | tostring) as $nm
   | ((($nw.failure // {}).fields // []) | length > 0) as $onValue

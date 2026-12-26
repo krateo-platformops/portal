@@ -396,7 +396,45 @@ def check_alert_pill_words(chart):
     return f
 
 
-CHECKS = [check_actions_follow_access, check_close_step_follows_access, check_access_checks_have_teeth, check_composition_link, check_analysis_notice_per_reason, check_alert_pill_words]
+def check_open_header_is_gray_once_the_alert_is_over(chart):
+    """The incident page's own header follows the list: an Open incident is gray once its alert is over (evaluated, not paused, OK), red while the
+    alert is active; the word stays Open; an alert that is gone or no alert at all stays red."""
+    f = []
+    def head(state, hyperdx=True, paused=False, gone=False, noalert=False):
+        a = alert()
+        a['status'] = {'state': state}
+        if hyperdx:
+            a['status']['hyperdxAlertId'] = 'hdx-1'
+        if paused:
+            a['metadata']['annotations'] = {'krateo.io/paused': 'true'}
+        out, _ = resolve(chart, incident(), None if (gone or noalert) else a, label=f'header {state}')
+        t = out['headerTags'][0]
+        return t['label'], t['color']
+    expect(f, 'alert OK: gray', head('OK'), ('Open', 'gray'))
+    expect(f, 'alert firing: red', head('ALERT'), ('Open', 'red'))
+    expect(f, 'alert pending: red', head('PENDING'), ('Open', 'red'))
+    expect(f, 'OK but not evaluated: red', head('OK', hyperdx=False), ('Open', 'red'))
+    expect(f, 'OK but paused: red', head('OK', paused=True), ('Open', 'red'))
+    expect(f, 'the alert is gone: red', head('OK', gone=True), ('Open', 'red'))
+    return f
+
+
+def check_alert_chip_says_only_what_the_read_said(chart):
+    """The alert chip under the incident's title: "no longer exists" only for a not-found answer. A refused read, a timeout or another failure names the alert,
+    says nothing about its state and is not "gone"; a refused reader gets no link."""
+    f = []
+    def chip(alert_obj):
+        out, _ = resolve(chart, incident(), alert_obj, label='chip')
+        return out['alertGone'], out['alertUnread'], out['alertTextKey'], bool(out['alertRoute'])
+    NF = 'ERROR:alerts "sre-probe-failing" not found'
+    expect(f, 'the alert exists: a link, not gone', chip(alert()), (False, False, 'app.incidents.detail.alert-label', True))
+    expect(f, 'not found: the alert no longer exists', chip('ERROR:the server could not find the requested resource'), (True, False, 'app.incidents.detail.alert-gone', False))
+    expect(f, 'refused (403): not gone, the name only, no link', chip('ERROR:alerts is forbidden: User cannot get resource alerts'), (False, True, 'app.incidents.detail.alert-label', False))
+    expect(f, 'timeout: not gone, the name with its link', chip('ERROR:context deadline exceeded'), (False, True, 'app.incidents.detail.alert-label', True))
+    return f
+
+
+CHECKS = [check_actions_follow_access, check_close_step_follows_access, check_access_checks_have_teeth, check_composition_link, check_analysis_notice_per_reason, check_alert_pill_words, check_open_header_is_gray_once_the_alert_is_over, check_alert_chip_says_only_what_the_read_said]
 
 
 def main():

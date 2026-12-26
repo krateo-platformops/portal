@@ -242,7 +242,13 @@ spec:
                            elif .unavailable then "no analysis agent"
                            elif .error != "" then "analysis failed"
                            elif .state == "Analyzing" then "analyzing"
-                           else "—" end) })) as $shaped
+                           else "—" end),
+                   causeKey: (if .statement != "" then ""
+                              elif .byPerson then "app.incidents.cause.human"
+                              elif .unavailable then "app.incidents.cause.no-agent"
+                              elif .error != "" then "app.incidents.cause.failed"
+                              elif .state == "Analyzing" then "app.incidents.cause.analyzing"
+                              else "" end) })) as $shaped
     | ($shaped[0] // null) as $rep
     | [ $shaped[] | select(.open) ] as $open
     | [ $shaped[] | select(.open | not) ] as $ended
@@ -254,8 +260,10 @@ spec:
     | (if $rep == null then false elif $repFailed then false else (($rep.structured // false) or (($repText | length) > 0)) end) as $repProduced
     # THE WARNINGS, each an amber Alert above the Details card: what the page would otherwise hide.
     # Whether the alert runs at all (not accepted by HyperDX, or firing with no incident) ...
-    | (if $haid == "" then { title: "Not running", text: ("HyperDX hasn't accepted this alert, so nothing checks it."
-                                                          + (if $creator and ($st.error // "") != "" then " The Manifest tab shows the error." else "" end)) }
+    | (if $haid == "" then { title: "Not running",
+                             text: ("HyperDX hasn’t accepted this alert, so nothing checks it."
+                                    + (if $creator and ($st.error // "") != "" then " The Manifest tab shows the error." else "" end)),
+                             withError: ($creator and ($st.error // "") != "") }
        else null end) as $runWarning
     # ... and whether it fires with no incident opened: what to do next depends on what the caller may read (the provider's logs are a platform administrator's, so a tenant is told to ask one), each its own widget with its own words by key.
     | (if $haid != "" and $state == "ALERT" and ($paused | not) and $opensIncidents and ($open | length) == 0 then (if $creator then "logs" else "ask" end) else "" end) as $noIncident
@@ -330,8 +338,8 @@ spec:
         paused: $paused,
         # What the caller may do to THIS alert (the probes above): Edit, Pause and Resume follow canUpdate, Delete canDelete.
         # Always a boolean; false only on an explicit no.
-        canUpdate: may(.mayUpdate),
-        canDelete: may(.mayDelete),
+        canUpdate: (($presence == "present") and may(.mayUpdate)),
+        canDelete: (($presence == "present") and may(.mayDelete)),
         # Every incident of this alert, open or ended: Delete removes the alert and the incidents stay, so the
         # confirmation says how many (not only the five the Incidents tab lists).
         incidentCount: ($incs | length),
@@ -373,7 +381,7 @@ spec:
         detailsMd: $detailsMd,
         facts: ([ (if ($creator or (($sp.metricRef.name // "") != "")) then ({ label: "Watches", labelKey: "app.alerts.detail.fact-watches", value: $watchesText } + { valueKey: "app.alerts.detail.watches", valueParams: { kind: (if ($sp.metricRef.name // "") != "" then "metric" elif $where == "" then "all" else "where" end), signal: ($signal | ascii_downcase | if . == "logs" or . == "metric" or . == "traces" or . == "logvalue" or . == "tracevalue" then . else "other" end), signal_raw: ($signal | ascii_downcase), name: ($sp.metricRef.name // ""), where: $where } }) else empty end),
                   (if $firesWhen != "" then ({ label: "Fires when", labelKey: "app.alerts.detail.fact-fires-when", value: $firesWhen } + (.alert // {} | firesWhenKeyed)) else empty end),
-                  (if (($st.severity // $sp.severity // "") | tostring) != "" then { label: "Severity", labelKey: "app.alerts.detail.fact-severity", value: (($st.severity // $sp.severity) | tostring) } else empty end),
+                  (if (($st.severity // $sp.severity // "") | tostring) != "" then { label: "Severity", labelKey: "app.alerts.detail.fact-severity", value: (($st.severity // $sp.severity) | tostring) } + ({Critical: {valueKey: "app.incidents.severity.critical"}, High: {valueKey: "app.incidents.severity.high"}, Medium: {valueKey: "app.incidents.severity.medium"}, Low: {valueKey: "app.incidents.severity.low"}}[(($st.severity // $sp.severity) | tostring)] // {}) else empty end),
                   (if $iw != null then ({ label: "Checked", labelKey: "app.alerts.detail.fact-checked", value: $iw.every } + ($interval | everyKeyed)) else empty end),
                   (if $since != "" then ({ ALERT: { label: "Firing since", labelKey: "app.alerts.detail.fact-firing-since" },
                                            PENDING: { label: "Pending since", labelKey: "app.alerts.detail.fact-pending-since" },
@@ -383,10 +391,10 @@ spec:
         analysisWarning: $analysisWarning,
         # The Incidents tab: every unresolved incident, then the five latest ended ones, newest first
         # within each; # is the incident's number among the alert's incidents.
-        incidents: ($open + $ended[0:5] | map({ name, namespace, cause, state, stateKey: ({ Open: "app.incidents.state-word.open", Analyzing: "app.incidents.state-word.analyzing", Verifying: "app.incidents.state-word.verifying", Resolved: "app.incidents.state-word.resolved", Closed: "app.incidents.state-word.closed" }[.state] // null), when, route,
+        incidents: ($open + $ended[0:5] | map({ name, namespace, cause, causeKey, state, stateKey: ({ Open: "app.incidents.state-word.open", Analyzing: "app.incidents.state-word.analyzing", Verifying: "app.incidents.state-word.verifying", Resolved: "app.incidents.state-word.resolved", Closed: "app.incidents.state-word.closed" }[.state] // null), when, route,
                                                  number: (if .place == null then "" else (.place | tostring) end) })),
         incidentsOpen: ($open | length),
-        incidentsTab: ("Incidents" + (if ($open | length) > 0 then " · " + ($open | length | tostring) + " open" else "" end)),
+        incidentsTab: ("Incidents" + (if ($open | length) > 0 then " · " + ($open | length | tostring) + " unresolved" else "" end)),
         analysisRoute: ($analysisWarning.route // ""),
         # Why the Console card has no HyperDX link, said instead of the card disappearing: "url" when no console address is
         # configured, "id" when HyperDX holds no alert or dashboard for this alert; "" when there is a link.

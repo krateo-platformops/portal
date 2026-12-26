@@ -116,11 +116,12 @@ def resolve(chart, name, responses, extras):
             items = items if isinstance(items, list) else []
         collected = []
         for item in items:
-            path = tbi.jq(expr(step['path']), item) if expr(step['path']) else step['path']
+            path = tbi.jq(expr(step['path']), item) if expr(step.get('path')) else step.get('path')
             dialled.append((sname, path))
             if sname not in responses:
                 continue
-            raw = responses[sname](path) if callable(responses[sname]) else responses[sname]
+            fn = responses[sname]
+            raw = (fn(path, item) if fn.__code__.co_argcount == 2 else fn(path)) if callable(fn) else fn   # an access stage has no path: its callable takes (path, item)
             if isinstance(raw, Err):
                 assert step.get('continueOnError'), f'{sname} fails without continueOnError'
                 data.setdefault(key, []).append(raw.value)
@@ -157,7 +158,7 @@ def listed_raw(chart, raw):
 
 
 def detail(chart, gid='g-orders', **resp):
-    r = {'group': resp.get('group'), 'people': resp.get('people', {'items': [], 'next': '', 'total': 0}), 'all': resp.get('all', dict(listing(), effectiveWithinSeconds=3600))}
+    r = {'group': resp.get('group'), 'people': resp.get('people', {'items': [], 'next': ''}), 'all': resp.get('all', dict(listing(), effectiveWithinSeconds=3600))}
     if 'roles' in resp:
         r['accessRoles'] = resp['roles']
     r = {k: v for k, v in r.items() if v is not None}
@@ -311,7 +312,7 @@ def check_detail_reads_and_shape(chart):
         {'username': 'bo', 'displayName': '', 'atNextSignIn': 'stays', 'removable': True},
         {'username': 'cy', 'displayName': 'Cy', 'atNextSignIn': 'stays', 'removable': False}], 'next': 'n', 'total': 14},
         all=listing(GROUPS))
-    expect(f, 'three reads of the service, the group first, then the three Roles Give access would find', [d[0] for d in dialled], ['group', 'people', 'all', 'accessRoles', 'accessRoles', 'accessRoles'])
+    expect(f, 'three reads of the service, the group first, then the three Roles Give access would find, then the three of Take access away (the role bindings, the right to delete them and Roles in the namespace of the one row)', [d[0] for d in dialled], ['group', 'people', 'all', 'accessRoles', 'accessRoles', 'accessRoles', 'grantBindings', 'mayDeleteBindings', 'mayDeleteRoles'])
     expect(f, 'the group path is its id', dialled[0][1], '/identity/v1/groups/g-orders')
     expect(f, 'the people path', dialled[1][1], '/identity/v1/groups/g-orders/people?limit=100')
     expect(f, 'the name is the real name', out['group']['name'], '/projects/orders-team')
@@ -419,7 +420,7 @@ def check_people_that_were_not_read_are_not_an_empty_group(chart):
     could not read, never "No one is in this group yet". Controls: a list that WAS read and is empty still says so; a list that was read shows the table."""
     f = []
     g = full_group()
-    for label, err, key in (('unreachable', Err(UNAVAILABLE), 'app.groups.group-people.unread-body-unreachable'), ('denied', Err(DENIED), 'app.groups.group-people.unread-body')):
+    for label, err, key in (('unreachable', Err(UNAVAILABLE), 'app.groups.group-people.unread-body-unreachable'), ('denied', Err(DENIED), 'app.groups.group-people.unread-denied')):
         out, _ = detail(chart, group=g, people=err)
         expect(f, label + ': flagged unread', out['peopleUnread'], True)
         expect(f, label + ': the card draws the unread sentence, not the empty one and not the table', [i for i in ids(wd(chart, 'Card', 'group-people-card', out, {'id': 'g-orders'}, 'gp-' + label)['items']) if i in ('group-people-unread', 'group-people-empty', 'group-people')], ['group-people-unread'])
@@ -441,7 +442,7 @@ def check_detail_malformed_id_dials_nothing(chart):
         out, dialled = resolve(chart, 'groups-detail', {'group': full_group()}, {'id': bad})
         expect(f, f'id {bad!r:.20} dials nothing', dialled, [])
     _, ok = resolve(chart, 'groups-detail', {'group': full_group()}, {'id': 'a1B2-c3d4-e'})
-    expect(f, 'control: an id the service accepts (letters, digits, hyphens, at most 64) dials the three reads and the three Role names', len(ok), 6)
+    expect(f, 'control: an id the service accepts (letters, digits, hyphens, at most 64) dials the three reads, the three Role names and the three of Take access away', len(ok), 9)
     _, none = resolve(chart, 'groups-detail', {}, {})
     expect(f, 'no id at all dials nothing', none, [])
     return f
@@ -586,6 +587,53 @@ ID = {'id': 'g-orders'}
 def svc(chart, kind, name, out, extras=ID, label=None):
     w = tbi.resolved_widget(chart, kind, name, out, extras, label or name)['spec']['widgetData']
     return w, w['actions']['service']
+
+
+def check_one_number_per_page(chart):
+    """The group's own `people` and the people call's `total` are the same count read by two calls, and can differ by one. The page of ONE group shows `total` from the
+    people call when it is there, else `people`: the header's number, the confirmation, the number DELETE confirms and the "last person" check all use that one number.
+    Neither there: no number, never 0, and Delete is off."""
+    f = []
+    def num(out):
+        d = wd(chart, 'Descriptions', 'group-details', out, ID, 'gd-number')
+        row = [i for i in d['items'] if i.get('labelKey') == 'app.groups.group-details.people'][0]
+        return row['value']
+    g = full_group()          # people = 14
+    for label, people, want in (('the people call says 13', {'items': [], 'next': '', 'total': 13}, '13'), ('the people call has no total', {'items': [], 'next': ''}, '14'), ('both say 14', {'items': [], 'next': '', 'total': 14}, '14')):
+        out, _ = detail(chart, group=g, people=people)
+        expect(f, label + ': the number on the page', out['group']['people'], want)
+        expect(f, label + ': the header shows it', num(out), want)
+        a = svc(chart, 'Button', 'group-delete', out, label='gd-' + label)[1][0]
+        expect(f, label + ': the confirmation counts it and DELETE confirms it', (a['confirmation']['messageParams'], a['query']), ({'count': int(want)}, {'people': want}))
+    # nothing: no number, never 0
+    nog = full_group(); del nog['people']
+    out, _ = detail(chart, group=nog, people={'items': [], 'next': ''})
+    expect(f, 'neither number: no number on the page, count not known', (out['group']['people'], out['group']['countKnown']), ('', False))
+    expect(f, 'neither number: the header shows a dash, not 0', num(out), '—')
+    b = wd(chart, 'Button', 'group-delete', out, ID, 'gd-none')
+    expect(f, 'neither number: Delete is off with its own reason', (b['disabled'], b['disabledReasonKey']), (True, 'app.groups.group-delete.disabled-no-count'))
+    # only the people call has it
+    out, _ = detail(chart, group=nog, people={'items': [], 'next': '', 'total': 5})
+    expect(f, 'only the people call has the number: it is used', (out['group']['people'], out['group']['countKnown']), ('5', True))
+    return f
+
+
+def check_the_groups_below_that_could_not_be_read_are_said(chart):
+    """`inside` (and what blocks a delete) come from the list of ALL groups. When that read failed the page names fewer obstacles than there are: it says so, and Delete is
+    not offered as harmless. Control: a read that worked leaves Delete on."""
+    f = []
+    g = full_group()
+    out, _ = detail(chart, group=g, all=Err(UNAVAILABLE))
+    expect(f, 'a failed read of all groups: flagged', (out['insideUnread'], out['group']['insideUnread']), (True, True))
+    b = wd(chart, 'Button', 'group-delete', out, ID, 'gd-inside-unread')
+    expect(f, 'Delete is off, with its own sentence: the groups inside could not be read', (b['disabled'], b['disabledReasonKey']), (True, 'app.groups.group-delete.disabled-inside-unread'))
+    fl = wd(chart, 'Flex', 'page-group', dict(out, refused='in_use'), dict(ID, refused='in_use@1'), 'pg-inside-unread')
+    expect(f, 'after a refused delete the blocked banner is drawn even with nothing listed', 'group-delete-blocked' in ids(fl['items']), True)
+    al = wd(chart, 'Alert', 'group-delete-blocked', dict(out, refused='in_use'), dict(ID, refused='in_use@1'), 'gdb-inside-unread')
+    expect(f, 'and says it could not be read, after what it can list', [i.get('textKey') for i in al['rowItems']][-1], 'app.groups.unavailable-failed.body')
+    out, _ = detail(chart, group=g, all=dict(listing(), effectiveWithinSeconds=3600))
+    expect(f, 'control: all groups read: not flagged, Delete on', (out['insideUnread'], wd(chart, 'Button', 'group-delete', out, ID, 'gd-inside-read')['disabled']), (False, False))
+    return f
 
 
 def check_delete_sends_the_confirmed_number(chart):
@@ -909,12 +957,13 @@ def check_presets_are_one_definition_with_settings_page(chart):
 
 def check_reads_are_as_the_caller_and_only_the_service(chart):
     """Every read of the groups is the service's, with the person's own token. ONE other read exists, named: the Roles Give access would find (groups-detail/accessRoles),
-    by their exact names, as the caller (no endpoint: the person's own right; no token of the chart's, no Secret)."""
+    by their exact names, as the caller (no endpoint: the person's own right; no token of the chart's, no Secret). The three stages of Take access away are the other exception and have their own check."""
     f = []
     OTHER = ('groups-detail', 'accessRoles')
+    TAKE_AWAY = {('groups-detail', 'grantBindings'), ('groups-detail', 'mayDeleteBindings'), ('groups-detail', 'mayDeleteRoles')}   # checked by check_take_access_away
     for name in ('groups-list', 'groups-detail'):
         for step in chart.get('RESTAction', name)['spec']['api']:
-            if (name, step['name']) == OTHER:
+            if (name, step['name']) == OTHER or (name, step['name']) in TAKE_AWAY:
                 continue
             expect(f, f'{name}/{step["name"]} forwards the token', step.get('exportJwt'), True)
             expect(f, f'{name}/{step["name"]} names the service endpoint', step.get('endpointRef'), {'name': 'groups-service', 'namespace': 'krateo-groups'})
@@ -924,12 +973,114 @@ def check_reads_are_as_the_caller_and_only_the_service(chart):
     ar = [st for st in chart.get('RESTAction', 'groups-detail')['spec']['api'] if st['name'] == 'accessRoles'][0]
     expect(f, 'accessRoles reads Roles, GET only, by an exact name, as the caller (no endpointRef, no exportJwt of the chart\'s)',
            (ar.get('verb'), 'endpointRef' in ar, ar['path'].startswith('${ "/apis/rbac.authorization.k8s.io/v1/roles?fieldSelector=metadata.name%3D" + .name }'), 'userAccessFilter' in ar), ('GET', False, True, False))
-    text = repr([[st.get('path', '') for st in d['spec']['api'] if (d['metadata']['name'], st['name']) != OTHER] for d in chart.docs if d.get('kind') == 'RESTAction'])   # what each stage DIALS (a link text in a filter is not a read)
+    text = repr([[st.get('path', '') for st in d['spec']['api'] if (d['metadata']['name'], st['name']) != OTHER and (d['metadata']['name'], st['name']) not in TAKE_AWAY] for d in chart.docs if d.get('kind') == 'RESTAction'])   # what each stage DIALS (a link text in a filter is not a read)
     for bad in ('rolebindings', 'secrets', '/api/v1', 'rbac.authorization'):
         expect(f, f'no other read of {bad}', bad in text.lower(), False)
     # control: the check does see a read of a role binding when one is there
     probe = repr({'path': '/apis/rbac.authorization.k8s.io/v1/rolebindings'})
     expect(f, 'control: the probe would catch a role-binding read', 'rolebindings' in probe.lower(), True)
+    return f
+
+
+def check_take_access_away(chart):
+    """Take access away, per row of "What uses this group": only what the portal made itself (label krateo.io/managed-by=portal-access, a Role, this group among the subjects) can be taken
+    away; any other row is greyed "outside the portal"; a read that failed or was cut is "not checked", never "outside"; a refusal to delete in the row's namespace greys it with that reason; a Role
+    that another binding still uses stays. The write is the binding first, then the Role, by the live names of the row, through the ONE shared define."""
+    f = []
+    g = full_group()
+    G = g['name']
+    pre = 'krateo-access-projects-orders-team-gorders-'
+
+    def rb(name, ns, role, managed=True, groups=None, rk='Role'):
+        return {'name': name, 'namespace': ns, 'managed': managed, 'roleKind': rk, 'roleName': role, 'groups': [G] if groups is None else groups}
+
+    def raw(items, cont=''):
+        return {'items': [{'metadata': {'name': i['name'], 'namespace': i['namespace'], 'labels': ({'krateo.io/managed-by': 'portal-access'} if i['managed'] else {})},
+                           'roleRef': {'kind': i['roleKind'], 'name': i['roleName']}, 'subjects': [{'kind': 'Group', 'name': x} for x in i['groups']]} for i in items],
+                'metadata': ({'continue': cont} if cont else {})}
+
+    def answers(allowed):   # allowed: namespace -> bool; a namespace not named is not answered
+        return lambda path, item: ({'verb': 'delete', 'namespace': item['namespace'], 'allowed': allowed[item['namespace']]} if item['namespace'] in allowed else None)
+
+    def rows(bound, bindings, mayB=None, mayR=None, **kw):
+        r = {'group': dict(g, boundTo=bound), 'people': {'items': [], 'next': '', 'total': 0}, 'all': dict(listing(), effectiveWithinSeconds=3600)}
+        if bindings is not None:   # the step's OWN filter runs over the raw list, as snowplow does (this file's resolve keeps a response as it is)
+            r['grantBindings'] = bindings if isinstance(bindings, Err) else tbi.jq(grant_filter, {'grantBindings': bindings})
+        if mayB is not None:
+            r['mayDeleteBindings'] = answers(mayB)
+        if mayR is not None:
+            r['mayDeleteRoles'] = answers(mayR)
+        r.update(kw)
+        out = resolve(chart, 'groups-detail', r, {'id': 'g-orders'})[0]
+        return {x['name']: x for x in out['boundTo']}, out
+
+    grant_filter = [st for st in chart.get('RESTAction', 'groups-detail')['spec']['api'] if st['name'] == 'grantBindings'][0]['filter']
+    own, own2, outside, prod = pre + 'viewer', pre + 'editor', 'orders-readers', pre + 'operator'
+    bound = [{'kind': 'RoleBinding', 'name': n, 'namespace': ns} for n, ns in ((own, 'shop'), (own2, 'staging'), (outside, 'billing'), (prod, 'prod'))] + [{'kind': 'ClusterRoleBinding', 'name': 'orders-viewers', 'namespace': ''}]
+    items = [rb(own, 'shop', own), rb(own2, 'staging', own2), rb(outside, 'billing', 'orders-reader', managed=False), rb(prod, 'prod', prod)]
+    ok = {'shop': True, 'staging': True, 'billing': True, 'prod': False}
+    r, _ = rows(bound, raw(items), ok, ok)
+    expect(f, 'what the portal made is its own, with the live names and the level', [(r[n]['grant'], r[n]['bindingName'], r[n]['roleName'], r[n]['level'], r[n]['removeBlocked']) for n in (own, own2)],
+           [('own', own, own, 'viewer', 'false'), ('own', own2, own2, 'editor', 'false')])
+    expect(f, 'a binding the portal did not make is outside, greyed, with its reason', (r[outside]['grant'], r[outside]['removeBlocked'], r[outside]['removeReasonKey'], r[outside]['bindingName']), ('outside', 'true', 'app.groups.group-bound.remove-outside', ''))
+    expect(f, 'a cluster role binding is always outside', (r['orders-viewers']['grant'], r['orders-viewers']['removeBlocked']), ('outside', 'true'))
+    expect(f, 'no right to delete in the namespace greys it with that reason and the namespace', (r[prod]['grant'], r[prod]['removeBlocked'], r[prod]['removeReasonKey'], r[prod]['removeReasonParams']), ('own', 'true', 'app.groups.group-bound.remove-denied', {'namespace': 'prod'}))
+    expect(f, 'the row says first its level and place for what the portal made, its name for the rest', [(r[n]['titleKey'], r[n]['title']) for n in (own, outside)], [('app.groups.group-bound.own-title', 'Access in shop'), ('', outside)])
+    # a managed binding that names another group is not this group's to take away
+    r2, _ = rows(bound, raw([rb(own, 'shop', own, groups=['/other'])] + items[1:]), ok, ok)
+    expect(f, 'a portal-made binding for another group is outside', r2[own]['grant'], 'outside')
+    # not read is never nothing
+    r3, o3 = rows(bound, Err({'message': 'forbidden', 'code': 403}), ok, ok)
+    expect(f, 'a failed read of the role bindings greys every row as not checked', sorted({(x['grant'], x['removeBlocked'], x['removeReasonKey']) for x in r3.values() if x['kind'] == 'RoleBinding'}), [('unchecked', 'true', 'app.groups.group-bound.remove-unchecked')])
+    r4, _ = rows(bound, raw(items, cont='page2'), ok, ok)
+    expect(f, 'a cut list (another page) is not checked either', sorted({x['grant'] for x in r4.values() if x['kind'] == 'RoleBinding'}), ['unchecked'])
+    r5, _ = rows(bound, None, ok, ok)
+    expect(f, 'no answer at all is not checked', sorted({x['grant'] for x in r5.values() if x['kind'] == 'RoleBinding'}), ['unchecked'])
+    # no answer to the access check leaves the action usable: the apiserver decides
+    r6, _ = rows(bound, raw(items), {}, {})
+    expect(f, 'no answer to the right to delete leaves a made row usable', (r6[own]['grant'], r6[own]['removeBlocked']), ('own', 'false'))
+    # a Role another binding still uses stays, and then the right to delete Roles is not asked of the row
+    shared = items + [rb('analysts', 'shop', own, managed=False, groups=['analysts'])]
+    r7, _ = rows(bound, raw(shared), {'shop': True, 'staging': True, 'billing': True, 'prod': True}, {'shop': False, 'staging': True, 'billing': True, 'prod': True})
+    expect(f, 'a Role another binding uses is kept (and not asked for)', (r7[own]['roleShared'], r7[own]['removeBlocked'], r7[own2]['roleShared']), ('true', 'false', 'false'))
+    # the stages: as the caller, reads and checks only, nothing dialled without a group id
+    api = {st['name']: st for st in chart.get('RESTAction', 'groups-detail')['spec']['api']}
+    gb = api['grantBindings']
+    expect(f, 'grantBindings lists role bindings as the caller, one page, no endpoint, no token of the chart\'s', (gb.get('verb'), gb['path'], 'endpointRef' in gb, 'exportJwt' in gb, 'userAccessFilter' in gb, gb.get('continueOnError'), gb.get('errorKey')),
+           ('GET', '/apis/rbac.authorization.k8s.io/v1/rolebindings?limit=500', False, False, False, True, 'grantBindingsError'))
+    expect(f, 'the two right-to-delete stages ask `delete` of rolebindings and roles, per namespace', [(api[n]['access']['verb'], api[n]['access']['resource'], api[n]['access']['namespace']) for n in ('mayDeleteBindings', 'mayDeleteRoles')],
+           [('delete', 'rolebindings', '${ .namespace }'), ('delete', 'roles', '${ .namespace }')])
+    for n in ('grantBindings', 'mayDeleteBindings', 'mayDeleteRoles'):
+        expect(f, f'{n} dials nothing without a group id', tbi.jq(api[n]['dependsOn']['iterator'], {'group': dict(g, id='')}), [])
+        expect(f, f'{n} is dialled with one', len(tbi.jq(api[n]['dependsOn']['iterator'], {'group': g})) >= 1, True)
+    expect(f, 'no secret is read', 'secrets' in repr(api).lower(), False)
+    # the widget: the action greys by the row's own state and writes binding first, then Role, from the row's own names
+    _, out = rows(bound, raw(items), ok, ok)
+    w = wd(chart, 'Listy', 'group-bound', out, {'id': 'g-orders'}, 'group-bound-take-away')
+    ra = w['itemTemplate']['rowActions']
+    expect(f, 'the row action greys by removeBlocked with the row\'s own reason key and params', [(a['actionId'], a['disabledWhenKey'], a['disabledReasonKeyField'], a['disabledReasonParamsField']) for a in ra],
+           [('take-access-away', 'removeBlocked', 'removeReasonKey', 'removeReasonParams')])
+    act = w['actions']['rest'][0]
+    expect(f, 'the write: the binding, then the Role', [o['resourceRefId'] for o in act['ops']], ['delete-grant-binding', 'delete-grant-role'])
+    expect(f, 'the names are the row\'s, the Role op is conditional', ([(p['name'], p['value']) for p in act['ops'][0]['payloadToOverride']], 'when' in act['ops'][0], act['ops'][1].get('when')),
+           ([('metadata.name', '${ .json.bindingName }'), ('metadata.namespace', '${ .json.namespace }')], False, '${ (.json.roleShared // "false") != "true" }'))
+    expect(f, 'the confirmation names the group and the namespace of the clicked row', (act['confirmation']['titleParams'], act['confirmation']['messageParams']['level']), ({'group': '${groupName}', 'namespace': '${namespace}'}, '${level}'))
+    row = ([x for x in w['dataSource'] if x['bindingName'] == own] or [{}])[0]
+    expect(f, 'the row carries what the action fills from it', sorted(k for k in ('groupName', 'namespace', 'bindingName', 'roleName', 'level', 'roleShared', 'removeBlocked') if k in row), sorted(('groupName', 'namespace', 'bindingName', 'roleName', 'level', 'roleShared', 'removeBlocked')))
+    # control: the check sees a row the portal did not make
+    expect(f, 'control: the unmade row is not removable', [x['removeBlocked'] for x in w['dataSource'] if x['primary'] == outside], ['true'])
+    return f
+
+
+def check_take_access_away_and_revoke_share_one_define(chart):
+    """The binding-then-Role order is ONE define (access.deletePairOps): settings-page's Revoke and the group page's row action both use it (the copy is byte-identical: test-copied-helpers)."""
+    f = []
+    rv = chart.get('Button', 'access-revoke') if any(d.get('kind') == 'Button' and d['metadata']['name'] == 'access-revoke' for d in chart.docs) else None
+    here = open(os.path.join(CHART_DIR, 'templates', 'listy.group-bound.yaml'), encoding='utf-8').read()
+    expect(f, 'the group page row action includes the shared define', 'include "access.deletePairOps"' in here, True)
+    src = open(os.path.join(REPO, 'helm', 'settings-page', 'templates', 'button.access-revoke.yaml'), encoding='utf-8').read()
+    expect(f, 'settings-page Revoke includes the same define', 'include "access.deletePairOps"' in src, True)
+    expect(f, 'neither writes the pair by hand', ('- resourceRefId: delete-grant-binding' in here, '- resourceRefId: delete-grant-binding' in src), (False, False))
     return f
 
 
@@ -1409,8 +1560,8 @@ def write_problems(docs):
                 expect(f, who + ' names no endpoint: it runs as the person through /call', any(('endpointRef' in op) for op in (a.get('ops') or [])), False)
             expect(f, who + ' shows a waiting state while it is out', (a.get('loading') or {}).get('display'), True)
             expect(f, who + ' has no retry of its own', any(k in a for k in ('retry', 'retries', 'repeat', 'autoRetry')), False)
-    expect(f, 'the walk saw exactly the seven changes the pages can make (a change added or lost is a reviewed edit of this list)', sorted(seen),
-           ['Button/group-delete', 'Form/group-add-person-form', 'Form/group-create-inside-form', 'Form/group-describe-form', 'Form/group-give-access', 'Form/groups-create-form', 'Table/group-people'])
+    expect(f, 'the walk saw exactly the eight changes the pages can make (a change added or lost is a reviewed edit of this list)', sorted(seen),
+           ['Button/group-delete', 'Form/group-add-person-form', 'Form/group-create-inside-form', 'Form/group-describe-form', 'Form/group-give-access', 'Form/groups-create-form', 'Listy/group-bound', 'Table/group-people'])
     return f
 
 
@@ -1508,11 +1659,14 @@ def check_removing_yourself_or_the_last_person_is_warned_before(chart):
     got, _ = flags(gives, one, None)
     expect(f, 'control: an unknown caller is warned about nobody (no warning, no block)', [x[1] for x in got], ['no', 'no'])
     unknown = full_group(); unknown['bindings'] = 1; unknown.pop('people', None)
-    got, _ = flags(unknown, only, 'x')
+    only_nt = {k: v for k, v in only.items() if k != 'total'}   # the people call gave no total: the group's own number (here none) is the one number
+    got, _ = flags(unknown, only_nt, 'x')
     expect(f, 'control: with no people count the page never says "last"', got, [('ana', 'no', 'no')])
     many = full_group(); many['bindings'] = 1; many['people'] = 14
-    got, _ = flags(many, only, 'x')
+    got, _ = flags(many, only_nt, 'x')
     expect(f, 'control: a group of 14 has no last person', got, [('ana', 'no', 'no')])
+    got, _ = flags(many, only, 'x')
+    expect(f, 'the one number is the people call\'s total (1): the last person is warned about, whatever the group record says', got, [('ana', 'no', 'yes')])
     # the warning never blocks: Remove stays on for the caller
     out, _ = detail(chart, group=gives, people=one)
     w = wd(chart, 'Table', 'group-people', out, dict(ID, username='ana'), 'warn-block')
@@ -1562,7 +1716,7 @@ def check_against_the_served_crds(chart):
     return []   # filled by main() with --crds / --floor
 
 
-CHECKS = [check_list_rows, check_list_notes_explain_and_do_not_decide, check_list_read_only_and_banner, check_list_first_page, check_list_failures_are_not_an_empty_list, check_an_empty_list_says_what_a_group_is_for_and_a_failed_read_does_not_look_like_it,
+CHECKS = [check_one_number_per_page, check_the_groups_below_that_could_not_be_read_are_said, check_take_access_away, check_take_access_away_and_revoke_share_one_define, check_list_rows, check_list_notes_explain_and_do_not_decide, check_list_read_only_and_banner, check_list_first_page, check_list_failures_are_not_an_empty_list, check_an_empty_list_says_what_a_group_is_for_and_a_failed_read_does_not_look_like_it,
           check_list_without_a_service, check_detail_reads_and_shape, check_detail_details_and_description, check_detail_banner_is_one_and_ordered,
           check_detail_delete_is_disabled_with_the_true_reason, check_detail_failures, check_people_that_were_not_read_are_not_an_empty_group, check_detail_malformed_id_dials_nothing, check_contract_1_6_shapes, check_give_access_is_for_this_group_only, check_delete_sends_the_confirmed_number, check_rule_of_another_kind, check_give_access_per_row, check_a_refused_delete_is_explained_from_fresh_data, check_people_changes, check_create_and_describe, check_every_refusal_has_its_sentence, check_a_leftover_role_is_compared_before_it_is_reused, check_the_services_own_answers_read_as_a_person_would, check_every_recorded_answer_is_read_or_said, check_every_refusal_the_service_sent_has_its_sentence, check_contract_1_9_and_1_10, check_presets_are_one_definition_with_settings_page, check_when_a_change_takes_effect, check_more_people_asks_for_a_bigger_page,
           check_reads_are_as_the_caller_and_only_the_service, check_every_change_is_the_persons_own_confirmed_and_not_repeated, check_the_second_factor_answer_is_recorded_and_left_to_the_frontend, check_what_uses_the_group_is_decided_by_the_number_not_the_list, check_removing_yourself_or_the_last_person_is_warned_before, check_who_can_see_the_names_follows_the_reader_groups, check_a_protected_or_read_only_group_is_changed_by_nothing, check_nothing_is_cached_by_extras_it_does_not_read, check_no_product_name, check_list_page_phone_create_form_and_plain_missing_sentence, check_the_page_is_its_own_chart_with_readers]

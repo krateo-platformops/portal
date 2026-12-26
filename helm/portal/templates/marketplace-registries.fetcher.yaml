@@ -17,21 +17,11 @@
 {{- $ns := .Release.Namespace }}
 {{- $credNs := include "registries.credentialsNamespace" . }}
 {{- $image := $r.fetcherImage }}
-{{- $builtin := (.Values.marketplace | default dict).configMapName | default "blueprints-catalog-index" }}
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: marketplace-registry-fetcher
   namespace: {{ $ns }}
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: marketplace-registry-fetcher-script
-  namespace: {{ $ns }}
-data:
-  registry-fetch.sh: |
-{{ .Files.Get "files/registries/registry-fetch.sh" | indent 4 }}
 ---
 {{/* The aggregated index. Created empty and owned by the fetcher: helm's three-way merge leaves keys the chart never set. */}}
 apiVersion: v1
@@ -75,10 +65,6 @@ rules:
   resources: [configmaps]
   resourceNames: [{{ $r.credentialsListConfigMapName | quote }}]
   verbs: [get, patch]
-- apiGroups: [""]
-  resources: [configmaps]
-  resourceNames: [{{ $builtin | quote }}]
-  verbs: [get]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -182,12 +168,6 @@ spec:
 {{/* Kyverno-generated Jobs' pods carry the label this selects. Enforced only where the CNI enforces NetworkPolicy. */}}
 {{/* Each blockedCidrs entry goes in the ipBlock of ITS OWN address family: an IPv6 range under 0.0.0.0/0 (or the reverse) is refused */}}
 {{/* by the apiserver. */}}
-{{- $dns := $r.dns | default dict }}
-{{- $v4 := list "169.254.0.0/16" "100.100.100.200/32" "168.63.129.16/32" }}
-{{- $v6 := list "fe80::/10" "fd00:ec2::254/128" }}
-{{- range ($r.blockedCidrs | default list) }}
-{{- if contains ":" . }}{{ $v6 = append $v6 . }}{{ else }}{{ $v4 = append $v4 . }}{{ end }}
-{{- end }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -199,51 +179,7 @@ spec:
       app.kubernetes.io/name: marketplace-registry-fetch
   policyTypes: [Egress]
   egress:
-  - to:
-    {{- range $sel := (list ($dns.podLabels | default (dict "k8s-app" "kube-dns")) ($dns.nodeLocalPodLabels | default (dict "k8s-app" "node-local-dns"))) }}
-    - namespaceSelector:
-        matchLabels:
-          kubernetes.io/metadata.name: {{ $dns.namespace | default "kube-system" | quote }}
-      podSelector:
-        matchLabels:
-          {{- range $k, $v := $sel }}
-          {{ $k | quote }}: {{ $v | quote }}
-          {{- end }}
-    {{- end }}
-    {{- range ($dns.cidrs | default list) }}
-    - ipBlock:
-        cidr: {{ . | quote }}
-    {{- end }}
-    ports:
-    - {port: {{ $dns.port | default 53 }}, protocol: UDP}
-    - {port: {{ $dns.port | default 53 }}, protocol: TCP}
-  {{- $api := include "registries.apiServerEgress" . | fromYaml }}
-  {{- if $api.cidrs }}
-  - to:
-    {{- range $api.cidrs }}
-    - ipBlock:
-        cidr: {{ . | quote }}
-    {{- end }}
-  {{- end }}
-  {{- if $api.ports }}
-  - ports:
-    {{- range $api.ports }}
-    - {port: {{ . | int }}, protocol: TCP}
-    {{- end }}
-  {{- end }}
-  - to:
-    - ipBlock:
-        cidr: 0.0.0.0/0
-        except:
-        {{- range $v4 | uniq }}
-        - {{ . | quote }}
-        {{- end }}
-    - ipBlock:
-        cidr: ::/0
-        except:
-        {{- range $v6 | uniq }}
-        - {{ . | quote }}
-        {{- end }}
+  {{- include "registries.egress" (dict "ctx" . "ports" list) | nindent 2 }}
 {{- if (($r.kyverno | default dict).enabled) }}
 ---
 {{/* Kyverno's background controller creates the Jobs. It gets get, list, create and patch on Jobs in THIS namespace only, by a Role and a */}}

@@ -1,4 +1,4 @@
-{{/* "Time range", the label of the range chips. */}}
+{{/* "Raised in the last", the label of the range chips (the drawing: "Opened in the last"; the catalog says "Raised", as the page says "Raise a request"). */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -9,8 +9,8 @@ metadata:
 spec:
   keyExtras: [state, range, view, q]
   widgetData:
-    text: 'Time range'
-    textKey: app.service-desk.toolbar.range-label
+    text: 'Raised in the last'
+    textKey: app.service-desk.toolbar.range-label-raised
     variant: eyebrow
   resourcesRefs:
     items: []

@@ -1,0 +1,25 @@
+{{/* Beside the Submit button of a new version: the record guard (rule 62) refuses a change of the chart.* keys by anybody but the submitter while a submitted version is undecided.
+     Said before the click, in a line, not as a disabled button: the guard decides, the line only says what will happen. Absent when no submitter is on record or the viewer is the submitter. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-newversion-pending
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    size: small
+    type: warning
+    text: "A version submitted by somebody else hasn’t been decided yet. Reject it first, then submit yours."
+    textKey: app.blueprint-onboarding.newversion.pending-other
+  widgetDataTemplate:
+  - forPath: textParams
+    expression: '${ { version: (.update.pending.version // ""), by: (.update.pending.by // "") } }'
+  resourcesRefs:
+    items: []

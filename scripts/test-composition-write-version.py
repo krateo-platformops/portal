@@ -171,6 +171,33 @@ both('no definition readable, no label: the link\'s version, as before',
 both('no definition readable, no label, no link: the highest read by numbers',
      scene([comp(OLD), comp(NEW)], []), NEW)
 
+# A FAILED discovery read is not "OLD is no longer served": the label's version was never checked, so the address above is a guess and the
+# page's writes are off (writeUnknown), the edit form is off with its own notice. An empty answer WITHOUT an error still falls back, as above.
+STATUS = [{'code': 503, 'message': 'unavailable'}]
+def unknown_detail(d): return jq(DETAIL['filter'], d)['writeUnknown']
+def unread_edit(d): return jq(EDIT['filter'], d)['submitDisabled']
+failed = scene([comp(NEW, OLD)], [crd(NEW)], labelservedError=STATUS)
+check('discovery read FAILED, label OLD not read: the writes are off (detail)', unknown_detail(failed), True)
+check('discovery read FAILED, label OLD not read: Save is off (edit form)', unread_edit(failed), True)
+check('control: the same read answered empty, no error: the writes stay on (the definition\'s version)', unknown_detail(scene([comp(NEW, OLD)], [crd(NEW)], served())), False)
+check('control: the same read answered, label served: the writes stay on', unknown_detail(scene([comp(NEW, OLD)], [crd(NEW)], served((OLD, 'K')))), False)
+check('control: an error on a composition whose label was read: nothing to guess, the writes stay on', unknown_detail(scene([comp(NEW, NEW)], [crd(NEW)], labelservedError=STATUS)), False)
+check('control: an error on a composition with no label: the writes stay on', unknown_detail(scene([comp(NEW)], [crd(NEW)], labelservedError=STATUS)), False)
+check('control: a label that is not one path segment is never a version to wait for', unknown_detail(scene([comp(NEW, 'v0-2-99/../x')], [crd(NEW)], labelservedError=STATUS)), False)
+check('control: the label read at the other version too (old link): the writes stay on', unknown_detail(scene([comp(NEW, OLD), comp(OLD, OLD)], [crd(NEW)], labelservedError=STATUS)), False)
+# each write control follows the flag, with the reason
+KEY = 'app.compositions.write.version-unknown'
+def widget_out(name, path, out):
+    w = named(detail_docs, name, 'Button')['spec']['widgetDataTemplate']
+    e = next(x['expression'] for x in w if x['forPath'] == path)
+    return jq(e.strip()[2:-1].strip() if e.strip().startswith('${') else e, out)
+o_failed, o_ok = jq(DETAIL['filter'], failed), jq(DETAIL['filter'], scene([comp(NEW, OLD)], [crd(NEW)], served((OLD, 'K'))))
+for what, name, reason in (('Pause', 'composition-detail-pause', 'disabledReasonKey'), ('Delete', 'composition-detail-delete', 'disabledReasonKey'),
+                           ('Sync now', 'composition-detail-sync-now', 'tooltipKey')):
+    check(f'{what}: off when the version could not be checked', widget_out(name, 'disabled', o_failed), True)
+    check(f'{what}: the reason is the version sentence', widget_out(name, reason, o_failed), KEY)
+    check(f'control {what}: on when it was checked', widget_out(name, 'disabled', o_ok), False)
+
 # a composition that is not there: no address (the page's not-found state)
 check('detail: nothing found gives no address', gvr_detail(scene([], [crd(NEW)])), '')
 
@@ -249,6 +276,18 @@ check('list: label OLD served for another kind: the version read', list_av(OLD, 
 check('list: no label: the version read', list_av('', []), f'{GROUP}/{NEW}')
 check('list: label = the version read: that version', list_av(NEW, []), f'{GROUP}/{NEW}')
 
+def list_flags(lv, ls_rows, **more):
+    d = {'allCompositions': rows(lv), 'labelServed': ls_rows, 'cds': [{'ns': 'ns-bp', 'name': 'bp', 'target': '', 'plural': 'ks'}], 'status': 'all'}
+    d.update(more)
+    r = jq(LIST['filter'], d)['filtered'][0]
+    return (r['canPause'], r['canResume'])
+
+
+check('list: label OLD, discovery read FAILED: Pause and Resume are not offered', list_flags(OLD, [], labelServedError=STATUS), (False, False))
+check('control list: label OLD, discovery answered empty (no error): Pause is offered, through the version read', list_flags(OLD, served()), (True, False))
+check('control list: label OLD served: Pause is offered', list_flags(OLD, served((OLD, 'K')), labelServedError=STATUS), (True, False))
+check('control list: an error and no label: Pause is offered', list_flags('', [], labelServedError=STATUS), (True, False))
+
 # the table and the cards send their row's apiVersion, the link keeps the version read
 comp_docs = detail_docs
 for w in ('compositions-table', 'compositions-cards'):
@@ -263,6 +302,15 @@ check('guide: labelServed waits for the rows that only get reaches too (sharedCo
 fc = next(d for d in dash if d.get('metadata', {}).get('name') == 'dashboard-fc-delete')
 refs = fc['spec']['resourcesRefsTemplate']
 check('guide: the Delete card writes through writeAv', refs[0]['template']['apiVersion'], '${ .first.writeAv }')
+
+# the card's Delete is off, with the reason, when the version could not be checked
+fcw = fc['spec']['widgetDataTemplate']
+fc_expr = lambda path: next(x['expression'] for x in fcw if x['forPath'] == path)
+fc_eval = lambda path, first: jq(fc_expr(path).strip()[2:-1].strip(), {'first': first})
+check('guide card: Delete off when writeUnknown', fc_eval('disabled', {'may': {'delete': True}, 'writeUnknown': True}), True)
+check('guide card: ... with the version sentence', fc_eval('disabledReasonKey', {'may': {'delete': True}, 'writeUnknown': True}), 'app.compositions.write.version-unknown')
+check('control guide card: Delete on when it was checked', fc_eval('disabled', {'may': {'delete': True}, 'writeUnknown': False}), False)
+check('control guide card: a denied Delete keeps its own reason', fc_eval('disabledReasonKey', {'may': {'delete': False}, 'writeUnknown': True}), 'app.compositions.edit.denied')
 
 # ---------------------------------------------------------------------------------------------
 # 7. The edit form shows the values of the version it WRITES through. A read through another version leaves out the fields only

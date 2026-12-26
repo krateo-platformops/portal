@@ -23,9 +23,9 @@ spec:
   {{/* The same sentence by catalog key, its values apart: which scope, the read cause and how many are paused. The scope is
        a word the message chooses by itself (select), so the Italian page names it in Italian. */}}
   - forPath: textKey
-    expression: '${ if .failed then "app.compositions.empty.read-failed" elif (.counts.all // 0) == 0 then "app.compositions.empty.none" elif .status == "attention" then "app.compositions.empty.attention" else "app.compositions.empty.state" end }'
+    expression: '${ if .failed then "app.compositions.empty.read-failed-cause" elif (.counts.all // 0) == 0 then "app.compositions.empty.none" elif .status == "attention" then "app.compositions.empty.attention" else "app.compositions.empty.state" end }'
   - forPath: textParams
-    expression: '${ { scope: ((.scope // "workloads") | if . == "platform" or . == "all" then . else "workloads" end), cause: ((.readCause // "") | tostring), paused: ([ (.stateChips // [])[] | select(.key == "paused") | .count ] | first // 0) } }'
+    expression: '${ { scope: ((.scope // "workloads") | if . == "platform" or . == "all" then . else "workloads" end), cause: ((.readSlug // "") | tostring), paused: ([ (.stateChips // [])[] | select(.key == "paused") | .count ] | first // 0) } }'
   - forPath: type
     expression: '${ if .failed then "warning" else "secondary" end }'
   resourcesRefs:

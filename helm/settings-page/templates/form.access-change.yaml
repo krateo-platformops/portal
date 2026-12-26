@@ -84,8 +84,15 @@ spec:
                 - name: rules
                   value: '${ if .json.preset == "viewer" then [{"apiGroups":["composition.krateo.io","core.krateo.io"],"resources":["*"],"verbs":["get","list","watch"]}] elif .json.preset == "operator" then [{"apiGroups":["composition.krateo.io"],"resources":["*"],"verbs":["get","list","watch","create","update","patch"]},{"apiGroups":["core.krateo.io"],"resources":["*"],"verbs":["get","list","watch"]}] elif .json.preset == "editor" then [{"apiGroups":["composition.krateo.io","core.krateo.io"],"resources":["*"],"verbs":["*"]}] else [{"apiGroups":(.json.apiGroups // []),"resources":(.json.resources // []),"verbs":(.json.verbs // [])}] end }'
   widgetDataTemplate:
+    {{/* The grant was not read: no starting preset (not "viewer"), no write address (the Role's name and namespace stay empty), Save off, and the reason. */}}
     - forPath: initialValues
-      expression: '${ { roleName: (.current.roleName // ""), roleNamespace: (.current.namespace // ""), preset: (.currentPreset // "viewer") } }'
+      expression: '${ if (.unread != false) then { roleName: "", roleNamespace: "", preset: "" } else { roleName: (.current.roleName // ""), roleNamespace: (.current.namespace // ""), preset: .currentPreset } end }'
+    - forPath: submitDisabled
+      expression: '${ (.unread != false) }'
+    - forPath: disabled
+      expression: '${ (.unread != false) }'
+    - forPath: notices
+      expression: '${ if (.unread != false) then [ { type: "warning", title: "The current values couldn’t be read, so nothing can be saved. Close this and try again.", titleKey: "app.shared.edit.values-unread" } ] else [] end }'
   resourcesRefs:
     items:
       - id: patch-role

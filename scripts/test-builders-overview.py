@@ -259,7 +259,7 @@ def check_figures():
     bp = {s['title']: s for s in overview('blueprint')['stats']}
     expect(f, 'blueprint: Drafts counts drafts and ready, captioned with the ready', (bp['Drafts']['value'], bp['Drafts']['caption']),
            ('1', '0 ready to publish'))
-    expect(f, 'blueprint: with the onboarding records unreadable (none in the fixture) Registered claims no approved figure', (bp['Registered']['value'], bp['Registered']['caption']), ('1', 'could not be read'))
+    expect(f, 'blueprint: with the onboarding records unreadable (none in the fixture) Registered claims no approved figure', (bp['Registered']['value'], bp['Registered']['caption']), ('1', 'Approved here: could not be read'))
     # A caption with a comma in it is one caption (a YAML flow mapping would split it into two keys).
     expect(f, 'blueprint: the five figures of the board', [t for t in bp], ['Failed', 'To onboard', 'Change request open', 'Drafts', 'Registered'])
     expect(f, 'blueprint: To onboard keeps its whole caption', bp['To onboard']['caption'], 'merged, installed, not approved')
@@ -613,8 +613,8 @@ def check_onboarding_and_the_next_step():
         return {x['title']: x for x in tbi.resolve(CH, 'blueprint-builder-overview', resp, {'username': 'admin', 'state': 'all'})['stats']}['Registered']
     cert_cat = cm(**{'kafka-topic': {'certified': 'true'}})
     unread_cert = regstat(cert_cat, None)
-    expect(f, 'records unreadable and one certified: no "1 Approved here", the caption says it could not be read',
-           (unread_cert['caption'], unread_cert['captionKey']), ('could not be read', 'app.builders.tile.caption-unread'))
+    expect(f, 'records unreadable and one certified: no "1 Approved here", the caption says what could not be read (the Approved here count), beside a figure that is known',
+           (unread_cert['caption'], unread_cert['captionKey']), ('Approved here: could not be read', 'app.builders.tile.caption-approved-unread'))
     cert_norec = regstat(cert_cat, {'items': []})
     expect(f, 'CONTROL: records read, certified with no approval record: not counted as approved here', (cert_norec['caption'], cert_norec['captionParams']), ('0 Approved here', {'count': 0}))
     cert_rec = regstat(cert_cat, {'items': [rec('kafka-topic', True)]})

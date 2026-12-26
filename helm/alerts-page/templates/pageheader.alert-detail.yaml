@@ -41,8 +41,9 @@ spec:
     - forPath: title
       expression: '${ .displayName // "alert" }'
     {{/* Was tag.alert-detail-state's TWO templates, fused so label and colour cannot disagree. */}}
+    {{/* A person who may not read the alert gets no state pill: nothing was read, so no state is true (it used to say "Not evaluated"). */}}
     - forPath: tags
-      expression: '${ [ ({ label: (.stateLabel // "Pending"), color: (.stateColor // "orange") } + ({ "Firing": { labelKey: "app.alerts.state.firing" }, "Not evaluated": { labelKey: "app.alerts.state.not-evaluated-one" }, "Pending": { labelKey: "app.alerts.state.pending" }, "OK": { labelKey: "app.alerts.state.ok" } }[.stateLabel // "Pending"] // {})) ] + (if (.paused // false) then [ { label: "Paused", labelKey: "app.alerts.detail.tag-paused", color: "gray" } ] else [] end) }'
+      expression: '${ if (.presence // "present") != "present" then [] else ([ ({ label: (.stateLabel // "Pending"), color: (.stateColor // "orange") } + ({ "Firing": { labelKey: "app.alerts.state.firing" }, "Not evaluated": { labelKey: "app.alerts.state.not-evaluated-one" }, "Pending": { labelKey: "app.alerts.state.pending" }, "OK": { labelKey: "app.alerts.state.ok" } }[.stateLabel // "Pending"] // {})) ] + (if (.paused // false) then [ { label: "Paused", labelKey: "app.alerts.detail.tag-paused", color: "gray" } ] else [] end)) end }'
   resourcesRefs:
     items:
     - id: alert-detail-actions

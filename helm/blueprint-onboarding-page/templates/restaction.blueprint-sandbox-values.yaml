@@ -1,0 +1,80 @@
+{{/* THE VALUES PANEL OF THE SANDBOX STEP (?step=sandbox, with a record): what the chart needs, what is saved, whether the platform's sandbox reads it, and who may change it. Its own RESTAction because it holds a POST (the chart is
+     looked at by the render service) and so is never pushed, and blueprint-onboard-state, which the Sandbox step follows live, has none (_sandbox-values.tpl, "WHY ITS OWN RESTACTION"). The input is the page's extras (`name`) and the
+     caller's identity (`username`, `groups`, from the widgets' identityContext). Every read is as the caller, by a LITERAL core path; a 404 is "nothing saved" and "the platform does not say", never a failure. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: blueprint-sandbox-values
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    - name: record
+      dependsOn:
+        name: ""
+        iterator: >-
+          [ . as $d | (($d.name // "") | tostring) as $n
+            | select(($n | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")) and (($n | length) <= 200))
+            | { name: $n } ]
+      path: ${ "/api/v1/namespaces/{{ .Values.recordsNamespace }}/configmaps/blueprint-record-" + .name }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: recordError
+    - name: approverSettings
+      dependsOn:
+        name: record
+        iterator: >-
+          [ . as $d | select(($d.record // null) != null) | { approve: true } ]
+      path: /api/v1/namespaces/{{ .Values.settingsNamespace | default "krateo-system" }}/configmaps/blueprint-rollout-settings
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: approverSettingsError
+    {{/* The values a person typed for this blueprint's sandbox test, and the platform's statement that its runner reads them (_sandbox-values-contract.tpl). */}}
+    - name: sbxValues
+      dependsOn:
+        name: record
+        iterator: >-
+          [ . as $d | select(($d.record // null) != null) | { name: (($d.name // "") | tostring) } ]
+      path: ${ "/api/v1/namespaces/{{ include "blueprint-onboarding.sv.ns" . }}/configmaps/{{ include "blueprint-onboarding.sv.prefix" . }}" + .name }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: sbxValuesError
+    - name: sbxCaps
+      dependsOn:
+        name: record
+        iterator: >-
+          [ . as $d | select(($d.record // null) != null) | { sandbox: true } ]
+      path: /api/v1/namespaces/{{ .Values.sandboxNamespace }}/configmaps/{{ include "blueprint-onboarding.sv.capName" . }}
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: sbxCapsError
+    {{/* The pinned chart, looked at by the render service (POST /inspect, a SHARED credential, never the caller's, as the Validate step does): its schema, its default values and its own sandbox-values.yaml. */}}
+    - name: inspect
+      dependsOn:
+        name: record
+        iterator: >-
+          [ . as $d | select(($d.record // null) != null)
+            | ($d.record.data // {}) as $r
+            | select((($r["chart.url"] // "") | test("^oci://[^ ]+$|^https://[^/ ]+/[^ ]*[^/ ]$")) and (($r["chart.version"] // "") != ""))
+            | { url: $r["chart.url"], version: $r["chart.version"] } ]
+      endpointRef:
+        name: blueprint-render-endpoint
+        namespace: {{ .Release.Namespace }}
+      path: /inspect
+      verb: POST
+      headers:
+        - 'Content-Type: application/json'
+      continueOnError: true
+      errorKey: inspectError
+      payload: '${ .url as $u | { chart: (if ($u | startswith("https://")) then { url: ($u | sub("/[^/]+/?$"; "")), repo: ($u | rtrimstr("/") | split("/") | last), version: .version } else { url: $u, version: .version } end) } | tojson }'
+  filter: |
+{{ include "blueprint-onboarding.sandboxValuesFilter" . | indent 4 }}

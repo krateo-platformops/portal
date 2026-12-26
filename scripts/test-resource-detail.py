@@ -273,7 +273,15 @@ def owner_checks(docs, program, failures):
     check('the step keeps the composition that manages the resource', [c['name'] for c in m([item('web1', '/api/v1/namespaces/team-a/secrets/some-secret'), item('web2', '/api/v1/namespaces/team-a/secrets/other'), item('web3', '/api/v1/namespaces/team-b/secrets/some-secret')])], ['web1'])
     check('extras at the root work too', [c['name'] for c in jq(oc['filter'], {'group': '', 'plural': 'secrets', 'name': 'some-secret', 'namespace': 'team-a', 'ownerComps': {'items': [item('web1', '/api/v1/namespaces/team-a/secrets/some-secret')]}})], ['web1'])
     check('and matches the group', [c['name'] for c in m([item('w', '/apis/apps/v1/namespaces/team-a/secrets/some-secret')])], [])
-    check('the step reads as the caller (no userAccessFilter bypass) and only after crds', (oc['dependsOn']['name'], 'endpointRef' in oc), ('crds', False))
+    check('the step reads as the caller (no userAccessFilter bypass) and only after the kinds are known (crds, then the discovery)', (oc['dependsOn']['name'], 'endpointRef' in oc), ('sharedKinds', False))
+    # A person who may read compositions but not list the CompositionDefinitions (they are in another namespace) has crds = []: the kinds come from the discovery too.
+    itr = oc['dependsOn']['iterator']
+    DEFK = [{'plural': 'webs', 'version': 'v1-2-0', 'kind': 'Web'}]
+    DISC = [[{'plural': 'webs', 'version': 'v1-2-0'}, {'plural': 'dbs', 'version': 'v1-1-0'}], [{'plural': 'dbs', 'version': 'v1-3-0'}]]
+    check('a person who may not list the definitions: the kinds are those the discovery names, the highest version of each', sorted(jq(itr, {'namespace': 'team-a', 'crds': [], 'sharedKinds': DISC}), key=lambda x: x['plural']),
+          [{'version': 'v1-3-0', 'plural': 'dbs', 'ns': 'team-a'}, {'version': 'v1-2-0', 'plural': 'webs', 'ns': 'team-a'}])
+    check('an administrator: the kind a definition names is read once, in the version it names', [x for x in jq(itr, {'namespace': 'team-a', 'crds': DEFK, 'sharedKinds': DISC}) if x['plural'] == 'webs'], [{'version': 'v1-2-0', 'plural': 'webs', 'ns': 'team-a'}])
+    check('nothing known: nothing read', (jq(itr, {'namespace': 'team-a', 'crds': [], 'sharedKinds': []}), jq(itr, {'namespace': '', 'crds': DEFK, 'sharedKinds': []})), ([], []))
     check('the namespaced list is the caller\'s own read', oc['path'].startswith('${ "/apis/composition.krateo.io/"') and '/namespaces/' in oc['path'], True)
     check('the namespace links to Compositions', out['namespaceHref'], '/compositions?namespace=team-alpha')
     check('cluster-scoped has no namespace link', jq(program, {**found(), 'disco': {'resources': [{'name': 'deployments', 'namespaced': False, 'kind': 'Deployment'}]}})['namespaceHref'], '')
@@ -344,6 +352,22 @@ def events_checks(docs, program, failures):
     check('conditions carry message, detail and since', [(c['message'], c['detail'], c['since']) for c in out['conditions']], [('Deployment does not have minimum availability.', 'MinimumReplicasUnavailable: Deployment does not have minimum availability.', '2026-12-13T09:18:00Z')])
     check('a condition with no message is its reason alone', jq(program, found([{'type': 'Ready', 'status': 'True', 'reason': 'Ok'}]))['conditions'][0]['detail'], 'Ok')
     check('the created time is a token', out['subtitle'], 'namespace team-alpha · created {ago:2026-11-01T00:00:00Z}')
+    # THE NAMESPACE. A step that iterates over a list in one namespace can be answered with one list over the whole cluster (for whoever may list events
+    # everywhere), so the filter narrows by namespace itself: an event with NO uid for an object of the same kind and name in ANOTHER namespace is not this object's.
+    def nsev(involved_ns, meta_ns, name='orders-api', ts='2026-12-13T09:30:00Z'):
+        e = ev(name, ts, uid='')
+        if involved_ns is not None:
+            e['involvedObject']['namespace'] = involved_ns
+        if meta_ns is not None:
+            e['metadata'] = {'namespace': meta_ns}
+        return e
+    ns_cases = {'involvedObject in another namespace': nsev('other-team', None), 'metadata in another namespace': nsev(None, 'other-team'), 'involvedObject names none (empty), metadata elsewhere': nsev('', 'other-team'),
+                'involvedObject here, metadata elsewhere (the object says where)': nsev('team-alpha', 'other-team'),
+                'involvedObject elsewhere, metadata here (the object says where)': nsev('other-team', 'team-alpha')}
+    check('events of the same kind and name in another namespace, with no uid, are not shown', {k: len(jq(program, {**obj, 'events': {'items': [v]}})['events']) for k, v in ns_cases.items()},
+          {'involvedObject in another namespace': 0, 'metadata in another namespace': 0, 'involvedObject names none (empty), metadata elsewhere': 0, 'involvedObject here, metadata elsewhere (the object says where)': 1, 'involvedObject elsewhere, metadata here (the object says where)': 0})
+    check('CONTROL: the same event in the object\'s own namespace is shown, with or without the other field, and one that names no namespace at all is kept as before',
+          [len(jq(program, {**obj, 'events': {'items': [e]}})['events']) for e in (nsev('team-alpha', None), nsev(None, 'team-alpha'), nsev('team-alpha', 'team-alpha'), nsev(None, None))], [1, 1, 1, 1])
     check('events as a list of lists (an iterated step) read the same', len(jq(program, {**obj, 'events': [{'items': [ev('orders-api', '2026-12-13T09:10:00Z')]}]})['events']), 1)
     check('a 403 is denied, not none', (jq(program, {**obj, 'eventsError': {'code': 403}})['eventsState'], jq(program, {**obj, 'eventsError': {'code': 500}})['eventsState']), ('denied', 'unread'))
     check('nothing read, or a cluster-scoped kind, has no events state to report', (jq(program, req())['eventsState'], jq(program, {**obj, 'disco': {'resources': [{'name': 'deployments', 'namespaced': False, 'kind': 'Deployment'}]}})['eventsState']), ('none', 'none'))

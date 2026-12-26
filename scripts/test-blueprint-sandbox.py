@@ -336,8 +336,8 @@ def main():
     # --- the widgets per phase (the mockup's screens)
     card = DOCS[('Card', 'blueprint-onboard-sandbox')]
     acts = DOCS[('Flex', 'blueprint-sandbox-actions')]   # the buttons: the last item of the card body, a Flex that wraps (the card footer does not wrap: at 390px they were cut)
-    cid = lambda st: ([i['resourceRefId'] for i in tpl(card, st, 'items') if i['resourceRefId'] != 'blueprint-sandbox-actions'], [i['resourceRefId'] for i in tpl(acts, st, 'items')])  # noqa: E731
-    check('the buttons wrap: a Flex with wrap, last in the card body, and the card has no footer', (acts['spec']['widgetData'].get('vertical'), [i['resourceRefId'] for i in tpl(card, sstate(), 'items')][-1], 'footer' in card['spec']['widgetData'], 'footer' in [t['forPath'] for t in card['spec'].get('widgetDataTemplate', [])]), (True, 'blueprint-sandbox-actions', False, False))
+    cid = lambda st: ([i['resourceRefId'] for i in tpl(card, st, 'items') if i['resourceRefId'] not in ('blueprint-sandbox-actions', 'blueprint-sandbox-values-box', 'blueprint-sandbox-run-gated', 'blueprint-sandbox-continue-box')], [i['resourceRefId'] for i in tpl(acts, st, 'items')])  # noqa: E731
+    check('the buttons wrap: a Flex with wrap, last in the card body, and the card has no footer', (acts['spec']['widgetData'].get('vertical'), [i['resourceRefId'] for i in tpl(card, sstate(), 'items')][-1], 'footer' in card['spec']['widgetData'], 'footer' in [t['forPath'] for t in card['spec'].get('widgetDataTemplate', [])]), (True, 'blueprint-sandbox-run-gated', False, False))  # no run in flight: the gated Run (blueprint-sandbox-run-gated) is last, after the values panel; while one is, blueprint-sandbox-actions is (test-blueprint-sandbox-values.py)
     cbox = DOCS[('Flex', 'blueprint-sandbox-continue-box')]['spec']['widgetData']
     check('the run box starts at the left edge, Continue to Approve sits at the right under it', (acts['spec']['widgetData'].get('align'), cbox.get('justify'), [i['resourceRefId'] for i in cbox['items']]), ('stretch', 'flex-end', ['blueprint-onboard-continue-approve']))
     check('S1: the requirements block stands above Run', cid(sstate()), (['blueprint-sandbox-intro', 'blueprint-sandbox-sends', 'blueprint-sandbox-prereq-block'], ['blueprint-sandbox-run-box']))
@@ -376,10 +376,11 @@ def main():
     check('the gloss widget names its catalog key; its literal is the sentence (fallback)', (tpl(DOCS[('Paragraph', 'blueprint-sandbox-gloss')], fs, 'textKey'), sb(fs)['gloss']), ('app.blueprint-onboarding.sandbox.gloss-not-ready', 'The blueprint was installed in the sandbox, but a workload did not become ready.'))
     cg = sstate(req=request(), rollout=result('Failed', reason='install:contract:usage-metrics'))
     check('a contract reason names its own gloss key', tpl(DOCS[('Paragraph', 'blueprint-sandbox-gloss')], cg, 'textKey'), 'app.blueprint-onboarding.sandbox.gloss-contract-usage-metrics')
-    check('the facts widget', (tpl(DOCS[('Descriptions', 'blueprint-sandbox-facts')], fs, 'title'), [i['label'] for i in tpl(DOCS[('Descriptions', 'blueprint-sandbox-facts')], fs, 'items')]), ('Result', ['Result', 'Run', 'Finished at', 'Cleaning up for', 'Tested digest']))
+    fd = DOCS[('Descriptions', 'blueprint-sandbox-facts')]
+    check('the facts widget has no title of its own (not set by the state, not static: the rows say what they are)', ('title' in fd['spec']['widgetData'], [w['forPath'] for w in fd['spec'].get('widgetDataTemplate', [])], [i['label'] for i in tpl(fd, fs, 'items')]), (False, ['items'], ['Result', 'Run', 'Finished at', 'Cleaning up for', 'Tested digest']))
     sends = tpl(DOCS[('Descriptions', 'blueprint-sandbox-sends')], sstate(), 'items')
     check('What Run sends: the request, its one key, and that the rest is the validated record\'s', [(i['label'], i['value']) for i in sends],
-          [('Request', f'ConfigMap run-{NAME} in namespace {SANDBOX}'), ('Its one key', f'blueprint: {NAME}'), ('Everything else', 'version 1.4.2, digest sha256:7f3c…7f3c and values come from the validated record. The page sends nothing else.')])
+          [('Request', f'ConfigMap run-{NAME} in namespace {SANDBOX}'), ('Its one key', f'blueprint: {NAME}'), ('Everything else', 'version 1.4.2, digest sha256:7f3c…7f3c and the chart\'s own values come from the validated record. Values typed for the test are kept apart; the sandbox reads them when it starts. The page sends nothing else.')])
     check('Not allowed names the viewer and the approver groups, as drawn', tpl(DOCS[('Alert', 'blueprint-sandbox-notallowed')], sstate(**dev), 'description'),
           f'Only members of the approver groups (by default, admins) can run a sandbox test. You are signed in as {DEV}, who is not in one of them. Ask an approver to run it.')
     check('the intro says what a run is', DOCS[('Alert', 'blueprint-sandbox-intro')]['spec']['widgetData']['description'],
@@ -392,7 +393,7 @@ def main():
     check('rail: a pass finishes step 3', st(sstate(req=request(), rollout=result())), ['finish', 'finish', 'finish', 'wait', 'wait'])
     check('rail: a failure and an expired run are errors', (st(sstate(req=request(), rollout=result('Failed', reason='verdict:fail')))[2], st(sstate(run=RUN))[2]), ('error', 'error'))
     check('rail: the current step is 3', tpl(rail, sstate(), 'current'), 2)
-    # who and when come only from what the platform recorded; a step nobody recorded shows no text at all, and a step not reached shows none
+    # who and when come only from what the platform recorded; a step nobody recorded says in one line what the step is (its caption), never a name or a date
     ri = lambda s: [{k: v for k, v in i.items() if k in ('description', 'time')} for i in tpl(rail, s, 'items')]  # noqa: E731
     AP = {'approved.by': 'lin', 'approved.at': '2026-12-10T08:00:00Z', 'approved.version': '1.4.2', 'approved.digest': D1}
     done = sstate(req=request(), jb=job(), rollout=result(), record=A.rec(approved=AP))
@@ -401,13 +402,14 @@ def main():
            {'description': A.SUBMITTER + ' · {moment:2026-12-05T09:20:00Z}'},
            {'time': {'value': FINISHED, 'format': 'moment'}},
            {'description': 'lin · {moment:2026-12-10T08:00:00Z}'},
-           {}])
+           {'description': 'Three stages'}])
     check('RAIL HISTORY: the test names no one (the platform does not record who asked once the request is gone)', 'description' in ri(done)[2], False)
+    CAP3 = {'description': 'Fresh namespace'}
     fresh = ri(sstate(rollout={}, record=A.rec(validated=None)))
-    check('RAIL HISTORY: not reached shows no text: no validation, no test, no approval', fresh[1:], [{}, {}, {}, {}])
-    check('RAIL HISTORY: a test of ANOTHER digest is not this version\'s date', ri(sstate(req=request(), jb=job(), rollout=result(digest=D2)))[2], {})
-    check('RAIL HISTORY: a failed test shows no date as if it had passed', ri(sstate(req=request(), rollout=result('Failed', reason='verdict:fail')))[2], {})
-    check('RAIL HISTORY: an approval of another digest is not this version\'s', ri(sstate(record=A.rec(approved={**AP, 'approved.digest': D2})))[3], {})
+    check('RAIL HISTORY: not reached shows its caption, no name or date: no validation, no test, no approval', fresh[1:], [{'description': d} for d in ('Render and values schema', 'Fresh namespace', 'Who and when', 'Three stages')])
+    check('RAIL HISTORY: a test of ANOTHER digest is not this version\'s date', ri(sstate(req=request(), jb=job(), rollout=result(digest=D2)))[2], CAP3)
+    check('RAIL HISTORY: a failed test shows no date as if it had passed', ri(sstate(req=request(), rollout=result('Failed', reason='verdict:fail')))[2], CAP3)
+    check('RAIL HISTORY: an approval of another digest is not this version\'s', ri(sstate(record=A.rec(approved={**AP, 'approved.digest': D2})))[3], {'description': 'Who and when'})
     check('RAIL HISTORY: a time that is not a timestamp is never shown', ri(sstate(record=A.rec(extra={'validated.at': 'yesterday'})))[1].get('time'), None)
 
     # --- the way in
@@ -433,9 +435,9 @@ def main():
     check('install only passes the gate, as Passed does', gst(rollout={f'{NAME}.last-test': f'Passed (install-only);{RUN};{FINISHED}', f'{NAME}.tested-digest': D1})['approval']['can'], True)
     a2 = gst(rollout={})
     check('A2: no result: Approve is disabled, and the gate says none', (a2['approval']['can'], a2['approval']['gate']['state'], a2['approval']['test']), (False, 'none', 'none yet'))
-    check('A2: the alert, the line under Approve, and Go to Sandbox test (default)', (tpl(gate_alert, a2, 'type'), tpl(gate_alert, a2, 'description'), tpl(DOCS[('Paragraph', 'blueprint-approve-beside')], a2, 'text'),
+    check('A2: the alert, the line under Approve, and Go to Sandbox test (primary: it is the next step)', (tpl(gate_alert, a2, 'type'), tpl(gate_alert, a2, 'description'), tpl(DOCS[('Paragraph', 'blueprint-approve-beside')], a2, 'text'),
                                                                                   tpl(DOCS[('Button', 'blueprint-approve-go-sandbox')], a2, 'type'), tpl(DOCS[('Button', 'blueprint-approve-go-sandbox')], a2, 'actions.navigate[0].path')),
-          ('warning', 'Approve is not available yet. This blueprint has no passing sandbox test.', 'Run a sandbox test that passes first.', 'default', f'/blueprints/onboard?name={NAME}&step=sandbox'))
+          ('warning', 'Approve is not available yet. This blueprint has no passing sandbox test.', 'Run a sandbox test that passes first.', 'primary', f'/blueprints/onboard?name={NAME}&step=sandbox'))
     check('A2: the card has its line, the form (Approve disabled in it) and Go to Sandbox test', [i for i in aids(a2) if i in ('blueprint-approve-form', 'blueprint-approve-go-sandbox', 'blueprint-approve-beside')],
           ['blueprint-approve-beside', 'blueprint-approve-form', 'blueprint-approve-go-sandbox'])
     a2f = gst(rollout={f'{NAME}.last-test': f'Failed;{RUN};{FINISHED};verdict:fail', f'{NAME}.tested-digest': D1})
@@ -478,6 +480,56 @@ def main():
     check('Validate is unchanged: the same checks, no Contract row (its carrier waits on selfservice#49)', [i['label'] for i in tpl(vres, A.jq(RA['spec']['filter'], {'name': NAME, 'step': 'validate', 'username': ADMIN, 'record': A.rec(), 'validate': {'digest': D1}}), 'items')],
           ['Digest pin', 'Chart renders', 'Values match values.schema.json', 'Validated against'])
 
+    # --- the typed values and the verdict (the sandbox values contract, s6 and s7): a pass counts only while the values it used are the current ones
+    SHA1, SHA2 = 'a' * 64, 'b' * 64
+    typed = lambda sha=SHA1, at='2026-12-09T14:30:00Z', data='{"domain":"a.example.com"}': {'apiVersion': 'v1', 'kind': 'ConfigMap', 'metadata': {'name': f'blueprint-sandbox-values-{NAME}', 'annotations': {'krateo.io/values-sha256': sha, 'krateo.io/values-set-at': at, 'krateo.io/values-set-by': ADMIN}}, 'data': {'values.yaml': data}}  # noqa: E731
+    withv = lambda tested=None, **kw: dict(kw.pop('rollout_extra', {}), **{})  # noqa: E731
+    def run_with(tv, tested, word='Passed', step='sandbox', **kw):
+        ro = result(word)
+        if tested is not None:
+            ro[f'{NAME}.tested-values-typed'] = tested
+        errs = {'sbxTyped': tv} if tv is not None else {'sbxTypedError': NOT_FOUND}
+        return sstate(req=kw.pop('req', None), rollout=ro, errors=errs, step=step, **kw)
+    ok = run_with(typed(), SHA1, run=RUN)
+    check('S4 with typed values used: the pass counts, Continue is offered, and the result says typed values were used', (sb(ok)['valuesChanged'], sb(ok)['next'], (sb(ok)['alert'] or {}).get('id')), (False, True, None))
+    check('S4: the result has a "Test values" row saying typed values were used', [(r['valueKey'].rsplit('.', 1)[1]) for r in sb(ok)['facts']['items'] if r['label'] == 'Test values'], ['value-values-typed'])
+    none_used = run_with(None, None, run=RUN)
+    check('a pass without typed values: no row about them, and nothing changed', ([r for r in sb(none_used)['facts']['items'] if r['label'] == 'Test values'], sb(none_used)['valuesChanged'], sb(none_used)['next']), ([], False, True))
+    old = run_with(None, None, run=RUN)
+    check('an old pass with no hash and no typed values still counts (an absent key is none)', sb(old)['valuesChanged'], False)
+    for label, tv in (('changed', typed(SHA2)), ('deleted', None)):
+        ch = run_with(tv, SHA1, run=RUN)
+        check(f'values {label} after a pass: the pass no longer counts, said once, Continue is off, Run again is the primary action',
+              (sb(ch)['valuesChanged'], sb(ch)['alert']['id'], sb(ch)['next'], sb(ch)['run']['labelId'], sb(ch)['run']['primary'], sb(ch)['run']['can']), (True, 'values-changed', False, 'run-again', True, True))
+    created = run_with(typed(SHA2), None, run=RUN)
+    check('typed values saved over a pass that used none: the pass no longer counts either', sb(created)['valuesChanged'], True)
+    check('a failed test is not a pass that stopped counting: the failure is shown as it is', (sb(run_with(typed(SHA2), SHA1, word='Failed', run=RUN))['valuesChanged'], sb(run_with(typed(SHA2), SHA1, word='Failed', run=RUN))['alert']['id']), (False, 'failed'))
+    check('a platform that stamps nothing (no sha) is not accused of a change', sb(run_with({**typed(), 'metadata': {'name': 'x'}}, SHA1, run=RUN))['valuesChanged'], False)
+    check('an empty document counts as none, like the server', (sb(run_with(typed(data=' \n'), None, run=RUN))['valuesChanged'], sb(run_with(typed(data=' \n'), SHA1, run=RUN))['valuesChanged']), (False, True))
+    amap = {r['id']: r for r in []}
+    for w in ('blueprint-sandbox-result', 'blueprint-sandbox-failed'):
+        check(f'{w} words the change by key', tpl(DOCS[('Alert', w)], run_with(typed(SHA2), SHA1, run=RUN), 'descriptionKey'), 'app.blueprint-onboarding.sandbox.alert-values-changed')
+    # during a run: the runner read the values once, at the start
+    runq = request()
+    runq['metadata']['creationTimestamp'] = '2026-12-09T14:40:00Z'
+    def running(at):
+        return sstate(req=runq, jb=job(), rollout={}, errors={'sbxTyped': typed(at=at)})
+    check('a save made after the run began: the page says the run used the earlier values', [r['valueKey'].rsplit('.', 1)[1] for r in sb(running('2026-12-09T14:45:00Z'))['facts']['items'] if r['label'] == 'Test values'], ['value-values-earlier'])
+    check('a save made before the run began says nothing', [r for r in sb(running('2026-12-09T14:30:00Z'))['facts']['items'] if r['label'] == 'Test values'], [])
+    # Approve
+    def appr(tv, tested, word='Passed'):
+        ro = result(word)
+        if tested is not None:
+            ro[f'{NAME}.tested-values-typed'] = tested
+        return sstate(rollout=ro, errors={'sbxTyped': tv} if tv is not None else {'sbxTypedError': NOT_FOUND}, step='approve')['approval']
+    good, bad = appr(typed(), SHA1), appr(typed(SHA2), SHA1)
+    check('Approve: values unchanged since the pass: the gate state does not mention them', (good['gate']['state'] != 'valuesChanged', good['testValues']), (True, {'used': True, 'changed': False}))
+    check('Approve: values changed after the pass: the gate is closed with that reason, and the person is taken back to the test', (bad['gate']['state'], bad['can'], bad['gate']['toSandbox'], bad['gate']['primary'], bad['gate']['alert']['text'].startswith('Approve is not available. The test values were changed')), ('valuesChanged', False, True, True, True))
+    check('Approve: values changed after the pass: the rail step is not finished (the pass no longer counts), unchanged values keep it finished', (bad['testState'], good['testState']), ('changed', 'passed'))
+    check('Approve: values deleted after the pass: the same', (appr(None, SHA1)['gate']['state'], appr(None, SHA1)['can']), ('valuesChanged', False))
+    check('Approve: a pass with no typed values on either side: open as before', (appr(None, None)['gate']['state'], appr(None, None)['testValues']), ('open', None))
+    check('Approve: a failed test says nothing about values', appr(typed(SHA2), SHA1, word='Failed')['gate']['state'] != 'valuesChanged', True)
+    check('Approve: the facts say what was used', [r['valueKey'].rsplit('.', 1)[1] for r in tpl(DOCS[('Descriptions', 'blueprint-approve-facts')], sstate(rollout={**result(), f'{NAME}.tested-values-typed': SHA1}, errors={'sbxTyped': typed(SHA2)}, step='approve'), 'items') if r['label'] == 'Test values'], ['value-values-changed'])
     for f in failures:
         print('FAIL', f)
     print(f'test-blueprint-sandbox: {len(failures)} failure(s)')

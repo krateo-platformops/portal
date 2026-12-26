@@ -52,9 +52,10 @@ spec:
   {{/* The platform's Namespaces, when `tenancy.tenantsBy` is label (the steps are empty otherwise): the compositions in them are not the person's own, see `owned` below. */}}
   {{- include "tenancy.platformStage" . | nindent 2 }}
   {{/* WHO THE PAGE IS FOR: a platform admin keeps the operator dashboard, everyone else gets the page that is about their own compositions (the root
-       places it). The same shared gate as the Tenants card and the guide (portal.adminAccessStage); a failed check reads as not an admin. */}}
+       places it). The same shared gate as the Tenants card and the guide (portal.adminAccessStage); a failed check reads as not an admin for the admin sections, and says nothing more (adminUnread). */}}
   {{- include "portal.adminAccessStage" . | nindent 2 }}
   filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "tenancy.platformDefs" . | nindent 4 }}
     {{- include "portal.adminAccessDefs" . | nindent 4 }}
     def ids: [{{ range $i, $s := $sections }}{{ if $i }}, {{ end }}{{ $s.id | quote }}{{ end }}];
@@ -88,16 +89,19 @@ spec:
          own compositions (the installer's, say) gets the first-visit page until a composition of theirs exists elsewhere; the inbox, the lists and Health still show
          theirs. A failed read is never a first visit (readFailed below), as before.
          THE FIRST VISIT IS NOT FOR AN ADMINISTRATOR: its words ("managed by your platform team", "ask your platform team") are addressed to somebody who is not one, so an
-         administrator always has the operator page, with nothing owned or only the platform's own. When the administrator check gave no answer (isAdmin reads that as
-         not an administrator) the person is NOT shown the operator page with its figures: owning nothing, they get the first visit, the safer side. */}}
+         administrator always has the operator page, with nothing owned or only the platform's own. NO ANSWER IS NOT A NO: when the administrator check gave no
+         answer (adminUnread) the person is not an administrator as far as the admin sections go (isAdmin stays false), but they are not told they are not one either:
+         no first visit and no guide, the ordinary dashboard with what it can read. */}}
     | ([ ({{ include "portal.compositionRows" . }} | if type == "array" then . else [] end)[] | select(isPlatformNs(.ns) | not) ] | length) as $owned
-    | ([ (.crdsError // empty), (.allCompositionsError // empty) ] + {{ include "portal.sharedReadErrors" . }} | map(select(. != null and . != [] and . != "")) | length > 0) as $readFailed
+    | (({{ include "portal.compositionsRead" . }}).state != "ok") as $readFailed
+    | ((((.admin // [])[0] // {}).allowed | type) == "boolean") as $adminAnswered
     | { state: $state,
         owned: $owned,
         isAdmin: isAdmin,
         {{/* THE PLATFORM'S NAMESPACES COULD NOT BE READ while ~platform is chosen: the entries of the unlabelled platform namespaces may be missing from every panel; the root says so once, under the header. */}}
         platformUnread: {{ if eq (include "tenancy.tenantsBy" .) "label" }}(((.projects // "") | tostring | split(",") | index("~platform")) != null and ([ .platformCrdsError, .platformNsError ] | map(select(. != null and . != [] and . != "")) | length) > 0){{ else }}false{{ end }},
-        firstVisit: (($owned == 0) and ($readFailed | not) and ($u != "") and (isAdmin | not)),
+        adminUnread: ($adminAnswered | not),
+        firstVisit: (($owned == 0) and ($readFailed | not) and ($u != "") and $adminAnswered and (isAdmin | not)),
         available: ($state == "ready"),
         refused: (($errs | length) > 0 and all($errs[]; type == "object" and .code == 403)),
         cmName: (if $u == "" then "" else "dashboard-" + ($u | sha256 | .[0:16]) end),

@@ -1,0 +1,141 @@
+{{/* The built-in Marketplace catalog, kept in parts by a fetcher of its own. */}}
+{{/* */}}
+{{/* WHY NOT THE REGISTRY FETCHER'S SWITCH. The eight `-charts-N` objects and the `-status` object (portal.catalogPartNames) are what every catalog */}}
+{{/* RESTAction reads, so they must exist and be filled whether or not an administrator may add registries: marketplace.registries.enabled governs */}}
+{{/* ONLY the additional registries (their kinds, the test fetch, the guards, their index, the Kyverno policies). This file renders with the switch */}}
+{{/* off and below Kubernetes 1.30; it holds: the script (shared with the registries' fetcher when that is on), its own ServiceAccount, the nine */}}
+{{/* objects, a Role that may read the catalog ConfigMap and `get`+`patch` exactly those nine NAMES (no create, no list, no other object), a CronJob */}}
+{{/* that runs MODE=builtin every fetchSchedule, a Job that runs it once at install and whenever the script or its settings change, and a NetworkPolicy */}}
+{{/* that lets its pods reach DNS, the API server and the port of the blueprints address; by default also 443 and 6443, for the API server. */}}
+{{/* */}}
+{{/* NO HELM HOOK for the first fill: a hook that hangs or fails would mark the whole portal update failed only because one outside host did not */}}
+{{/* answer. The Job is an ordinary object whose NAME carries a hash of its own spec (a Job's spec cannot be changed, so a change is a new Job and the */}}
+{{/* old one is pruned); it has no ttlSecondsAfterFinished (a vanished object would read as drift). A failure stays in the status object; the CronJob repairs it. */}}
+{{- if or (include "portal.catalogPartsEnabled" .) (include "registries.enabled" .) }}
+{{- $r := include "registries.values" . | fromYaml }}
+{{- $ns := .Release.Namespace }}
+{{- $image := $r.fetcherImage }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: marketplace-registry-fetcher-script
+  namespace: {{ $ns }}
+data:
+  registry-fetch.sh: |
+{{ .Files.Get "files/registries/registry-fetch.sh" | indent 4 }}
+{{- end }}
+{{- if include "portal.catalogPartsEnabled" . }}
+{{- $r := include "registries.values" . | fromYaml }}
+{{- $ns := .Release.Namespace }}
+{{- $image := $r.fetcherImage }}
+{{- $builtin := (.Values.marketplace | default dict).configMapName | default "blueprints-catalog-index" }}
+{{- $live := include "portal.catalogLiveEnabled" . }}
+{{- $env := include "registries.env" . | fromYamlArray }}
+{{- range (include "portal.catalogPartNames" . | fromYamlArray) }}
+---
+{{/* A part of the built-in catalog: created EMPTY, written only by the fetcher, read by every signed-in person by its exact name */}}
+{{/* (rbac.catalog-index-read.yaml). No `data` here: helm's three-way merge leaves the keys the fetcher wrote, an upgrade never empties it. */}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ . }}
+  namespace: {{ $ns }}
+  annotations:
+    helm.sh/resource-policy: keep
+{{- end }}
+---
+{{/* ITS OWN service account, not the registries' one: it holds this Role and nothing else (no registry kinds, no Secrets), and the registries' */}}
+{{/* admission policy about who may run pods as marketplace-registry-fetcher does not have to know about it. */}}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: marketplace-catalog-parts
+  namespace: {{ $ns }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: marketplace-catalog-parts-fetcher
+  namespace: {{ $ns }}
+rules:
+{{/* The snapshot the catalog release rendered: read only. */}}
+- apiGroups: [""]
+  resources: [configmaps]
+  resourceNames: [{{ $builtin | quote }}]
+  verbs: [get]
+{{/* THE NINE OBJECTS: patched by EXACT NAME (the ones portal.catalogPartNames lists, the same list the read right in rbac.catalog-index-read.yaml */}}
+{{/* uses) and no other. Never create, never list: helm creates them empty. */}}
+- apiGroups: [""]
+  resources: [configmaps]
+  resourceNames:
+  {{- range (include "portal.catalogPartNames" . | fromYamlArray) }}
+  - {{ . | quote }}
+  {{- end }}
+  verbs: [get, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: marketplace-catalog-parts-fetcher
+  namespace: {{ $ns }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: marketplace-catalog-parts-fetcher
+subjects:
+- kind: ServiceAccount
+  name: marketplace-catalog-parts
+  namespace: {{ $ns }}
+---
+{{- $pod := include "portal.catalogPartsPod" (dict "image" $image "env" (printf "%s\n%s" (include "registries.env" .) (include "portal.catalogPartsEnv" .)) "resources" $r.resources "tmp" ($r.tmpSizeLimit | default "256Mi")) }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: marketplace-catalog-parts
+  namespace: {{ $ns }}
+spec:
+  schedule: {{ $r.fetchSchedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: {{ $r.jobDeadlineSeconds | default 600 }}
+      ttlSecondsAfterFinished: 86400
+      template:
+        {{- $pod | nindent 8 }}
+---
+{{/* FIRST FILL. The hash covers the script, the settings and the image, so it runs again when any of them changes and never otherwise. */}}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ printf "marketplace-catalog-parts-%s" (printf "%s%s%s" ($pod | sha256sum) (.Files.Get "files/registries/registry-fetch.sh" | sha256sum) $ns | sha256sum | trunc 10) }}
+  namespace: {{ $ns }}
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: {{ $r.jobDeadlineSeconds | default 600 }}
+  template:
+    {{- $pod | nindent 4 }}
+---
+{{/* Its own policy (its pods carry their own label): DNS and the API server, and the port of the blueprints address (and 443 and 6443, below) on any address that is not */}}
+{{/* blocked, so a mirror inside the cluster works; nothing at all outside the cluster when marketplace.liveIndex is false. */}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: marketplace-catalog-parts
+  namespace: {{ $ns }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: marketplace-catalog-parts
+  policyTypes: [Egress]
+  egress:
+  {{- /* With the default API server choice (address, apiServerCidrs empty) the API server is reached through the same outside rule: its port is 443 on some clusters and 6443 on kubeadm, kind and many managed ones, so both are open, the metadata ranges excluded on both. apiServerCidrs or `port` give the API server its own rule and keep the outside rule to the list's port. */}}
+  {{- $api := include "registries.apiServerEgress" . | fromYaml }}
+  {{- $apiDefault := not (or $api.cidrs $api.ports) }}
+  {{- $ports := list }}
+  {{- if ne $live "" }}{{ $ports = append $ports (include "portal.catalogPartsPort" . | int) }}{{ end }}
+  {{- if $apiDefault }}{{ $ports = concat $ports (list 443 6443) | uniq }}{{ end }}
+  {{- include "registries.egress" (dict "ctx" . "ports" $ports "noOutside" (eq (len $ports) 0)) | nindent 2 }}
+{{- end }}

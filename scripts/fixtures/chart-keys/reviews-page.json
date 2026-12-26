@@ -5,6 +5,11 @@
     "Paragraph/reviews-more text"
   ],
   "emitted": {
+    "BarChart/reviews-trend legendLabels": [
+      "app.reviews.trend.series-decided",
+      "app.reviews.trend.series-proposed",
+      "app.reviews.trend.series-runs-failed"
+    ],
     "Button/reviews-run-now actions": [
       "app.reviews.run-now.success"
     ],
@@ -99,6 +104,7 @@
       "app.reviews.fact-target-check.value",
       "app.reviews.fact-target.label",
       "app.reviews.fact-target.value",
+      "app.reviews.lineage.superseded-title",
       "app.reviews.open-pr.blocked-target",
       "app.reviews.open-pr.blocked-unread",
       "app.reviews.proposal-kind.alert",
@@ -158,7 +164,8 @@
     "Alert/review-proposal-lineage": {
       "description": [
         "app.reviews.lineage.superseded-by",
-        "app.reviews.lineage.superseded-by-missing"
+        "app.reviews.lineage.superseded-by-missing",
+        "app.reviews.lineage.superseded-by-unread"
       ],
       "title": [
         "app.reviews.lineage.superseded-title"
@@ -192,8 +199,10 @@
         "app.reviews.banner-norun.body",
         "app.reviews.banner-notinstalled.body",
         "app.reviews.banner-partial.body",
+        "app.reviews.banner-proposals-unread.body",
         "app.reviews.banner-running-step.body",
-        "app.reviews.banner-running.body"
+        "app.reviews.banner-running.body",
+        "app.reviews.banner-unread.body"
       ],
       "title": [
         "app.reviews.banner-denied.title",
@@ -201,7 +210,9 @@
         "app.reviews.banner-norun.title",
         "app.reviews.banner-notinstalled.title",
         "app.reviews.banner-partial.title",
-        "app.reviews.banner-running.title"
+        "app.reviews.banner-proposals-unread.title",
+        "app.reviews.banner-running.title",
+        "app.reviews.banner-unread.title"
       ]
     },
     "BarChart/reviews-trend": {
@@ -249,7 +260,8 @@
     "Button/reviews-run-now": {
       "disabledReason": [
         "app.reviews.run-now.disabled-access",
-        "app.reviews.run-now.disabled-running"
+        "app.reviews.run-now.disabled-running",
+        "app.reviews.run-now.disabled-unread"
       ],
       "label": [
         "app.reviews.run-now.label",
@@ -264,7 +276,8 @@
     },
     "Card/review-proposal-earlier": {
       "extra": [
-        "app.reviews.proposal-earlier.count"
+        "app.reviews.proposal-earlier.count",
+        "app.reviews.proposal-earlier.unread"
       ],
       "title": "app.reviews.proposal-earlier.title"
     },

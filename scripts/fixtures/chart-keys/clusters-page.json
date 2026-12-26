@@ -1,10 +1,21 @@
 {
   "allowUnkeyed": {},
+  "dataKeys": [
+    "Result/clusters-empty subTitle",
+    "Result/clusters-empty title",
+    "Result/clusters-unavailable subTitle",
+    "Result/clusters-unavailable title"
+  ],
   "emitted": {
     "Form/cluster-detail-edit-form actions.rest[0].confirmation": [
       "app.clusters.edit.confirm-message",
       "app.clusters.edit.confirm-title",
       "app.clusters.edit.save"
+    ],
+    "Form/cluster-detail-edit-form notices": [
+      "app.clusters.edit.notice",
+      "app.clusters.register-note.credential-inline",
+      "app.shared.edit.values-unread"
     ],
     "Form/cluster-detail-retire-form actions.rest[0].confirmation": [
       "app.clusters.retire.confirm-message",
@@ -179,8 +190,11 @@
       "app.clusters.register-note.credential",
       "app.clusters.register-note.credential-inline",
       "app.clusters.register-note.none-allowed",
+      "app.clusters.register-note.none-title",
+      "app.clusters.register-note.title",
       "app.clusters.register-note.unread-advice",
       "app.clusters.register-note.unread-error",
+      "app.clusters.register-note.unread-title",
       "app.shared.target-health.notice-excluded-title",
       "app.shared.target-health.notice-more",
       "app.shared.target-health.notice-unread-body",
@@ -195,6 +209,19 @@
     ],
     "RESTAction/clusters-list": [
       "app.clusters.card.meta",
+      "app.clusters.empty.subtitle",
+      "app.clusters.empty.text-attention",
+      "app.clusters.empty.text-invalid",
+      "app.clusters.empty.text-other-health",
+      "app.clusters.empty.text-search",
+      "app.clusters.empty.title",
+      "app.clusters.empty.title-attention",
+      "app.clusters.empty.title-down",
+      "app.clusters.empty.title-healthy",
+      "app.clusters.empty.title-invalid",
+      "app.clusters.empty.title-other",
+      "app.clusters.empty.title-search",
+      "app.clusters.empty.title-unknown",
       "app.clusters.longest.why",
       "app.clusters.partial.description",
       "app.clusters.partial.title",
@@ -234,6 +261,12 @@
       "app.clusters.tile.title-healthy",
       "app.clusters.tile.title-remote",
       "app.clusters.tile.title-unknown",
+      "app.clusters.unavailable.absent-text",
+      "app.clusters.unavailable.absent-title",
+      "app.clusters.unavailable.denied-text",
+      "app.clusters.unavailable.denied-title",
+      "app.clusters.unavailable.failed-text",
+      "app.clusters.unavailable.failed-title",
       "app.clusters.why.below",
       "app.clusters.why.blueprints-down",
       "app.clusters.why.credential-rejected",
@@ -378,8 +411,6 @@
     "Form/cluster-detail-edit-form": {
       "actions.rest[0].successMessage": "app.clusters.edit.success",
       "buttonConfig.primary.label": "app.clusters.edit.save",
-      "notice": "app.clusters.edit.notice",
-      "notices[0].title": "app.clusters.register-note.credential-inline",
       "schema.properties.secretKey.description": "app.clusters.edit-fields.secret-key-description",
       "schema.properties.secretKey.title": "app.clusters.edit-fields.secret-key-title",
       "schema.properties.secretName.description": "app.clusters.edit-fields.secret-name-description",
@@ -455,9 +486,17 @@
         "app.clusters.missing.title"
       ]
     },
+    "Result/clusters-empty": {
+      "subTitle": [],
+      "title": []
+    },
     "Result/clusters-empty-intro": {
       "subTitle": "app.clusters.empty.subtitle",
       "title": "app.clusters.empty.title"
+    },
+    "Result/clusters-unavailable": {
+      "subTitle": [],
+      "title": []
     },
     "Segmented/clusters-view": {
       "ariaLabel": "app.clusters.view.aria",

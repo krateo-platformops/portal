@@ -65,4 +65,21 @@ for CASE in empty set; do
     k get role -A 2>/dev/null | grep -q marketplace-registry-fetcher-credentials && fail "an empty credentialsNamespace still rendered a Role that reads Secrets" || ok "an empty credentialsNamespace renders no Role that reads Secrets"
   fi
 done
+# The built-in catalog channel (its own ServiceAccount, write Role on exactly its ConfigMaps, and the read Role everyone signed in has) is created
+# with the same rights, with the registries feature on AND off (the channel does not depend on that switch). Roles and bindings only, like above: the
+# ServiceAccount, CronJob and Job are not in this static ClusterRole (the controller's rights for those come from the rules core-provider generates
+# from the chart), so a Forbidden for them here would say nothing about a real installation.
+for REG in true false; do
+  : > "$WORK/rbac-parts-$REG.yaml"
+  for F in marketplace-catalog-parts rbac.catalog-index-read; do
+    helm template portal "$WORK/chart" -n "$NS" --set marketplace.registries.enabled=$REG --show-only "templates/$F.yaml" \
+      | yq 'select(.kind=="Role" or .kind=="RoleBinding")' | { cat; echo '---'; } >> "$WORK/rbac-parts-$REG.yaml"
+  done
+  if k apply "${AS[@]}" -f "$WORK/rbac-parts-$REG.yaml" > "$WORK/apply-parts-$REG.out" 2>&1; then
+    ok "registries.enabled=$REG: the catalog channel's Roles and bindings are created with the rights of a fresh installation"
+  else
+    cat "$WORK/apply-parts-$REG.out"; fail "registries.enabled=$REG: the catalog channel's Roles could not be created"
+  fi
+  k get role marketplace-catalog-parts-fetcher -n "$NS" >/dev/null 2>&1 && ok "registries.enabled=$REG: the channel's write Role exists" || fail "registries.enabled=$REG: no write Role"
+done
 [ "$FAILS" = 0 ] && echo "test-registry-install-rights: 0 failed" || { echo "test-registry-install-rights: $FAILS failed"; exit 1; }

@@ -19,5 +19,5 @@ timestamp: 2026-08-07T00:00:00Z
   hides a field until it applies, and titles its list rows; with its options RESTActions.
 
 Related fixtures (not standalone examples): the jq test corpora under
-[`helm/portal/tests/`](../helm/portal/tests/) exercise the `blueprints-catalog`,
+[`helm/portal/tests/`](../helm/portal/tests/) exercise the
 `blueprint-render`, `blueprint-palette` and `composition-architecture` RESTAction filters offline.

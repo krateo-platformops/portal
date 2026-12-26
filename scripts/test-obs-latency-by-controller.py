@@ -211,7 +211,9 @@ def check_table(c):
     expect(f, 'controller labels', [x['controller']['stringValue'] for x in cells],
            ['Installer · 8 versions', 'BuilderPublish', 'EventFeedback'])
     expect(f, 'p95 labels and tints', [(x['p95']['stringValue'], x['p95']['color']) for x in cells],
-           [('69.6 s', 'red'), ('2.1 s', 'orange'), ('830 ms', 'gray')])
+           [('69.6 s', 'red'), ('2.1 s', 'orange'), ('Too few samples: 3', 'gray')])
+    expect(f, 'a p95 from fewer than 20 reconciles says so by key, with the count', [(x['p95'].get('stringValueKey', ''), x['p95'].get('stringValueParams', {})) for x in cells],
+           [('', {}), ('', {}), ('app.observability.samples.too-few', {'count': 3})])
     expect(f, 'avg is neutral', {x['avg']['color'] for x in cells}, {'gray'})
     expect(f, 'counts', [(x['compositions']['stringValue'], x['reconciles']['stringValue']) for x in cells],
            [('1', '334'), ('17', '5468'), ('1', '3')])

@@ -46,7 +46,7 @@ def alert(state):
 
 
 def build(name, state='Open', alert_state=None, apply_action=None, script_apply=True, spec_reanalysis=None,
-          applied=False, human=False, stale=False):
+          applied=False, human=False, stale=False, error=None):
     inc = tir.incident(name, state=state, spec_reanalysis=spec_reanalysis)
     fix = inc['status']['howToFix']
     if apply_action:
@@ -55,6 +55,10 @@ def build(name, state='Open', alert_state=None, apply_action=None, script_apply=
         fix.pop('apply')
     if applied:
         inc['spec']['applied'] = True
+    if error:
+        inc['status']['error'] = error
+        for k in ('howToFix', 'rootCause'):
+            inc['status'].pop(k, None)
     if human:
         inc['metadata']['labels']['observability.krateo.io/analysis'] = 'human'
     if stale:
@@ -78,6 +82,8 @@ NEXT = [
     ('Open, a re-analysis waits', dict(spec_reanalysis={'feedback': ''}), 'reanalysis'),
     ('Open, applied by hand', dict(applied=True), 'applied'),
     ('Open, no fix at all', dict(script_apply=False), 'no-fix'),
+    ('Open, the analysis failed', dict(error='the model timed out'), 'analysis-failed'),  # nothing to read: re-run or close
+    ('Closed by alert-provider after a failed analysis', dict(state='Closed', error='the model timed out'), ''),
     ('Open, for a person', dict(human=True, script_apply=False), 'by-person'),
     ('Verifying', dict(state='Verifying'), 'verifying'),
     ('Resolved', dict(state='Resolved'), 'resolved'),  # its text says: close it to finish

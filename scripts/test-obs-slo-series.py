@@ -62,7 +62,6 @@ WINDOWS = {'1h': (120, 30), '6h': (600, 36), '24h': (1800, 48), '7d': (14400, 42
 FIXED_CUR = calendar.timegm((2026, 12, 2, 12, 0, 0))      # the slot that holds "now" in the fixtures (24 h, 30 min)
 GAP = (calendar.timegm((2026, 12, 2, 3, 0, 0)), calendar.timegm((2026, 12, 2, 5, 0, 0)))   # no row, any series
 UI = ['Page load', 'Open a composition', 'Submit a form', 'Publish a page']
-SEC = 'Couldn’t read this from the log and trace store.'
 
 
 def label(ms):
@@ -367,7 +366,32 @@ def check_widgets(c):
     alert = lambda out: rw('Alert', 'obs-slo-ui-p95-empty', out, 'alert')
     a, f = alert(empty), alert(failed)
     expect(p, 'no samples says what to look at', (a['type'], a['title'], 'OTEL_COLLECTOR_URL' in a['description']), ('info', 'No samples in this window', True))
-    expect(p, 'a failed read says so, for this chart only', (f['type'], f['title'], f['description']), ('warning', SEC, 'This chart only; the others are unaffected.'))
+    expect(p, 'a failed read says so, for this chart only (the catalog message carries the sentence; the literal stays the fallback)',
+           (f['type'], f.get('titleKey'), f.get('descriptionKey')),
+           ('warning', 'app.observability.slo-trend.read-failed-title', 'app.observability.slo-trend.read-failed-text'))
+    expect(p, 'no samples reads its own title key, and no description key', (a.get('titleKey'), a.get('descriptionKey') or ''), ('app.observability.slo-trend.no-samples-title', ''))
+    # Every chart's Alert, in the states the service level can be in over the real answers of its RESTAction: measured (the Card draws the
+    # chart, the Alert is not shown), no data in the window, and not readable. The nine texts differ only in the chart they read, so each is
+    # resolved over its own chart's state: a title and a description by catalog key, and the type that tells a failed read from a quiet one.
+    charts = [('ui-p95', 'uiP95', day_series), ('api-p95', 'apiP95', day_series), ('api-fail', 'apiFail', day_series), ('wf-fail', 'wfFail', day_series),
+              ('wf-4xx', 'wf4xx', day_series), ('spans', 'spans', day_diag), ('attrs', 'attrs', day_diag), ('names', 'names', day_diag), ('abandoned', 'abandoned', day_diag)]
+    for name, key, base in charts:
+        by_state = {}
+        for state in ('ok', 'noSamples', 'error'):
+            out = copy.deepcopy(base)
+            out['charts'][key].update(state=state, **({} if state == 'ok' else {'data': []}))
+            by_state[state] = out
+        al = {s: rw('Alert', f'obs-slo-{name}-empty', o, f'{name} alert {s}') for s, o in by_state.items()}
+        expect(p, f'{name}: no data in the window is information, titled by its catalog message, with no description message',
+               (al['noSamples']['type'], al['noSamples'].get('titleKey'), al['noSamples'].get('descriptionKey') or '', bool(al['noSamples']['description'])),
+               ('info', 'app.observability.slo-trend.no-samples-title', '', True))
+        expect(p, f'{name}: a read that failed is a warning, titled and described by the catalog messages shared by every chart',
+               (al['error']['type'], al['error'].get('titleKey'), al['error'].get('descriptionKey')),
+               ('warning', 'app.observability.slo-trend.read-failed-title', 'app.observability.slo-trend.read-failed-text'))
+        expect(p, f'{name}: a chart that was measured is not a failure (its Alert is not shown, and would not say one)',
+               (al['ok']['type'], al['ok'].get('titleKey'), al['ok'].get('descriptionKey') or ''), ('info', 'app.observability.slo-trend.no-samples-title', ''))
+        expect(p, f'{name}: the Alert reads its own chart, not another (one failed read leaves the others quiet)',
+               [rw('Alert', f'obs-slo-{n}-empty', by_state['error'], f'{name} failed, {n} alert')['type'] for n, k, b in charts if b is base and k != key][:2], ['info', 'info'])
     # the chart: data, the target as a lineY in the object form, an axis that reaches both, days on a week
     for name, key, target, label in [('ui-p95', 'uiP95', 2000, 'target 2 s'), ('api-p95', 'apiP95', 500, 'target 500 ms'), ('api-fail', 'apiFail', 0.1, 'objective 0.1 %'), ('wf-fail', 'wfFail', 0.1, 'objective 0.1 %')]:
         wd = rw('LineChart', f'obs-slo-{name}', day_series, name)

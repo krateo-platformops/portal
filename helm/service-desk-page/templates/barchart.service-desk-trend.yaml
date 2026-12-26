@@ -29,6 +29,13 @@ spec:
       Opened: blue
       Solved: gray
     legend: true
+    legendLabels:
+    - value: Opened
+      label: Raised
+      labelKey: app.service-desk.stats-raised.title
+    - value: Solved
+      label: Solved or closed
+      labelKey: app.service-desk.stats-solved-or-closed.title
     height: 180
     xTimeUnit: day
     scale:
@@ -41,6 +48,7 @@ spec:
       "y":
         tickCount: 5
         title: requests
+        titleKey: app.service-desk.trend.axis
     data: []
   widgetDataTemplate:
   - forPath: data

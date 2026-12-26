@@ -188,7 +188,7 @@ spec:
     | (pickItem([ {{ include "compositions.foundRows" . }}[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false))
                   | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace,
                      paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
-                (.apiVersion // ""); (.kind // "")) | map(.v)[0] // {}) as $d
+                (.apiVersion // ""); hintKind) | map(.v)[0] // {}) as $d
     | ($d.apiVersion // "") as $av
     | writeTarget($root) as $wt
     | ((if $wt.apiVersion == "" then $av else $wt.apiVersion end)) as $wav
@@ -198,7 +198,7 @@ spec:
     # then NO values are shown and Save is off, because a form of another version's values would write them.
     | ($wav as $w | [ ({{ include "compositions.foundRows" . }}[]?), (.wfound[]?), (.wfoundShared[]?)
           | select((try (.metadata.name == $n and .metadata.namespace == $ns and .apiVersion == $w and .kind == $d.kind) catch false)) ][0]) as $own
-    | (($own == null) and (($d.metadata // null) != null)) as $unread
+    | ((($own == null) or $wt.unknown) and (($d.metadata // null) != null)) as $unread
     | ([ ((.crds[]?), (.namedkind[]?)) | select((try (.group == ($av | split("/")[0]) and .kind == $d.kind) catch false)) ][0] // {}) as $crd
     # Form fields from the blueprint's values.schema.json (in the jsonschema CM), parsed to an object
     # for the Form's `schema` (form.composition-edit reads .schemaSpec). Absent/malformed CM → empty

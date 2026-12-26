@@ -92,6 +92,20 @@ spec:
 kind: Markdown
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
+  name: incident-next-step-analysis-failed
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    markdown: "**Next step** · Re-run the analysis, or close the incident when the problem is gone."
+    markdownKey: app.incidents.next.analysis-failed
+  resourcesRefs:
+    items: []
+---
+kind: Markdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
   name: incident-next-step-no-fix
   namespace: {{ $.Values.namespace }}
   annotations:

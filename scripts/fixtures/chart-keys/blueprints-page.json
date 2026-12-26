@@ -1,5 +1,7 @@
 {
   "dataKeys": [
+    "Alert/alert-blueprint-detail-defaults description",
+    "Alert/alert-blueprint-detail-defaults title",
     "Alert/alert-blueprint-detail-definition-failed description",
     "Alert/alert-blueprint-detail-definition-failed title",
     "Paragraph/blueprint-detail-conditions-summary text",
@@ -31,14 +33,16 @@
       "app.blueprints.detail.versions-waiting",
       "app.blueprints.detail.versions-waiting-line"
     ],
+    "Listy/blueprints-active-search dataSource": [
+      "app.shared.filters.search"
+    ],
     "Listy/blueprints-grid dataSource": [
       "app.blueprints.cert.approved",
       "app.blueprints.cert.certified",
       "app.blueprints.cert.community",
       "app.blueprints.origin.platform",
       "app.blueprints.tile.creates-more",
-      "app.blueprints.tile.creates-one",
-      "app.blueprints.wizard.provisions"
+      "app.blueprints.tile.creates-one"
     ],
     "PageHeader/blueprint-detail-page-header tags": [
       "app.blueprints.notready.label",
@@ -69,11 +73,19 @@
       "app.blueprints.detail.conditions-fold-others",
       "app.blueprints.detail.conditions-summary-attention",
       "app.blueprints.detail.conditions-summary-failing",
+      "app.blueprints.detail.defaults-differ-fold",
+      "app.blueprints.detail.defaults-differ-title",
+      "app.blueprints.detail.defaults-row-differs",
+      "app.blueprints.detail.defaults-row-invalid",
+      "app.blueprints.detail.defaults-row-more",
+      "app.blueprints.detail.defaults-row-no-chart-value",
       "app.blueprints.detail.evidence-admins-only",
       "app.blueprints.detail.evidence-before-approval",
       "app.blueprints.detail.evidence-contract",
+      "app.blueprints.detail.evidence-contract-none",
       "app.blueprints.detail.evidence-contract-not-followed",
       "app.blueprints.detail.evidence-contract-not-followed-detail",
+      "app.blueprints.detail.evidence-contract-other-detail",
       "app.blueprints.detail.evidence-contract-unread",
       "app.blueprints.detail.evidence-contract-unread-detail",
       "app.blueprints.detail.evidence-contract-v2",
@@ -108,6 +120,7 @@
       "app.blueprints.detail.evidence-second-none",
       "app.blueprints.detail.evidence-second-not",
       "app.blueprints.detail.evidence-second-rejected",
+      "app.blueprints.detail.evidence-second-rejected-why",
       "app.blueprints.detail.evidence-unread",
       "app.blueprints.detail.evidence-validated",
       "app.blueprints.detail.evidence-validated-met",
@@ -339,6 +352,9 @@
       "app.shared.reason-composition.chart-renderable-false-values-schema-violation",
       "app.shared.reason-composition.chart-renderable-true-renderable",
       "app.shared.reason-composition.chart-renderable-unknown-grant-not-settled",
+      "app.shared.reason-composition.fields-declared-false-undeclared-fields",
+      "app.shared.reason-composition.fields-declared-true-all-declared",
+      "app.shared.reason-composition.fields-declared-unknown-not-checked",
       "app.shared.reason-composition.rbac-complete-false-apply-failed",
       "app.shared.reason-composition.rbac-complete-false-grant-refused",
       "app.shared.reason-composition.rbac-complete-false-namespace-terminating",
@@ -492,6 +508,10 @@
         "app.blueprints.definitions.title-partial"
       ]
     },
+    "Alert/alert-blueprint-detail-defaults": {
+      "description": [],
+      "title": []
+    },
     "Alert/alert-blueprint-detail-definition-failed": {
       "description": [],
       "title": []
@@ -501,6 +521,10 @@
         "app.blueprints.definitions.title-missing",
         "app.blueprints.definitions.title-partial"
       ]
+    },
+    "Alert/blueprint-create-missing": {
+      "description": "app.blueprints.create.missing",
+      "title": "app.blueprints.create.missing-title"
     },
     "Alert/blueprints-onboard-alert": {
       "description": "app.blueprints.onboard.banner-detail",
@@ -513,6 +537,9 @@
     "Alert/blueprints-rollout-unread-failed": {
       "description": "app.blueprints.rollout-unread.body-failed",
       "title": "app.blueprints.rollout-unread.title"
+    },
+    "Button/blueprint-create-missing-back": {
+      "label": "app.blueprints.create.missing-back"
     },
     "Button/blueprint-detail-ask-agentiko": {
       "label": "app.blueprints.detail.ask-agentiko"
@@ -609,7 +636,10 @@
       "title": "app.blueprints.detail.deployed-on-title"
     },
     "Card/card-blueprint-detail-evidence": {
-      "title": "app.blueprints.detail.evidence-title"
+      "title": [
+        "app.blueprints.detail.evidence-title",
+        "app.marketplace.detail.evidence-title-tests"
+      ]
     },
     "Card/card-blueprint-detail-impact": {
       "title": "app.blueprints.update.impact-title"
@@ -736,8 +766,16 @@
     "Paragraph/blueprint-detail-evidence-head-krateo": {
       "text": []
     },
+    "Paragraph/blueprint-detail-evidence-head-tested": {
+      "text": [
+        "app.marketplace.level.tested-alpha"
+      ]
+    },
     "Paragraph/blueprint-detail-evidence-rule": {
-      "text": "app.blueprints.detail.evidence-rule"
+      "text": [
+        "app.blueprints.detail.evidence-rule",
+        "app.marketplace.detail.evidence-rule-community"
+      ]
     },
     "Paragraph/blueprint-detail-gone": {
       "text": [

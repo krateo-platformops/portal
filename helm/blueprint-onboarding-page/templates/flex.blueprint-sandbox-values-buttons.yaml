@@ -1,0 +1,61 @@
+{{/* The row of the values panel's buttons (a Flex that wraps): the live or the disabled Set button (Change, with values saved), and, with values saved, the live or the disabled Clear button. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-values-buttons
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-sandbox-values
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - buttons
+    wrap: true
+    gap: small
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (.sandboxValues // {}) as $v | [ { resourceRefId: ("blueprint-sandbox-values-" + (if ($v.saved.present // false) then "change" else "set" end) + (if $v.can.write == true then "" else "-off" end)) } ] + (if ($v.saved.present // false) then [ { resourceRefId: (if $v.can.clear == true then "blueprint-sandbox-values-clear" else "blueprint-sandbox-values-clear-off" end) } ] else [] end) }'
+  resourcesRefs:
+    items:
+    - id: blueprint-sandbox-values-set
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-values-set
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: blueprint-sandbox-values-set-off
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-values-set-off
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: blueprint-sandbox-values-change
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-values-change
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: blueprint-sandbox-values-change-off
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-values-change-off
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: blueprint-sandbox-values-clear
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-values-clear
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: blueprint-sandbox-values-clear-off
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-values-clear-off
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

@@ -1,0 +1,17 @@
+{{/* What the page says instead of audit-no-access when the read of WHICH namespaces the caller may read itself failed (audit-records' accessFailed): the sentence is about
+     the read, not about the caller. The caller may well have a grant; nobody could tell. (flex.page-audit draws it in the same place and the same way.) */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-access-unreadable
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, auditSignins]
+  widgetData:
+    text: The audit trail couldn’t be read.
+    textKey: app.audit.note.unreadable
+  resourcesRefs:
+    items: []

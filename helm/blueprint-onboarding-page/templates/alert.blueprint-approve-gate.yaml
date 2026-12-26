@@ -25,5 +25,9 @@ spec:
     expression: '${ .approval.gate.alert.type // "info" }'
   - forPath: description
     expression: '${ .approval.gate.alert.text // "" }'
+  - forPath: descriptionKey
+    expression: '${ .approval.gate.alert.textKey // "" }'
+  - forPath: descriptionParams
+    expression: '${ .approval.gate.alert.params // {} }'
   resourcesRefs:
     items: []

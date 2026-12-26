@@ -13,6 +13,8 @@ spec:
     current: 0
     {{/* While the Form on this page shows its Result (the request was sent / filed), the trail moves to step 2 (frontend Steps resultCurrent). */}}
     resultCurrent: 1
+    {{/* With no address for the privacy notice the Form is not offered (its first tick's withoutLinkResult): whoever cannot ask has no step 1, so the trail goes. */}}
+    hideWhenFormNotOffered: true
     size: small
     items:
       - title: Your details

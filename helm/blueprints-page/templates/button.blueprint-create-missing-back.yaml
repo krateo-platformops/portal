@@ -1,0 +1,22 @@
+{{/* The one action of the create page for a blueprint that is not installed: the list of blueprints, named for what it is (the breadcrumb is the way back, design rule P1). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-create-missing-back
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    label: See all blueprints
+    labelKey: app.blueprints.create.missing-back
+    type: primary
+    size: middle
+    clickActionId: back
+    actions:
+      navigate:
+        - id: back
+          type: navigate
+          path: /blueprints
+  resourcesRefs:
+    items: []

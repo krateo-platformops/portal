@@ -28,9 +28,10 @@ spec:
     allowedResources: []
     bordered: false
     size: small
-    {{/* Row click → the composition's detail page ({ns}/{name} from a hidden ns cell + the */}}
-    {{/* name cell). Rows whose ns/name don't resolve simply don't navigate (buildRowPath guard). */}}
-    rowNavigateTo: /compositions/{ns}/{name}
+    {{/* Row click → the composition's detail page: the route is built per row (a whole-placeholder template is used verbatim), */}}
+    {{/* /compositions/{ns}/{name}?kind=<Kind>, because two compositions of different kinds may share a namespace and name and */}}
+    {{/* the page loads the one the link names (the row knows its kind, not its apiVersion). A row with no kind opens the plain route. */}}
+    rowNavigateTo: '{route}'
     {{/* The explicit link: an "Open" button in each row (keyboard reachable), beside the whole-row click. It opens the composition. */}}
     rowActionsDisplay: buttons
     rowActions:
@@ -42,7 +43,7 @@ spec:
       navigate:
       - id: open-row
         type: navigate
-        path: /compositions/${ns}/${name}
+        path: ${route}
     pagination:
       defaultPageSize: 10
     columns:
@@ -52,15 +53,22 @@ spec:
     - valueKey: kind
       title: Type
       titleKey: app.observability.columns.type
+      stackBelow: 520
+      sizeToContent: true
     - valueKey: reconciles
       title: Reconciles
       titleKey: app.observability.columns.reconciles
+      stackBelow: 520
+      sizeToContent: true
     - valueKey: p95
       title: p95
       titleKey: app.observability.columns.p95
+      sizeToContent: true
     - valueKey: avg
       title: avg
       titleKey: app.observability.columns.avg
+      stackBelow: 520
+      sizeToContent: true
     dataSource: []
   widgetDataTemplate:
   - forPath: emptyTextKey
@@ -70,7 +78,7 @@ spec:
   {{/* Rows already sorted slowest-first server-side. p95 tinted by threshold; avg stays */}}
   {{/* neutral. All numbers are the real measured latency (ms) — nothing derived client-side. */}}
   - forPath: dataSource
-    expression: '${ {{ include "duration.label" . }} [ (.rows // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:.name}, {valueKey:"ns",kind:"jsonSchemaType",type:"string",stringValue:.ns}, {valueKey:"kind",kind:"jsonSchemaType",type:"string",stringValue:.kind}, {valueKey:"reconciles",kind:"jsonSchemaType",type:"string",stringValue:(.reconciles|tostring)}, {valueKey:"p95",kind:"jsonSchemaType",type:"string",stringValue:(.p95_ms | durationLabel),color:((.p95_ms|tonumber) | if . > 3000 then "red" elif . > 1500 then "orange" else "gray" end)}, {valueKey:"avg",kind:"jsonSchemaType",type:"string",stringValue:(.avg_ms | durationLabel),color:"gray"} ] ] }'
+    expression: '${ {{ include "duration.label" . }} {{ include "obs.samples" . }} def p95Cell($ms; $n): if fewSamples($n) then {stringValue: ("Too few samples: " + (($n | tonumber? // 0) | tostring)), stringValueKey: "app.observability.samples.too-few", stringValueParams: {count: ($n | tonumber? // 0)}, color: "gray"} else {stringValue: ($ms | durationLabel), color: (($ms | tonumber? // 0) | if . > 3000 then "red" elif . > 1500 then "orange" else "gray" end)} end; [ (.rows // [])[] | [ {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:.name}, {valueKey:"ns",kind:"jsonSchemaType",type:"string",stringValue:.ns}, {valueKey:"kind",kind:"jsonSchemaType",type:"string",stringValue:.kind}, {valueKey:"route",kind:"jsonSchemaType",type:"string",stringValue:("/compositions/" + (.ns | tostring | @uri) + "/" + (.name | tostring | @uri) + (if (.kind // "") != "" then "?kind=" + (.kind | tostring | @uri) else "" end))}, {valueKey:"reconciles",kind:"jsonSchemaType",type:"string",stringValue:(.reconciles|tostring)}, ({valueKey:"p95",kind:"jsonSchemaType",type:"string"} + p95Cell(.p95_ms; .reconciles)), {valueKey:"avg",kind:"jsonSchemaType",type:"string",stringValue:(.avg_ms | durationLabel),color:"gray"} ] ] }'
   apiRef:
     name: obs-reconcile-by-composition
     namespace: {{ $.Values.namespace }}

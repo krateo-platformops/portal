@@ -53,9 +53,15 @@ spec:
       - resourceRefId: agent-create-registration
   widgetDataTemplate:
     - forPath: items
-      expression: '${ if (.agentKindAbsent // false) then [ { resourceRefId: "agent-create-page-header" }, { resourceRefId: "agents-kind-absent" } ] else [ { resourceRefId: "agent-create-page-header" }, { resourceRefId: "agent-create-form-card" }, { resourceRefId: "agent-create-registration" } ] end }'
+      expression: '${ if (.agentKindAbsent // false) then [ { resourceRefId: "agent-create-page-header" }, { resourceRefId: "agents-kind-absent" } ] elif (.agentFormUnread // false) then [ { resourceRefId: "agent-create-page-header" }, { resourceRefId: "agent-form-unread" } ] else [ { resourceRefId: "agent-create-page-header" }, { resourceRefId: "agent-create-form-card" }, { resourceRefId: "agent-create-registration" } ] end }'
   resourcesRefs:
     items:
+      - id: agent-form-unread
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: agent-form-unread
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
       - id: agents-kind-absent
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: agents-kind-absent

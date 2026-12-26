@@ -1,4 +1,4 @@
-{{/* The two sentences under the note of card.blueprint-start-gives: what is NOT used for a badge, and how Krateo certified is earned (automatically, by a successful install test of the exact version, read from the catalog entry). */}}
+{{/* The sentence under the note of card.blueprint-start-gives: what is NOT used for a badge, where a test level (alpha, beta, stable) comes from (the platform's list of tested versions, for the exact version and package), and that Krateo certified is a mark only that list can give: installing or testing here does not earn it. */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -9,7 +9,7 @@ metadata:
 spec:
   keyExtras: [name, run, step, url, version]
   widgetData:
-    text: No ratings or install counts are used. Krateo certified is earned automatically by a successful install test of the exact version.
+    text: "No ratings or install counts are used. A test level (alpha, beta or stable) comes from the platform's list of tested versions, for the exact version and package. Krateo certified is a mark that only the platform's list can give; installing or testing here does not earn it."
     textKey: app.blueprint-onboarding.start.gives-evidence
     type: secondary
   resourcesRefs:

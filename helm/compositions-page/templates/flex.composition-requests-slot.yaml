@@ -1,0 +1,30 @@
+{{/* Where the "Service desk requests" card sits on the composition page. It reads composition-requests (reload-only: the requests are read under a userAccessFilter), so */}}
+{{/* composition-detail and the rest of the page stay cacheable and live. An empty slot renders nothing (frontend Flex, no items and no role), so it opens no gap. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-requests-slot
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-requests
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - cards
+    vertical: true
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ if ((.sections // {}).tickets // false) then [ { resourceRefId: "composition-requests-card" } ] else [] end }'
+  resourcesRefs:
+    items:
+    - id: composition-requests-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-requests-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET

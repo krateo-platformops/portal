@@ -41,18 +41,23 @@ spec:
       filter: "[.crds.items[]? | select(.status.resource != null) | .status.resource] | unique"
       continueOnError: true
       errorKey: crdsError
+    {{/* THE KINDS A PERSON MAY READ WITHOUT MAY-LIST ON THE BLUEPRINT. A person can hold `list` on the composition kinds in their own namespace and nothing on
+         compositiondefinitions (the blueprint lives in another namespace): `crds` is then [] and the menu would have no entry. The kinds are also read from the API
+         server's own discovery, as the caller (portal.sharedKindsStages, the stages every page that lists compositions carries), and the question stays the same: where may I
+         `list` one of these kinds. A person to whom ONE composition is shared by name holds `get`, not `list`, so their namespace is not offered, which is right. */}}
+    {{- include "portal.sharedKindsStages" (dict "ctx" . "after" "crds") | nindent 4 }}
     {{/* The namespaces where the caller may list at least one composition kind. */}}
     - name: namespaces
       path: /api/v1/namespaces
       verb: GET
       dependsOn:
-        name: crds
+        name: sharedKinds
       continueOnError: true
       errorKey: namespacesError
       userAccessFilter:
         verb: list
         group: composition.krateo.io
-        resourcesFrom: "[ (.crds // [])[] ]"
+        resourcesFrom: "[ ((.crds // []) + ((.sharedKinds // []) | flatten | map(.plural)))[] ] | unique"
         namespaceFrom: .metadata.name
   {{/* Build the Select options from every listable namespace — no exclusion. An empty selection */}}
   {{/* still means "All projects" (cluster-wide), shown via the placeholder. */}}

@@ -40,7 +40,7 @@ spec:
         + (if (.failed // false) then [ { resourceRefId: "group-unavailable" } ]
            else
              (if ((.group.note // "") != "" or (.readOnly // false)) then [ { resourceRefId: "group-banner" } ] else [] end)
-             + (if ((.refused // "") == "in_use") and ((((.boundTo // []) | length) + (.boundHidden // 0) + ((.inside // []) | length) + ((.rules // []) | length)) > 0) then [ { resourceRefId: "group-delete-blocked" } ] else [] end)
+             + (if ((.refused // "") == "in_use") and ((((.boundTo // []) | length) + (.boundHidden // 0) + ((.inside // []) | length) + ((.rules // []) | length) + (if (.insideUnread // false) then 1 else 0 end)) > 0) then [ { resourceRefId: "group-delete-blocked" } ] else [] end)
              + [ { resourceRefId: "group-main" } ]
            end) }
   resourcesRefs:

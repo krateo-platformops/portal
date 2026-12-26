@@ -225,6 +225,17 @@ def main():
         return [i['resourceRefId'].removeprefix('composition-detail-access-') for i in timeswitch.resolve_tree(sent, CLOCK['now'])]
 
     check('ready: the address row (the address once, the button beside it), then the plan; no alert on a healthy card', mounted(url=URL, plan='trial'), ['address', 'meta'])
+    # THE SECOND VERIFICATION (status.urlRequiresAcr, from the blueprint's sso.requiresAcr): one calm sentence under the address, only where the address
+    # can be opened. Any non-empty word, also one nobody has heard of (people never read the level); missing or empty is the card as it was.
+    check('a console that asks a second verification: the sentence under the address', mounted(url=URL, plan='trial', urlRequiresAcr='gold'), ['address', 'second-check', 'meta'])
+    check('any other word shows it too, also an unknown one', mounted(url=URL, plan='trial', urlRequiresAcr='platinum'), ['address', 'second-check', 'meta'])
+    check('empty or missing: the card as it was', (mounted(url=URL, plan='trial', urlRequiresAcr=''), mounted(url=URL, plan='trial')), (['address', 'meta'], ['address', 'meta']))
+    check('not ready (the address cannot be opened): no sentence', (mounted(ready=('False', 'Creating'), url=URL, plan='trial', urlRequiresAcr='gold'), mounted(api='False', url=URL, plan='trial', urlRequiresAcr='gold')),
+          (['alert', 'meta'], ['address', 'alert', 'meta']))
+    check('the mark is data: access.secondCheck is open and a non-empty urlRequiresAcr', [access(program, url=URL, urlRequiresAcr=v)['access']['secondCheck'] for v in ('gold', 'x', '')] + [access(program, url=URL)['access']['secondCheck'], access(program, ready=('False', 'Creating'), url=URL, urlRequiresAcr='gold')['access']['secondCheck']],
+          [True, True, False, False, False])
+    sc = named(docs, 'composition-detail-access-second-check')['spec']['widgetData']
+    check('the sentence: a catalog message, muted and small', (sc.get('textKey'), sc.get('type'), sc.get('size'), sc.get('text')), ('app.compositions.access.second-check', 'secondary', 'small', 'Opening it asks for a second verification.'))
     check('stale: the address row (no button) and the alert', mounted(api='False', url=URL, plan='trial'), ['address', 'alert', 'meta'])
     check('url unrefreshed: the address row (no button) and the alert', mounted(api='True', url=URL, plan='trial', unrefreshedFields=['url']),
           ['address', 'alert', 'meta'])

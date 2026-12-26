@@ -81,19 +81,22 @@ def main():
     def headline(phase, key, message):
         data = {'rollout': {'phase': phase, 'headlineKey': key, 'headlineParams': {}}, 'failure': {'message': message}, 'composition': {}}
         return jq(tpl(head, 'textKey'), data), jq(tpl(head, 'textParams'), data)
-    check('a failed creation reads Creation stopped with the controller\u2019s own words, unchanged', headline('failed', 'app.compositions.rollout.failed-install', MSG), ('app.compositions.rollout.creation-stopped', {'reason': MSG}))
-    check('a failed upgrade reads Upgrade stopped', headline('failed', 'app.compositions.rollout.failed-upgrade', MSG)[0], 'app.compositions.rollout.upgrade-stopped')
-    check('CONTROL: no message, a multi-line one, a long one, another headline or another phase keep the plain headline',
-          [headline('failed', 'app.compositions.rollout.failed-install', m)[0] for m in ('', 'line one\nline two', 'x' * 161)] + [headline('failed', 'app.compositions.rollout.not-ready', MSG)[0], headline('installing', 'app.compositions.rollout.installing', MSG)[0]],
-          ['app.compositions.rollout.failed-install', 'app.compositions.rollout.failed-install', 'app.compositions.rollout.failed-install', 'app.compositions.rollout.not-ready', 'app.compositions.rollout.installing'])
+    MSGS = (MSG, '', 'line one\nline two', 'x' * 161)
+    check('a failed creation or upgrade keeps its headline by key, whatever the controller said: the English message is never put inside the translated title',
+          [(headline('failed', k, m)[0], 'reason' in headline('failed', k, m)[1], m != '' and m in repr(headline('failed', k, m))) for k in ('app.compositions.rollout.failed-install', 'app.compositions.rollout.failed-upgrade') for m in MSGS],
+          [(k, False, False) for k in ('app.compositions.rollout.failed-install', 'app.compositions.rollout.failed-upgrade') for _ in MSGS])
+    check('CONTROL: another headline or another phase keep their own key',
+          [headline('failed', 'app.compositions.rollout.not-ready', MSG)[0], headline('installing', 'app.compositions.rollout.installing', MSG)[0]],
+          ['app.compositions.rollout.not-ready', 'app.compositions.rollout.installing'])
     card = tpl(doc('Card', 'card-composition-detail-status'), 'items')
 
     def below(phase, key, message):
         data = {'detail': {'status': {'conditions': [{'type': 'Ready', 'status': 'False', 'reason': 'Whatever', 'message': message}]}}, 'cluster': {}, 'rollout': {'phase': phase, 'headlineKey': key, 'stages': []},
                 'failure': {'message': message, 'sentence': 'Ask an admin.', 'condition': {'type': 'Ready'}}}
         return [i['resourceRefId'] for i in jq(card, data)]
-    check('said once: the message is left out beneath when the headline carries it, the action sentence stays', ('composition-detail-ready-failure' in below('failed', 'app.compositions.rollout.failed-install', MSG), 'composition-detail-failure' in below('failed', 'app.compositions.rollout.failed-install', MSG)), (False, True))
-    check('CONTROL: a long or multi-line message is not in the headline, so it stays beneath in full', ['composition-detail-ready-failure' in below('failed', 'app.compositions.rollout.failed-install', m) for m in ('a\nb', 'x' * 200)], [True, True])
+    check('the controller\u2019s own words stand on their own line beneath the headline, and the action sentence with them, for a short, a multi-line and a long message',
+          [('composition-detail-ready-failure' in below('failed', 'app.compositions.rollout.failed-install', m), 'composition-detail-failure' in below('failed', 'app.compositions.rollout.failed-install', m)) for m in (MSG, 'a\nb', 'x' * 200)],
+          [(True, True)] * 3)
     # 4. Which one? and the legend
     ROWS = [{'kind': 'Secret', 'name': 'conn', 'state': 'noReadiness', 'unjudged': True, 'stateLabel': 'L'}, {'kind': 'Deployment', 'name': 'web', 'state': 'healthy', 'unjudged': False, 'stateLabel': 'Healthy'},
             {'kind': 'Job', 'name': 'j', 'state': 'unknown', 'unjudged': True, 'stateLabel': 'Unknown'}, {'kind': 'Pod', 'name': 'p', 'state': 'failed', 'unjudged': False, 'stateLabel': 'NotReady'}]

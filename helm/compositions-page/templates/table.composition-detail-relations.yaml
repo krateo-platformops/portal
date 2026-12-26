@@ -18,7 +18,7 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   {{/* show: the page's ?show=no-signal narrows the list to the resources with no health signal. */}}
-  keyExtras: [name, namespace, apiVersion, kind, show]
+  keyExtras: [name, namespace, apiVersion, kind, show, plural]
   apiRef:
     name: composition-resources
     namespace: {{ $.Values.namespace }}

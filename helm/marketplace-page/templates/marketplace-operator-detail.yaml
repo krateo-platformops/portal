@@ -203,7 +203,10 @@ spec:
     itemTemplate:
       navigateTo: '{navHref}'
       primaryText: '{title}'
-      subPrimaryText: '{detail}'
+      {{/* The need word is the one every card and page uses (translated by its key); the version is a literal under it. */}}
+      subPrimaryText: '{need}'
+      subPrimaryTextKeyField: needKey
+      subSecondaryText: '{versionLine}'
   widgetDataTemplate:
     - forPath: dataSource
       expression: '${ .opNeededBy // [] }'

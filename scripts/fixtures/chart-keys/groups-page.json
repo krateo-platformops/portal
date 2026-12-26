@@ -9,7 +9,8 @@
     "Alert/group-delete-blocked rowItems": [
       "app.groups.group-blocked.binding",
       "app.groups.group-blocked.inside",
-      "app.groups.group-bound.hidden"
+      "app.groups.group-bound.hidden",
+      "app.groups.unavailable-failed.body"
     ],
     "Descriptions/group-details items": [
       "app.groups.group-details.bindings",
@@ -17,6 +18,9 @@
       "app.groups.group-details.name",
       "app.groups.group-details.people",
       "app.groups.table.people-more"
+    ],
+    "Form/group-describe-form notices": [
+      "app.shared.edit.values-unread"
     ],
     "Listy/group-bound dataSource": [
       "app.groups.group-bound.cluster-wide",
@@ -42,6 +46,10 @@
       "app.groups.group-add.rule-maybe",
       "app.groups.group-add.rule-warning",
       "app.groups.group-add.submit",
+      "app.groups.group-bound.own-title",
+      "app.groups.group-bound.remove-denied",
+      "app.groups.group-bound.remove-outside",
+      "app.groups.group-bound.remove-unchecked",
       "app.groups.group-delete.confirm-message",
       "app.groups.group-delete.confirm-title",
       "app.groups.group-delete.label",
@@ -167,6 +175,7 @@
       "disabledReason": [
         "app.groups.group-action.disabled-full-names",
         "app.groups.group-action.disabled-read-only",
+        "app.groups.group-delete.disabled-inside-unread",
         "app.groups.group-delete.disabled-no-count",
         "app.groups.group-delete.disabled-protected",
         "app.groups.group-delete.disabled-settings",
@@ -358,6 +367,13 @@
       "stringSchema.properties.groupName.description": "app.groups.group-create.name-description",
       "stringSchema.properties.groupName.title": "app.groups.group-create.name-title"
     },
+    "Listy/group-bound": {
+      "actions.rest[0].confirmation.alert.message": "app.groups.group-bound.remove-when",
+      "actions.rest[0].confirmation.message": "app.groups.group-bound.remove-message",
+      "actions.rest[0].confirmation.okLabel": "app.groups.group-bound.remove",
+      "actions.rest[0].confirmation.title": "app.groups.group-bound.remove-title",
+      "itemTemplate.rowActions[0].label": "app.groups.group-bound.remove"
+    },
     "PageHeader/group-header": {
       "title": []
     },
@@ -388,7 +404,8 @@
     "Result/group-people-unread": {
       "subTitle": [
         "app.groups.group-people.unread-body",
-        "app.groups.group-people.unread-body-unreachable"
+        "app.groups.group-people.unread-body-unreachable",
+        "app.groups.group-people.unread-denied"
       ],
       "title": "app.groups.group-people.unread-title"
     },
@@ -469,5 +486,8 @@
       "rowActions[0].label": "app.groups.group-access.open"
     }
   },
-  "keyPrefix": "app.groups."
+  "keyPrefix": "app.groups.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

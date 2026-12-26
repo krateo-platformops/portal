@@ -29,10 +29,12 @@ spec:
     noticeKey: app.public.resend.notice-expired
     noticeVariant: text
     {{- end }}
+    {{/* The lifetime is the service's own, as the finished duration in the visitor's language ("15 minutes", "24 hours"). A lifetime that is not a whole number of seconds,
+         or absent, leaves the sentence out: never a rounded one. (The released key app.public.resend.lifetime took whole hours, and rounded.) */}}
     footerNotice: "A confirmation link expires after a while."
-    footerNoticeKey: app.public.resend.lifetime
+    footerNoticeKey: app.public.resend.lifetime-duration
     footerNoticeParams:
-      hours: "{source:confirmationTtlSeconds|hours}"
+      duration: "{source:confirmationTtlSeconds|duration}"
     layout: vertical
     size: large
     requiredMark: hidden

@@ -27,7 +27,7 @@
   portal.readyFailureDefs, portal.compositionRolloutDefs, portal.targetPath, and compositions.pickComposition (_composition-pick.tpl) and compositions.graphDefs (_graph.tpl).
 */}}
 {{- define "portal.compositionResourcesSteps" -}}
-{{- $av := "(.apiVersion // \"\")" -}}{{- $kd := "(.kind // \"\")" -}}{{- if .focusRoot }}{{- $av = "\"\"" -}}{{- $kd = "\"\"" -}}{{- end -}}
+{{- $av := "(.apiVersion // \"\")" -}}{{- $kd := "hintKind" -}}{{- if .focusRoot }}{{- $av = "\"\"" -}}{{- $kd = "\"\"" -}}{{- end -}}
 {{- range $stage := (ternary (list "found" "foundShared") (list "found") (not .focusRoot)) }}
 {{- with $ }}
 - name: {{ $stage }}
@@ -196,6 +196,7 @@
     [ (.resources // .)
       | select(type == "object" and (.kind // "") != "Status" and (.metadata.name // "") != "")
       | { rkind: (.kind // ""), rapi: (.apiVersion // ""), rname: .metadata.name, rns: (.metadata.namespace // ""), conditions: (.status.conditions // []), phase: ((.status.phase // "") | tostring),
+          wbname: (((.status? // {}) | .writtenBy? // {}) | if type == "object" then ((.name // "") | tostring) else "" end),
           refs: refCandidates, sels: labelSelectors, tlabels: templateLabels,
           istopo: (((.metadata.labels? // {})["krateo.io/topology"] // "") == "true"),
           topo: (if (((.metadata.labels? // {})["krateo.io/topology"] // "") == "true") then (((.data? // {})["topology.json"] // "") | tostring) else null end),
@@ -211,7 +212,7 @@
 {{- end -}}
 
 {{- define "portal.compositionResourcesFilter" -}}
-{{- $av := "(.apiVersion // \"\")" -}}{{- $kd := "(.kind // \"\")" -}}{{- if .focusRoot }}{{- $av = "\"\"" -}}{{- $kd = "\"\"" -}}{{- end -}}
+{{- $av := "(.apiVersion // \"\")" -}}{{- $kd := "hintKind" -}}{{- if .focusRoot }}{{- $av = "\"\"" -}}{{- $kd = "\"\"" -}}{{- end -}}
 {{ include "portal.fetchableDefs" .ctx }}
 {{- include "portal.readyReasonDefs" .ctx | nindent 0 }}
 {{/* core-provider's staleCondition (childhealth.go:964-976), over a fetched object: a condition
@@ -325,6 +326,10 @@ def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then (
       | ([ $c[]? | select(.type == "Ready") ][0]) as $rd
       | (($rd.status) // "") as $rs
       | (($rd.reason) // "") as $rr
+      {{/* WHICH REASON TABLE READS THIS CHILD is named by who wrote its status, status.writtenBy.name, the routing key core-provider's reason JSON defines: composition-dynamic-controller's
+           table is the composition table (docs/ready-reasons.json), whatever the child's API group. A child with no writtenBy (an older core-provider writes none) keeps the group rule, so a
+           composition written before it keeps its reading; that fallback can go once every supported core-provider writes writtenBy. */}}
+      | ((($obj.wbname) // "") as $wb | if $wb == "" then $g == "composition.krateo.io" else $wb == "composition-dynamic-controller" end) as $compTable
       | (any($c[]?; .type == "Synced" and .status == "False")) as $unsynced
       | (($c | length) == 0) as $noconds
       {{/* No readiness to read: labelled with the child's own status.phase when it has one
@@ -398,13 +403,13 @@ def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then (
                    `ReadyNotSetAfterObserve` (reconciler.ReasonReadyNotSetAfterObserve, v1.8.1). That
                    is not a condition reason: it is synthesised from the pair, so the pill matches the
                    event an operator will find. */}}
-              {{/* A child COMPOSITION's Ready=Unknown reads as core-provider's table classes it (portal.readyReasonDefs, generated
+              {{/* A child COMPOSITION's (written by composition-dynamic-controller) Ready=Unknown reads as core-provider's table classes it (portal.readyReasonDefs, generated
                    from docs/ready-reasons.json): healthy, converging or failed. The table is a composition's, and lists no group
-                   column, so it is applied to this group only; every other krateo kind keeps the runtimes' readings below
+                   column, so it is applied to the children composition-dynamic-controller wrote ($compTable); every other krateo kind keeps the runtimes' readings below
                    (NotObserved and ObserveFailed are theirs, unevaluated). */}}
-              elif $g == "composition.krateo.io" and $rs == "Unknown" and (readyUnknownFailed | any(. == $rr)) then {s: "failed", l: "NotReady"}
-              elif $g == "composition.krateo.io" and $rs == "Unknown" and (readyUnknownHealthy | any(. == $rr)) then {s: "healthy", l: $rr}
-              elif $g == "composition.krateo.io" and $rs == "Unknown" and (readyUnknownConverging | any(. == $rr)) then {s: "converging", l: $rr}
+              elif $compTable and $rs == "Unknown" and (readyUnknownFailed | any(. == $rr)) then {s: "failed", l: "NotReady"}
+              elif $compTable and $rs == "Unknown" and (readyUnknownHealthy | any(. == $rr)) then {s: "healthy", l: $rr}
+              elif $compTable and $rs == "Unknown" and (readyUnknownConverging | any(. == $rr)) then {s: "converging", l: $rr}
               elif $rr == "NotObserved" or $rr == "ObserveFailed" then
                 (if $unsynced or $rs == "False" then {s: "notObserved", l: $rr, code: true} else {s: "readyNotSet", l: "ReadyNotSetAfterObserve", code: true} end)
               {{/* Every other Ready reason core-provider's verdict calls unevaluated (ZeroEvidence, GrantNotSettled, ...) is
@@ -563,9 +568,9 @@ def groupOf($av): if ($av // "") == "" then "" elif ($av | contains("/")) then (
      stage then has no time and the page says so ("before tracking"), never an invented one. */}}
 | (if $rollout == null then null else ($rollout | .stages |= map(. as $s | . + { at: (($meta._st.times // {})[$s.key] // "") })) end) as $rollout
 | {
-    {{/* WHY THERE IS NO ROLLOUT when the composition's own read failed: "denied" (a 403) or "failed" (anything else), null when the read worked (or nothing was asked
+    {{/* WHY THERE IS NO ROLLOUT when the composition's own read failed (the list read, or the by-name read of the twin that reaches it for a person who only holds it by name; the twin answering only 404 is a kind not served): "denied" (a 403) or "failed" (anything else), null when the read worked (or nothing was asked
          for). errorKey is a list of strings and Status objects (snowplow accumulates every failure of the step); only the class is emitted, never the backend's words. */}}
-    readFailed: (if $meta != null then null else ((.foundErr // []) | if type == "array" then . else [.] end | map(select(. != null and . != "")) ) as $e
+    readFailed: (if $meta != null then null else ([ (.foundErr // empty){{ if not .focusRoot }}, ((.foundSharedErr // empty) | if type == "array" then (if length > 0 and all(.[]; type == "object" and .code == 404) then empty else . end) else . end){{ end }} ] | flatten | map(select(. != null and . != "")) ) as $e
       | if ($e | length) == 0 then null
         elif ($e | any(if type == "object" then (((.code // 0) | tonumber? // 0) == 403 or (.reason // "") == "Forbidden") else (tostring | test("forbidden|403"; "i")) end)) then "denied"
         else "failed" end end),

@@ -1,4 +1,4 @@
-{{/* "Waiting for your reply": the requests Zendesk is waiting on someone here for (status Pending); service-desk-side shows it only while there are any. */}}
+{{/* "Pending in the service desk": the requests the support team is waiting on someone here for (status Pending), and under them who the reply goes through; service-desk-side shows it only while there are any. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -9,14 +9,16 @@ metadata:
 spec:
   keyExtras: [state, range, view, q]
   widgetData:
-    title: "Waiting for your reply"
-    titleKey: app.service-desk.cards.waiting
+    title: "Pending in the service desk"
+    titleKey: app.service-desk.cards.pending-zendesk
     titleVariant: eyebrow
     variant: outlined
     allowedResources:
     - listies
+    - paragraphs
     items:
     - resourceRefId: service-desk-waiting
+    - resourceRefId: service-desk-waiting-note
   resourcesRefs:
     items:
     - id: service-desk-waiting
@@ -24,4 +26,10 @@ spec:
       name: service-desk-waiting
       namespace: {{ $.Values.namespace }}
       resource: listies
+      verb: GET
+    - id: service-desk-waiting-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: service-desk-waiting-note
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
       verb: GET

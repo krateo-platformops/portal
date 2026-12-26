@@ -19,13 +19,19 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     status: error
-    title: The cluster registry could not be read.
+    title: The clusters couldn’t be read.
   widgetDataTemplate:
     - forPath: status
       expression: '${ .unavailable.status // "error" }'
     - forPath: title
-      expression: '${ if (.unavailable.title // "") != "" then .unavailable.title else "The cluster registry could not be read." end }'
+      expression: '${ if (.unavailable.title // "") != "" then .unavailable.title else "The clusters couldn’t be read." end }'
     - forPath: subTitle
       expression: '${ .unavailable.subTitle // "" }'
+    - forPath: titleKey
+      expression: '${ .unavailable.titleKey // "" }'
+    - forPath: subTitleKey
+      expression: '${ .unavailable.subTitleKey // "" }'
+    - forPath: subTitleParams
+      expression: '${ .unavailable.subTitleParams // {} }'
   resourcesRefs:
     items: []

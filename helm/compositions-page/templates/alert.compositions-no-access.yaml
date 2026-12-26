@@ -1,0 +1,23 @@
+{{/* In place of the whole list when the caller may list compositions nowhere (they may list composition definitions in no namespace, not cluster-wide either, and no composition came back): the warning that says the compositions could not be read because they have no access, the sentence of a failed read with reason denied. The empty state is left out then, so the page does not say both "no access" and "none here yet". A caller who may read at least one namespace never gets it; a failed read keeps its own list-card line. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: compositions-no-access
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
+  apiRef:
+    name: compositions-list
+    namespace: {{ .Release.Namespace }}
+  widgetData:
+    title: The compositions could not be read. You don’t have access. No figure on this page includes them.
+    titleKey: app.compositions.empty.read-failed-reason
+    titleParams:
+      reason: denied
+    description: ''
+    type: warning
+    showIcon: true
+  resourcesRefs:
+    items: []

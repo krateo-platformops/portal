@@ -13,6 +13,8 @@ metadata:
   name: settings-language-form
   namespace: {{ $.Values.namespace }}
   annotations:
+    krateo.io/edit-unread-exempt: "yes"
+    krateo.io/edit-unread-exempt-reason: "the card that opens this form is replaced by a notice when the settings could not be read, so the form is never drawn on a failed read"
     "krateo.io/verbose": "true"
 spec:
   apiRef:

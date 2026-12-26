@@ -18,14 +18,15 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Not running
+    titleKey: app.alerts.detail.not-running
+    description: HyperDX hasn’t accepted this alert, so nothing checks it.
+    descriptionKey: app.alerts.detail.not-running-why
     type: warning
     showIcon: true
-    description: ''
   widgetDataTemplate:
-  - forPath: title
-    expression: '${ .runWarning.title // "" }'
-  - forPath: description
-    expression: '${ .runWarning.text // "" }'
+  {{/* Whether the line also says the Manifest tab shows the error (the creator, with an error in the alert's status). */}}
+  - forPath: descriptionKey
+    expression: '${ if (.runWarning.withError // false) then "app.alerts.detail.not-running-why-error" else "app.alerts.detail.not-running-why" end }'
   resourcesRefs:
     items: []
 ---

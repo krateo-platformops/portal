@@ -85,7 +85,7 @@ WORK = ([comp(f'pub-{i:02d}', 'BuilderPublish', days=30 - i) for i in range(17)]
 PLATFORM = [comp('snowplow', 'Snowplow', platform=True), comp('authn', 'Authn', platform=True)]
 
 
-def resolve(extras, items=None, err=None, cds=None, targets=None):
+def resolve(extras, items=None, err=None, cds=None, targets=None, more=None):
     ra = CH.get('RESTAction', 'compositions-list')
     data = dict(extras)
     data['allCompositions'] = WORK + PLATFORM if items is None else items
@@ -95,6 +95,7 @@ def resolve(extras, items=None, err=None, cds=None, targets=None):
         data['targets'] = targets
     if err:
         data['allCompositionsError'] = [err]
+    data.update(more or {})
     return tbi.jq(ra['spec']['filter'], data)
 
 
@@ -217,10 +218,50 @@ def check_stats_and_empty():
     out = resolve({}, [], err={'message': 'compositiondefinitions is forbidden'})
     empty = w('Paragraph', 'compositions-empty', out)
     expect(f, 'nothing read: said, as a warning', (empty['textKey'], empty['textParams']['cause'], empty['type']),
-           ('app.compositions.empty.read-failed', 'access was denied', 'warning'))
+           ('app.compositions.empty.read-failed-cause', 'denied', 'warning'))
     expect(f, 'nothing read: the figures are "—", never 0, orange and highlighted', {(t['value'], t['detail'], t['color'], t['highlight']) for t in out['stats']},
            {('', 'could not be read', 'orange', True)})
     expect(f, 'nothing read: no slice, no kind', (out['byState'], out['byKind']), ([], []))
+    # Not read is never 0: the chips keep their routes and lose their numbers, and the charts (nothing to chart) are left out, the list card taking the width.
+    sc = w('Listy', 'compositions-state-chips', out)['dataSource'] + w('Listy', 'compositions-scope-chips', out)['dataSource']
+    expect(f, 'nothing read: no chip carries a number (never 0), each still has a route', ({c['count'] for c in sc}, all(c['route'] for c in sc)), ({''}, True))
+    expect(f, 'nothing read: the charts are left out and the list card takes the whole width',
+           ([(i['resourceRefId'], i['size']) for i in w('Row', 'compositions-main', out)['items']], items(w('Flex', 'compositions-side', out))), ([('compositions-list-card', 24)], []))
+    # NOTHING SHARED IS NOT NOTHING THERE (walk, 28 Dec): a caller who may list definitions nowhere (the namespaces they may list them in were read, there are none, cluster-wide is no) and sees no composition.
+    nothing = {'cds': [], 'cdListAll': [{'allowed': False}], 'cdReadNamespaces': []}
+    nope = resolve({}, [], more=nothing)
+    nsc = w('Listy', 'compositions-scope-chips', nope)['dataSource']
+    expect(f, 'may list nowhere: the scope chips carry no number (a 0 would claim nothing exists), each keeps its route', ({c['count'] for c in nsc}, all(c['route'] for c in nsc)), ({''}, True))
+    na = w('Alert', 'compositions-no-access', nope)
+    expect(f, 'may list nowhere: one warning (a failed read\'s sentence, reason denied) and no empty state, no Create / Show platform buttons',
+           (na['titleKey'], na['titleParams'], na['type'], items(w('Flex', 'page-compositions', nope))[2:]),
+           ('app.compositions.empty.read-failed-reason', {'reason': 'denied'}, 'warning', ['compositions-no-access']))
+    # Controls: allowed and empty stays "none here yet"; a failed read says it could not be read; a namespace or cluster-wide yes is not "nowhere".
+    for label, more_, want in (('allowed cluster-wide and empty', {**nothing, 'cdListAll': [{'allowed': True}]}, 'app.compositions.empty.title'),
+                               ('a namespace is readable', {**nothing, 'cdReadNamespaces': ['team-a']}, 'app.compositions.empty.title'),
+                               ('the namespaces could not be read', {'cds': [], 'cdListAll': [{'allowed': False}], 'cdReadNamespacesError': ['boom']}, 'app.compositions.empty.title')):
+        o = resolve({}, [], more=more_)
+        expect(f, f'CONTROL {label}: stays "no compositions here yet", chips counted, buttons kept (only a clear no counts)',
+               (w('Result', 'compositions-empty-state', o)['titleKey'], {c['count'] for c in w('Listy', 'compositions-scope-chips', o)['dataSource']} == {0}, items(w('Flex', 'page-compositions', o))[2:]),
+               (want, True, ['compositions-empty-state', 'compositions-empty-actions']))
+    # NO ANSWER IS NOT "NONE": empty, nowhere to list, the cluster-wide question unanswered (missing or failed) = the failed-read state: its sentence, chips without a number; rows that came back stay the rows.
+    for label, more_ in (('no answer', {'cds': [], 'cdReadNamespaces': []}), ('the question failed', {**nothing, 'cdListAllError': ['boom']}),
+                          ('the answer is []', {**nothing, 'cdListAll': []}), ('the answer is {}', {**nothing, 'cdListAll': {}}), ('the answer has no allowed', {**nothing, 'cdListAll': [{'status': 'x'}]})):
+        o = resolve({}, [], more=more_)
+        e = w('Paragraph', 'compositions-empty', o)
+        expect(f, f'{label}: the failed-read state, not "none here yet" and not "not visible"; chips without a number; no empty state',
+               (o['failed'], e['textKey'], {c['count'] for c in w('Listy', 'compositions-scope-chips', o)['dataSource']}, items(w('Flex', 'page-compositions', o))[2:], o['noAccess']),
+               (True, 'app.compositions.empty.read-failed-cause', {''}, ['compositions-main'], False))
+    some = resolve({}, WORK[:2], more={'cds': [], 'cdReadNamespaces': []})
+    expect(f, 'no answer but rows came back: the rows, no failed read', (some['failed'], some['readState']), (False, 'ok'))
+    failed = resolve({}, [], err={'message': 'compositiondefinitions is forbidden'}, more=nothing)
+    expect(f, 'CONTROL a failed read says it could not be read, never "not shared"', (w('Paragraph', 'compositions-empty', failed)['textKey'], items(w('Flex', 'page-compositions', failed))[2:]),
+           ('app.compositions.empty.read-failed-cause', ['compositions-main']))
+    ok = resolve({}, WORK)
+    okc = w('Listy', 'compositions-state-chips', ok)['dataSource'] + w('Listy', 'compositions-scope-chips', ok)['dataSource']
+    expect(f, 'CONTROL, read fine: the chips carry their numbers and the charts stay',
+           (all(isinstance(c['count'], int) for c in okc), [i['resourceRefId'] for i in w('Row', 'compositions-main', ok)['items']], items(w('Flex', 'compositions-side', ok))[:1]),
+           (True, ['compositions-list-card', 'compositions-side'], ['compositions-by-kind-card']))
     return f
 
 

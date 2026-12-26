@@ -26,6 +26,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ if .health then [ .health ] else [ ((if (.range // "24h") == "1h" then "1 h" elif (.range // "24h") == "7d" then "7 d" else "24 h" end) as $w | { title: ("Errors · " + $w), titleKey: "app.observability.health.errors-title", titleParams: { range: $w } } + { value: "—", detail: "could not be read", detailKey: "app.observability.health.unread", color: "orange", highlight: true, route: "" }) ] end }'
+    expression: '${ if .health then [ .health ] else [ ((if (.range // "24h") == "1h" then "1 h" elif (.range // "24h") == "6h" then "6 h" elif (.range // "24h") == "7d" then "7 d" else "24 h" end) as $w | { title: ("Error lines in the logs · " + $w), titleKey: "app.observability.health.error-lines-title", titleParams: { range: $w } } + { value: "—", detail: "could not be read", detailKey: "app.observability.health.unread", color: "orange", highlight: true, route: "" }) ] end }'
   resourcesRefs:
     items: []

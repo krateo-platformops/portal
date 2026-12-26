@@ -14,6 +14,7 @@ if __name__ == '__main__':
     import _args
     _args.check()
 import _jqprog
+from _liveparts import as_read
 import importlib.util, json, os, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 HELM = os.path.join(HERE, '..', 'helm')
@@ -21,6 +22,7 @@ _s = importlib.util.spec_from_file_location('ler', os.path.join(HERE, 'lint-extr
 L = importlib.util.module_from_spec(_s); _s.loader.exec_module(L)
 
 def jq(prog, data):
+    data = as_read(data)
     with tempfile.NamedTemporaryFile('w', suffix='.json') as f:
         json.dump(data, f); f.flush()
         p = subprocess.run(_jqprog.argv('jq', prog) + [f.name], capture_output=True, text=True)
@@ -141,10 +143,9 @@ def main():
     expect('CONTROL prerequisites: no list, no how-checked sentence', [i['resourceRefId'] for i in jq(ex, {'prerequisites': []})], ['paragraph-marketplace-detail-prereqs'])
     small = jq(cat, dict(base, catalog={'entries': {k: v for k, v in CATALOG.items() if k in ('vm-gcp', 'vm-both', 'bucket-aws', 'env-any')}}))
     # NOT COVERED YET: a need with entries for some provider, a provider with entries for some other need, and no entry of its own
-    expect('uncovered: the one gap, with the need word and the provider as keys', [(c['titleKey'], c['subKey'], c['detailKey']) for c in small['uncoveredCells'] if c['sub'] != 'Other providers'],
+    expect('uncovered: the one gap, with the need word and the provider as keys', [(c['titleKey'], c['subKey'], c['detailKey']) for c in small['uncoveredCells']],
            [('app.marketplace.grid.need-storage', 'app.marketplace.where.google-cloud', 'app.marketplace.uncovered.detail')])
-    expect('uncovered: a need that runs on any cluster is said not needed, once', [(c['titleKey'], c['subKey'], c['detailKey']) for c in small['uncoveredCells'] if c['sub'] == 'Other providers'],
-           [('app.marketplace.grid.need-environment', 'app.marketplace.uncovered.other-providers', 'app.marketplace.uncovered.not-needed')])
+    expect('uncovered: a need that runs on any cluster is not listed at all (nothing is missing, so nothing is said under "not covered")', [c['subKey'] for c in small['uncoveredCells']], ['app.marketplace.where.google-cloud'])
     expect('uncovered: the head and both links come with the cells', ([h['key'] for h in small['uncoveredHead']], [a['key'] for a in small['uncoveredActions']]),
            (['app.marketplace.uncovered.title'], ['builder', 'registry']))
     cb = {'entries': {k: v for k, v in CATALOG.items() if k in ('vm-gcp', 'vm-both', 'bucket-aws', 'env-any')}}
@@ -162,7 +163,7 @@ def main():
     full = {k: v for k, v in CATALOG.items() if k in ('vm-gcp', 'bucket-aws', 'env-any')}
     full['bucket-gcp'] = entry('bucket-gcp', 'google-cloud', cat='storage'); full['vm-aws'] = entry('vm-aws', 'aws')
     allc = jq(cat, dict(base, catalog={'entries': full}))
-    expect('CONTROL uncovered: every need covered for every provider, no gap and no head or links (a need on any cluster is still said)', ([c['sub'] for c in allc['uncoveredCells']], allc['uncoveredHead'] != [], allc['uncoveredActions']), (['Other providers'], True, []))
+    expect('CONTROL uncovered: every need covered for every provider, no gap, no cell, no head, no links (a need on any cluster is not said)', ([c['sub'] for c in allc['uncoveredCells']], allc['uncoveredHead'], allc['uncoveredActions']), ([], [], []))
     expect('CONTROL uncovered: an entry with no place or an unknown one makes no gap', [c['sub'] for c in jq(cat, dict(base, catalog={'entries': {k: v for k, v in CATALOG.items() if k in ('vm-gcp', 'vm-both', 'db-unknown', 'net-missing')}}))['uncoveredCells']], [])
     expect('CONTROL uncovered: the Operators tab has none', jq(cat, dict(base, section='operators'))['uncoveredCells'], [])
     ok = not fails

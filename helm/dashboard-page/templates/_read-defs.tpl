@@ -29,6 +29,14 @@ def coresText:
 def bytesUnit: . as $b | first(([["TiB", 1099511627776], ["GiB", 1073741824], ["MiB", 1048576], ["KiB", 1024]][]
                                 | select((($b / .[1]) | rnd(10)) >= 1)), ["B", 1]);
 def bytesIn($u): ((. / $u[1]) | rnd(10) | tostring) + " " + $u[0];
+# A COUNT (pods, PVCs) in the quota's own short form: the largest SI suffix (k, M, G, T, P, E) the number
+# is an exact whole of, to one decimal. 1000000000 reads 1G, 10000 reads 10k, 30 stays 30, and 1234 stays
+# 1234 because 1.2k would be a different number. The limit picks the unit; the used figure is written in
+# that unit when it reaches one (1.5G of 2G) and as the plain count below it (30 of 1G).
+def countUnit: . as $n | first(([["E", 1e18], ["P", 1e15], ["T", 1e12], ["G", 1e9], ["M", 1e6], ["k", 1e3]][]
+                              | select($n >= .[1] and ((($n / .[1]) | rnd(10)) * .[1]) == $n)), ["", 1]);
+def countIn($u): if $u[1] == 1 then tostring else ((. / $u[1]) | rnd(10) | tostring) + $u[0] end;
+def countPlainOrIn($u): if . >= $u[1] and ((((. / $u[1]) | rnd(10)) * $u[1]) == .) then countIn($u) else tostring end;
 # A failed read's reason, short: the apiserver Status' reason in words and its HTTP code, never
 # the raw upstream body (snowplow's envelope for a non-2xx answer carries the body as message).
 def shortErr($e):

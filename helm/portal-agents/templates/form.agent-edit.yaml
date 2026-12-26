@@ -69,6 +69,11 @@ spec:
       expression: '${ .propertiesToHide }'
     - forPath: initialValues
       expression: '${ .initialValues }'
+    {{/* The agent could not be read (agent-formdef `sourceUnread`): the form has no fields and Save is off, with the reason; saving would overwrite a working agent with blanks. */}}
+    - forPath: submitDisabled
+      expression: '${ .submitDisabled // false }'
+    - forPath: notices
+      expression: '${ .notices // [] }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:

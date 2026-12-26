@@ -16,7 +16,7 @@
       | (pickItem([ {{ include "compositions.foundRows" . }}[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false))
                     | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace,
                        paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
-                  (.apiVersion // ""); (.kind // "")) | map(.v)[0] // {}) as $d
+                  (.apiVersion // ""); hintKind) | map(.v)[0] // {}) as $d
       | ((try (.jsonschema | if type == "object" then .data else null end | if type == "object" then .["values.schema.json"] else null end) catch null) // null) as $raw
       | (($d.apiVersion // "") | split("/")) as $gv
       | if $raw != null or ($gv | length) != 2 or $gv[0] != "composition.krateo.io" or ($gv[1] | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$") | not) then []

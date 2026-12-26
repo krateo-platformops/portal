@@ -1,0 +1,27 @@
+{{/* DUPLICATE could not read the agent it was to copy (?copyOf=): said in place of the form, never a blank form that would save an empty agent as the copy.
+     The reason is a class chosen by agent-formdef (sourceUnreadCause): denied | missing | failed, each its own catalog key. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agent-source-unread
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, copyOf]
+  identityContext:
+    - username
+  apiRef:
+    name: agent-formdef
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: The agent to copy couldn't be read
+    titleKey: app.agents.create.source-unread-title
+    description: No copy was started. Go back to the agent and try again.
+    type: warning
+    showIcon: true
+  widgetDataTemplate:
+    - forPath: descriptionKey
+      expression: '${ { "denied": "app.agents.create.source-unread-denied", "missing": "app.agents.create.source-unread-missing", "failed": "app.agents.create.source-unread-failed" }[.sourceUnreadCause // ""] // "app.agents.create.source-unread-failed" }'
+  resourcesRefs:
+    items: []

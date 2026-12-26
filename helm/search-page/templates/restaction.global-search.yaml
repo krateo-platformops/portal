@@ -141,6 +141,8 @@ spec:
     {{/* A SOURCE THAT COULD NOT BE SEARCHED. A read that failed leaves its hits out, and an answer of "no results" would be false for it. Each source that
          failed is named with the class of its failure (denied, unreachable or unexpected); a kind the platform does not serve (every entry a 404 on a LIST) is
          not a failure, there is nothing there to find. */}}
+    {{/* A DESTINATION PAGE'S GATE that answered neither "yes" nor a refusal (403) or "not there" (404) is a source that was not checked, not a page the caller may not open: it counts as unread. */}}
+    def gateErr: if . == null then null elif (readCauseKind | IN("denied", "notfound")) then null else . end;
     def unreadOf($errs): ([ $errs[] | select(. != null) | if type == "array" then .[] else . end ]) as $l | if ($l | length) == 0 or notServed($l) then null else ($l | readCauseSlug) end;
     ((.type // "") | tostring) as $type
     | ((.q // "") | tostring | gsub("^\\s+|\\s+$"; "")) as $term
@@ -251,8 +253,8 @@ spec:
                            | { key: $k, label: ({composition: "Compositions", blueprint: "Blueprints", cluster: "Clusters", incident: "Incidents"}[$k]), labelKey: ({composition: "app.search.chip.composition", blueprint: "app.search.chip.blueprint", cluster: "app.search.chip.cluster", incident: "app.search.chip.incident"}[$k]), total: $n } ]
                        | map(. + { label: (.label + " " + (.total | tostring)), labelParams: { count: .total }, active: (.key == $sel), route: route(.key) }) end),
           items: $items,
-          unread: ([ { type: "composition", cause: unreadOf([.crdsError, .compsError]) }, { type: "blueprint", cause: unreadOf([.compdefsError]) },
-                     { type: "cluster", cause: unreadOf([.clustersError]) }, { type: "incident", cause: unreadOf([.incidentsError]) } ]
+          unread: ([ { type: "composition", cause: unreadOf(({{ include "portal.compositionsRead" (dict "ctx" $ "errors" (list ".crdsError" ".compsError" "(.sharedVersionsError | if notServed(.) then null else . end)" "(.sharedKindsError | if notServed(.) then null else . end)" "(.sharedCompositionsError | if notServed(.) then null else . end)" "(.gateCompositionsError | gateErr)") "rows" "[]") }}).errors) }, { type: "blueprint", cause: unreadOf([.compdefsError, .catalogError, (.gateBlueprintsError | gateErr), (.gateMarketplaceError | gateErr), (if .catalog == null and .catalogError == null then { message: "the catalog index is missing or not valid" } else null end)]) },
+                     { type: "cluster", cause: unreadOf([.clustersError, (.gateClustersError | gateErr)]) }, { type: "incident", cause: unreadOf([.incidentsError, (.gateIncidentsError | gateErr)]) } ]
                    | map(select(.cause != null))),
           askHref: (if $q == "" then "/search"
                     else "/search?q=" + ($term | @uri) + "&ask=" + (("I searched Krateo for “" + $term + "” and nothing matched. Help me find it.") | @uri) end)

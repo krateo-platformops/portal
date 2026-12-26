@@ -94,6 +94,7 @@ spec:
        | sort_by(.metadata.creationTimestamp // "") | reverse) as $earlier
     | (if $p == null then null else ($p.status.supersededBy // "") end) as $by
     | ([ $all[] | select(.metadata.name == $by) ][0] // null) as $byP
+    | ((.allError // null) | . != null and . != [] and . != "") as $allFailed
     | (if (.claim.kind // "") != "" and (.claim.metadata.name // "") != "" then .claim else null end) as $claim
     {{/* A read that FAILED is not "no change request": the claim is read by name, so a 404 is the claim not being there (the normal case before
          "Open change request"), and anything else, a refusal or a server error, leaves it unknown. The same for the pull request list: a kind the
@@ -135,7 +136,7 @@ spec:
             {{/* The time a person reads: a token the browser writes in the viewer's zone and language. */}}
             proposedMoment: (if ($p.metadata.creationTimestamp // "") != "" then "{moment:" + $p.metadata.creationTimestamp + "}" else "—" end),
             kindKey: (($p.spec.kind // "") | rv_kind_key),
-            phaseLabelKey: ({ "Proposed": "app.reviews.proposal-state.waiting", "PrOpen": "app.reviews.proposal-state.change-open", "Merged": "app.reviews.proposal-state.merged", "Rejected": "app.reviews.proposal-state.rejected", "Failed": "app.reviews.proposal-state.failed" }[$ph] // null),
+            phaseLabelKey: ({ "Proposed": "app.reviews.proposal-state.waiting", "PrOpen": "app.reviews.proposal-state.change-open", "Merged": "app.reviews.proposal-state.merged", "Rejected": "app.reviews.proposal-state.rejected", "Failed": "app.reviews.proposal-state.failed", "Superseded": "app.reviews.lineage.superseded-title" }[$ph] // null),
             runPath: (if ($p.spec.producedBy.runRef // "") == "" then "" else "/reviews/runs/" + $p.spec.producedBy.runRef end),
             rationale: ($p.spec.rationale // "No rationale recorded."),
             {{/* evidence[].query is historical and model-invented: never read, never rendered. */}}
@@ -230,11 +231,13 @@ spec:
             targetAlertState: ($tc.state),
             targetAlertParams: { repo: $repo, message: ($tc.message // "") },
             lineageAlert: (if $byP != null then ("Superseded by " + $by + " (" + ($byP.spec.title // $by) + "), a later run's proposal for the same finding. Nothing here is open.")
+                           elif $by != "" and $allFailed then ("Superseded by " + $by + ". Whether that proposal still exists could not be read.")
                            elif $by != "" then ("Superseded by " + $by + ", which no longer exists.")
                            else "" end),
-            lineageKind: (if $byP != null then "superseded" elif $by != "" then "superseded-missing" else "" end),
-            lineageParams: { by: $by, byTitle: (if $byP != null then ($byP.spec.title // $by) else $by end), count: ($earlier | length) },
+            lineageKind: (if $byP != null then "superseded" elif $by != "" and $allFailed then "superseded-unread" elif $by != "" then "superseded-missing" else "" end),
+            lineageParams: ({ by: $by, byTitle: (if $byP != null then ($byP.spec.title // $by) else $by end) } + (if $allFailed then {} else { count: ($earlier | length) } end)),
             supersededByPath: (if $byP != null then "/reviews/proposals/" + $by else "" end),
+            earlierUnread: $allFailed,
             earlierRows: [ $earlier[] | { name: .metadata.name, title: (.spec.title // .metadata.name), run: (.spec.producedBy.runRef // "—"),
                                           created: (.metadata.creationTimestamp // ""), target: (.spec.target.repo // "—") } ],
             {{/* Open change request: offered only while undecided and before a claim exists. */}}

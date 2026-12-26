@@ -2,7 +2,7 @@
 {{/* The page's two tabs: People (today's two tables) and Agent clients. The open tab is kept in the address (?tab=<label>, the Tabs widget).
      The LABEL stays the plain name: the Tabs widget keys the open tab, the deep link and the page state on the label, so a label that changed with the
      count would lose the open tab on every decision. The count is in the label's catalog message (`labelKey` with `labelParams`, restaction.access-requests-counts): what the tab SHOWS
-     is translated and carries the count, while the address key stays the English `label`. (An item's `title` is not the tab text: it is the pane's heading.) */}}
+     is translated and carries the count, while the address key is the item's `key` (the same in every language; the English `label` still opens the tab). (An item's `title` is not the tab text: it is the pane's heading.) */}}
 kind: Tabs
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -19,9 +19,11 @@ spec:
     allowedResources:
     - flexes
     items:
-    - label: People
+    - key: people
+      label: People
       resourceRefId: access-requests-tab-people
-    - label: Agent clients
+    - key: agent-clients
+      label: Agent clients
       resourceRefId: access-requests-tab-agent-clients
   widgetDataTemplate:
   {{/* A count is shown only when something waits: "People" and "Agent clients", not "People (0)". */}}

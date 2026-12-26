@@ -1,4 +1,4 @@
-{{/* WHAT THE FIRST COMPOSITION'S BLUEPRINT CREATES, for the card under the first composition: the chart's own krateo.io/creates annotation (one line per kind, "<count> <group>/<Kind>", stamped when the chart is published), read from the catalog entry of the version the composition runs. Read only while the person owns exactly ONE composition (the first-composition card is about it; with several, which one is "the first" is the guide's choice and this card says nothing). Its blueprint is the one its own labels name (krateo.io/composition-definition-name and -namespace): never guessed by kind, because two definitions may serve one kind. A chart with no such annotation, a catalog that cannot be read or a composition without the labels is `known: false` and the card is not drawn; never a zero. No descriptions: nothing supplies one per kind. */}}
+{{/* WHAT THE FIRST COMPOSITION'S BLUEPRINT CREATES, for the card under the first composition: the chart's own krateo.io/creates annotation (one line per kind, "<count> <group>/<Kind>", stamped when the chart is published), read from `creates.json` (the fetched catalogue's small index of that annotation: {chart: {version: text}}; key of the catalogue ConfigMap, written by the registry fetcher), else from the catalog entry of the version the composition runs. NO outside read: the blueprints channel's live index is not read here (it made this answer impossible to store, snowplow computed it at every visit). A version that neither source names is `known: false` (not known), never "creates nothing". Read only while the person owns exactly ONE composition (the first-composition card is about it; with several, which one is "the first" is the guide's choice and this card says nothing). Its blueprint is the one its own labels name (krateo.io/composition-definition-name and -namespace): never guessed by kind, because two definitions may serve one kind. A chart with no such annotation, a catalog that cannot be read or a composition without the labels is `known: false` and the card is not drawn; never a zero. No descriptions: nothing supplies one per kind. */}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
 metadata:
@@ -23,23 +23,32 @@ spec:
       continueOnError: true
       errorKey: cdsError
     {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints") | nindent 4 }}
-    {{/* The live index is read from the blueprints endpoint: where that Secret is missing the run ends at this stage, so it waits for the composition reads and loses nothing. */}}
-    {{- include "portal.catalogLiveStep" (dict "ctx" $ "after" "sharedCompositions") | nindent 4 }}
+    {{/* creates.json: the catalog's STATUS object (the last of portal.catalogPartNames), the key the registry fetcher writes ({chart: {version: "<count> <group>/<Kind>\n..."}}). A key that is missing, or text that is not JSON, is `null` here: no error, no old answer kept (a bare fromjson on a missing key fails the step, and snowplow then keeps serving the last good answer). */}}
+    - name: createsIndex
+      path: /api/v1/namespaces/{{ $.Release.Namespace }}/configmaps/{{ include "portal.catalogPartNames" $ | fromYamlArray | last }}
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      filter: '(.createsIndex.data["creates.json"]? | if type == "string" then (try fromjson catch null) else null end)'
+      continueOnError: true
+      errorKey: createsIndexError
   filter: >
-    {{- include "portal.catalogLiveDefs" . | nindent 4 }}
     ({{ include "portal.compositionRows" . }} | if type == "array" then . else [] end) as $all
     | (if ($all | length) == 1 then $all[0] else null end) as $c
     | ($c // {}) as $o
     | ([ ((.cds // []) | if type == "array" then . else [] end)[] | select(.name == ($o.cd // "") and .ns == ($o.cdNs // "") and .name != "") ][0] // {}) as $cd
-    | (withLive | ((.catalog.entries[($cd.chart // "")]? // []) | if type == "array" then . else [] end)) as $vers
-    | (($o.st.helmChartVersion // "") as $inst | ([ $vers[] | select(type == "object" and (.version // "") == $inst) ][0]) // ([ $vers[] | select(type == "object" and (.version // "") == ($cd.chartVersion // "")) ][0]) // {}) as $entry
-    | ((($entry.annotations // {})["krateo.io/creates"] // "") | tostring) as $raw
+    | ((.catalog.entries[($cd.chart // "")]? // []) | if type == "array" then . else [] end) as $vers
+    | ((.createsIndex // null) | if type == "object" then (.[($cd.chart // "")]? // {}) | if type == "object" then . else {} end else {} end) as $cj
+    {{/* The version the composition runs; else the one its definition names: the first that either source knows. */}}
+    | (($o.st.helmChartVersion // "") as $inst | [ $inst, ($cd.chartVersion // "") ] | map(select(. != "")) | map(. as $v | select(($cj | has($v)) or ([ $vers[] | select(type == "object" and (.version // "") == $v) ] | length) > 0)) | first // "") as $ver
+    | ([ $vers[] | select(type == "object" and (.version // "") == $ver) ][0] // {}) as $entry
+    | ((($cj[$ver]? // (($entry.annotations // {})["krateo.io/creates"] // "")) // "") | tostring) as $raw
     | ([ ($raw | split("\n"))[] | gsub("^\\s+|\\s+$"; "") | select(. != "") | capture("^(?<count>[0-9]+) (?<gk>[^ ]+)$")? | . as $m
          | ($m.gk | if contains("/") then (split("/") | {group: (if .[0] == "core" then "" else .[0] end), kind: .[1]}) else {group: "", kind: .} end) + {count: ($m.count | tonumber)} ]) as $items
     | { known: ($c != null and $raw != "" and ($items | length) > 0),
         kind: ($o.kind // ""),
         blueprint: ($cd.chart // ""),
-        version: ($entry.version // ""),
+        version: $ver,
         items: $items,
         {{/* one sentence of counts, "1 Deployment · 1 Service": the number and the kind as the chart stamped it, in the order it stamped them */}}
         summary: ($items | map((.count | tostring) + " " + .kind) | join(" · ")) }

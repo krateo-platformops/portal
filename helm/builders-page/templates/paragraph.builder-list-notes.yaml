@@ -23,6 +23,10 @@ spec:
   widgetDataTemplate:
   - forPath: text
     expression: '${ .emptyText // "" }'
+  - forPath: textKey
+    expression: '${ .emptyKey // "" }'
+  - forPath: textParams
+    expression: '${ .emptyParams // {} }'
   resourcesRefs:
     items: []
 ---
@@ -39,8 +43,10 @@ spec:
     text: ""
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ "48 of " + ((.matched // 0) | tostring) + " shown here. Full list has all " + ((.matched // 0) | tostring) + "." }'
+  - forPath: textKey
+    expression: '${ "app.builders.more.all" }'
+  - forPath: textParams
+    expression: '${ { cap: 48, total: (.matched // 0) } }'
   resourcesRefs:
     items: []
 ---

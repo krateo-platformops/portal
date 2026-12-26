@@ -1,0 +1,27 @@
+{{/* What matters first in the Critical actions box, in words and with an icon (never only a colour): actions that protect less than the approved version, and actions that ask for a level
+     this platform has not set up. Absent when there is neither. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-gate-warn
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: warning
+    showIcon: true
+    title: Check these critical actions first
+    titleKey: app.blueprint-onboarding.approve.gate-warn-title
+    description: Some critical actions protect less than the approved version, were removed, or ask for a level this platform has not set up.
+    descriptionKey: app.blueprint-onboarding.approve.gate-warn-body
+  widgetDataTemplate:
+  - forPath: descriptionParams
+    expression: '${ { weaker: (.approval.declaredGate.warn.weaker // 0), removed: (.approval.declaredGate.warn.removed // 0), unset: (.approval.declaredGate.warn.unset // 0), unknown: (.approval.declaredGate.warn.unknown // 0) } }'
+  resourcesRefs:
+    items: []

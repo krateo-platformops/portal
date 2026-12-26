@@ -667,7 +667,7 @@ def check_words_are_the_mockups():
     expect(f, 'success messages', (button_action('approve')['successMessage'], button_action('reject')['successMessage']), ('Request approved', 'Request rejected'))
     expect(f, 'page header', {k: CHART.get('PageHeader', 'access-requests-page-header')['spec']['widgetData'][k] for k in ('title', 'subtitle')},
            {'title': 'Account requests',
-            'subtitle': 'Approving creates the account and emails the person a sign-in link. Every decision is recorded with your name.'})
+            'subtitle': 'Approving creates the account and emails the person a sign-in link. The request then shows who decided.'})
     w, d = (CHART.get('Card', n)['spec']['widgetData'] for n in ('access-requests-waiting-card', 'access-requests-decided-card'))
     expect(f, 'card titles and hints', [(c['title'], c['headerLeft']) for c in (w, d)],
            [('Waiting for a decision', 'Oldest first.'),
@@ -1189,7 +1189,7 @@ def check_agent_waiting_decided_observing():
     card0 = tbi.resolved_widget(CHART_ON, 'Card', 'agent-clients-waiting-card', none, {}, 'agents waiting card, none observing')['spec']['widgetData']
     expect(f, 'with none Observing the card has no line', [i['resourceRefId'] for i in card0['items']], ['agent-clients-waiting'])
     para = tbi.resolved_widget(CHART_ON, 'Paragraph', 'agent-clients-observing', out, {}, 'observing line')['spec']['widgetData']['text']
-    expect(f, 'the line\'s text is the RESTAction\'s', para, out['observingText'])
+    expect(f, 'the line\'s fixed text is the English fallback; the words and the count come by catalogue key', para, 'Some registrations are still being read from Keycloak.')
     # the request with no spec.decision is Pending, as the Kyverno policy reads it
     nodec = a_out([acr('b', '2026-12-05T17:51:12Z', no_decision=True)])
     expect(f, 'a request with no spec.decision is waiting', [r['clientId'][:4] for r in nodec['waiting']], ['4f0c'])
@@ -1272,6 +1272,46 @@ def check_agent_decided_copies_the_client_id():
     return f
 
 
+def check_agent_decided_shows_a_short_client_id():
+    """THE DECIDED TABLE SHOWS A SHORT CLIENT ID, as drawn ("91ce02aa-…-77d1": the first eight characters and the last four), with the whole ID on hover; the whole ID is what the
+    Copy client ID action copies and what the export carries (an export-only column), and the waiting table keeps the whole ID. The three computed English lines under the tables
+    are catalogue messages (the English stays as the fallback)."""
+    f = []
+    out = a_out(ACR_ITEMS)
+    rows = {by_key(r)['clientId']['stringValue']: by_key(r) for r in a_cells('agent-clients-decided', out)}
+    d = rows[U['d']]
+    expect(f, 'the shown cell is the first eight characters, an ellipsis and the last four', d['clientShort']['stringValue'], U['d'][:8] + '-…-' + U['d'][-4:])
+    expect(f, 'the whole ID is on hover and in the row', (d['clientShort'].get('tooltip'), d['clientId']['stringValue']), (U['d'], U['d']))
+    wd = CHART_ON.get('Table', 'agent-clients-decided')['spec']['widgetData']
+    cols = {c['valueKey']: c for c in wd['columns'] if c['valueKey'] in ('clientShort', 'clientId')}
+    expect(f, 'the short ID is drawn and left out of the export; the whole ID is exported and not drawn', (cols['clientShort'].get('notExported'), cols['clientShort'].get('exportOnly'), cols['clientId'].get('exportOnly'), cols['clientId'].get('notExported')), (True, None, True, None))
+    comp = tbi.resolved_widget(CHART_ON, 'Table', 'agent-clients-decided', {'waiting': [], 'decided': []}, {}, 'decided short id width')['spec']['widgetData']['columns']
+    expect(f, 'the short ID keeps a floor wide enough for the whole short form (the column ended it in an ellipsis at 1240), as drawn and as computed', (cols['clientShort'].get('minWidth'), [c.get('minWidth') for c in comp if c['valueKey'] == 'clientShort']), (150, [150]))
+    expect(f, 'both carry the one heading, by key', (cols['clientShort']['titleKey'], cols['clientId']['titleKey']), ('app.access-requests.clients.column-client-id',) * 2)
+    expect(f, 'the copy action copies the whole ID', [a['text'] for a in wd['actions']['copy']], ['${clientId}'])
+    wcol = [c for c in CHART_ON.get('Table', 'agent-clients-waiting')['spec']['widgetData']['columns'] if c['valueKey'] == 'clientId'][0]
+    expect(f, 'the whole client ID of the waiting table wraps inside its cell at any width (people compare it character by character), and is never cut with an ellipsis', (wcol.get('wrap'), wcol.get('minWidth'), wcol.get('sizeToContent')), (True, 200, None))
+    waiting = {by_key(r)['clientId']['stringValue']: by_key(r) for r in a_cells('agent-clients-waiting', out)}
+    expect(f, 'the waiting table keeps the whole ID, and has no short one', ('clientShort' in next(iter(waiting.values())), next(iter(waiting.values()))['clientId']['stringValue'] in waiting), (False, True))
+    ids = {'a': 'bd81e2a0-602d-463d-bf04-7e7088064555'}
+    tiny = acr('a', '2026-12-05T09:00:00Z', 'Approved', 'Enabled', decided_by='admin', decided_at='2026-12-05T10:00:00Z')
+    tiny['spec']['clientId'] = 'abcd-1234'
+    expect(f, 'an ID too short to cut is shown whole', by_key(a_cells('agent-clients-decided', a_out([tiny]))[0])['clientShort']['stringValue'], 'abcd-1234')
+    # the three computed lines carry a catalogue key and their values; the text is the fallback
+    para = lambda name, o: tbi.resolved_widget(CHART_ON, 'Paragraph', name, o, {}, name)['spec']['widgetData']
+    expect(f, 'the fixed English text stays as the fallback beside each key', [para(n, two)['text'] for n in ('agent-clients-none-waiting', 'agent-clients-none-decided', 'agent-clients-observing')] if (two := a_out(ACR_ITEMS)) else [],
+           ['Nothing is waiting for a decision.', 'No agent client has been decided yet.', 'Some registrations are still being read from Keycloak.'])
+    two = a_out(ACR_ITEMS)
+    expect(f, 'the observing line: key and count', (para('agent-clients-observing', two).get('textKey'), para('agent-clients-observing', two).get('textParams')),
+           ('app.access-requests.clients.observing', {'count': two['observingCount']}))
+    expect(f, 'the waiting empty line: key, with and without a search', [(para('agent-clients-none-waiting', o).get('textKey'), para('agent-clients-none-waiting', o).get('textParams')) for o in (a_out([]), a_out([], {'q': 'bd81'}))],
+           [('app.access-requests.clients.waiting-empty', {'hasQuery': 'false', 'q': ''}), ('app.access-requests.clients.waiting-empty', {'hasQuery': 'true', 'q': 'bd81'})])
+    expect(f, 'the decided empty line: key, filtered, searched, or nothing decided yet', [(para('agent-clients-none-decided', o).get('textKey'), para('agent-clients-none-decided', o).get('textParams')) for o in (a_out([]), a_out([], {'q': 'bd81'}), a_out([], {'status': 'rejected'}))],
+           [('app.access-requests.clients.decided-empty', {'filtered': 'false', 'hasQuery': 'false', 'q': ''}), ('app.access-requests.clients.decided-empty', {'filtered': 'false', 'hasQuery': 'true', 'q': 'bd81'}),
+            ('app.access-requests.clients.decided-empty', {'filtered': 'true', 'hasQuery': 'false', 'q': ''})])
+    return f
+
+
 def check_agent_status_mapping():
     f = []
     out = a_out(ACR_ITEMS)
@@ -1322,31 +1362,32 @@ def check_agent_status_mapping():
     expect(f, 'a long message is cut to 500 characters', len(long), 500)
     expect(f, 'a row of Decided: its cells and its order',
            {k: v['stringValue'] for k, v in rows['c2d4'].items()},
-           {'clientId': U['c'], 'name': 'OpenClaw MCP', 'decision': 'Approved', 'status': 'Enabling…', 'decidedBy': 'admin',
+           {'clientShort': U['c'][:8] + '-…-' + U['c'][-4:], 'clientId': U['c'], 'name': 'OpenClaw MCP', 'decision': 'Approved', 'status': 'Enabling…', 'decidedBy': 'admin',
             'decided': '2026-12-05T17:55:00Z', 'revokedBy': '', 'revoked': '', 'note': '', 'requestName': f'acr-{U["c"]}', 'revocable': 'false', 'cannotDecide': 'false'})
     expect(f, 'the decision time is a moment', rows['c2d4']['decided'].get('format'), 'moment')
     expect(f, 'Never enabled is a tag on a Decided row too', {k: (r['note']['kind'], r['note']['stringValue']) for k, r in rows.items() if r['note']['kind'] == 'tag'},
            {'e17b': ('tag', 'Never enabled')})
     wd = CHART_ON.get('Table', 'agent-clients-decided')['spec']['widgetData']
+    expect(f, 'the row actions are a menu on Decided: two buttons took the width the date needed, and "Decided" (when) was hidden behind them at 1240', wd['rowActionsDisplay'], 'menu')
     expect(f, 'the row actions of Decided: Copy client ID on every row, then Revoke, a danger button drawn outlined (type default, like Reject: filled is for the confirmation), shown only where the revocable cell says so and greyed with its reason where the caller may not decide',
-           (wd['rowActionsDisplay'], wd['rowActions']),
-           ('buttons', [{'actionId': 'copyClientId', 'label': 'Copy client ID', 'labelKey': 'app.access-requests.clients.copy-client-id', 'type': 'default'},
+           (wd['rowActionsDisplay'] and 'menu', wd['rowActions']),
+           ('menu', [{'actionId': 'copyClientId', 'label': 'Copy client ID', 'labelKey': 'app.access-requests.clients.copy-client-id', 'type': 'default'},
                         {'actionId': 'revoke', 'label': 'Revoke', 'labelKey': 'app.access-requests.clients.revoke', 'danger': True, 'type': 'default', 'visibleWhenKey': 'revocable',
                          'disabledWhenKey': 'cannotDecide', 'disabledReason': 'You need permission to decide agent clients to revoke one. Ask an admin for access.',
                          'disabledReasonKey': 'app.access-requests.clients.revoke-denied'}]))
     expect(f, 'the writes on Decided: the copy and the one Revoke', ([a['id'] for a in (wd.get('actions') or {}).get('copy', [])], [a['id'] for a in (wd.get('actions') or {}).get('rest', [])]), (['copyClientId'], ['revoke']))
     expect(f, 'the Decided columns, in the mockup order: the revoke pair after the approval pair, before Note', [c['title'] for c in wd['columns']],
-           ['Client ID', 'Name (as sent)', 'Decision', 'Status', 'Decided by', 'Decided', 'Revoked by', 'Revoked', 'Note'])
+           ['Client ID', 'Client ID', 'Name (as sent)', 'Decision', 'Status', 'Decided', 'Decided by', 'Revoked by', 'Revoked', 'Note'])
     expect(f, 'the client ID column is NOT sized to its content: a whole ID took the room the dates, states and headings need; Copy client ID gives the whole ID', [c.get('sizeToContent') for c in wd['columns'] if c['valueKey'] == 'clientId'], [None])
     expect(f, 'on a phone every column but the client ID leaves the table and sits under it, in the column order (stackBelow 640): the ID is the only text column left',
-           {c['valueKey']: c.get('stackBelow') for c in wd['columns']}, {'clientId': None, 'name': 640, 'decision': 640, 'status': 640, 'decidedBy': 640, 'decided': 640, 'revokedBy': 640, 'revoked': 640, 'note': 640})
+           {c['valueKey']: c.get('stackBelow') for c in wd['columns']}, {'clientShort': None, 'clientId': None, 'name': 640, 'decision': 640, 'status': 640, 'decidedBy': 640, 'decided': 640, 'revokedBy': 640, 'revoked': 640, 'note': 640})
     def computed_cols(decided):
         ra_out = {'waiting': [], 'decided': decided}
         doc = tbi.resolved_widget(CHART_ON, 'Table', 'agent-clients-decided', ra_out, {}, 'decided columns')
         return [c['valueKey'] for c in doc['spec']['widgetData']['columns']]
     comp = tbi.resolved_widget(CHART_ON, 'Table', 'agent-clients-decided', {'waiting': [], 'decided': []}, {}, 'decided columns sizing')['spec']['widgetData']['columns']
     expect(f, 'the computed column list (what is drawn) does not size the client ID to its content either', [c.get('sizeToContent') for c in comp if c['valueKey'] == 'clientId'], [None])
-    full = ['clientId', 'name', 'decision', 'status', 'decidedBy', 'decided', 'revokedBy', 'revoked', 'note']
+    full = ['clientShort', 'clientId', 'name', 'decision', 'status', 'decided', 'decidedBy', 'revokedBy', 'revoked', 'note']
     short = [k for k in full if k not in ('revokedBy', 'revoked')]
     one_revoked = a_out([acr('e', '2026-11-20T09:00:00Z', 'Revoked', 'Revoked', decided_by='admin', decided_at='2026-11-28T11:20:00Z', revoked_by='ops', revoked_at='2026-12-03T14:05:00Z')])['decided']
     none_revoked = a_out([acr('a', '2026-11-20T09:00:00Z', 'Approved', 'Enabled', decided_by='admin', decided_at='2026-11-28T11:20:00Z')])['decided']
@@ -1376,7 +1417,7 @@ def check_agent_waiting_cells():
            ('127.0.0.1:41207', 'mcp, offline_access'))
     expect(f, 'no tag where the request is not a cleanup candidate', (second['note']['kind'], second['note']['stringValue']), ('jsonSchemaType', ''))
     cols = [c['valueKey'] for c in CHART_ON.get('Table', 'agent-clients-waiting')['spec']['widgetData']['columns']]
-    expect(f, 'the columns, in the mockup order', cols, ['clientId', 'name', 'callback', 'scopes', 'registered', 'note'])
+    expect(f, 'the columns: the Note, which says Never enabled, comes before the Callback so it stays in view beside the buttons at 1240', cols, ['clientId', 'name', 'note', 'callback', 'scopes', 'registered'])
     expect(f, 'the request name is a cell with no column', 'requestName' in cols, False)
     # callback: the realm accepts only the loopback form; anything else shows nothing of it
     odd = a_out([acr('a', '2026-12-03T14:08:51Z', redirects=['https://evil.example/cb', 'http://127.0.0.1:9/oauth/callback', 'http://127.0.0.1:7/oauth/mcp/callback', 'http://127.0.0.1:9/oauth/callback', 'http://127.0.0.1:x/oauth/callback', 5])])
@@ -1427,8 +1468,9 @@ def check_agent_search_is_a_server_side_prefix():
            ('No waiting client starts with ffffffff.', 'No decided client starts with ffffffff.', 'ffffffff'))
     # the metacharacters of a regular expression or a jq string are literal
     expect(f, 'regex characters are literal', (a_out(ACR_ITEMS, {'q': '.*'})['waitingCount'], a_out(ACR_ITEMS, {'q': '"'})['waitingCount']), (0, 0))
-    para = tbi.resolved_widget(CHART_ON, 'Paragraph', 'agent-clients-none-decided', none, {'q': 'ffffffff'}, 'none decided under a search')['spec']['widgetData']['text']
-    expect(f, 'the Decided card says it', para, 'No decided client starts with ffffffff.')
+    para = tbi.resolved_widget(CHART_ON, 'Paragraph', 'agent-clients-none-decided', none, {'q': 'ffffffff'}, 'none decided under a search')['spec']['widgetData']
+    expect(f, 'the Decided line names the search by catalogue key and parameters (the RESTAction keeps the English sentence)', (para['textKey'], para['textParams']),
+           ('app.access-requests.clients.decided-empty', {'filtered': 'false', 'hasQuery': 'true', 'q': 'ffffffff'}))
     s = CHART_ON.get('Input', 'access-requests-search')['spec']
     expect(f, 'the search box writes ?q= and declares it', (s['widgetData']['name'], s['widgetData']['queryParam'], s['keyExtras']), ('q', 'q', ['q', 'status']))
     expect(f, 'the search is a server-side extra: the RESTAction reads .q and no widget filters', 'startswith($q)' in CHART_ON.get('RESTAction', ARA)['spec']['filter'], True)
@@ -1535,11 +1577,13 @@ def check_agent_decision_is_one_merge_patch():
     expect(f, 'success messages', (actions['approve']['successMessage'], actions['reject']['successMessage']), ('Client approved. Keycloak is enabling it.', 'Client rejected'))
     expect(f, 'the tab\'s words', ([CHART_ON.get('Card', n)['spec']['widgetData']['title'] for n in ('agent-clients-waiting-card', 'agent-clients-decided-card')],
                                    [c['title'] for c in wd['columns']]),
-           (['Waiting for a decision', 'Decided'], ['Client ID', 'Name (as sent)', 'Callback', 'Scopes', 'Registered', 'Note']))
-    expect(f, 'the client ID is shown whole: its column is sized to its content, so the page asks the person to match it', [c.get('sizeToContent') for c in wd['columns'] if c['valueKey'] == 'clientId'], [True])
+           (['Waiting for a decision', 'Decided'], ['Client ID', 'Name (as sent)', 'Note', 'Callback', 'Scopes', 'Registered']))
+    expect(f, 'the client ID is shown whole: its column keeps room for the whole ID (minWidth) and the ID wraps when there is less (phone), so the page asks the person to match it', [(c.get('minWidth'), c.get('wrap')) for c in wd['columns'] if c['valueKey'] == 'clientId'], [(200, True)])
     expect(f, 'the callback is shown whole as well (the port is what a person compares): its column is sized to its content', [c.get('sizeToContent') for c in wd['columns'] if c['valueKey'] == 'callback'], [True])
     expect(f, 'on a phone every column but the client ID leaves the table and sits under it, in the column order (stackBelow 640)',
            {c['valueKey']: c.get('stackBelow') for c in wd['columns']}, {'clientId': None, 'name': 640, 'callback': 640, 'scopes': 640, 'registered': 640, 'note': 640})
+    expect(f, 'Name and Scopes wrap inside their cells (floors 130 and 110) so the Note, "Never enabled", is not pushed behind the buttons at 1240',
+           {c['valueKey']: (c.get('wrap'), c.get('minWidth'), c.get('width')) for c in wd['columns'] if c['valueKey'] in ('name', 'scopes')}, {'name': (True, 130, None), 'scopes': (True, 110, None)})
     return f
 
 
@@ -1771,7 +1815,7 @@ CHECKS = [check_agent_revoke, check_empty_decided_is_one_line, check_decided_opt
           check_status_tag_colours, check_search_and_status_filter, check_tab_counts, check_sidebar_badge, check_empty_and_denied, check_the_row_opens_the_review_panel, check_review_read, check_review_panel_content, check_decision_is_one_merge_patch,
           check_reject_takes_an_optional_reason, check_conflict_retry_state, check_static_tooltips_are_catalog_messages, check_phase_words_are_catalog_messages, check_confirmations_name_the_person, check_words_are_the_mockups, check_prior_trial_choice,
           check_refusal_is_the_guards_sentence, check_no_rbac_and_the_kinds_a_reader_needs, check_ask_agentiko, check_cell_contract, check_drift_guard_has_teeth,
-          check_flag_off_is_the_page_as_before, check_flag_on_page_has_two_tabs, check_agent_waiting_decided_observing, check_agent_every_request_is_in_exactly_one_place, check_agent_decided_copies_the_client_id, check_agent_status_mapping,
+          check_flag_off_is_the_page_as_before, check_flag_on_page_has_two_tabs, check_agent_waiting_decided_observing, check_agent_every_request_is_in_exactly_one_place, check_agent_decided_copies_the_client_id, check_agent_decided_shows_a_short_client_id, check_agent_status_mapping,
           check_agent_waiting_cells, check_agent_search_is_a_server_side_prefix, check_agent_whitelist, check_agent_refusal_is_the_guards_sentence,
           check_agent_decision_is_one_merge_patch, check_agent_read_is_the_callers_and_not_continued, check_agent_cell_contract, check_agent_drift_guard_has_teeth]
 

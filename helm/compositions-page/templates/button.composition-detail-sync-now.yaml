@@ -13,7 +13,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, namespace, apiVersion, kind]
+  keyExtras: [name, namespace, apiVersion, kind, plural]
   apiRef:
     name: composition-detail
     namespace: {{ $.Values.namespace }}
@@ -64,9 +64,9 @@ spec:
         okLabel: "Sync now", okLabelKey: "app.compositions.detail.sync-confirm-ok" },
         loading: { display: true } } ] } }
     - forPath: disabled
-      expression: '${ .sync.disabled // false }'
+      expression: '${ (.sync.disabled // false) or (.writeUnknown == true) }'
     - forPath: tooltipKey
-      expression: '${ {"denied": "app.compositions.sync.denied", "deleting": "app.compositions.sync.deleting", "paused": "app.compositions.sync.paused"}[.sync.state // ""] // "" }'
+      expression: '${ {"denied": "app.compositions.sync.denied", "deleting": "app.compositions.sync.deleting", "paused": "app.compositions.sync.paused"}[.sync.state // ""] // (if .writeUnknown == true then "app.compositions.write.version-unknown" else "" end) }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:

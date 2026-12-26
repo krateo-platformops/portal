@@ -77,9 +77,20 @@ check('control: looked up by .username, the administrator has no group', out['gr
 tbl = [d for d in docs if d.get('kind') == 'Table' and d['metadata']['name'] == 'access-preview'][0]
 tpl = [e for e in tbl['spec']['widgetDataTemplate'] if e['forPath'] == 'dataSource'][0]['expression']
 rows = tbi.jq(tpl.strip()[2:-1], {'available': True, 'rows': [
-    {'capability': 'View', 'scope': 'ns', 'allowed': True}, {'capability': 'Delete', 'scope': 'ns', 'allowed': False}]})
+    {'capability': 'View', 'scope': 'ns', 'allowed': True, 'evaluated': True}, {'capability': 'Delete', 'scope': 'ns', 'allowed': False, 'evaluated': True},
+    {'capability': 'Secrets', 'scope': 'ns', 'allowed': False, 'evaluated': False}]})
 cell = lambda row: [c for c in row if c['valueKey'] == 'allowed'][0]
 check('an allowed row is plain text, not a green tag', (cell(rows[0])['kind'], cell(rows[0])['stringValue'], 'color' in cell(rows[0])) == ('jsonSchemaType', 'Allowed', False), cell(rows[0]))
 check('only a row with no access is tagged, in red', (cell(rows[1])['kind'], cell(rows[1])['stringValue'], cell(rows[1])['color']) == ('tag', 'No access', 'red'), cell(rows[1]))
+check('a check that was not answered is "Unavailable", never "No access"', (cell(rows[2])['stringValue'], cell(rows[2])['color']) == ('Unavailable', 'default'), cell(rows[2]))
+# ONE review failing on its own (the others answered) marks only its row as not evaluated.
+responses = {'userinfo': USERS}
+sars = [s['name'] for s in ra['spec']['api'] if s['name'].startswith('sar_')]
+for name in sars:
+    responses[name] = {'status': {'allowed': True}}
+responses[sars[3]] = None            # this review answered with an error: no value, only its errorKey
+_, _, out = rig.resolve(ra, {'username': 'admin'}, {k: v for k, v in responses.items() if v is not None})
+flags = [r['evaluated'] for r in out['rows']]
+check('one review failed: only its row is not evaluated', flags.count(False) == 1 and len(flags) == len(sars), flags)
 print(f'access preview: {failures} failure(s)')
 sys.exit(failures)

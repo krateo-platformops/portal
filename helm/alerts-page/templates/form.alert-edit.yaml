@@ -46,7 +46,15 @@ spec:
     - forPath: schema
       expression: '${ .schemaSpec }'
     - forPath: initialValues
-      expression: '${ .values }'
+      expression: '${ if (.unread != false) then {} else .values end }'
+    {{/* The alert was not read: Save off, the form closed, the reason said, and no write address (gvr name and namespace are empty). */}}
+    {{/* Without a schema there is nothing to fill in and a save would write an empty spec: locked, with the schema's own sentence and no "values unread" one. */}}
+    - forPath: submitDisabled
+      expression: '${ (.unread != false) or (.schemaMissing != false) }'
+    - forPath: disabled
+      expression: '${ (.unread != false) or (.schemaMissing != false) }'
+    - forPath: notices
+      expression: '${ if (.unread != false) then [ { type: "warning", title: "The current values couldn’t be read, so nothing can be saved. Close this and try again.", titleKey: "app.shared.edit.values-unread" } ] else [] end }'
     - forPath: propertiesToHide
       expression: '${ .propertiesToHide }'
   resourcesRefs:

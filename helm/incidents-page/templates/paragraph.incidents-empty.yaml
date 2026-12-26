@@ -14,10 +14,14 @@ spec:
     name: incidents-list
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: ""
+    text: There are no incidents.
+    textKey: app.incidents.empty.none
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ if (.q // "") != "" and (.total // 0) == 0 then "No incident matches \"" + .q + "\"." elif (.total // 0) == 0 then "There are no incidents." elif .status == "all" then "There are no incidents." else ({ open: "No incident is open.", analyzing: "No incident is being analyzed.", verifying: "No incident is being verified.", resolved: ("No incident resolved in " + ({ "24h": "the last 24 hours", "30d": "the last 30 days" }[.range // ""] // "the last 7 days") + "."), closed: ("No incident closed in " + ({ "24h": "the last 24 hours", "30d": "the last 30 days" }[.range // ""] // "the last 7 days") + ".") }[.status] // "No incident is in this state.") end }'
+  {{/* The sentence is a catalog key chosen here from the state (a literal map, no key built by joining); the range and the search ride as params. */}}
+  - forPath: textKey
+    expression: '${ if (.q // "") != "" and (.total // 0) == 0 then "app.incidents.empty.no-match" elif (.total // 0) == 0 or .status == "all" then "app.incidents.empty.none" else ({ open: "app.incidents.empty.open", analyzing: "app.incidents.empty.analyzing", verifying: "app.incidents.empty.verifying", resolved: "app.incidents.empty.resolved", closed: "app.incidents.empty.closed" }[.status] // "app.incidents.empty.other-state") end }'
+  - forPath: textParams
+    expression: '${ { q: (.q // ""), range: ({ "24h": "24h", "30d": "30d" }[.range // ""] // "7d") } }'
   resourcesRefs:
     items: []

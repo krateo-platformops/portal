@@ -1,0 +1,87 @@
+{
+ "sh1": {
+  "extras": {
+   "picks": [
+    {
+     "name": "order-a",
+     "ns": "ns-a",
+     "plural": "orders"
+    },
+    {
+     "name": "order-b",
+     "ns": "ns-a",
+     "plural": "orders"
+    },
+    {
+     "name": "order-a",
+     "ns": "ns-b",
+     "plural": "orders"
+    }
+   ]
+  },
+  "answer": {
+   "kind": "RESTAction",
+   "apiVersion": "templates.krateo.io/v1",
+   "metadata": {
+    "name": "access-fresh-read",
+    "namespace": "settings-ns"
+   },
+   "status": {
+    "gone": [
+     {
+      "name": "order-b",
+      "ns": "ns-a",
+      "plural": "orders"
+     }
+    ],
+    "items": [
+     {
+      "apiVersion": "composition.krateo.io/v1-0-0",
+      "kind": "Orders",
+      "name": "order-a",
+      "ns": "ns-a",
+      "uid": "uid-order-a"
+     }
+    ],
+    "unread": [
+     {
+      "name": "order-a",
+      "ns": "ns-b",
+      "plural": "orders"
+     }
+    ]
+   }
+  }
+ },
+ "nc1": {
+  "extras": {
+   "picks": [
+    {
+     "name": "order-a",
+     "ns": "ns-a",
+     "plural": "orders"
+    }
+   ]
+  },
+  "answer": {
+   "kind": "RESTAction",
+   "apiVersion": "templates.krateo.io/v1",
+   "metadata": {
+    "name": "access-fresh-read",
+    "namespace": "settings-ns"
+   },
+   "status": {
+    "gone": [],
+    "items": [],
+    "unread": [
+     {
+      "name": "order-a",
+      "ns": "ns-a",
+      "plural": "orders"
+     }
+    ]
+   }
+  }
+ },
+ "_note": "GET /call on the RESTAction (snowplow 1.12.99, core-provider 2.13.192, kind): the answer is the RESTAction object and the filter result is in .status. sh1 = a person with all the reads, picks: order-a/ns-a (exists), order-b/ns-a (deleted), order-a/ns-b (not there, same name as the first). nc1 = a person without get on the composition."
+}

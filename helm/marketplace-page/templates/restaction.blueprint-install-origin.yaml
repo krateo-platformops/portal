@@ -55,6 +55,15 @@ spec:
         resource: compositiondefinitions
         namespaceFrom: .metadata.namespace
       filter: '[.compdefs.items[]? | {name: .metadata.name, ns: .metadata.namespace, repo: (.spec.chart.repo // ""), url: (.spec.chart.url // ""), version: (.spec.chart.version // "")}]'
+    {{/* May the caller READ the CompositionDefinition definition (the CRD the install form is built from)? The form's own read is as the caller, so one who may not gets a refusal and no form: this asks exactly that read (get, by name), an `access` stage that dials nothing. The page then says one sentence about it instead of two parts that fail. No answer leaves the form as it was. */}}
+    - name: mayReadCrd
+      continueOnError: true
+      errorKey: mayReadCrdError
+      access:
+        verb: get
+        group: apiextensions.k8s.io
+        resource: customresourcedefinitions
+        name: compositiondefinitions.core.krateo.io
     {{- include "portal.builderRegistrationStep" $ | nindent 4 }}
     {{/* The builder's change requests. builder-publish (>= 1.8.21) opens one per claim and labels */}}
     {{/* it krateo.io/publish: <claim name>; the provider writes html_url, state and — from the */}}
@@ -117,13 +126,14 @@ spec:
     | (if $isDefs then (((withLive | ((.catalog // {}).entries // {}) + ((.operators // {}).entries // {}))[($bp | sub("-crds$"; ""))] // [])[0] // {} | displayName) else "" end) as $defsOf
     | deprecatedOf($latest; (withLive | ((.catalog // {}).entries // {}) + ((.operators // {}).entries // {}))) as $dep
     | { noun: $noun,
+        formUnreadable: ((.mayReadCrd | (if type == "array" then (.[0] // {}) else (. // {}) end) | .allowed) == false),
         deprecated: $dep,
         operatorHere: (if $opHere == null then null else { title: $shown, version: ($opHere.version // "") } end),
         title: (if $isDefs and $defsOf != "" then ("Install the definitions of " + $defsOf) else ($verb + " " + (if $shown != "" then $shown else $noun end)) end),
         titleKey: (if $noun == "controller" then "app.marketplace.install.title-register" elif $isDefs and $defsOf != "" then "app.marketplace.install.title-install-definitions" else "app.marketplace.install.title-install" end),
         titleParams: { name: (if $isDefs and $defsOf != "" then $defsOf elif $shown != "" then $shown else $noun end) },
         subtitle: ([ (($latest.annotations // {})["krateo.io/maturity"] // empty),
-                     ($latest.version // "" | if . == "" then empty else "v" + . end) ]
+                     ($latest.version // "" | tostring | if . == "" then empty else "v" + . end) ]
                    | map(select(. != null and . != "")) | join("  ·  ")),
         changeRequest: { url: $url, state: (($pr.state) // ""), ending: $end, mergedAt: (if $end == "merged" then (($pr.mergedAt) // "") else "" end) },
         note: (if $indexName
