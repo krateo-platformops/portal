@@ -4,7 +4,7 @@
      served, says so instead of drawing the form.
 
      "Not served" is the same test every page here uses (portal.readFailureDefs notServed): every entry of the list's errorKey is a
-     404. It is a LIST on purpose (a GET by name answers 404 for a missing object too), `limit=1` because only the error is read,
+     404. It is a LIST on purpose (a GET by name answers 404 for a missing object too), with no `limit` (snowplow keeps no list that has one, and a page that holds one is not kept either) although only the error is read,
      and under userAccessFilter so snowplow lists as its own SA: a caller who may not read CustomResourceDefinitions, or may not
      list the kind, still gets the true answer about the platform. A 403, a 5xx or a mix is not "absent": the page then draws its
      form as before and the form's own read reports what failed.
@@ -23,7 +23,7 @@ metadata:
 spec:
   api:
   - name: agents
-    path: /apis/kagent.dev/v1alpha2/agents?limit=1
+    path: /apis/kagent.dev/v1alpha2/agents
     verb: GET
     userAccessFilter:
       verb: list
@@ -33,7 +33,7 @@ spec:
     continueOnError: true
     errorKey: agentsError
   - name: policies
-    path: /apis/agentgateway.dev/v1alpha1/agentgatewaypolicies?limit=1
+    path: /apis/agentgateway.dev/v1alpha1/agentgatewaypolicies
     verb: GET
     userAccessFilter:
       verb: list

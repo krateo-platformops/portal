@@ -62,6 +62,11 @@ def main():
     check('the body is two columns, 15 : 9', [(i['resourceRefId'], i['size']) for i in body], [('composition-detail-main', 15), ('composition-detail-side', 9)])
     check('left column', [i['resourceRefId'] for i in docs[('Flex', 'composition-detail-main')]['spec']['widgetData']['items']],
           ['composition-detail-status-slot', 'card-composition-detail-spec', 'composition-detail-resources'])
+    # Values and Resources never wait for the read of the managed resources (composition-resources), which takes longer the more a composition has: nothing from the page
+    # down to them is bound to it, and the left column lists its three parts as written, with no read of its own.
+    path = [('Flex', 'page-composition-detail'), ('Row', 'composition-detail-body'), ('Flex', 'composition-detail-main'), ('Card', 'card-composition-detail-spec'), ('Flex', 'composition-detail-resources')]
+    check('nothing from the page down to Values and Resources reads the managed resources', [n for k, n in path if (docs[(k, n)]['spec'].get('apiRef') or {}).get('name') == 'composition-resources'], [])
+    check('the left column has no read of its own', sorted(k for k in ('apiRef', 'widgetDataTemplate', 'resourcesRefsTemplate') if docs[('Flex', 'composition-detail-main')]['spec'].get(k)), [])
     side = docs[('Flex', 'composition-detail-side')]
     check('right column', [i['resourceRefId'] for i in side['spec']['widgetData']['items']],
           ['card-composition-detail-built-from', 'card-composition-detail-health', 'card-composition-detail-events', 'card-composition-detail-details', 'composition-requests-slot'])  # the last is the service desk requests slot: a flex that draws nothing without its card

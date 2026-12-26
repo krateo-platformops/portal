@@ -7,7 +7,8 @@ WHAT IT PINS
   - The comparison is against the APPROVED version (approved.*), not chart.*: usage meters (Removed, then Changed, then Added: the order is the server's) and the metering. Nothing
     approved yet: no rows. A meter in both with another unit or kind is Changed.
   - The write (`update.submit`) carries chart.version, the digest (chart.digest, or chart.archiveDigest for an https chart), chart.by = the caller, the new usage and metering, and
-    `null` for every key the record holds that the new chart no longer declares (chart.usage, chart.metering, chart.gate, chart.groups, chart.resource) and for every rejected.* key.
+    `null` for every key the record holds that the new chart no longer declares (chart.usage, chart.metering, chart.gate, chart.groups, chart.resource) and for every rejected.* key. A new
+    chart that declares critical actions writes chart.gate, chart.resource and chart.groups (test-blueprint-gate.py).
     chart.at is stamped by the Form at click time. Nothing else of the record is sent: chart.url and registered.* are never in it.
   - The digest comes ONLY from the render service's answer. Same digest as the record: nothing to submit. A chart that cannot be resolved, has no digest or declares an invalid
     usage or metering: nothing to submit, and the reason is said.
@@ -211,7 +212,8 @@ NC = widget('Alert', 'blueprint-newversion-notcompared')
 ncst = lambda **kw: jq(RR['spec']['filter'], full(**kw))  # noqa: E731
 check('the record holds nothing of critical actions, kinds or inputs: all three are named, in the order the sentence selects on', ncst(resolve=inspect())['update']['notCompared'], ['gate', 'kinds', 'inputs'])
 check('the sentence\'s parameter is the three initials', tpl(NC, ncst(resolve=inspect()), 'titleParams'), {'which': 'gki'})
-check('the record has a key for a part, but its rows are not built: the part stays listed (never read as compared)', ncst(resolve=inspect(), rec=record(**{'approved.gate': '[]', 'approved.resource': '[]', 'approved.inputs': 'x'}))['update']['notCompared'], ['gate', 'kinds', 'inputs'])
+check('the record has a key for a part, but its rows are not built: the part stays listed (never read as compared)', ncst(resolve=inspect(), rec=record(**{'approved.resource': '[]', 'approved.inputs': 'x'}))['update']['notCompared'], ['gate', 'kinds', 'inputs'])
+check('the approved version HAS a record of its critical actions (Approve compares them): they are not listed here', ncst(resolve=inspect(), rec=record(**{'approved.gate': '[]'}))['update']['notCompared'], ['kinds', 'inputs'])
 check('nothing approved: nothing to compare with, no line', ncst(resolve=inspect(), rec=record(**{'approved.digest': '', 'approved.version': '', 'approved.by': ''}))['update']['notCompared'], [])
 check('no new version resolved: no line', ncst(resolve=inspect(digest=None, error='x'))['update']['notCompared'], [])
 check('the line is an info Alert with its own key', (NC['spec']['widgetData']['type'], NC['spec']['widgetData']['titleKey'].rsplit('.', 1)[1]), ('info', 'not-compared'))

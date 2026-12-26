@@ -24,7 +24,7 @@ spec:
       continueOnError: true
       errorKey: servedError
     - name: proposals
-      path: /apis/review.krateo.io/v1alpha1/namespaces/{{ $.Release.Namespace }}/proposals?limit=1
+      path: /apis/review.krateo.io/v1alpha1/namespaces/{{ $.Release.Namespace }}/proposals
       verb: GET
       headers:
         - 'Accept: application/json'

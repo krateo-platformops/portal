@@ -349,9 +349,9 @@ def main():
     check('a version is needed', state({'url': URL, 'version': ''})['failure']['title'], 'A chart URL and a version are needed')
 
     # --- the digest is the service's, never typed
-    s = state({'url': URL, 'version': 'sha256:abc'}, resolve={'objects': []})
+    s = state({'url': URL, 'version': 'sha256:abc'}, resolve={'objects': [], 'values': {}})
     check('no digest from the service: not resolved, not pinnable, whatever was typed', (s['state'], at(s, 'failure', 'title'), s['pin']), ('failed', 'The chart has no digest to pin', None))
-    s = state({'url': URL, 'version': '0.3.1'}, resolve={'digest': 'not-from-typed-input'})
+    s = state({'url': URL, 'version': '0.3.1'}, resolve={'digest': 'not-from-typed-input', 'values': {}})
     check('the pin is exactly the service digest', at(s, 'pin', 'digest'), 'not-from-typed-input')
 
     # --- a chart that cannot be resolved

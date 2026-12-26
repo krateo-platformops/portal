@@ -1,0 +1,45 @@
+{{/* WHO MAY CHANGE GROUPS. The groups are the sign-in system's own: there are no objects behind these names. The groups service decides per person, from
+     ordinary Kubernetes RBAC on `groups` and `groups/people` (API group identity.krateo.io), asked without a namespace, so only a ClusterRole can answer.
+     Empty `managerGroups` (the default) renders nothing: nobody gets anything. It grants no page: a group also needs `readerGroups` to see /groups.
+     The names are the sign-in system's group names exactly as written (with the leading slash where the platform uses full paths). */}}
+{{- if .Values.managerGroups }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Name }}-groups-managers
+rules:
+- apiGroups:
+  - identity.krateo.io
+  resources:
+  - groups
+  verbs:
+  - get
+  - list
+  - create
+  - update
+  - delete
+- apiGroups:
+  - identity.krateo.io
+  resources:
+  - groups/people
+  verbs:
+  - list
+  - create
+  - delete
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ .Release.Name }}-groups-managers
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ .Release.Name }}-groups-managers
+subjects:
+{{- range $g := .Values.managerGroups | uniq }}
+- apiGroup: rbac.authorization.k8s.io
+  kind: Group
+  name: {{ $g | quote }}
+{{- end }}
+{{- end }}

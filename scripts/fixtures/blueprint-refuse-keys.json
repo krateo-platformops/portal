@@ -326,6 +326,11 @@
     "en": "{stays, select, same {The current approval of {approved} stays in force until this resubmission is approved. } later {{approved} stays approved until {current} is. } other {}}Approving covers the full list in the Usage row, not only the changes.",
     "it": "{stays, select, same {L’approvazione attuale di {approved} resta in vigore finché questo nuovo invio non viene approvato. } later {{approved} resta approvata finché non lo è {current}. } other {}}L’approvazione riguarda l’intero elenco nella riga Usage, non solo le modifiche."
   },
+  "app.blueprint-onboarding.refuse.title-gate": {
+    "params": [],
+    "en": "The chart declares a gate that is not valid",
+    "it": "Il chart dichiara un gate non valido"
+  },
   "app.blueprint-onboarding.refuse.title-cannot-register": {
     "params": [],
     "en": "This chart cannot be registered",

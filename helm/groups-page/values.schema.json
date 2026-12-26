@@ -17,6 +17,15 @@
       "title": "readerGroups",
       "type": "array"
     },
+    "managerGroups": {
+      "description": "Groups that may change groups and who is in them: create a group, change its description, delete it, add a person and take one out. Empty (the default): no object is rendered and nobody is given anything. Names are taken exactly as written, with the leading slash where the platform uses full paths. Not empty: one ClusterRole and ClusterRoleBinding on `groups` and `groups/people` (API group identity.krateo.io), which the groups service asks about. It grants no page: list the same group in readerGroups too, or its members cannot open /groups.",
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": "managerGroups",
+      "type": "array"
+    },
     "service": {
       "additionalProperties": false,
       "description": "Where the pages read the groups service from: the Endpoint object the RESTActions call (with the person's token forwarded). Empty means no service is set up, and the pages say that groups are managed elsewhere instead of failing. The service's path prefix is /identity/v1/groups on both sides and is not a value.",

@@ -3,6 +3,7 @@
   "dataKeys": [
     "Alert/blueprint-approve-gate description",
     "Alert/blueprint-approve-waiting description",
+    "Alert/blueprint-newversion-failed description",
     "Alert/blueprint-onboard-failed description",
     "Alert/blueprint-onboard-failed title",
     "Card/blueprint-expose-stage-1 extra",
@@ -201,6 +202,7 @@
       "app.blueprint-onboarding.refuse.gate-verbs-illegal",
       "app.blueprint-onboarding.refuse.metering-annotation",
       "app.blueprint-onboarding.refuse.title-cannot-register",
+      "app.blueprint-onboarding.refuse.title-gate",
       "app.blueprint-onboarding.refuse.title-metering",
       "app.blueprint-onboarding.refuse.title-usage",
       "app.blueprint-onboarding.refuse.usage-both-contracts",
@@ -341,6 +343,7 @@
       "app.blueprint-onboarding.refuse.gate-verbs-illegal",
       "app.blueprint-onboarding.refuse.metering-annotation",
       "app.blueprint-onboarding.refuse.title-cannot-register",
+      "app.blueprint-onboarding.refuse.title-gate",
       "app.blueprint-onboarding.refuse.title-metering",
       "app.blueprint-onboarding.refuse.title-usage",
       "app.blueprint-onboarding.refuse.usage-both-contracts",
@@ -546,7 +549,9 @@
       "title": "app.blueprint-onboarding.approve.gate-warn-title"
     },
     "Alert/blueprint-newversion-failed": {
-      "description": "app.blueprint-onboarding.newversion.failed-body",
+      "description": [
+        "app.blueprint-onboarding.newversion.failed-body"
+      ],
       "title": "app.blueprint-onboarding.newversion.failed-title"
     },
     "Alert/blueprint-newversion-notcompared": {

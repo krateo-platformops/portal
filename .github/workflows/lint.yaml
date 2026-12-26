@@ -1066,6 +1066,11 @@ jobs:
           grep '^version:' "$RUNNER_TEMP/crds/frontend-crds/Chart.yaml"
           python3 scripts/test-groups-page.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           python3 scripts/test-groups-page.py --floor
+      - name: Groups managers (the right to change groups, nobody by default)
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
+          python3 scripts/test-groups-managers.py
       - name: Edit forms wait until the current values are read (six forms, five charts)
         run: |
           set -euo pipefail

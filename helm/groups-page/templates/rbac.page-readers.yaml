@@ -9,8 +9,8 @@
      service decides, per person, whether they may look (`get`, `list` on `groups`, API group
      identity.krateo.io) and whether they may change (`create`, `update`, `delete` on `groups`, `create`,
      `delete` on `groups/people`). Those are ordinary Kubernetes RBAC on names with no objects behind
-     them, granted where the platform's administrators are made. No ClusterRole anywhere here
-     (scripts/lint-caller-cluster-reads.py). */}}
+     them, granted where the platform's administrators are made. No ClusterRole for a page group
+     (scripts/lint-caller-cluster-reads.py); the right to change groups is rbac.group-managers.yaml, for `managerGroups` only. */}}
 {{- range $g := .Values.readerGroups }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
