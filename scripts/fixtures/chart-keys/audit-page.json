@@ -14,6 +14,9 @@
     "Collapse/audit-unknown-sources items": [
       "app.audit.unknown.detail-note-who"
     ],
+    "Descriptions/audit-read-at items": [
+      "app.audit.records.read-at"
+    ],
     "Listy/audit-cards dataSource": [
       "app.audit.action.create",
       "app.audit.action.deactivate-user",
@@ -460,11 +463,11 @@
     "Button/audit-record-open-trace": {
       "label": "app.audit.records.open-trace"
     },
+    "Button/audit-scope-ask-namespace": {
+      "label": "app.audit.scope.ask-namespace"
+    },
     "Button/audit-scope-request": {
-      "label": [
-        "app.audit.scope.ask-namespace",
-        "app.audit.scope.request"
-      ]
+      "label": "app.audit.scope.request"
     },
     "Button/audit-shorter-range": {
       "label": [
@@ -500,7 +503,7 @@
       "itemTemplate.rowActions[0].label": "app.audit.drawer.view-record"
     },
     "PageHeader/audit-page-header": {
-      "subtitle": "app.audit.header.subtitle",
+      "subtitle": "app.audit.header.subtitle-recorded",
       "title": "app.audit.header.title"
     },
     "Paragraph/audit-access-unreadable": {

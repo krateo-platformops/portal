@@ -39,6 +39,16 @@ import os
 import re
 import sys
 
+
+# A namespace as the access stage hands it on: its name and its creation time; a namespace with no creation time is left out (see
+# audit.access).
+NS_CREATED = '2026-12-22T10:00:00Z'
+NS_SINCE = 1797933595  # NS_CREATED minus 5 seconds
+
+
+def nsl(names, created=NS_CREATED):
+    return [{'name': n, 'created': created} for n in names]
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -1110,16 +1120,16 @@ def check_the_audit_read_is_gated_and_degrades():
 
         def it(d, prog=stage['dependsOn']['iterator']):
             return tbi.jq(prog, d)
-        expect(f, f'{which}: no grant, no call', it({'namespaces': [], 'allNamespaces': False}), [])
-        expect(f, f'{which}: a grant in another namespace, no call', it({'namespaces': ['tenant-a'], 'allNamespaces': False}), [])
-        expect(f, f'{which}: a grant in the release namespace, one call', [(i['n'], i['ns']) for i in it({'namespaces': [NS], 'allNamespaces': False})], [(name, NS)])
-        expect(f, f'{which}: a cluster-wide grant, one call', len(it({'namespaces': [], 'allNamespaces': True})), 1)
+        expect(f, f'{which}: no grant, no call', it({'namespaces': nsl([]), 'allNamespaces': False}), [])
+        expect(f, f'{which}: a grant in another namespace, no call', it({'namespaces': nsl(['tenant-a']), 'allNamespaces': False}), [])
+        expect(f, f'{which}: a grant in the release namespace, one call', [(i['n'], i['ns']) for i in it({'namespaces': nsl([NS]), 'allNamespaces': False})], [(name, NS)])
+        expect(f, f'{which}: a cluster-wide grant, one call', len(it({'namespaces': nsl([]), 'allNamespaces': True})), 1)
         # The name goes into SQL only if it is a Kubernetes name: the iterator's literal, swapped for a bad one, yields no call.
         for label, bad in (('a quote in the name', "x' OR '1'='1"), ('an uppercase name', 'App-Theme'), ('an empty name', '')):
             prog = stage['dependsOn']['iterator'].replace(f'n: "{name}"', f'n: "{bad}"')
-            expect(f, f'{which}: {label}: no call', tbi.jq(prog, {'namespaces': [NS], 'allNamespaces': True}), [])
+            expect(f, f'{which}: {label}: no call', tbi.jq(prog, {'namespaces': nsl([NS]), 'allNamespaces': True}), [])
         prog = stage['dependsOn']['iterator'].replace(f'ns: "{NS}"', 'ns: "Krateo"')
-        expect(f, f'{which}: an uppercase namespace: no call', tbi.jq(prog, {'namespaces': [NS], 'allNamespaces': True}), [])
+        expect(f, f'{which}: an uppercase namespace: no call', tbi.jq(prog, {'namespaces': nsl([NS]), 'allNamespaces': True}), [])
     return f
 
 
@@ -1128,13 +1138,13 @@ def check_the_audit_sql_is_the_latest_successful_write_of_the_object():
     import urllib.parse
     for which, (_ra, _w, name, res) in AUDIT.items():
         _r, stage = audit_stage(which)
-        item = tbi.jq(stage['dependsOn']['iterator'], {'namespaces': [NS], 'allNamespaces': False})[0]
+        item = tbi.jq(stage['dependsOn']['iterator'], {'namespaces': nsl([NS]), 'allNamespaces': False})[0]
         path = tbi.jq(stage['path'].strip()[2:-1].strip(), item)
         expect(f, f'{which}: the path holds no raw space or quote', (' ' in path, "'" in path), (False, False))
         expect(f, f'{which}: the SQL, decoded', urllib.parse.unquote(path.removeprefix('/?query=')),
                "SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, LogAttributes['user.name'] AS usr FROM krateo_audit WHERE " + POP +
                " AND Timestamp > now() - INTERVAL 30 DAY AND NOT " + DRY +
-               f" AND LogAttributes['k8s.namespace.name'] = '{NS}' AND LogAttributes['k8s.resource.name'] = '{name}'"
+               f" AND LogAttributes['k8s.namespace.name'] = '{NS}' AND Timestamp >= toDateTime64({NS_SINCE}, 9) AND LogAttributes['k8s.resource.name'] = '{name}'"
                f" AND LogAttributes['k8s.resource.resource'] = '{res}' AND LogAttributes['outcome'] = 'success'"
                " AND (LogAttributes['http.request.method'] IN ('POST', 'PATCH', 'PUT', 'DELETE') OR LogAttributes['krateo.audit.verb'] IN ('create', 'update', 'patch', 'delete', 'deletecollection', 'post', 'put')) AND LogAttributes['krateo.action'] != 'export'"
                " ORDER BY Timestamp DESC LIMIT 1 FORMAT JSON")
@@ -1145,18 +1155,18 @@ def check_the_audit_answer_has_four_states():
     f = []
     for which, (_ra, _w, name, _res) in AUDIT.items():
         url = f'/audit?range=30d&auditNamespace={NS}&q={name}'
-        granted = {'namespaces': [NS], 'allNamespaces': False}
+        granted = {'namespaces': nsl([NS]), 'allNamespaces': False}
         expect(f, f'{which}: the latest write: who, when (UTC), and the filtered link',
                audit_view(which, {**granted, 'records': ch_answer([{}])}), {'state': 'changed', 'user': 'maria.rossi', 'when': WHEN, 'href': url})
         expect(f, f'{which}: no write in 30 days: a plain link', audit_view(which, {**granted, 'records': ch_answer([])}),
                {'state': 'none', 'user': '', 'when': '', 'href': url})
-        expect(f, f'{which}: a trail not shared with the caller', audit_view(which, {'namespaces': [], 'allNamespaces': False}),
+        expect(f, f'{which}: a trail not shared with the caller', audit_view(which, {'namespaces': nsl([]), 'allNamespaces': False}),
                {'state': 'not-shared', 'user': '', 'when': '', 'href': url})
-        expect(f, f'{which}: a grant in another namespace is not shared either', audit_view(which, {'namespaces': ['tenant-a'], 'allNamespaces': False})['state'], 'not-shared')
+        expect(f, f'{which}: a grant in another namespace is not shared either', audit_view(which, {'namespaces': nsl(['tenant-a']), 'allNamespaces': False})['state'], 'not-shared')
         expect(f, f'{which}: not shared, though an answer is there: nothing of it is passed on',
-               audit_view(which, {'namespaces': [], 'allNamespaces': False, 'records': ch_answer([{}])}),
+               audit_view(which, {'namespaces': nsl([]), 'allNamespaces': False, 'records': ch_answer([{}])}),
                {'state': 'not-shared', 'user': '', 'when': '', 'href': url})
-        expect(f, f'{which}: a cluster-wide grant reads', audit_view(which, {'namespaces': [], 'allNamespaces': True, 'records': ch_answer([{}])})['state'], 'changed')
+        expect(f, f'{which}: a cluster-wide grant reads', audit_view(which, {'namespaces': nsl([]), 'allNamespaces': True, 'records': ch_answer([{}])})['state'], 'changed')
         expect(f, f'{which}: ClickHouse failed: not read', audit_view(which, {**granted, 'recordsError': ['connection refused']})['state'], 'not-read')
         expect(f, f'{which}: called, no object back and no error: not read, never "no changes"', audit_view(which, granted)['state'], 'not-read')
         expect(f, f'{which}: a record that names no person: not read', audit_view(which, {**granted, 'records': ch_answer([{'usr': ''}])})['state'], 'not-read')

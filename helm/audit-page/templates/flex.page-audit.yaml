@@ -41,7 +41,7 @@ spec:
   keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, auditSignins]
   {{/* Read only to tell a caller with no namespace at all (scope none) from the rest: that caller sees the header, the scope and the sentence, not figures, filters and a search over nothing. */}}
   apiRef:
-    name: audit-records
+    name: audit-scope
     namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:

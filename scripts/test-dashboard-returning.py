@@ -26,6 +26,16 @@ from urllib.parse import parse_qs, urlparse
 
 import yaml
 
+
+# A namespace as the access stage hands it on: its name and its creation time; a namespace with no creation time is left out (see
+# audit.access).
+NS_CREATED = '2026-12-22T10:00:00Z'
+NS_SINCE = 1797933595  # NS_CREATED minus 5 seconds
+
+
+def nsl(names, created=NS_CREATED):
+    return [{'name': n, 'created': created} for n in names]
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 JQ = os.environ.get('JQ', 'jq')
@@ -225,11 +235,11 @@ check('not shared, unreadable or empty is a note, never an empty week', ([i['res
 RECENT_RA = named('RESTAction', 'dashboard-recent-changes')['spec']
 path = next(s for s in RECENT_RA['api'] if s['name'] == 'recent')['path']
 from urllib.parse import unquote
-for who, el in (('an admin (every namespace)', {'r': '7d', 'ns': '', 'usr': '', 'oc': 'success', 'all': True, 'acc': []}), ('a person granted one namespace', {'r': '7d', 'ns': '', 'usr': '', 'oc': 'success', 'all': False, 'acc': ['alex']})):
+for who, el in (('an admin (every namespace)', {'r': '7d', 'ns': '', 'usr': '', 'oc': 'success', 'all': True, 'acc': [], 'since': []}), ('a person granted one namespace', {'r': '7d', 'ns': '', 'usr': '', 'oc': 'success', 'all': False, 'acc': ['alex'], 'since': [NS_SINCE]})):
     q = unquote(jq(unwrap(path), el))
     check(f'the audit query leaves reads (GET, HEAD) out for {who}', "LogAttributes['http.request.method'] NOT IN ('GET', 'HEAD')" in q, True)
     check(f'and narrows to the namespaces granted, or to none for {who}', ("LogAttributes['k8s.namespace.name'] IN ('alex')" in q), not el['all'])
-rec = jq(RECENT_RA['filter'], {'allNamespaces': False, 'namespaces': ['alex'], 'recent': {'data': []}})
+rec = jq(RECENT_RA['filter'], {'allNamespaces': False, 'namespaces': nsl(['alex']), 'recent': {'data': []}})
 check('the read says the namespaces it was made in', rec.get('namespaces'), ['alex'])
 
 side = lambda **d: [i['resourceRefId'] for i in resolved('Flex', 'dashboard-returning-side', d)['items']]  # noqa: E731

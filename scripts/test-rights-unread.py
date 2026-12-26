@@ -67,7 +67,7 @@ for gate, err, want in (('gateBlueprintsError', {'code': 500, 'message': 'x'}, [
 
 # A SHORTCUT (the "Raise a request" button; the Marketplace link on a composition) stays when its gate or review could not be read and goes only on a clear
 # no: the answer false, a refusal (403) or a 404 of the page, or nothing asked at all. The page the shortcut opens decides.
-for chart, name, field in (('dashboard-page', 'dashboard-request-page', 'canRaiseRequest'), ('audit-page', 'audit-records', 'canRaiseRequest')):
+for chart, name, field in (('dashboard-page', 'dashboard-request-page', 'canRaiseRequest'), ('audit-page', 'audit-raise-page', 'canRaiseRequest')):
     for label, data, want in (('answered yes', {'raisePage': True}, True), ('answered no', {'raisePage': False}, False),
                               ('failed with a 500', {'raisePageError': [{'code': 500, 'message': 'x'}]}, True),
                               ('failed, no code (a timeout)', {'raisePageError': [{'message': 'context deadline exceeded'}]}, True),

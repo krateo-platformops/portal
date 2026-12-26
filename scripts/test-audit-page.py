@@ -64,6 +64,16 @@ from urllib.parse import quote, unquote
 
 import yaml
 
+
+# A namespace as the access stage hands it on: its name and its creation time; a namespace with no creation time is left out (see
+# audit.access).
+NS_CREATED = '2026-01-01T00:00:00Z'   # before every record of the fixtures
+NS_SINCE = 1767225595  # NS_CREATED minus 5 seconds
+
+
+def nsl(names, created=NS_CREATED):
+    return [{'name': n, 'created': created} for n in names]
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHART = os.path.join(HERE, '..', 'helm', 'audit-page')
 PORTAL_CHART = os.path.join(HERE, '..', 'helm', 'portal')   # where the demo persona's grants live
@@ -92,14 +102,14 @@ REC_EXTRAS = ['recTime', 'recUser', 'recAction', 'recRawAction', 'recResource', 
               'recDenial', 'recStatus', 'recMethod', 'recGrant', 'recApprover', 'recIdpClient', 'recIdpCred', 'recIdpFields', 'recIdpBroker', 'recIdpAccount', 'recSubresource', 'recIncomplete', 'recRid', 'recPhase', 'recTraceKept', 'recTraceId']
 
 
-def render(sets=(), values=None, chart=CHART, release='audit-page'):
+def render(sets=(), values=None, chart=CHART, release='audit-page', extra=()):
     with tempfile.TemporaryDirectory() as tmp:
         staged = os.path.join(tmp, 'chart')
         shutil.copytree(chart, staged)
         meta = os.path.join(staged, 'Chart.yaml')
         text = open(meta, encoding='utf-8').read()
         open(meta, 'w', encoding='utf-8').write(text.replace('CHART_VERSION', '0.0.0-dev').replace('APP_VERSION', '0.0.0-dev'))
-        cmd = ['helm', 'template', release, staged, '--namespace', RELEASE_NS]
+        cmd = ['helm', 'template', release, staged, '--namespace', RELEASE_NS, *extra]
         for value in sets:
             cmd += ['--set-string', value]
         if values is not None:
@@ -225,6 +235,19 @@ def resolve(ra, extras, responses, caller=ADMIN):
     d, requests = copy.deepcopy(extras), []
     for step in gates.ordered(ra['spec']['api']):
         name, it = step['name'], (step.get('dependsOn') or {}).get('iterator')
+        if 'access' in step:
+            # An `access` stage (snowplow 1.12.92) dials nothing: the CALLER's own RBAC is asked, and the answer is a list of {..., allowed}. A response given for the stage
+            # (None, a Failure) stands for a stage that failed.
+            requests.append((name, ''))
+            resp = responses.get(name)
+            resp = resp('') if callable(resp) else resp
+            if isinstance(resp, Failure) or (name in responses and resp is None):
+                assert step.get('continueOnError'), name
+                d.setdefault(step.get('errorKey', 'error'), []).append(resp.value if isinstance(resp, Failure) else f'{name}: failed')
+                continue
+            acc = step['access']
+            gates.store(d, name, [dict(acc, allowed=caller.can(acc['verb'], acc['group'], acc['resource'], acc.get('namespace', '')))], False)
+            continue
         if it:
             items = tbi.jq(it, d)
             items = items if isinstance(items, list) else []
@@ -405,6 +428,16 @@ def to_sqlite(sql):
     parameter ({q:String}) becomes a sqlite named parameter, bound — never spliced — by the caller."""
     assert sql.endswith(' FORMAT JSON'), sql
     s = sql[:-len(' FORMAT JSON')]
+    # A namespace's start: `Timestamp >= toDateTime64(<seconds>, 9)`, and the
+    # same per namespace as arrayExists over two lists in step. Timestamp is milliseconds here, so a bound in seconds is x 1000, and the lists become a
+    # table of (name, second) pairs. Anything of this shape that does not match is sent as written and fails in sqlite.
+    def _pairs(m):
+        names, secs = re.findall(r"'([^']*)'", m.group(2)), re.findall(r'\d+', m.group(3))
+        assert len(names) == len(secs), m.group(0)
+        rows = ' UNION ALL '.join(f"SELECT '{n}' AS n, {x} AS s" for n, x in zip(names, secs))
+        return f"EXISTS (SELECT 1 FROM ({rows}) WHERE {m.group(1)} = n AND Timestamp >= s * 1000)"
+    s = re.sub(r"arrayExists\(\(n, s\) -> (LogAttributes\['k8s.namespace.name'\]) = n AND Timestamp >= toDateTime64\(s, 9\), \[([^\]]*)\], \[([^\]]*)\]\)", _pairs, s)
+    s = re.sub(r'Timestamp >= toDateTime64\((\d+), 9\)', lambda m: f'Timestamp >= {int(m.group(1)) * 1000}', s)
     # ONE scan with GROUPING SETS is what ClickHouse is sent; sqlite has none, so the stand-in answers the three groupings it is equal to (a branch per dimension).
     # That the single scan equals the three is proven on the real ClickHouse (scripts/bench-audit-pairing.sh), NOT here: this test checks the TEXT of the query
     # (facets_sql, breakdown_sql) and the shape of the answer.
@@ -591,8 +624,15 @@ def _digest(obj):
     return hashlib.sha256(json.dumps(obj, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
 
+START_SECONDS = (1797933595, 1797937195, 1797760800, 1797940800)   # the starts check_namespace_since puts into the SQL
+
+
 def answer_key(rows, traces, quoted, path):
     """The identity of one request: the records it was sent over, how 64-bit integers are sent, and the request as the chart wrote it."""
+    # The namespace-start check moves its namespaces' creation times with the records (on a real server `now()` is the real now), so the seconds it puts into the
+    # SQL differ from run to run: the key holds them as written here, unmoved.
+    for second in START_SECONDS:
+        path = path.replace(str(second + SHIFT_MS // 1000), str(second))
     return _digest([_digest(rows), _digest(traces), bool(quoted), path])
 
 
@@ -633,11 +673,13 @@ def comparable(answer):
     """What two runs of the same request must agree on. The activity chart's buckets start on the real clock (1 h, 1 day), so where the records fall between two buckets
     depends on the minute of the day the run happens at; its counts per outcome do not."""
     data = answer.get('data', [])
-    if data and ('now_s' in data[0] or ('b' in data[0] and 'outcome' in data[0])):
+    if data and 'b' in data[0] and 'outcome' in data[0]:
         totals = {}
         for row in data:
             totals[row.get('outcome')] = totals.get(row.get('outcome'), 0) + int(row.get('n', 0))
         return {'trend_totals': totals, 'meta': answer.get('meta')}
+    if data and 'now_s' in data[0]:                # the server's own clock differs from run to run
+        return {**answer, 'data': [{k: v for k, v in row.items() if k != 'now_s'} for row in data], 'meta': answer.get('meta')}
     return answer
 
 
@@ -816,11 +858,11 @@ if os.environ.get('AUDIT_TEST_CLICKHOUSE') and os.environ.get('AUDIT_TEST_ALL_RE
 # ---------------------------------------------------------------------------------------------
 
 APISERVER = {
-    'namespaces': {'items': [{'metadata': {'name': n}} for n in
+    'namespaces': {'items': [{'metadata': {'name': n, 'creationTimestamp': NS_CREATED}} for n in
                              ['team-a', 'team-b', 'krateo-system', 'demo-system', NS, TRACE_NS, SD_NS]]},
     'allNamespaces': {'metadata': {'name': NS}},
-    'tracePage': {'metadata': {'name': 'page-trace-detail', 'namespace': TRACE_NS}},
-    'raisePage': {'metadata': {'name': 'page-request-new', 'namespace': SD_NS}},
+    'tracePage': {'items': [{'metadata': {'name': 'page-trace-detail', 'namespace': TRACE_NS}}]},
+    'raisePage': {'items': [{'metadata': {'name': 'page-request-new', 'namespace': SD_NS}}]},
 }
 
 
@@ -835,6 +877,32 @@ def records(c, extras, caller=ADMIN, ch=None):
     responses, ch = served(ch)
     reqs, _, out = resolve(c.get('RESTAction', 'audit-records'), extras, responses, caller)
     return [r for r in reqs if r[0] in ('rows', 'summary')], out, ch
+
+
+def scope_of(c, extras, caller=ADMIN):
+    """The output of audit-scope for a caller (the page's frame and the filters: access stages only)."""
+    return resolve(c.get('RESTAction', 'audit-scope'), extras, dict(APISERVER), caller)[2]
+
+
+def raise_page(c, caller, page='yes'):
+    """The output of audit-raise-page for a caller. `page`: "yes" the page root is there (the caller's rights decide), "missing" it is not installed (an empty list, a definite answer),
+    "refused" the apiserver refused it, "error" a read that failed without saying either (a timeout, a server error)."""
+    responses = dict(APISERVER)
+    responses['raisePage'] = {'yes': APISERVER['raisePage'],
+                              'missing': {'items': []},
+                              'refused': Failure({'code': 403, 'message': 'forbidden'}),
+                              'error': Failure({'code': 500, 'message': 'the server was unable to return a response'})}[page]
+    return resolve(c.get('RESTAction', 'audit-raise-page'), {}, responses, caller)[2]
+
+
+def drawn(c, widget, out, label):
+    """The ids a flex draws, from the data its own RESTAction gave it."""
+    return [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', widget, out, {}, label)['spec']['widgetData']['items']]
+
+
+def unclocked(out):
+    """A page's answer without `readAt`: the server's clock, which two asks of the same page do not share."""
+    return {k: v for k, v in out.items() if k != 'readAt'} if isinstance(out, dict) else out
 
 
 def records_all(c, extras, caller=ADMIN, ch=None, broken=()):
@@ -962,10 +1030,10 @@ ROWS_COLS = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS sc
 # The page FIRST: the ids of the (at most 200) rows that survive the dedupe, found from the columns the filter needs only, then the 25 columns for those rows alone, and the
 # number of matches as an aggregate of its own: no window function holds every matching row with all its columns.
 ROWS_WHERE = POP + " AND Timestamp > now() - INTERVAL {window} AND NOT " + DRY + "{access}{cond}"
-ROWS_SQL = ("SELECT *, (SELECT " + N + " FROM krateo_audit WHERE " + ROWS_WHERE + ") AS matched FROM (" + ROWS_COLS + " FROM krateo_audit WHERE " + ROWS_WHERE +
+ROWS_SQL = ("SELECT *, (SELECT " + N + " FROM krateo_audit WHERE " + ROWS_WHERE + ") AS matched, toUnixTimestamp(now()) AS now_s FROM (" + ROWS_COLS + " FROM krateo_audit WHERE " + ROWS_WHERE +
             " AND Timestamp >= (SELECT min(Timestamp) FROM (SELECT Timestamp FROM krateo_audit WHERE " + ROWS_WHERE +
             " ORDER BY Timestamp DESC LIMIT 1 BY " + DK + " LIMIT 200)) ORDER BY Timestamp DESC LIMIT 1 BY " + DK + ") ORDER BY ts_ms DESC LIMIT 200 FORMAT JSON")
-SUMMARY_SQL = ("SELECT " + N + " AS total, countIf(" + DRY + ") AS previews, countIf(NOT " + DRY + " AND " + UNREAD +
+SUMMARY_SQL = ("SELECT " + N + " AS total, toUnixTimestamp(now()) AS now_s, countIf(" + DRY + ") AS previews, countIf(NOT " + DRY + " AND " + UNREAD +
                ") AS unread, countIf(NOT " + DRY + " AND " + KEPT + ") AS linked, countIf(NOT " + DRY +
                " AND LogAttributes['krateo.audit.no_trace_context'] = 'true') AS untraced FROM krateo_audit WHERE " +
                POP + " AND Timestamp > now() - INTERVAL {window}{access}{cond} FORMAT JSON")
@@ -975,7 +1043,7 @@ def facets_text(window, access):
     """The chips and the breakdown: ONE scan of the table, grouped three ways at once (GROUPING SETS), the 12 largest values of each dimension."""
     return (f"WITH LogAttributes['k8s.namespace.name'] AS gns, LogAttributes['user.name'] AS gusr, {OUTCOME} AS goc SELECT "
             "multiIf(grouping(gns) = 0, 'ns', grouping(gusr) = 0, 'user', 'outcome') AS dim, multiIf(grouping(gns) = 0, gns, grouping(gusr) = 0, gusr, goc) AS val, "
-            f"{N} AS n FROM krateo_audit WHERE {POP.replace('{window}', window)} AND Timestamp > now() - INTERVAL {window} AND NOT {DRY}{access}"
+            f"{N} AS n, max(toUnixTimestamp(now())) AS now_s FROM krateo_audit WHERE {POP.replace('{window}', window)} AND Timestamp > now() - INTERVAL {window} AND NOT {DRY}{access}"
             " GROUP BY GROUPING SETS ((gns), (gusr), (goc)) ORDER BY dim, n DESC, val LIMIT 12 BY dim FORMAT JSON")
 
 
@@ -1016,13 +1084,106 @@ def breakdown_sql(window='24 HOUR', access='', cond=''):
     return facets_text(window, access + cond)
 
 
-def acc(*names):
-    return " AND LogAttributes['k8s.namespace.name'] IN (" + ', '.join(f"'{n}'" for n in names) + ')'
+def acc(*names, since=None):
+    """The access predicate for a caller allowed in `names`: the names, the earliest start, and the start of each, in step.
+    `since` maps a name to its own second."""
+    secs = [(since or {}).get(n, NS_SINCE) for n in names]
+    q = ', '.join("'" + n + "'" for n in names)
+    qt = ','.join("'" + n + "'" for n in names)
+    st = ','.join(str(x) for x in secs)
+    return (f" AND LogAttributes['k8s.namespace.name'] IN ({q}) AND Timestamp >= toDateTime64({min(secs)}, 9)"
+            f" AND arrayExists((n, s) -> LogAttributes['k8s.namespace.name'] = n AND Timestamp >= toDateTime64(s, 9), [{qt}], [{st}])")
 
 
 # ---------------------------------------------------------------------------------------------
 # Checks
 # ---------------------------------------------------------------------------------------------
+
+def check_namespace_since(c):
+    """The start of each namespace's records. For a caller who may not read every namespace, each namespace
+    they may read carries its own start (the administrators' date for it if one is set in `auditNamespaceSince`, else the namespace's
+    creation time minus 5 seconds); a namespace with no readable start is left out; a caller who reads every namespace has no bound."""
+    p = []
+    created = at('2026-12-22T10:00:00Z')        # 1797933600, moved with the records
+    later = at('2026-12-22T11:00:00Z')          # an hour after
+    moved = SHIFT_MS // 1000
+    base = 1797933595 + moved
+    T_MS = 1797933600 * 1000            # the creation time, in the fixtures' own time (the records are moved when a real server loads them)
+
+    def items(pairs):
+        return {'items': [{'metadata': dict({'name': n}, **({'creationTimestamp': t} if t is not None else {}))} for n, t in pairs]}
+
+    def row(off_ms, ns, name):
+        r = rec(0, ns, 'j.doe', 'POST', 'githubrepos', name, 'success', 201, group='github.krateo.io')
+        r['Timestamp'] = T_MS + off_ms
+        return r
+
+    def run(chart, caller, pairs, extras=None, rows=()):
+        responses, ch = served(FakeClickHouse(rows=list(rows)))
+        responses['namespaces'] = items(pairs)
+        reqs, _, out = resolve(chart.get('RESTAction', 'audit-records'), extras or {}, responses, caller)
+        shown = [[d['name'] for d in ch(path)['data']] for stage, path in reqs if stage == 'rows']
+        return [sql_of(path) for stage, path in reqs if stage == 'rows'], shown, out
+
+    def acc_with(names, secs):
+        return acc(*names, since=dict(zip(names, secs)))
+
+    # The four positions in time against one creation time (1 day before, 6 s before, 4 s before, the same second as it, after it).
+    rows = [row(-86400000, 'team-a', 'day-before'), row(-6000, 'team-a', 'six-before'), row(-5000, 'team-a', 'at-bound'),
+            row(-4000, 'team-a', 'four-before'), row(5000, 'team-a', 'same-second'), row(3600000, 'team-a', 'hour-after')]
+    sqls, shown, _ = run(c, TEAM_A, [('team-a', created)], rows=rows)
+    expect(p, 'one namespace: the start is its creation time minus 5 seconds, in the SQL', [acc_with(['team-a'], [base]) in q for q in sqls], [True])
+    expect(p, 'one namespace: records from 5 s before its creation on, none before (a day before, 6 s before are hidden)',
+           sorted(shown[0]), sorted(['at-bound', 'four-before', 'same-second', 'hour-after']))
+    # Two namespaces, each by its own time, in step with the names.
+    both = [row(-6000, 'team-a', 'a-early'), row(-4000, 'team-a', 'a-ok'), row(3600000 - 6000, 'team-b', 'b-early'), row(3600000 - 4000, 'team-b', 'b-ok')]
+    sqls, shown, _ = run(c, TEAM_AB, [('team-a', created), ('team-b', later)], rows=both)
+    expect(p, 'two namespaces: each name has its own start, the earliest bounds the whole',
+           [acc_with(['team-a', 'team-b'], [base, base + 3600]) in q for q in sqls], [True])
+    expect(p, 'two namespaces: each is cut at its own start', sorted(shown[0]), ['a-ok', 'b-ok'])
+    # A namespace with no readable creation time and no date is left out, whatever else the caller may read.
+    for label, missing in (('no creation time', None), ('an empty one', ''), ('one that is not a time', 'last week')):
+        sqls, shown, _ = run(c, TEAM_AB, [('team-a', created), ('team-b', missing)], rows=both)
+        expect(p, f'{label}: that namespace is left out, the other is read', [acc_with(['team-a'], [base]) in q for q in sqls], [True])
+        expect(p, f'{label}: none of its records', [n for n in shown[0] if n.startswith('b-')], [])
+        sqls, shown, out = run(c, TEAM_A, [('team-a', missing)], rows=both)
+        expect(p, f'{label}, the only namespace: no query at all, nothing shown', (sqls, out['scope']), ([], 'none'))
+    # A caller who may read every namespace has no bound (and sees a namespace outside the list).
+    sqls, shown, out = run(c, ADMIN, [('team-a', created)], rows=both + [row(-86400000, 'team-z', 'unlisted-ns')])
+    expect(p, 'every namespace: no namespace predicate, no start', [("k8s.namespace.name'] IN" in q, 'toDateTime64' in q) for q in sqls], [(False, False)])
+    expect(p, 'every namespace: nothing is cut', 'unlisted-ns' in shown[0] and 'a-early' in shown[0], True)
+    # The namespace the caller chooses is held to the same start.
+    sqls, shown, _ = run(c, TEAM_A, [('team-a', created)], {'auditNamespace': 'team-a'}, rows=rows)
+    expect(p, 'a chosen namespace: the same start applies, and the choice narrows beside it',
+           [(acc_with(['team-a'], [base]) in q, "k8s.namespace.name'] = 'team-a'" in q) for q in sqls], [(True, True)])
+    expect(p, 'a chosen namespace: the same records', sorted(shown[0]), sorted(['at-bound', 'four-before', 'same-second', 'hour-after']))
+    # A date set by the administrators is read as written (no 5 seconds taken off), and wins over the creation time, earlier or later.
+    configured = render(values={'auditNamespaceSince': {'team-a': at('2026-12-20T10:00:00Z')}})
+    sqls, shown, _ = run(configured, TEAM_A, [('team-a', created)], rows=rows)
+    expect(p, 'a configured date: used as written, in place of the creation time', [acc_with(['team-a'], [1797760800 + moved]) in q for q in sqls], [True])
+    expect(p, 'a configured date: records from that date on (it is two days before the creation, so the day before shows)', 'day-before' in shown[0], True)
+    configured = render(values={'auditNamespaceSince': {'team-a': at('2026-12-22T12:00:00Z')}})
+    sqls, shown, _ = run(configured, TEAM_A, [('team-a', created)], rows=rows)
+    expect(p, 'a configured date later than the creation: that one holds', [acc_with(['team-a'], [1797940800 + moved]) in q for q in sqls], [True])
+    other = run(render(values={'auditNamespaceSince': {'team-z': '2026-12-01T00:00:00Z'}}), TEAM_A, [('team-a', created)], rows=rows)[0]
+    expect(p, 'a configured date for a namespace the caller may not read changes nothing', other, run(c, TEAM_A, [('team-a', created)], rows=rows)[0])
+    # A date that is not `YYYY-MM-DDThh:mm:ssZ` is refused when the chart is installed; where that check is skipped, the namespace is left out.
+    for bad in ('yesterday', '2026-12-20', '2026-12-20T10:00:00+01:00', '2026-12-20 10:00:00', "2026-12-20T10:00:00Z' OR '1'='1"):
+        try:
+            render(values={'auditNamespaceSince': {'team-a': bad}})
+            p.append(f'a configured date {bad!r}: the chart installed')
+        except SystemExit:
+            pass
+        loose = render(values={'auditNamespaceSince': {'team-a': bad}}, extra=('--skip-schema-validation',))
+        sqls, shown, _ = run(loose, TEAM_A, [('team-a', created)], rows=rows)
+        expect(p, f'a configured date {bad!r} (schema check skipped): the namespace is left out, never read from the start', (sqls, shown), ([], []))
+    try:
+        render(values={'auditNamespaceSince': {"x' OR '1'='1": '2026-12-20T10:00:00Z'}})
+        p.append('a namespace name with a quote: the chart installed')
+    except SystemExit:
+        pass
+    return p
+
 
 def check_negative_test(c):
     """THE ACCEPTANCE TEST. Rows from team-a, team-b and krateo-system (and more) are in the trail;
@@ -1094,7 +1255,7 @@ def check_access_predicate_is_the_callers_own(c):
            ROWS_SQL.format(window='24 HOUR', access=acc('demo-system', 'krateo-audit', 'krateo-observability',
                                                         'krateo-service-desk', 'krateo-system', 'team-a', 'team-b'), cond=''))
     # A request cannot stand in for a stage: snowplow refuses extras that name one (#1116).
-    for key in ('namespaces', 'allNamespaces', 'tracePage', 'raisePage', 'rows', 'summary'):
+    for key in ('namespaces', 'allNamespaces', 'tracePage', 'rows', 'summary'):
         try:
             records(c, {key: True}, TEAM_A)
             p.append(f'extras {key}: resolved')
@@ -1102,7 +1263,7 @@ def check_access_predicate_is_the_callers_own(c):
             pass
     # A namespace name is checked again before it goes into SQL.
     responses, _ = served()
-    responses['namespaces'] = {'items': [{'metadata': {'name': "team-a') OR ('1'='1"}}, {'metadata': {'name': 'team-a'}}]}
+    responses['namespaces'] = {'items': [{'metadata': {'name': "team-a') OR ('1'='1", 'creationTimestamp': NS_CREATED}}, {'metadata': {'name': 'team-a', 'creationTimestamp': NS_CREATED}}]}
     r, _, _ = resolve(c.get('RESTAction', 'audit-records'), {}, responses, Caller('x', [('*', '*', '*', "team-a') OR ('1'='1"),
                                                                                        ('*', '*', '*', 'team-a')]))
     r = [x for x in r if x[0] == 'rows']
@@ -1126,19 +1287,19 @@ def check_scope_is_the_explicit_audit_grant(c):
     expect(p, 'what the scope pill says to someone with no grant', (pill['label'], pill['labelKey'], pill['color']),
            ('Your scope', 'app.audit.scope.none', 'warning'))
     bar = lambda o, label: [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-scope-bar', o, {}, label)['spec']['widgetData']['items']]
-    expect(p, 'no grant, Raise a request not in the menu: the pill alone, no button to nowhere', bar(out, 'scope bar (no grant)'), ['audit-scope-pill'])
-    reqs, out_sd, _ = records(c, {}, NOBODY_SD)
-    req = tbi.resolved_widget(c, 'Button', 'audit-scope-request', out_sd, {}, 'ask for another namespace (no grant)')['spec']['widgetData']
+    expect(p, 'no grant: the bar is the pill and the flex that offers the way to ask, whatever the menu says (the bar reads the audit trail and not the menu)',
+           bar(out, 'scope bar (no grant)'), ['audit-scope-pill', 'audit-scope-ask-access'])
+    expect(p, 'no grant, Raise a request not in the menu: nothing drawn, no button to nowhere',
+           drawn(c, 'audit-scope-ask-access', raise_page(c, NOBODY), 'ask for access (no grant, no menu)'), [])
+    out_sd = raise_page(c, NOBODY_SD)
+    req = tbi.resolved_widget(c, 'Button', 'audit-scope-request', {}, {}, 'request access (no grant)')['spec']['widgetData']
     expect(p, 'no grant, Raise a request in the menu: Request access (not "another": there is none yet), to the service desk form',
-           (bar(out_sd, 'scope bar (no grant, menu)'), req['label'], req['labelKey'], req['actions']['navigate'][0]['path']),
-           (['audit-scope-pill', 'audit-scope-request'], 'Request access', 'app.audit.scope.request', '/service-desk/new'))
+           (drawn(c, 'audit-scope-ask-access', out_sd, 'ask for access (no grant, menu)'), req['label'], req['labelKey'], req['actions']['navigate'][0]['path']),
+           (['audit-scope-request'], 'Request access', 'app.audit.scope.request', '/service-desk/new'))
     expect(p, 'no grant: asking for access, so no topic is chosen for it', req['actions']['navigate'][0]['path'], '/service-desk/new')
-    expect(p, 'no grant: the records card says why once (the empty line), without the scope line, and no button to nowhere',
+    expect(p, 'no grant: the records card says why once (the empty line), then the way to ask for access, which the flex itself draws or leaves out',
            [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Card', 'audit-list-card', out, {}, 'records card (no grant)')['spec']['widgetData']['items']],
-           ['audit-outcome-chips', 'audit-signins-chip', 'audit-empty', 'audit-completeness'])
-    expect(p, 'no grant, Raise a request in the menu: the empty state carries the button too',
-           [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Card', 'audit-list-card', out_sd, {}, 'records card (no grant, menu)')['spec']['widgetData']['items']],
-           ['audit-outcome-chips', 'audit-signins-chip', 'audit-empty', 'audit-scope-request', 'audit-completeness'])
+           ['audit-outcome-chips', 'audit-signins-chip', 'audit-empty', 'audit-scope-ask-access', 'audit-completeness'])
     expect(p, 'no grant: the empty line is the note', tbi.widget(c, 'Paragraph', 'audit-empty', 'text', out, {}), NO_GRANT_NOTE)
     lister = Caller('composition-lister', [('list', 'core.krateo.io', 'compositiondefinitions', ''),
                                            ('list', 'composition.krateo.io', '*', '')])
@@ -1510,12 +1671,12 @@ def check_rows_fields(c):
     expect(p, 'every selected column is read by the page, none is selected for nothing', sorted(set(cols) - set(used)), [])
     rows = AUDIT + AUTHN_ROWS + AUTHN_KEPT_OUT + AUTHN_COMPLETE + AUTHN_GAPS
     full = records_all(c, {}, ADMIN, Store(rows))[1]
-    cut = records_all(c, {}, ADMIN, OnlyColumns(Store(rows), set(used)))[1]
-    expect(p, 'a rows answer with ONLY those columns gives the same page', cut == full, True)
+    cut = records_all(c, {}, ADMIN, OnlyColumns(Store(rows), set(used) | {'now_s'}))[1]
+    expect(p, 'a rows answer with ONLY those columns gives the same page', unclocked(cut) == unclocked(full), True)
     moved = []
     for k in used:
-        out = records_all(c, {}, ADMIN, OnlyColumns(Store(rows), set(used) - {k}))[1]
-        if out != full:
+        out = records_all(c, {}, ADMIN, OnlyColumns(Store(rows), (set(used) - {k}) | {'now_s'}))[1]
+        if unclocked(out) != unclocked(full):
             moved.append(k)
     expect(p, 'control: cutting one column of the list changes the page for the columns the fixture exercises (user, resource, outcome, time, scope, namespace, name)',
            all(k in moved for k in ('usr', 'res', 'outcome', 'ts_ms', 'scope', 'ns', 'name', 'upath', 'rcount', 'incomplete')), True)
@@ -1887,7 +2048,7 @@ def check_all_signins_button(c):
         _, o, _ = records_all(c, {}, ADMIN, Store(rows=rows))
         card = wd(c, 'Card', 'audit-list-card', o, {}, 'records card')
         listed = ids(card['items'])
-        expect(p, f'the card puts the chip right after the outcome chips ({len(rows)} records)', [i for i in listed if i != 'audit-unknown-sources'][:2], ['audit-outcome-chips', 'audit-signins-chip'])
+        expect(p, f'the card puts the chip right after the outcome chips ({len(rows)} records)', [i for i in listed if i not in ('audit-read-at', 'audit-unknown-sources')][:2], ['audit-outcome-chips', 'audit-signins-chip'])
     # every widget of the page declares the param (F6): the list card and the chip itself
     # CONTROL: a chart that does not read the param gives the off answer for "on", so the checks above must fail.
     wide = with_text(('(if .sg == "all" then', '(if false then'))
@@ -2634,7 +2795,7 @@ def check_three_kinds_visibility(c):
     p = []
     base = FakeClickHouse(rows=AUDIT)
     full = FakeClickHouse(rows=AUDIT + zed_rows())
-    dump = lambda o: json.dumps(o, sort_keys=True, default=str)
+    dump = lambda o: json.dumps(unclocked(o), sort_keys=True, default=str)
     for who in (TEAM_A, TEAM_AB):
         _, out0, _ = records_all(c, {}, who, base)
         _, out1, _ = records_all(c, {}, who, full)
@@ -3245,6 +3406,31 @@ def check_record_drawer(c):
     expect(p, 'no trace kept', drawer(c, dict(row), ADMIN)['trace'], 'none')
     expect(p, 'a trace id that is not one never links', drawer(c, dict(row, recTraceKept='1', recTraceId="x/../y"), ADMIN)['trace'], 'none')
     expect(p, 'an empty drawer says so', drawer(c, {}, ADMIN)['found'], False)
+    # The trace link rides a LIST of the page roots narrowed to one name, not a read of the page by name: a page that is not installed (or not the caller's) answers 200 with an empty list,
+    # which is no failed step beside the ClickHouse reads.
+    row_kept = dict(row, recTraceKept='1', recTraceId=TRACE_KEPT_SYS)
+    for name in ('audit-record', 'audit-records'):
+        stage = [s_ for s_ in c.get('RESTAction', name)['spec']['api'] if s_['name'] == 'tracePage']
+        expect(p, f'{name}: the trace page check is one list narrowed to the page name, read as the caller, continueOnError',
+               [(s_['path'].split('?')[1], s_['verb'], s_['userAccessFilter']['verb'], s_.get('continueOnError')) for s_ in stage], [('fieldSelector=metadata.name%3Dpage-trace-detail', 'GET', 'get', True)])
+        reads = [s_['name'] for s_ in c.get('RESTAction', name)['spec']['api'] if 'path' in s_ and re.search(r'/flexes/[^/?]+$', str(s_['path']))]
+        expect(p, f'{name} reads no page root by name beside its ClickHouse steps', reads, [])
+    def traced(who, tracePage):
+        resp = dict(served()[0]); resp['tracePage'] = tracePage
+        _, d, out = resolve(c.get('RESTAction', 'audit-record'), row_kept, resp, who)
+        return out['trace'], 'tracePageError' in d
+    expect(p, 'the trace page: installed and the caller\'s (open, no error); not installed and not the caller\'s (restricted, and NO error recorded: a definite empty answer, not a failed step)',
+           (traced(ADMIN, APISERVER['tracePage']), traced(ADMIN, {'items': []}), traced(TEAM_A, APISERVER['tracePage'])),
+           (('open', False), ('restricted', False), ('restricted', False)))
+    other_page = {'items': [{'metadata': {'name': 'page-other', 'namespace': TRACE_NS}}]}
+    expect(p, 'a list that came back with other pages (the selector ignored) opens nothing: the filter selects the name again', traced(ADMIN, other_page), ('restricted', False))
+    expect(p, 'a trace page check that FAILED is not a no: the trace stays openable (the page decides), and the failure is recorded (so the answer is not stored)',
+           (traced(TEAM_A, None), traced(ADMIN, Failure({'code': 500, 'message': 'the server was unable to return a response'}))), (('open', True), ('open', True)))
+    expect(p, 'CONTROL: a refusal or a missing page of the old kind (404) is the only error that closes it', traced(ADMIN, Failure({'code': 404, 'message': 'not found'})), ('restricted', True))
+    nothing = lambda path: {'data': []}     # the trace link is decided before any row is read: no ClickHouse answer is needed (and none is asked of the recorded ones)
+    expect(p, 'audit-records: the same three cases (granted, refused, check failed) in canOpenTraces',
+           (records_all(c, {}, ADMIN, ch=nothing)[1]['canOpenTraces'], records_all(c, {}, TEAM_A, ch=nothing)[1]['canOpenTraces'],
+            records_all(c, {}, TEAM_A, ch=nothing, broken=('tracePage',))[1]['canOpenTraces']), (True, False, True))
     card = lambda o: [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Card', 'audit-record', o, {}, 'record card')['spec']['widgetData']['items']]
     expect(p, 'the card: facts, the reason of a refused record, and the Open trace + Copy row for admin; facts, reason and the note for the rest',
            (card(drawer(c, dict(row, recTraceKept='1', recTraceId=TRACE_KEPT_SYS), ADMIN)),
@@ -3448,7 +3634,7 @@ def check_injection_is_refused(c):
 def check_clear_all_and_no_access(c):
     """"Clear all" beside the filters while one is set; the page of a caller with no namespace at all is only the sentence."""
     p = []
-    items = lambda ex, caller=ADMIN: [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-filters', facets(c, ex, caller)[1], ex, 'filters')['spec']['widgetData']['items']]
+    items = lambda ex, caller=ADMIN: [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-filters', scope_of(c, ex, caller), ex, 'filters')['spec']['widgetData']['items']]
     base = ['audit-range-group', 'audit-namespace-group', 'audit-user-group']
     expect(p, 'no filter set: no Clear all (the range and the search are not filters of it)', (items({}), items({'range': '7d', 'q': 'x'})), (base, base))
     for key, value in [('auditNamespace', 'team-a'), ('auditUser', 'j.doe'), ('auditOutcome', 'failure')]:
@@ -3467,6 +3653,40 @@ def check_clear_all_and_no_access(c):
     expect(p, 'the sentence is the one the records line gave, with its catalog key', (sentence['text'], sentence['textKey']), (NO_GRANT_NOTE, 'app.audit.note.no-access'))
     acts = tbi.resolved_widget(c, 'Flex', 'audit-record-actions-plain', {}, {}, 'plain actions')['spec']['widgetData']
     expect(p, 'Copy record and Close side by side, in one row', ([i['resourceRefId'] for i in acts['items']], acts.get('vertical')), (['audit-record-copy', 'audit-record-close'], None))
+    return p
+
+
+def check_read_at(c):
+    """"Records read": the time ClickHouse gave with the OLDEST query of audit-records; no line where nothing was read."""
+    p = []
+    responses, ch = served()
+
+    def older(step, seconds):
+        def answer(path):
+            out = copy.deepcopy(ch(path))
+            for row in out.get('data', []):
+                row['now_s'] = seconds
+            return out
+        return answer
+    widget = lambda o: tbi.resolved_widget(c, 'Descriptions', 'audit-read-at', o, {}, 'records read')['spec']['widgetData']['items']
+    card = lambda o: [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Card', 'audit-list-card', o, {}, 'list card')['spec']['widgetData']['items']]
+    _, out, _ = records(c, {}, ADMIN)
+    expect(p, 'a read trail says when it was read', bool(re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ', out.get('readAt') or '')), True)
+    for step in ('rows', 'summary', 'breakdown'):
+        mixed = dict(responses, **{step: older(step, 1000000000)})
+        out2 = resolve(c.get('RESTAction', 'audit-records'), {}, mixed, ADMIN)[2]
+        expect(p, f'the oldest query decides ({step} is older)', out2['readAt'], '2001-09-09T01:46:40Z')
+    line = widget(out2)
+    expect(p, 'the line: its key, the ISO time and the format the browser words', [(i['label'], i['labelKey'], i['value'], i['format']) for i in line],
+           [('Records read', 'app.audit.records.read-at', '2001-09-09T01:46:40Z', 'ago')])
+    expect(p, 'the records card draws it', 'audit-read-at' in card(out2), True)
+    for step in ('rows', 'summary', 'trend', 'breakdown'):
+        for label, answer in (('failed', Failure({'code': 500, 'message': 'x'})), ('answered a row without a time', older(step, 0))):
+            got = resolve(c.get('RESTAction', 'audit-records'), {}, dict(responses, **{step: answer}), ADMIN)[2]
+            expect(p, f'{step} {label}: no time, no line', (got['readAt'], widget(got)), ('', []))
+    expect(p, 'the line is the first thing under the card title', card(out2)[0], 'audit-read-at')
+    _, none, _ = records(c, {}, NOBODY)
+    expect(p, 'nothing read: no time, no line, not drawn', (none['readAt'], widget(none), 'audit-read-at' in card(none)), ('', [], False))
     return p
 
 
@@ -3515,29 +3735,63 @@ def check_filter_chips(c):
     pill = tbi.resolved_widget(c, 'Tag', 'audit-scope-pill', rec_ab, {}, 'scope pill (member)')['spec']['widgetData']
     expect(p, 'member scope pill names their namespaces', (pill['label'], pill['labelKey'], pill['labelParams']),
            ('Your scope', 'app.audit.scope.namespaces', {'count': 2, 'names': 'team-a, team-b', 'more': 0}))
-    expect(p, 'member without Raise a request in the menu: the pill and the sentence that an administrator can grant another namespace, no button to nowhere',
+    expect(p, 'member: the bar is the pill and the flex that offers another namespace, whatever the menu says',
            [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-scope-bar', rec_ab, {}, 'scope bar (member)')['spec']['widgetData']['items']],
-           ['audit-scope-pill', 'audit-scope-ask-administrator'])
-    sentence = tbi.resolved_widget(c, 'Paragraph', 'audit-scope-ask-administrator', rec_ab, {}, 'ask the administrator (member)')['spec']['widgetData']
+           ['audit-scope-pill', 'audit-scope-ask-namespace'])
+    expect(p, 'member without Raise a request in the menu: the sentence that an administrator can grant another namespace, no button to nowhere',
+           drawn(c, 'audit-scope-ask-namespace', raise_page(c, TEAM_AB), 'ask for another namespace (member, no menu)'), ['audit-scope-ask-administrator'])
+    sentence = tbi.resolved_widget(c, 'Paragraph', 'audit-scope-ask-administrator', {}, {}, 'ask the administrator (member)')['spec']['widgetData']
     expect(p, 'the sentence and its key', (sentence['text'], sentence['textKey']),
            ('An administrator can grant you another namespace.', 'app.audit.scope.ask-administrator'))
-    _, rec_sd, _ = records(c, {}, TEAM_A_SD)
-    req = tbi.resolved_widget(c, 'Button', 'audit-scope-request', rec_sd, {}, 'ask for another namespace (member, menu)')['spec']['widgetData']
+    rec_sd = raise_page(c, TEAM_A_SD)
+    req = tbi.resolved_widget(c, 'Button', 'audit-scope-ask-namespace', {}, {}, 'ask for another namespace (member, menu)')['spec']['widgetData']
     expect(p, 'member with Raise a request in the menu: Ask for another namespace, to the service desk form with its topic',
-           (req['labelKey'], req['actions']['navigate'][0]['path'],
-            [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Flex', 'audit-scope-bar', rec_sd, {}, 'scope bar (member, menu)')['spec']['widgetData']['items']]),
-           ('app.audit.scope.ask-namespace', '/service-desk/new?topic=another-namespace', ['audit-scope-pill', 'audit-scope-request']))
-    # CONTROL: the button without the label rule says "Request access" to a member too (the cases above would fail)
+           (req['labelKey'], req['actions']['navigate'][0]['path'], drawn(c, 'audit-scope-ask-namespace', rec_sd, 'ask for another namespace (member, menu)')),
+           ('app.audit.scope.ask-namespace', '/service-desk/new?topic=another-namespace', ['audit-scope-ask-namespace']))
+    # The menu read has four answers: yes, no because the page is not installed, no because the apiserver refused, and a read that failed without saying (not a no: the way stays).
+    expect(p, 'the menu read: yes, a page that is not installed (NotFound) and a refusal are "no", a failed read is "unchecked", never "no"',
+           [raise_page(c, TEAM_A_SD, page)['raiseState'] for page in ('yes', 'missing', 'refused', 'error')], ['yes', 'no', 'no', 'unchecked'])
+    expect(p, 'a read that failed is not a missing page: the member still gets the button, never the sentence that says an administrator grants it',
+           (drawn(c, 'audit-scope-ask-namespace', raise_page(c, TEAM_A_SD, 'error'), 'ask (member, read failed)'),
+            drawn(c, 'audit-scope-ask-namespace', raise_page(c, TEAM_A_SD, 'missing'), 'ask (member, page missing)')),
+           (['audit-scope-ask-namespace'], ['audit-scope-ask-administrator']))
+    expect(p, 'a caller who may not read the page root is told "no" by the apiserver\'s own rule (the filter on the caller), whatever the page', raise_page(c, NOBODY)['raiseState'], 'no')
+    expect(p, 'no grant, the read failed: the way to request access stays', drawn(c, 'audit-scope-ask-access', raise_page(c, NOBODY_SD, 'error'), 'ask for access (read failed)'), ['audit-scope-request'])
+    # CONTROL: a flex that does not look at the answer gives the sentence-case member the button too (the cases above would fail)
     with tempfile.TemporaryDirectory() as tmp:
         staged = os.path.join(tmp, 'audit-page')
         shutil.copytree(CHART, staged)
-        path = os.path.join(staged, 'templates', 'button.audit-scope-request.yaml')
+        path = os.path.join(staged, 'templates', 'flex.audit-scope-ask-namespace.yaml')
         text = open(path, encoding='utf-8').read()
-        rule = re.compile(r"  - forPath: labelKey\n    expression: [^\n]*\n")
-        assert len(rule.findall(text)) == 1, 'the control text is not in the button'
-        open(path, 'w', encoding='utf-8').write(rule.sub('', text))
-        old_button = tbi.resolved_widget(render(chart=staged), 'Button', 'audit-scope-request', rec_sd, {}, 'ask for another namespace (control)')['spec']['widgetData']
-    expect(p, 'CONTROL: without the rule a member is given the key of "Request access"', old_button['labelKey'], 'app.audit.scope.request')
+        assert text.count('if .raiseState == "no" then') == 1, 'the control text is not in the flex'
+        open(path, 'w', encoding='utf-8').write(text.replace('if .raiseState == "no" then', 'if false then'))
+        old_flex = drawn(render(chart=staged), 'audit-scope-ask-namespace', raise_page(c, TEAM_AB), 'ask for another namespace (control)')
+    expect(p, 'CONTROL: without the rule a member with no menu is offered a button to nowhere', old_flex, ['audit-scope-ask-namespace'])
+    # THE SPLIT: the way to ask for more is read by RESTActions and widgets of its own. No widget reads both the audit trail and the menu, no RESTAction that reads the page root reads
+    # outside data too, and audit-records has no step that reads a page.
+    ra = c.get('RESTAction', 'audit-raise-page')
+    expect(p, 'audit-raise-page reads the page root and nothing else, with no outside data',
+           ([(s_['name'], s_.get('continueOnError'), 'endpointRef' in s_) for s_ in ra['spec']['api']]), [('raisePage', True, False)])
+    for name in ('audit-records', 'audit-facets', 'audit-recent-by-resource', 'audit-unknown-sources'):
+        expect(p, f'{name} reads no page root for the menu', [s_['name'] for s_ in c.get('RESTAction', name)['spec']['api'] if s_['name'] == 'raisePage'], [])
+    readers = {}
+    for w in [d for d in c.docs if d.get('apiVersion', '').startswith('widgets.templates.krateo.io/')]:
+        ref = (w.get('spec') or {}).get('apiRef') or {}
+        if ref.get('name'):
+            readers.setdefault(ref['name'], []).append(w['metadata']['name'])
+    expect(p, 'only the two flexes that draw the way to ask read audit-raise-page', sorted(readers.get('audit-raise-page', [])), ['audit-scope-ask-access', 'audit-scope-ask-namespace'])
+    outside = {n for n in readers if any('endpointRef' in s_ for s_ in c.get('RESTAction', n)['spec']['api'])}
+    both = [w for w in readers.get('audit-raise-page', []) if any(w in readers[n] for n in outside)]
+    expect(p, 'no widget reads the audit trail and the menu both', both, [])
+    try:
+        records(c, {'raisePage': True}, TEAM_A)
+    except PermissionError:
+        p.append('extras raisePage refused on audit-records although it is no stage of it any more')
+    try:
+        resolve(ra, {'raisePage': True}, dict(APISERVER), TEAM_A)
+        p.append('extras raisePage resolved on audit-raise-page: a request can stand in for the stage')
+    except PermissionError:
+        pass
     many = dict(rec_ab, namespaces=[f'ns-{i}' for i in range(10)])
     pill = tbi.resolved_widget(c, 'Tag', 'audit-scope-pill', many, {}, 'scope pill (ten namespaces)')['spec']['widgetData']
     expect(p, 'ten namespaces: eight named, then "and 2 more"', (pill['label'], pill['labelKey'], pill['labelParams']['more'], pill['labelParams']['count']),
@@ -3662,7 +3916,7 @@ def check_chart_conventions(c):
                 expect(p, f'{ra["metadata"]["name"]}/{step["name"]} endpoint', step['endpointRef'],
                        {'name': 'clickhouse-portal-endpoint', 'namespace': RELEASE_NS})
                 expect(p, f'{ra["metadata"]["name"]}/{step["name"]} verb', step.get('verb'), 'GET')
-            elif not step.get('userAccessFilter'):
+            elif not step.get('userAccessFilter') and not step.get('access'):
                 p.append(f'{ra["metadata"]["name"]}/{step["name"]}: an apiserver stage with no userAccessFilter')
     ann = c.get('Flex', 'page-audit')['metadata']['annotations']
     expect(p, 'nav', {k: v for k, v in ann.items() if k.startswith('krateo.io/nav-')},
@@ -3693,9 +3947,9 @@ def check_chart_conventions(c):
     other = render(values={'readerGroups': ['admins', 'devs', 'tenants'], 'namespace': 'audit-x', 'traceNamespace': 'obs-x'})
     expect(p, 'readerGroups replaces the default', sorted(s['name'] for d in other.docs if d['kind'] == 'RoleBinding'
                                                          for s in d['subjects']), ['admins', 'devs', 'tenants'])
-    expect(p, 'traceNamespace reaches the trace page check',
-           [s['path'] for s in other.get('RESTAction', 'audit-records')['spec']['api'] if s['name'] == 'tracePage'],
-           ['/apis/widgets.templates.krateo.io/v1beta1/namespaces/obs-x/flexes/page-trace-detail'])
+    expect(p, 'traceNamespace reaches the trace page check (a list of that one name, in both RESTActions that decide the trace link)',
+           [[s_['path'] for s_ in other.get('RESTAction', n)['spec']['api'] if s_['name'] == 'tracePage'] for n in ('audit-records', 'audit-record')],
+           [['/apis/widgets.templates.krateo.io/v1beta1/namespaces/obs-x/flexes?fieldSelector=metadata.name%3Dpage-trace-detail']] * 2)
     expect(p, 'namespace reaches the cluster-scope check',
            [s['path'] for s in other.get('RESTAction', 'audit-facets')['spec']['api'] if s['name'] == 'allNamespaces'],
            ['/api/v1/namespaces/audit-x'])
@@ -3837,11 +4091,11 @@ def check_dashboard_layout(c):
     expect(p, 'the records card: the unknown-sources line (an administrator only), outcome chips, the cards, then the note, whose records, completeness; Summary | Full list top right',
            (card['title'], card['titleVariant'], card['extraRefId'], ids(card['items'])),
            ('Records', 'eyebrow', 'audit-view',
-            ['audit-unknown-sources', 'audit-outcome-chips', 'audit-signins-chip', 'audit-cards', 'audit-note-keyed', 'audit-note-detail-collapse', 'audit-completeness']))
+            ['audit-read-at', 'audit-unknown-sources', 'audit-outcome-chips', 'audit-signins-chip', 'audit-cards', 'audit-note-keyed', 'audit-note-detail-collapse', 'audit-completeness']))
     _, tbl, _ = records_all(c, {'view': 'table'}, ADMIN)
     expect(p, '?view=table: the table under its caption instead of the cards',
            ids(wd(c, 'Card', 'audit-list-card', tbl, {'view': 'table'})['items']),
-           ['audit-unknown-sources', 'audit-outcome-chips', 'audit-signins-chip', 'audit-table-caption', 'audit-records', 'audit-note-keyed', 'audit-note-detail-collapse', 'audit-completeness'])
+           ['audit-read-at', 'audit-unknown-sources', 'audit-outcome-chips', 'audit-signins-chip', 'audit-table-caption', 'audit-records', 'audit-note-keyed', 'audit-note-detail-collapse', 'audit-completeness'])
     view = tbi.resolved_widget(c, 'Segmented', 'audit-view', {}, {'view': 'table'}, 'view')['spec']['widgetData']
     expect(p, 'the view: exactly "Summary" and "Full list" on ?view=, Summary when absent',
            (view['queryParam'], [(o['value'], o['label']) for o in view['options']], view['defaultValue']),
@@ -3867,7 +4121,7 @@ def check_dashboard_layout(c):
     expect(p, 'three charts share the row, a third each from 1600 px, two and one below (a chart is never squeezed to a quarter of 1240)', [(i['lg'], i['xxl']) for i in wd(c, 'Row', 'audit-side', notrend, {}, 'side (trend failed)')['items']], [(12, 8)] * 3)
     hdr = wd(c, 'PageHeader', 'audit-page-header', {})
     expect(p, 'header: the sentence under the title (a literal and its key, the same for everyone) and the button alone', (hdr.get('subtitle'), hdr.get('subtitleKey'), ids(hdr['items'])),
-           ('Every change made through the portal and the platform API: who, which object, and the outcome.', 'app.audit.header.subtitle', ['audit-ask-agentiko']))
+           ('Sign-ins, and changes made through the portal when their recording is switched on: who, which object, and the outcome.', 'app.audit.header.subtitle-recorded', ['audit-ask-agentiko']))
     # Every container accepts the kinds it holds (a Row takes no inputs: hence the search wrap).
     for d in c.docs:
         if not d.get('apiVersion', '').startswith('widgets.templates.krateo.io/'):
@@ -4026,8 +4280,8 @@ def check_cards(c):
         _, big, _ = records_all(c, {}, ADMIN, FakeClickHouse(rows=many))
         expect(p, f'{n} records: 48 cards', len(wd(c, 'Listy', 'audit-cards', big, {}, f'cards ({n})')['dataSource']), 48)
         expect(p, f'{n} records: the line under them', (big['more'], wd(c, 'Paragraph', 'audit-more', big, {}, f'more ({n})')['text']), (more, more))
-        expect(p, f'{n} records: the card includes it', ids(wd(c, 'Card', 'audit-list-card', big, {}, f'records card ({n})')['items'])[:5],
-               ['audit-unknown-sources', 'audit-outcome-chips', 'audit-signins-chip', 'audit-cards', 'audit-more'])
+        expect(p, f'{n} records: the card includes it', ids(wd(c, 'Card', 'audit-list-card', big, {}, f'records card ({n})')['items'])[:6],
+               ['audit-read-at', 'audit-unknown-sources', 'audit-outcome-chips', 'audit-signins-chip', 'audit-cards', 'audit-more'])
         expect(p, f'{n} records: the table', len(table(c, big, {'view': 'table'}, f'table ({n})')), min(n, 200))
     expect(p, '11 records: no line', out['more'], '')
     return p
@@ -4587,7 +4841,7 @@ def check_search(c):
     expect(p, 'nothing matches: the card says so', (ids(wd(c, 'Card', 'audit-list-card', none, {'q': 'zzz'})['items']),
                                                     wd(c, 'Paragraph', 'audit-empty', none, {'q': 'zzz'})['text'],
                                                     wd(c, 'Paragraph', 'audit-empty', none, {'q': 'zzz'})['type']),
-           (['audit-unknown-sources', 'audit-outcome-chips', 'audit-signins-chip', 'audit-empty', 'audit-completeness'], 'No record matches "zzz".', 'secondary'))
+           (['audit-read-at', 'audit-unknown-sources', 'audit-outcome-chips', 'audit-signins-chip', 'audit-empty', 'audit-completeness'], 'No record matches "zzz".', 'secondary'))
     expect(p, 'nothing matches: figures are 0, not unread', [x[1] for x in figures(none)], ['0'] * 5)
     _, fz = facets(c, {'q': 'zzz'}, ADMIN)
     expect(p, 'nothing matches: the prompt says so', ask(fz['askHref'])[1].startswith(
@@ -4676,7 +4930,7 @@ def check_unknown_sources(c):
     _, mine, _ = records_all(c, {}, TEAM_A)
     expect(p, 'a member of one namespace: the records card has no unknown-sources line', 'audit-unknown-sources' in ids(wd(c, 'Card', 'audit-list-card', mine, {})['items']), False)
     _, adm, _ = records_all(c, {}, ADMIN)
-    expect(p, 'an administrator: the records card starts with it', ids(wd(c, 'Card', 'audit-list-card', adm, {})['items'])[:2], ['audit-unknown-sources', 'audit-outcome-chips'])
+    expect(p, 'an administrator: the records card starts with it', ids(wd(c, 'Card', 'audit-list-card', adm, {})['items'])[:3], ['audit-read-at', 'audit-unknown-sources', 'audit-outcome-chips'])
     # CONTROL: without the administrator gate a member's request goes out, so the checks above can see it
     loose = copy.deepcopy(c.get('RESTAction', 'audit-unknown-sources'))
     step = next(x for x in loose['spec']['api'] if x['name'] == 'unknown')
@@ -4871,6 +5125,8 @@ def main():
     checks = [
         ('NEGATIVE TEST: a team-a member sees no team-b or krateo-system row; the admin sees all; '
          'no namespace sees nothing', lambda: check_negative_test(c)),
+        ('each namespace has its own start of records (none without one, none for every-namespace readers)',
+         lambda: check_namespace_since(c)),
         ('the namespace predicate is the caller\'s own, and every access stage fails closed',
          lambda: check_access_predicate_is_the_callers_own(c)),
         ('the scope is the explicit audit grant: compositions or other reads count for nothing',
@@ -4902,6 +5158,7 @@ def main():
         ('the row-count check passes when it should and speaks when it does not', lambda: check_row_count_check(c)),
         ('each request is encoded exactly once, as snowplow dials it', lambda: check_requests_are_encoded_exactly_once(c)),
         ('a quote or SQL fragment in any input makes no request', lambda: check_injection_is_refused(c)),
+        ('how old the records are: the oldest query, said only where something was read', lambda: check_read_at(c)),
         ('filter chips, counts and the header', lambda: check_filter_chips(c)),
         ('Clear all while a filter is set; a caller with no namespace sees only the sentence; Copy and Close side by side', lambda: check_clear_all_and_no_access(c)),
         ('a record with no user reads "—", and its chip filters to exactly those', lambda: check_records_with_no_user(c)),

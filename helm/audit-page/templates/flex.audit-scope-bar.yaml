@@ -1,4 +1,6 @@
-{{/* The scope pill and, unless the caller reads every namespace, the way to ask for another one (AUD-1): the button when Raise a request is in their menu; when it is not (an install with no service desk, or a menu without it), no button to nowhere but the sentence that an administrator can grant it, for someone whose scope is narrowed. A caller with no namespace at all has the same words in the empty line of the records. */}}
+{{/* The scope pill and, beside it, what the caller is offered for asking for more (AUD-1): a narrowed scope gets flex.audit-scope-ask-namespace (the button, or the sentence that an
+     administrator can grant it), no namespace at all gets flex.audit-scope-ask-access (the button), a cluster-wide reader nothing. Whether Raise a request is in the caller's menu is
+     read by those flexes from audit-raise-page, never here: this flex reads the audit trail, and a read of a page that may not be installed beside it would keep its answers from being stored. */}}
 kind: Flex
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -10,13 +12,12 @@ spec:
   {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
   keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, auditSignins]
   apiRef:
-    name: audit-records
+    name: audit-scope
     namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
     - tags
-    - buttons
-    - paragraphs
+    - flexes
     gap: small
     align: center
     wrap: true
@@ -24,7 +25,7 @@ spec:
     - resourceRefId: audit-scope-pill
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "audit-scope-pill" } ] + (if .scope == "all" or (.canRaiseRequest != true) then [] else [ { resourceRefId: "audit-scope-request" } ] end) + (if .scope == "namespaces" and (.canRaiseRequest != true) then [ { resourceRefId: "audit-scope-ask-administrator" } ] else [] end) }'
+    expression: '${ [ { resourceRefId: "audit-scope-pill" } ] + (if .scope == "namespaces" then [ { resourceRefId: "audit-scope-ask-namespace" } ] elif .scope == "none" then [ { resourceRefId: "audit-scope-ask-access" } ] else [] end) }'
   resourcesRefs:
     items:
     - id: audit-scope-pill
@@ -33,15 +34,15 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: tags
       verb: GET
-    - id: audit-scope-request
+    - id: audit-scope-ask-namespace
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: audit-scope-request
+      name: audit-scope-ask-namespace
       namespace: {{ $.Values.namespace }}
-      resource: buttons
+      resource: flexes
       verb: GET
-    - id: audit-scope-ask-administrator
+    - id: audit-scope-ask-access
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: audit-scope-ask-administrator
+      name: audit-scope-ask-access
       namespace: {{ $.Values.namespace }}
-      resource: paragraphs
+      resource: flexes
       verb: GET

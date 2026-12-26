@@ -29,8 +29,11 @@ metadata:
 spec:
   api:
     {{- include "audit.accessStages" . | nindent 4 }}
+    {{/* Whether the trace page is the caller's to open: a LIST of the page roots of the observability namespace narrowed to that one name, read as the caller (userAccessFilter, get by name), and the
+         filter selects the name again. A list answers 200 with an empty list when the page is not installed or is not the caller's, so that is no failed step beside the ClickHouse reads (a
+         failed step there keeps the answers of every widget that reads this RESTAction from being stored); only a read that failed leaves an error, and that is "unchecked", not "no". */}}
     - name: tracePage
-      path: /apis/widgets.templates.krateo.io/v1beta1/namespaces/{{ include "audit.traceNamespace" . }}/flexes/page-trace-detail
+      path: /apis/widgets.templates.krateo.io/v1beta1/namespaces/{{ include "audit.traceNamespace" . }}/flexes?fieldSelector=metadata.name%3Dpage-trace-detail
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -41,7 +44,7 @@ spec:
         group: widgets.templates.krateo.io
         resource: flexes
         namespaceFrom: .metadata.namespace
-      filter: '((.tracePage // {}) | (.metadata.name // "")) == "page-trace-detail"'
+      filter: '[ (.tracePage.items // [])[]? | select((.metadata.name // "") == "page-trace-detail") ] | length > 0'
       continueOnError: true
       errorKey: tracePageError
     - name: moments

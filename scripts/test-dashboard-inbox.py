@@ -70,6 +70,16 @@ from datetime import datetime, timedelta, timezone
 
 import yaml
 
+
+# A namespace as the access stage hands it on: its name and its creation time; a namespace with no creation time is left out (see
+# audit.access).
+NS_CREATED = '2026-12-22T10:00:00Z'
+NS_SINCE = 1797933595  # NS_CREATED minus 5 seconds
+
+
+def nsl(names, created=NS_CREATED):
+    return [{'name': n, 'created': created} for n in names]
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 JQ = os.environ.get('JQ', 'jq')
@@ -1247,11 +1257,11 @@ def ch_rows(n, total):
 
 @case('Recent changes')
 def _():
-    it, out, c = recent_changes({'namespaces': [], 'allNamespaces': False})
+    it, out, c = recent_changes({'namespaces': nsl([]), 'allNamespaces': False})
     check('no audit access: no ClickHouse call', it, [])
     check('no audit access: one sentence saying so, in the header too', (c['kids'], c['extra'], c['note'][0]),
           (['dashboard-recent-note'], 'app.dashboard.recent.extra-not-shared', 'app.dashboard.recent.note-not-shared'))
-    it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(8, 12)})
+    it, out, c = recent_changes({'namespaces': nsl([NS]), 'allNamespaces': False, 'recent': ch_rows(8, 12)})
     check('namespace access: one call, narrowed, successful writes only', [(i['all'], i['acc'], i['r'], i['oc']) for i in it], [(False, [NS], '7d', 'success')])
     check('twelve this week, eight read: the eight lines, then See all to /audit', (c['extra'], c['kids'], len(c['lines']), c['footer']),
           ('app.dashboard.recent.extra-window', ['dashboard-recent-list'], 8, ('All changes →', '/audit?range=7d', 'app.dashboard.recent.footer-count', {'count': 12})))
@@ -1260,47 +1270,47 @@ def _():
     what, who = c['lines'][0]
     check('a line names who did it first, then the action and target; then where and when (a {moment:} token, the reader\'s own time)', (what, who[:len(f'{NS} · ')], (lambda t: re.fullmatch(r'\{moment:\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ\}', t) is not None)(who[len(f'{NS} · '):])),
           ('admin Update compositions/c0', f'{NS} · ', True))
-    it, out, c = recent_changes({'namespaces': [], 'allNamespaces': True, 'recent': ch_rows(3, 3)})
+    it, out, c = recent_changes({'namespaces': nsl([]), 'allNamespaces': True, 'recent': ch_rows(3, 3)})
     check('cluster-wide: no namespace predicate', [i['all'] for i in it], [True])
     check('three this week: the list still ends with All changes', (c['footer'][0], c['footer'][2]), ('All changes →', 'app.dashboard.recent.footer-all'))
-    it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recentError': ['connection refused']})
+    it, out, c = recent_changes({'namespaces': nsl([NS]), 'allNamespaces': False, 'recentError': ['connection refused']})
     check('ClickHouse failed: said, as a warning, not an empty week', (c['extra'], c['kids'], c['note']),
           ('app.dashboard.recent.extra-failed', ['dashboard-recent-note'], ('app.dashboard.recent.note-failed', 'warning')))
-    it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(0, 0)})
+    it, out, c = recent_changes({'namespaces': nsl([NS]), 'allNamespaces': False, 'recent': ch_rows(0, 0)})
     check('an empty week: said', (c['kids'], c['note']), (['dashboard-recent-note'], ('app.dashboard.recent.note-empty', 'secondary')))
     # Called and nothing came back, with no error either (no Secret clickhouse-portal-endpoint on the
     # cluster, kind 2026-12-03): a failed read, never an empty week.
-    it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False})
+    it, out, c = recent_changes({'namespaces': nsl([NS]), 'allNamespaces': False})
     check('called, no answer and no error: could not be read, not an empty week', (c['extra'], c['note'][1]), ('app.dashboard.recent.extra-failed', 'warning'))
     # The producer records `-` as the name when the request path has none (every create): the line
     # reads the resource alone, never "tickets/-" (live check on the demo cluster, 2026-11-14).
     created = ch_rows(2, 2)
     created['data'][0].update({'method': 'POST', 'res': 'tickets', 'grp': 'servicedesk.krateo.io', 'name': '-'})
     created['data'][1].update({'method': 'POST', 'res': 'tickets', 'grp': 'servicedesk.krateo.io', 'name': ''})
-    _, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': created})
+    _, out, c = recent_changes({'namespaces': nsl([NS]), 'allNamespaces': False, 'recent': created})
     check('a create with no name: the resource alone, no "/-"', [w for w, _ in c['lines']], ['admin Create tickets', 'admin Create tickets'])
     # A line opens /audit on the same 7 days, narrowed to that change (portal review, 2026-12-03: the
     # lines were not clickable). With no name, the search is the resource; a controller's write is
     # /audit's "(none)" user; a name with a space or a slash is encoded.
     check('a create with no name: its line searches /audit for the resource', c['hrefs'][0],
           f'/audit?range=7d&auditOutcome=success&auditNamespace={NS}&auditUser=admin&q=tickets')
-    it, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(8, 12)})
+    it, out, c = recent_changes({'namespaces': nsl([NS]), 'allNamespaces': False, 'recent': ch_rows(8, 12)})
     check('every line is a link', c['navigateTo'], '{href}')
     check('a line opens /audit narrowed to its change', c['hrefs'][0],
           f'/audit?range=7d&auditOutcome=success&auditNamespace={NS}&auditUser=admin&q=c0')
     odd = ch_rows(1, 1)
     odd['data'][0].update({'usr': '', 'ns': '', 'name': 'a b/c'})
-    _, out, c = recent_changes({'namespaces': [], 'allNamespaces': True, 'recent': odd})
+    _, out, c = recent_changes({'namespaces': nsl([]), 'allNamespaces': True, 'recent': odd})
     check('a controller\'s cluster-scoped write: "(none)" user, no namespace, the name encoded', c['hrefs'][0],
           '/audit?range=7d&auditOutcome=success&auditUser=%28none%29&q=a%20b%2Fc')
     # A selection with nothing valid in it makes no call on purpose: an empty week, never "could not be read".
-    _, out, c = recent_changes({'namespaces': [NS], 'allNamespaces': False, 'projects': 'Bad Name'})
+    _, out, c = recent_changes({'namespaces': nsl([NS]), 'allNamespaces': False, 'projects': 'Bad Name'})
     check('a selection with nothing valid: the empty note, not the failed one', (c['extra'], c['kids'], c['note']),
           ('app.dashboard.recent.extra-window', ['dashboard-recent-note'], ('app.dashboard.recent.note-empty', 'secondary')))
     # THE TENANT RIDES THE LINK: See all opens /audit on the same tenant (one plain Namespace also narrows the page's own filter).
     for label, projects, want in [('no tenant', None, '/audit?range=7d'), ('one tenant', 'shop', '/audit?range=7d&projects=shop&auditNamespace=shop'),
                                   ('two tenants', 'shop,team-a', '/audit?range=7d&projects=shop%2Cteam-a'), ('the platform', '~platform', '/audit?range=7d&projects=~platform')]:
-        d = {'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(8, 12)}
+        d = {'namespaces': nsl([NS]), 'allNamespaces': False, 'recent': ch_rows(8, 12)}
         if projects is not None:
             d['projects'] = projects
         _, out, c = recent_changes(d)
@@ -1381,8 +1391,8 @@ def _():
     # The offboarding, access-review, authn and privileged-access trails are on /audit, not in this strip of the latest changes (the population holds them; this list takes them out).
     tail = NOT_LOOKUPS + " AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/action', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/idp') ORDER BY Timestamp DESC LIMIT 1 BY " + _DK + " LIMIT 8 FORMAT JSON"
     for label, item, access in [
-            ('two namespaces', {'namespaces': ['team-a', NS], 'allNamespaces': False}, f" AND LogAttributes['k8s.namespace.name'] IN ('{NS}', 'team-a')"),
-            ('cluster-wide', {'namespaces': [], 'allNamespaces': True}, '')]:
+            ('two namespaces', {'namespaces': nsl(['team-a', NS]), 'allNamespaces': False}, " AND LogAttributes['k8s.namespace.name'] IN ('%s', 'team-a') AND Timestamp >= toDateTime64(%d, 9) AND arrayExists((n, s) -> LogAttributes['k8s.namespace.name'] = n AND Timestamp >= toDateTime64(s, 9), ['%s','team-a'], [%d,%d])" % (NS, NS_SINCE, NS, NS_SINCE, NS_SINCE)),
+            ('cluster-wide', {'namespaces': nsl([]), 'allNamespaces': True}, '')]:
         elems = jq(st['dependsOn']['iterator'], item)
         check(f'{label}: one iteration', len(elems), 1)
         path = spath.render(st['path'], elems[0])
@@ -1391,7 +1401,7 @@ def _():
         check(f'{label}: no escape survives one decode (not encoded twice)', re.search(r'%[0-9A-Fa-f]{2}', once), None)
         check(f'{label}: the SQL', once, SELECT + POP + ' AND Timestamp > now() - INTERVAL 7 DAY AND NOT ' + DRY + access + SUCCESS + NOT_AUDIT + NOT_REVIEWS + NOT_READS + tail)
     # THE TENANT THE PAGE IS ON: ?projects= narrows the SQL beside the access predicate, never instead of it.
-    cluster = {'namespaces': [], 'allNamespaces': True}
+    cluster = {'namespaces': nsl([]), 'allNamespaces': True}
     NSQ = "LogAttributes['k8s.namespace.name']"
     for label, extra, want in [
             ('one tenant, an administrator (cluster-wide access)', {'projects': 'shop'}, f" AND ({NSQ} IN ('shop'))"),
@@ -1405,18 +1415,18 @@ def _():
         check(f'{label}: one iteration', len(elems), 1)
         once = urllib.parse.unquote(spath.render(st['path'], elems[0])[len('/?query='):])
         check(f'{label}: the SQL', once, SELECT + POP + ' AND Timestamp > now() - INTERVAL 7 DAY AND NOT ' + DRY + want + SUCCESS + NOT_AUDIT + NOT_REVIEWS + NOT_READS + tail)
-    elems = jq(st['dependsOn']['iterator'], {'namespaces': [NS], 'allNamespaces': False, 'projects': 'shop'})
+    elems = jq(st['dependsOn']['iterator'], {'namespaces': nsl([NS]), 'allNamespaces': False, 'projects': 'shop'})
     once = urllib.parse.unquote(spath.render(st['path'], elems[0])[len('/?query='):])
     check('a person with namespace access: the tenant is added to the access predicate, not in place of it',
           (f" AND {NSQ} IN ('{NS}')" in once, f" AND ({NSQ} IN ('shop'))" in once), (True, True))
     # THE SECURITY RULE OF THIS CARD: the choice never widens what a person may read. A member of team-a who chooses team-b gets a query
     # that holds the access predicate for team-a AND the choice of team-b (an AND of the two, so no row of team-b can come back); a person
     # with no right at all gets no request, whatever they chose.
-    elems = jq(st['dependsOn']['iterator'], {'namespaces': ['team-a'], 'allNamespaces': False, 'projects': 'team-b'})
+    elems = jq(st['dependsOn']['iterator'], {'namespaces': nsl(['team-a']), 'allNamespaces': False, 'projects': 'team-b'})
     once = urllib.parse.unquote(spath.render(st['path'], elems[0])[len('/?query='):])
     check('a member of team-a chooses team-b: the SQL holds the access predicate for team-a AND the choice of team-b',
           (f" AND {NSQ} IN ('team-a')" in once, f" AND ({NSQ} IN ('team-b'))" in once, once.count('IN (\'team-b\')'), once.count('IN (\'team-a\')')), (True, True, 1, 1))
-    check('a person with no right at all who chooses a tenant: no request', jq(st['dependsOn']['iterator'], {'namespaces': [], 'allNamespaces': False, 'projects': 'team-b'}), [])
+    check('a person with no right at all who chooses a tenant: no request', jq(st['dependsOn']['iterator'], {'namespaces': nsl([]), 'allNamespaces': False, 'projects': 'team-b'}), [])
     check('a selection with nothing valid in it makes no call', jq(st['dependsOn']['iterator'], {**cluster, 'projects': 'Bad Name,x_y'}), [])
     check('a name that is not a Namespace name never reaches the SQL', [e['sel'] for e in jq(st['dependsOn']['iterator'], {**cluster, 'projects': "shop,a'b"})], [['shop']])
     # The label way: the Namespaces without the label are the platform's, and a step of the RESTAction lists them. The default has no such
@@ -1999,9 +2009,9 @@ def crd_case(crds_dir):
             doc = copy.deepcopy(d)
             doc['spec']['widgetData'] = resolved(d['metadata']['name'], d['kind'], out)
             validate(f'resolved[{case_name}] {d["kind"]} {d["metadata"]["name"]}', doc)
-    for label, dict_ in {'none': {'namespaces': [], 'allNamespaces': False},
-                         'rows': {'namespaces': [NS], 'allNamespaces': False, 'recent': ch_rows(8, 12)},
-                         'failed': {'namespaces': [NS], 'allNamespaces': False, 'recentError': ['x']}}.items():
+    for label, dict_ in {'none': {'namespaces': nsl([]), 'allNamespaces': False},
+                         'rows': {'namespaces': nsl([NS]), 'allNamespaces': False, 'recent': ch_rows(8, 12)},
+                         'failed': {'namespaces': nsl([NS]), 'allNamespaces': False, 'recentError': ['x']}}.items():
         _, out, _ = recent_changes(dict_)
         for d in widgets:
             if d['spec'].get('apiRef', {}).get('name') != 'dashboard-recent-changes':
