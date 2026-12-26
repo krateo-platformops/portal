@@ -140,14 +140,14 @@
 {{- $noPerson := printf "(.scope == \"%s\" and ((.action == \"idp.signin\" and (.outcome | IN(\"failure\", \"denied\"))) or .action == \"idp.account.reset_requested\" or (.action == \"idp.account.created\" and (.outcome | IN(\"failure\", \"denied\")))))" (include "audit.scope.idp" .) -}}
 {{- $noTarget := printf "(.scope == \"%s\")" (include "audit.scope.idp" .) -}}
 {{- $rowsSelect := printf "SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, LogAttributes['krateo.audit.verb'] AS verb, %s AS res, %s AS kind, %s AS grp, %s AS name, LogAttributes['k8s.namespace.name'] AS ns, %s AS outcome, LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server, LogAttributes['krateo.audit.membership.group'] AS mgroup, LogAttributes['krateo.audit.affected_user.name'] AS affected, if(LogAttributes['krateo.audit.denial_reason'] != '', LogAttributes['krateo.audit.denial_reason'], LogAttributes['krateo.audit.identity_provider.error_code']) AS denial, LogAttributes['krateo.audit.status_reason'] AS status_reason, LogAttributes['krateo.audit.pam.grant_id'] AS grant_id, LogAttributes['krateo.audit.approver.user.name'] AS approver, LogAttributes['krateo.audit.identity_provider.client_id'] AS idp_client, LogAttributes['krateo.audit.credential.type'] AS idp_cred, LogAttributes['krateo.audit.changed_fields'] AS idp_fields, LogAttributes['krateo.audit.identity_provider.broker'] AS idp_broker, LogAttributes['krateo.audit.affected_user.name'] AS idp_account, LogAttributes['krateo.audit.object_ref.subresource'] AS subres, LogAttributes['krateo.audit.incomplete'] AS incomplete, LogAttributes['url.path'] AS upath, LogAttributes['krateo.audit.repeated.count'] AS rcount, LogAttributes['krateo.audit.no_trace_context'] AS no_trace, TraceId AS trace_id, %s AS rid, %s AS phase, %s AS kept, %s AS scopekind" (include "audit.attr.resource" .) (include "audit.attr.kind" .) (include "audit.attr.group" .) (include "audit.attr.name" .) (include "audit.attr.outcome" .) (include "audit.attr.requestId" .) (include "audit.attr.phase" .) $kept (include "audit.attr.scopeKind" .) -}}
-{{- $summarySelect := printf "SELECT %s AS total, countIf(%s) AS previews, countIf(NOT %s AND %s) AS unread, countIf(NOT %s AND %s) AS linked, countIf(NOT %s AND LogAttributes['krateo.audit.no_trace_context'] = 'true') AS untraced FROM krateo_audit WHERE " (include "audit.sql.n" .) $dry $dry $unread $dry $kept $dry -}}
+{{- $summarySelect := printf "SELECT %s AS total, toUnixTimestamp(now()) AS now_s, countIf(%s) AS previews, countIf(NOT %s AND %s) AS unread, countIf(NOT %s AND %s) AS linked, countIf(NOT %s AND LogAttributes['krateo.audit.no_trace_context'] = 'true') AS untraced FROM krateo_audit WHERE " (include "audit.sql.n" .) $dry $dry $unread $dry $kept $dry -}}
 {{- $iterator := include "audit.iteratorQ" . -}}
 {{- $search := include "audit.sql.search" . -}}
 {{- $bucket := include "audit.bucket" . -}}
 {{- $trendSelect := "SELECT toUnixTimestamp(toStartOfInterval(Timestamp, INTERVAL " -}}
 {{- $trendFrom := printf ", 'UTC')) AS b, %s AS outcome, %s AS n, max(toUnixTimestamp(now())) AS now_s FROM krateo_audit WHERE " (include "audit.attr.outcome" .) (include "audit.sql.n" .) -}}
 {{- $parts := list -}}
-{{- $head := printf "WITH %s AS gns, %s AS gusr, %s AS goc SELECT multiIf(grouping(gns) = 0, 'ns', grouping(gusr) = 0, 'user', 'outcome') AS dim, multiIf(grouping(gns) = 0, gns, grouping(gusr) = 0, gusr, goc) AS val, %s AS n FROM krateo_audit WHERE " "LogAttributes['k8s.namespace.name']" "LogAttributes['user.name']" (include "audit.attr.outcome" .) (include "audit.sql.n" .) -}}
+{{- $head := printf "WITH %s AS gns, %s AS gusr, %s AS goc SELECT multiIf(grouping(gns) = 0, 'ns', grouping(gusr) = 0, 'user', 'outcome') AS dim, multiIf(grouping(gns) = 0, gns, grouping(gusr) = 0, gusr, goc) AS val, %s AS n, max(toUnixTimestamp(now())) AS now_s FROM krateo_audit WHERE " "LogAttributes['k8s.namespace.name']" "LogAttributes['user.name']" (include "audit.attr.outcome" .) (include "audit.sql.n" .) -}}
 {{- $parts = append $parts (printf "\"%s%s\" + $iv + \"%s\" + $acc + $nsC + $usrC + $ocC + $kdC + $nmC + $qC + \"%s\"" (include "audit.enc" $head) $pop (include "audit.enc" (printf " AND NOT %s" $dry)) (include "audit.enc" " GROUP BY GROUPING SETS ((gns), (gusr), (goc)) ORDER BY dim, n DESC, val LIMIT 12 BY dim")) -}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
@@ -159,8 +159,11 @@ metadata:
 spec:
   api:
     {{- include "audit.accessStages" . | nindent 4 }}
+    {{/* Whether the trace page is the caller's to open: a LIST of the page roots of the observability namespace narrowed to that one name, read as the caller (userAccessFilter, get by name), and the
+         filter selects the name again. A list answers 200 with an empty list when the page is not installed or is not the caller's, so that is no failed step beside the ClickHouse reads (a
+         failed step there keeps the answers of every widget that reads this RESTAction from being stored); only a read that failed leaves an error, and that is "unchecked", not "no". */}}
     - name: tracePage
-      path: /apis/widgets.templates.krateo.io/v1beta1/namespaces/{{ include "audit.traceNamespace" . }}/flexes/page-trace-detail
+      path: /apis/widgets.templates.krateo.io/v1beta1/namespaces/{{ include "audit.traceNamespace" . }}/flexes?fieldSelector=metadata.name%3Dpage-trace-detail
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -171,34 +174,18 @@ spec:
         group: widgets.templates.krateo.io
         resource: flexes
         namespaceFrom: .metadata.namespace
-      filter: '((.tracePage // {}) | (.metadata.name // "")) == "page-trace-detail"'
+      filter: '[ (.tracePage.items // [])[]? | select((.metadata.name // "") == "page-trace-detail") ] | length > 0'
       continueOnError: true
       errorKey: tracePageError
-    {{/* Whether Raise a request is in the caller's menu (AUD-1): the scope pill offers the way to ask for more, which opens it, only
-         for a caller who may `get` that page root, as `tracePage` does for the trace page. Only the button reads it; no row does. */}}
-    - name: raisePage
-      path: /apis/widgets.templates.krateo.io/v1beta1/namespaces/{{ include "audit.serviceDeskNamespace" . }}/flexes/page-request-new
-      verb: GET
-      headers:
-        - 'Accept: application/json'
-      dependsOn:
-        name: allNamespaces
-      userAccessFilter:
-        verb: get
-        group: widgets.templates.krateo.io
-        resource: flexes
-        namespaceFrom: .metadata.namespace
-      filter: '((.raisePage // {}) | (.metadata.name // "")) == "page-request-new"'
-      continueOnError: true
-      errorKey: raisePageError
+    {{- /* The table's query reads only the access stages, so it starts with the other queries and not after the two page checks. */}}
     - name: rows
       dependsOn:
-        name: tracePage
+        name: allNamespaces
         iterator: '{{ $iterator }}'
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ {{ $window }} | {{ $filters }} | {{ $search }} | ("{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $nsC + $usrC + $ocC + $kdC + $nmC + $qC) as $w | "/?query={{ include "audit.enc" (printf "SELECT *, (SELECT %s FROM krateo_audit WHERE " (include "audit.sql.n" .)) }}" + $w + "{{ include "audit.enc" (printf ") AS matched FROM (%s FROM krateo_audit WHERE " $rowsSelect) }}" + $w + "{{ include "audit.enc" " AND Timestamp >= (SELECT min(Timestamp) FROM (SELECT Timestamp FROM krateo_audit WHERE " }}" + $w + "{{ include "audit.enc" (printf " ORDER BY Timestamp DESC LIMIT 1 BY %s LIMIT 200)) ORDER BY Timestamp DESC LIMIT 1 BY %s) ORDER BY ts_ms DESC LIMIT 200 FORMAT JSON" (include "audit.sql.dedupeKey" .) (include "audit.sql.dedupeKey" .)) }}" + $qP }'
+      path: '${ {{ $window }} | {{ $filters }} | {{ $search }} | ("{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $nsC + $usrC + $ocC + $kdC + $nmC + $qC) as $w | "/?query={{ include "audit.enc" (printf "SELECT *, (SELECT %s FROM krateo_audit WHERE " (include "audit.sql.n" .)) }}" + $w + "{{ include "audit.enc" (printf ") AS matched, toUnixTimestamp(now()) AS now_s FROM (%s FROM krateo_audit WHERE " $rowsSelect) }}" + $w + "{{ include "audit.enc" " AND Timestamp >= (SELECT min(Timestamp) FROM (SELECT Timestamp FROM krateo_audit WHERE " }}" + $w + "{{ include "audit.enc" (printf " ORDER BY Timestamp DESC LIMIT 1 BY %s LIMIT 200)) ORDER BY Timestamp DESC LIMIT 1 BY %s) ORDER BY ts_ms DESC LIMIT 200 FORMAT JSON" (include "audit.sql.dedupeKey" .) (include "audit.sql.dedupeKey" .)) }}" + $qP }'
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -400,6 +387,9 @@ spec:
     | [ ((.trend | objects | .data) // [])[] | {b: (.b | num), oc: ((.outcome // "") | tostring), n: (.n | num), now: (.now_s | num)} ] as $tr
     | (([ $tr[] | .now ] | max) // 0) as $srvNow
     | (if $srvNow > 0 then $srvNow else now end) as $now
+    {{- /* The age of the figures: the oldest of the times ClickHouse gave with the four queries. No time (so no line) when one of them did not answer, or answered rows without one; a query that answered with no row at all has no time to give. */}}
+    | ([ (.rows, .summary, .trend, .breakdown) | if type == "object" and ((.data | type) == "array") then [ .data[] | ((.now_s | num) // 0) ] else [ 0 ] end ]) as $times
+    | (if ([ $times[][] ] | length > 0 and all(. > 0)) then ([ $times[][] ] | min) else null end) as $readS
     | ((($now / $b.size) | floor) * $b.size - ($b.n - 1) * $b.size) as $start
     | { success: "Success", failure: "Failure", denied: "Denied" } as $series
     | ([ range(0; $b.n) as $i | ($start + $i * $b.size) as $t
@@ -427,7 +417,6 @@ spec:
         scope: (if ($queried | not) then "none" elif $a.all then "all" else "namespaces" end),
         namespaces: (if $a.all then [] else $a.acc end),
         canOpenTraces: $canOpen,
-        canRaiseRequest: ((.raisePage == true) or (.raisePage == null and gateFailed(.raisePageError))),
         counts: ($c + {shown: $shown, matched: $matched, classifiedUnread: $classifiedUnread}),
         check: (if $queried and ($failed | not) then $checkOk else null end),
         rejected: $rejected,
@@ -440,6 +429,7 @@ spec:
         note: $note,
         noteParams: $noteParams,
         noteDetail: $noteDetail,
+        readAt: (if $queried and $readS != null then ($readS | todate) else "" end),
         noteKey: ($state.key // "app.audit.note.summary"),
         noteArgs: ($state.args // $noteParams // {}),
         noteDetailKey: "app.audit.note.detail",

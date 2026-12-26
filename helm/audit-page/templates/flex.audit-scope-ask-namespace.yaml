@@ -1,0 +1,42 @@
+{{/* What a caller whose scope is narrowed to some namespaces is offered beside the scope pill (AUD-1): the button when Raise a request is in their menu; when it is
+     not (an install with no service desk, or a menu without it) no button to nowhere but the sentence that an administrator can grant it. When the menu could not be
+     read (raiseState "unchecked") the button stays, as the page decides. It reads audit-raise-page and nothing else (see that RESTAction). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-scope-ask-namespace
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, auditSignins]
+  apiRef:
+    name: audit-raise-page
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - buttons
+    - paragraphs
+    gap: small
+    align: center
+    wrap: true
+    items:
+    - resourceRefId: audit-scope-ask-administrator
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if .raiseState == "no" then [ { resourceRefId: "audit-scope-ask-administrator" } ] else [ { resourceRefId: "audit-scope-ask-namespace" } ] end }'
+  resourcesRefs:
+    items:
+    - id: audit-scope-ask-namespace
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-scope-ask-namespace
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: audit-scope-ask-administrator
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-scope-ask-administrator
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET

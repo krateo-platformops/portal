@@ -1,0 +1,25 @@
+{{/* How old the figures and the records on this page are: the time ClickHouse itself gave with the OLDEST of the queries behind audit-records (`readAt`), written by the browser as "n minutes ago". An
+     answer served from the store keeps that time, so the line does not claim the page was just read. Drawn only when a query answered; a widget that reads nothing outside the cluster has none. */}}
+kind: Descriptions
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-read-at
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, auditSignins]
+  apiRef:
+    name: audit-records
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    variant: form
+    bordered: false
+    size: small
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if (.readAt // "") == "" then [] else [ { label: "Records read", labelKey: "app.audit.records.read-at", value: .readAt, format: "ago" } ] end }'
+  resourcesRefs:
+    items: []

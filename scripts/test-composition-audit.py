@@ -25,6 +25,16 @@ import urllib.parse
 
 import yaml
 
+
+# A namespace as the access stage hands it on: its name and its creation time; a namespace with no creation time is left out (see
+# audit.access).
+NS_CREATED = '2026-12-22T10:00:00Z'
+NS_SINCE = 1797933595  # NS_CREATED minus 5 seconds
+
+
+def nsl(names, created=NS_CREATED):
+    return [{'name': n, 'created': created} for n in names]
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 CHART = os.path.join(ROOT, 'helm', 'compositions-page')
@@ -127,11 +137,11 @@ def main():
         return jq(stage['dependsOn']['iterator'], extra)
 
     base = {'name': NAME, 'namespace': NS}
-    check('no grant: no call', iterate({**base, 'namespaces': [], 'allNamespaces': False}), [])
-    check('a grant in another namespace: no call', iterate({**base, 'namespaces': ['tenant-a'], 'allNamespaces': False}), [])
-    one = iterate({**base, 'namespaces': [NS], 'allNamespaces': False})
+    check('no grant: no call', iterate({**base, 'namespaces': nsl([]), 'allNamespaces': False}), [])
+    check('a grant in another namespace: no call', iterate({**base, 'namespaces': nsl(['tenant-a']), 'allNamespaces': False}), [])
+    one = iterate({**base, 'namespaces': nsl([NS]), 'allNamespaces': False})
     check('a grant in this namespace: one call', [(i['n'], i['ns']) for i in one], [(NAME, NS)])
-    check('cluster-wide grant: one call', len(iterate({**base, 'namespaces': [], 'allNamespaces': True})), 1)
+    check('cluster-wide grant: one call', len(iterate({**base, 'namespaces': nsl([]), 'allNamespaces': True})), 1)
     for label, extra in (('a quote in the name', {'name': "x' OR '1'='1"}), ('an empty name', {'name': ''}),
                          ('an uppercase namespace', {'namespace': 'Krateo'})):
         check(f'{label}: no call', iterate({**base, **extra, 'allNamespaces': True}), [])
@@ -144,7 +154,7 @@ def main():
           "LogAttributes['k8s.resource.group'] AS grp, LogAttributes['k8s.resource.name'] AS name, LogAttributes['k8s.namespace.name'] AS ns, "
           "LogAttributes['outcome'] AS outcome, LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server, "
           "count() OVER () AS matched FROM krateo_audit WHERE " + POP + " AND Timestamp > now() - INTERVAL 30 DAY AND NOT " + DRY +
-          f" AND LogAttributes['k8s.namespace.name'] = '{NS}' AND LogAttributes['k8s.resource.name'] = '{NAME}' ORDER BY Timestamp DESC LIMIT 1 BY " + _DK + " LIMIT 8 FORMAT JSON")
+          f" AND LogAttributes['k8s.namespace.name'] = '{NS}' AND Timestamp >= toDateTime64({NS_SINCE}, 9) AND LogAttributes['k8s.resource.name'] = '{NAME}' ORDER BY Timestamp DESC LIMIT 1 BY " + _DK + " LIMIT 8 FORMAT JSON")
     check('the path holds no raw space or quote', (' ' in path, "'" in path), (False, False))
 
     card = docs[('Card', 'card-composition-detail-audit')]
@@ -159,20 +169,20 @@ def main():
                      'footer': (jq(template(lst, 'footer'), out), jq(template(lst, 'footerNavigateTo'), out)),
                      'note': (jq(template(note, 'textKey'), out), jq(template(note, 'type'), out))}
 
-    _, c = view({'namespaces': [], 'allNamespaces': False})
+    _, c = view({'namespaces': nsl([]), 'allNamespaces': False})
     check('no grant: said, in the header too', (c['extra'], c['kids'], c['note'][0] == 'app.compositions.detail.audit-note-not-shared'),
           ('app.compositions.detail.audit-extra-not-shared', ['paragraph-composition-detail-audit-note'], True))
-    _, c = view({'namespaces': [NS], 'allNamespaces': False, 'recordsError': ['connection refused']})
+    _, c = view({'namespaces': nsl([NS]), 'allNamespaces': False, 'recordsError': ['connection refused']})
     check('ClickHouse failed: a warning, not an empty month', (c['extra'], c['note']),
           ('app.compositions.detail.audit-extra-failed', ('app.compositions.detail.audit-note-failed', 'warning')))
-    _, c = view({'namespaces': [NS], 'allNamespaces': False})
+    _, c = view({'namespaces': nsl([NS]), 'allNamespaces': False})
     check('called, no answer and no error: could not be read', c['extra'], 'app.compositions.detail.audit-extra-failed')
-    _, c = view({'namespaces': [NS], 'allNamespaces': False, 'records': ch([], 0)})
+    _, c = view({'namespaces': nsl([NS]), 'allNamespaces': False, 'records': ch([], 0)})
     check('an empty month: said', (c['extra'], c['kids'], c['note']),
           ('app.compositions.detail.audit-extra-window', ['paragraph-composition-detail-audit-note'], ('app.compositions.detail.audit-note-empty', 'secondary')))
 
     rows = ch([{}, {'method': 'DELETE', 'outcome': 'denied', 'code': '403', 'usr': 'cyberjoker'}, {'method': 'POST', 'usr': ''}], 12)
-    out, c = view({'namespaces': [NS], 'allNamespaces': False, 'records': rows})
+    out, c = view({'namespaces': nsl([NS]), 'allNamespaces': False, 'records': rows})
     check('three of twelve: the list, then See all', (c['extra'], c['kids'], len(c['lines']), c['footer']),
           ('app.compositions.detail.audit-extra-window', ['list-composition-detail-audit'], 3,
            ('See all 12 in Audit →', f'/audit?range=30d&auditNamespace={NS}&q={NAME}')))
@@ -187,7 +197,7 @@ def main():
     check('every line is a link, coloured only when it went wrong',
           (lst['spec']['widgetData']['itemTemplate']['navigateTo'], lst['spec']['widgetData']['itemTemplate']['secondaryTextAsTag'], lst['spec']['widgetData']['itemTemplate']['color']['map']),
           ('{href}', True, {'failure': 'red', 'denied': 'orange'}))
-    _, c = view({'namespaces': [NS], 'allNamespaces': False, 'records': ch([{}, {}], 2)})
+    _, c = view({'namespaces': nsl([NS]), 'allNamespaces': False, 'records': ch([{}, {}], 2)})
     check('all of the month shown: no See all', c['footer'][0], '')
 
     tab = docs[('Flex', 'composition-detail-activity')]['spec']['widgetData']['items']

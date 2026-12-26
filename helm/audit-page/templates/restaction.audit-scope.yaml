@@ -1,0 +1,25 @@
+{{/* What the page's containers need before they choose their children: how much of the audit trail the caller may read
+     (`scope`: none, namespaces or all), whether the access could not be read (`accessFailed`) and whether a namespace, user or outcome filter is set (`filtered`, for "Clear all"). Access stages only, no ClickHouse: the page's frame is drawn from this answer while
+     the queries of the records run, and a caller who may read nothing never starts them. The two values are written with
+     the same rules as audit-records (same stages, same filter checks), so both say the same about the same caller. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: audit-scope
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    {{- include "audit.accessStages" . | nindent 4 }}
+  filter: >
+    {{ include "audit.valid" . }} {{ include "audit.q.valid" . }}
+    . as $x
+    | ({ns: ((.auditNamespace // "") | tostring), usr: ((.auditUser // "") | tostring), oc: ((.auditOutcome // "") | tostring), kd: ((.auditKind // "") | tostring), nm: ((.auditName // "") | tostring), q: ((.q // "") | qText)}) as $f
+    | ({{ include "audit.access" . }}) as $a
+    | [ (if ($f.ns | okNsFilter) then empty else "namespace" end), (if ($f.usr | okUser) then empty else "user" end), (if ($f.oc | okOutcome) then empty else "outcome" end), (if ($f.kd | okKind) then empty else "kind" end), (if ($f.nm | okName) then empty else "name" end), (if ($f.q | okQ) then empty else "search" end) ] as $rejected
+    | (($rejected | length) == 0 and ($a.all or ($a.acc | length) > 0)) as $queried
+    | (($rejected | length) == 0 and ($a.all | not) and ($a.acc | length) == 0 and (.namespacesError != null or .allNamespacesError != null)) as $accessFailed
+    | { scope: (if ($queried | not) then "none" elif $a.all then "all" else "namespaces" end),
+        accessFailed: $accessFailed,
+        filtered: ($f.ns != "" or $f.usr != "" or $f.oc != "") }

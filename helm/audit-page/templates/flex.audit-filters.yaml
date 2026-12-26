@@ -13,9 +13,9 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
   keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, auditSignins]
-  {{/* Read only so the template below can see which filters are set (the facets answer carries the page's params). */}}
+  {{/* Read only so the template below can see whether a filter is set: audit-scope reads no audit record, so the filters do not wait for a query. */}}
   apiRef:
-    name: audit-facets
+    name: audit-scope
     namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
@@ -31,7 +31,7 @@ spec:
   widgetDataTemplate:
   - forPath: items
     {{/* "Clear all" only while a namespace, user or outcome filter is set. */}}
-    expression: '${ [ { resourceRefId: "audit-range-group" }, { resourceRefId: "audit-namespace-group" }, { resourceRefId: "audit-user-group" } ] + (if ((.auditNamespace // "") | tostring) != "" or ((.auditUser // "") | tostring) != "" or ((.auditOutcome // "") | tostring) != "" then [ { resourceRefId: "audit-clear-all" } ] else [] end) }'
+    expression: '${ [ { resourceRefId: "audit-range-group" }, { resourceRefId: "audit-namespace-group" }, { resourceRefId: "audit-user-group" } ] + (if .filtered == true then [ { resourceRefId: "audit-clear-all" } ] else [] end) }'
   resourcesRefs:
     items:
     - id: audit-clear-all

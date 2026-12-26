@@ -1,0 +1,27 @@
+{{/* The way to ask for ANOTHER namespace beside the scope pill (AUD-1), for a caller whose scope is narrowed to some namespaces: the service desk's Raise a request
+     form with its topic chosen (`topic` names a fixed case, the service desk page holds the sentence). Drawn by flex.audit-scope-ask-namespace, which decides whether
+     it is drawn. Outlined (`type: default`). The label is the key's text; the literal beside it is only the fallback of a frontend without the key (the keys are in
+     1.8.236, the chart's floor). It reads nothing. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-scope-ask-namespace
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, auditSignins]
+  widgetData:
+    label: Ask for another namespace
+    labelKey: app.audit.scope.ask-namespace
+    size: middle
+    type: default
+    clickActionId: request-access
+    actions:
+      navigate:
+        - id: request-access
+          type: navigate
+          path: /service-desk/new?topic=another-namespace
+  resourcesRefs:
+    items: []

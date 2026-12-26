@@ -1,0 +1,32 @@
+{{/* WHETHER RAISE A REQUEST IS IN THE CALLER'S MENU (AUD-1), asked alone: the service desk's page root (`page-request-new`) is read as the caller, so the answer is the
+     apiserver's own (the sidebar offers the page by the same read). It is a LIST with a fieldSelector, so a desk that is not installed answers an empty list and not NotFound; a read that
+     is refused or fails is an error of the step, not an empty list. It has a RESTAction of its own, read only by the widgets that draw the way to ask for more
+     (flex.audit-scope-ask-namespace, flex.audit-scope-ask-access), and by no widget that also reads the audit trail: a page that is not installed answers NotFound,
+     and a failed step beside the ClickHouse read keeps the answers of every widget that reads both from being stored.
+
+     OUTPUT  raiseState  "yes": the page root is the caller's to read; "no": it is not (not in the list: not installed or not this caller's; or the read was refused);
+                         "unchecked": the read failed without saying either (a timeout, a server error): not the same as "no", so the way to ask stays and the page decides;
+             canRaiseRequest  raiseState is not "no". */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: audit-raise-page
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    - name: raisePage
+      path: /apis/widgets.templates.krateo.io/v1beta1/namespaces/{{ include "audit.serviceDeskNamespace" . }}/flexes?fieldSelector=metadata.name%3Dpage-request-new
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      userAccessFilter:
+        verb: get
+        group: widgets.templates.krateo.io
+        resource: flexes
+        namespaceFrom: .metadata.namespace
+      filter: '[ (.raisePage.items // [])[]? | select((.metadata.name // "") == "page-request-new") ] | length > 0'
+      continueOnError: true
+      errorKey: raisePageError
+  filter: 'def gateFailed($e): ($e != null) and (([ $e | if type == "array" then .[] else . end | objects ] | any(((.code // 0) | tonumber? // 0) as $c | ($c | IN(401, 403, 404)) or ((.message // "") | test("forbidden|not found"; "i")))) | not); (if .raisePage == true then "yes" elif (.raisePage == null and gateFailed(.raisePageError)) then "unchecked" else "no" end) as $s | { raiseState: $s, canRaiseRequest: ($s != "no") }'

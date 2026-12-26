@@ -1,7 +1,6 @@
-{{/* The way to ask for more beside the scope pill (AUD-1): to the service desk's Raise a request form. A caller whose scope is narrowed to some namespaces
-     is asking for ANOTHER one ("Ask for another namespace"); a caller with no namespace at all is asking for access ("Request access"). A cluster-wide reader has
-     nothing to ask for, and a caller without that page in their menu has nowhere to go, so the flex
-     leaves the button out for both (audit-records' canRaiseRequest). Outlined (`type: default`): Ask Agentiko in the header is the one filled button. */}}
+{{/* The way to ask for access beside the scope pill and in the empty records card (AUD-1): to the service desk's Raise a request form, for a caller with no namespace
+     at all ("Request access"; there is no "another" yet, so no topic is chosen). Drawn by flex.audit-scope-ask-access, which decides whether it is drawn from whether
+     Raise a request is in the caller's menu. Outlined (`type: default`): Ask Agentiko in the header is the one filled button. It reads nothing. */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -12,9 +11,6 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
   keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, auditSignins]
-  apiRef:
-    name: audit-records
-    namespace: {{ $.Values.namespace }}
   widgetData:
     label: Request access
     labelKey: app.audit.scope.request
@@ -26,13 +22,5 @@ spec:
         - id: request-access
           type: navigate
           path: /service-desk/new
-  widgetDataTemplate:
-  {{/* Asking for ANOTHER namespace opens the request with its topic chosen (`topic` names a fixed case, the service desk page holds the sentence).
-       A caller with no grant at all is asking for access, not for another namespace: no topic, and "another" would be wrong in the label too. The label is the key's text; the literal beside it is only the fallback of a frontend without the key
-       (the keys are in 1.8.236, the chart's floor). */}}
-  - forPath: actions.navigate[0].path
-    expression: '${ if .scope == "namespaces" then "/service-desk/new?topic=another-namespace" else "/service-desk/new" end }'
-  - forPath: labelKey
-    expression: '${ if .scope == "namespaces" then "app.audit.scope.ask-namespace" else "app.audit.scope.request" end }'
   resourcesRefs:
     items: []

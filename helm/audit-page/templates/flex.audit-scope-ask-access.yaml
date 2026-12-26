@@ -1,0 +1,35 @@
+{{/* What a caller with no namespace at all is offered (AUD-1), beside the scope pill and in the empty records card: the way to request access when Raise a request is
+     in their menu, nothing when it is not (the empty line of the records already says who can grant it, so there is no button to nowhere). When the menu could not be read
+     (raiseState "unchecked") the button stays, as the page decides. It reads audit-raise-page and nothing else (see that RESTAction). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-scope-ask-access
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, auditSignins]
+  apiRef:
+    name: audit-raise-page
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - buttons
+    gap: small
+    align: center
+    wrap: true
+    items:
+    - resourceRefId: audit-scope-request
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if .raiseState == "no" then [] else [ { resourceRefId: "audit-scope-request" } ] end }'
+  resourcesRefs:
+    items:
+    - id: audit-scope-request
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-scope-request
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

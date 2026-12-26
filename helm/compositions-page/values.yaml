@@ -66,3 +66,9 @@ announcements:
 # @schema
 creatorStamp:
   enabled: false
+
+# @schema
+# description: Optional: per namespace, the date (YYYY-MM-DDThh:mm:ssZ) from which its audit records are shown. Example: {tenant-a: "2026-12-01T00:00:00Z"}. Without an entry, the creation time of the namespace applies. No schema default: the default lives in values.yaml.
+# type: object
+# @schema
+auditNamespaceSince: {}
