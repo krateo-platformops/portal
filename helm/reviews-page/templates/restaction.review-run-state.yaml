@@ -8,7 +8,7 @@
      none of that:
        - the review runs (the newest decides the banner and whether a run is in progress),
        - the nightly review's CronJob (what Run review now instantiates, and whether it can),
-       - one proposal, only to learn whether the API is served and readable (404: not installed; 403: refused).
+       - the proposals list, only to learn whether the API is served and readable (404: not installed; 403: refused); its items are not read (no limit: snowplow keeps no list that has one).
      When a run starts or finishes, the reviewruns list changes, snowplow re-resolves this and the banner and the
      button follow without a reload.
 
@@ -36,7 +36,7 @@ spec:
       continueOnError: true
       errorKey: servedError
     - name: proposals
-      path: /apis/review.krateo.io/v1alpha1/namespaces/{{ $.Release.Namespace }}/proposals?limit=1
+      path: /apis/review.krateo.io/v1alpha1/namespaces/{{ $.Release.Namespace }}/proposals
       verb: GET
       headers:
         - 'Accept: application/json'

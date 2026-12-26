@@ -14,8 +14,9 @@ metadata:
     krateo.io/verbose: "true"
 spec:
   api:
+    {{/* No limit: only the error of this list is read, and snowplow keeps no list that was asked with one. */}}
     - name: invitations
-      path: /apis/identity.krateo.io/v1alpha1/namespaces/{{ $.Values.users.invitationNamespace }}/accountinvitations?limit=1
+      path: /apis/identity.krateo.io/v1alpha1/namespaces/{{ $.Values.users.invitationNamespace }}/accountinvitations
       verb: GET
       headers:
         - 'Accept: application/json'

@@ -13,6 +13,8 @@
                 the snowplow gojq sorts object keys, which would put `acr` before `capability`.
     gateRefusal the first rule a gate breaks, as one sentence for the author, or "": the form's refusals are the guard's own rules 30 to 35, 39 and 40, so
                 nobody meets the guard first. Rule 34 needs the platform's levels: `$levels` is the list `gatedActionLevels` of the ConfigMap blueprint-rollout-settings, or null when it cannot be read (then the rule is not applied: a missing answer never blocks).
+    gateBadShape  asked before gateModel reads the declaration (gateModel skips what has another shape): a shape that cannot be read refuses the chart.
+    gateGroupsNamed  chart.groups is written only when an action names a kind the chart ships (rule 35); Register and New version share it.
   SORT ORDER: jq (and gojq) sort strings by code point, which for valid UTF-8 is the byte order the guard compares in (the test holds it to that).
   LENGTHS are counted in characters (an "e" with an accent is one), as the guard counts them.
 */}}
@@ -40,6 +42,15 @@ def gateModel($vals):
          operations: (.gate.operations | gArr | map(objects | { group: (.group | gStr), resource: (.resource | gStr), verbs: (.verbs | gArr | map(gStr)) })),
          covers: (.rules | gArr | map(objects | { groups: (.apiGroups | gArr | map(gStr)), resources: (.resources | gArr | map(gStr)), verbs: (.verbs | gArr | map(gStr)) })) }) ];
 def gateGroupsOf($crds; $own): [ ($crds | gArr)[] | objects | select((.group | gStr) != "" and (.group | gStr) != $own and (.plural | gStr) != "") | (.group + "/" + .plural) ] | unique;
+def gateBadShape($vals):
+  $vals.blueprintContract as $c
+  | $c != null and (($c | type) != "object"
+      or ($c.capabilities != null and (($c.capabilities | type) != "array"
+          or any($c.capabilities[]; type != "object"
+                 or (.gate != null and ((.gate | type) != "object"
+                     or (.gate.operations != null and ((.gate.operations | type) != "array" or any(.gate.operations[]; type != "object")))))))));
+def gateGroupsNamed($model; $groups):
+  if any($model[].operations[]; (.group + "/" + (.resource | split("/")[0] // "")) as $r | ($groups | index($r)) != null) then groupsString($groups) else "" end;
 def gateDup($xs): ([ $xs[] ] | length) != ([ $xs[] ] | unique | length);
 def gateCovered($op; $verb; $covers):
   any($covers[]; ((.groups | index($op.group)) != null or (.groups | index("*")) != null)

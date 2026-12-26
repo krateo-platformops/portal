@@ -262,6 +262,121 @@ s3, _ = appr(extra={**sev, 'chart.gate': g2s}, approved={'approved.version': '1.
 check('a changed operation: the view says Changed', [x['label'] for x in s3['approval']['gateDiff']['shown']], ['Changed'])
 
 
+# --- New version: the critical actions the new chart declares are written with the submission, and Approve compares them with the approved ones
+NEWD = 'sha256:' + '9a1d3c5f' * 8
+APPROVED = {'approved.version': '1.4.2', 'approved.digest': A.D1, 'approved.by': 'x', 'approved.at': '2026-12-01T10:00:00Z', 'approved.metering': 'host',
+            'approved.gate': sev['chart.gate'], 'approved.resource': sev['chart.resource'], 'approved.groups': sev['chart.groups']}
+THREE = ('chart.gate', 'chart.resource', 'chart.groups')
+
+
+def new_version(gate, answer_has_crds=True, mutate=None):
+    rec = A.rec(extra=sev, approved=APPROVED)
+    rec['data']['chart.url'] = URL
+    r = resolve_answer(sev, gate, answer_has_crds)
+    r['digest'] = NEWD
+    if mutate:
+        mutate(r)
+    out = plain(RR['spec']['filter'], {'username': 'admin-a', 'name': rec['metadata']['name'][len('blueprint-record-'):], 'version': '9.9.9', 'record': rec, 'resolveUpdate': r,
+                                       'approverSettings': {'kind': 'ConfigMap', 'data': {'gatedActionLevels': json.dumps(list(LEVELS))}}})
+    return rec, out['update']
+
+
+def approve_after(rec, submit):
+    data = {k: v for k, v in {**rec['data'], **submit}.items() if v is not None}
+    st = A.state(record=dict(rec, data=data), settings={'approverGroups': '["admins"]'})
+    return [c['stringValueKey'] for r in A.tpl(GTAB, st, 'dataSource') for c in r if c['valueKey'] == 'diff' and c.get('stringValueKey')]  # an action's further rows carry an empty cell
+
+
+same = json.loads(sev['chart.gate'])
+rec, up = new_version(same)
+check('new version with the same critical actions: the three keys are written, byte for byte', [up['submit'].get(k, 'ABSENT') for k in THREE], [sev[k] for k in THREE])
+tags = approve_after(rec, up['submit'])
+check('and Approve then shows them Unchanged, none Removed', (bool(tags), set(tags)), (True, {K + 'gate-diff-same'}))
+changed = json.loads(sev['chart.gate'])
+changed[0]['operations'][0]['verbs'] = ['delete', 'patch']
+changed[0]['covers'][0]['verbs'] = ['delete', 'get', 'list', 'patch']
+rec, up = new_version(changed)
+tags = approve_after(rec, up['submit'])
+check('new version with a changed action: Approve shows Changed, none Removed', (K + 'gate-diff-changed' in tags, K + 'gate-diff-removed' in tags), (True, False))
+rec, up = new_version([], mutate=lambda r: r.update(crds=[]))
+check('new version whose chart declares no critical actions: the three keys are written null', [up['submit'].get(k, 'ABSENT') for k in THREE], [None, None, None])
+check('and Approve then shows them as Removed', set(approve_after(rec, up['submit'])), {K + 'gate-diff-removed'})
+bad = copy.deepcopy(same)
+bad[0]['label'] = 'a;b'
+rec, up = new_version(bad)
+f = up['failure'] or {}
+check('new version with a bad declaration: nothing to submit, the existing words and key', (up['state'], up['submit'], f.get('title'), f.get('summaryKey')),
+      ('failed', None, 'The chart declares a gate that is not valid', 'app.blueprint-onboarding.refuse.gate-label'))
+NVF = DOCS[('Alert', 'blueprint-newversion-failed')]
+check('the failed line says the refusal by its key, with its params', (tpl(NVF, {'update': up}, 'descriptionKey'), tpl(NVF, {'update': up}, 'descriptionParams')), ('app.blueprint-onboarding.refuse.gate-label', f.get('summaryParams')))
+rec, up = new_version(same, answer_has_crds=False)
+check('new version, an older render service: refused, nothing to submit', (up['state'], up['submit'], (up['failure'] or {}).get('summaryKey')), ('failed', None, 'app.blueprint-onboarding.refuse.gate-service-old'))
+
+
+# A declaration that cannot be read is refused
+def unreadable(label, mutate, key=None):
+    rec, up = new_version(same, mutate=mutate)
+    check(f'new version, {label}: nothing is submitted', (up['state'], up['submit']), ('failed', None))
+    if key:
+        check(f'new version, {label}: the sentence', (up['failure'] or {}).get('summaryKey'), key)
+
+
+BADKEY = 'app.blueprint-onboarding.refuse.title-gate'
+unreadable('no values in the answer', lambda r: r.pop('values'))
+unreadable('values cut off (a string)', lambda r: r.__setitem__('values', '{"blueprintContract":'))
+unreadable('values null', lambda r: r.__setitem__('values', None))
+rec, up = new_version(same, mutate=lambda r: r.pop('values'))
+check('values not in the answer: the words say what to do', (up['failure'] or {}).get('detail'), "The chart's values couldn't be read, so nothing was submitted. Try again; if it stays like this, check the chart's values.yaml.")
+rec, up = new_version(same, mutate=lambda r: r.__setitem__('values', {}))
+check('an empty values object is a chart that declares nothing: submitted, the three keys null', (up['state'], [up['submit'].get(k, 'ABSENT') for k in THREE]), ('resolved', [None, None, None]))
+
+
+def levels_unread(settings):
+    rec = A.rec(extra=sev, approved=APPROVED)
+    rec['data']['chart.url'] = URL
+    r = resolve_answer(sev, same)
+    r['digest'] = NEWD
+    d = {'username': 'admin-a', 'name': rec['metadata']['name'][len('blueprint-record-'):], 'version': '9.9.9', 'record': rec, 'resolveUpdate': r}
+    if settings is not None:
+        d['approverSettings'] = settings
+    return plain(RR['spec']['filter'], d)['update']
+
+
+for label, settings in (('not read', None), ('without levels', {'kind': 'ConfigMap', 'data': {}}), ('levels not a list', {'kind': 'ConfigMap', 'data': {'gatedActionLevels': '{'}})):
+    up = levels_unread(settings)
+    check(f'approver settings {label}: as at Register, the level is not checked here and the critical actions are written (the guard checks the level)', (up['state'], up['submit'].get('chart.gate')), ('resolved', sev['chart.gate']))
+BAD = {'blueprintContract is a string': {'blueprintContract': 'x'}, 'capabilities is a map': {'blueprintContract': {'capabilities': {'a': 1}}},
+       'a capability is a string': {'blueprintContract': {'capabilities': ['a']}}, 'gate is a string': {'blueprintContract': {'capabilities': [{'name': 'a', 'gate': 'x'}]}},
+       'operations is a map': {'blueprintContract': {'capabilities': [{'name': 'a', 'gate': {'label': 'l', 'operations': {}}}]}},
+       'one operation is a string': {'blueprintContract': {'capabilities': [{'name': 'a', 'gate': {'label': 'l', 'operations': ['x']}}]}}}
+for label, values in BAD.items():
+    unreadable(label, lambda r, v=values: r.__setitem__('values', v), BADKEY)
+    r = resolve_answer(sev, same)
+    r['values'] = values
+    st = register_state(r)
+    check(f'Register, {label}: refused, nothing pinned', (st['state'], st['pin'], (st.get('failure') or {}).get('summaryKey')), ('failed', None, BADKEY))
+r = resolve_answer(sev, same)
+del r['values']
+st = register_state(r)
+check('Register, no values in the answer: refused, nothing pinned', (st['state'], st['pin']), ('failed', None))
+
+# chart.groups only when an action names a kind the chart ships; Register and New version agree
+own = copy.deepcopy(same)
+for c in own:
+    c['operations'] = [o for o in c['operations'] if o['group'] == 'composition.krateo.io'] or c['operations'][:1]
+rec, up = new_version(own)
+check('new version, no action names a shipped kind: chart.groups is removed', up['submit'].get('chart.groups', 'ABSENT'), None)
+st = register_state(resolve_answer(sev, own))
+check('Register, the same: no chart.groups', ('chart.groups' in reg_data(st), st['pin']['gate'] != ''), (False, True))
+
+# Approve after New version writes approved.gate byte for byte the chart.gate that was submitted
+rec, up = new_version(changed)
+data = {k: v for k, v in {**rec['data'], **up['submit']}.items() if v is not None}
+payload = A.tpl(A_FORM, A.state(record=dict(rec, data=data), settings={'approverGroups': '["admins"]'}), 'actions.rest[0].payload')['data']
+check('approved.gate is chart.gate, byte for byte', (payload.get('approved.gate'), payload.get('approved.gate') != sev['chart.gate']), (up['submit']['chart.gate'], True))
+check('the submission says who: chart.by is the caller (chart.at is stamped by the Form)', up['submit']['chart.by'], 'admin-a')
+
+
 # --- the Critical actions table (Approve): one row per action AND per protected resource, the heading counts ACTIONS, the exceptions are tags
 GHEAD = A.DOCS[('Paragraph', 'blueprint-gate-title')]
 GWARN = A.DOCS[('Alert', 'blueprint-gate-warn')]
@@ -408,7 +523,7 @@ take('gate: no verbs', resolve_mut=gmut(lambda g: g[0]['operations'][0].__setite
 take('gate: illegal verb', resolve_mut=gmut(lambda g: g[0]['operations'][0].__setitem__('verbs', ['get'])))
 take('gate: outside', resolve_mut=gmut(lambda g: g[0]['operations'].__setitem__(0, {'group': 'stranger.example.io', 'resource': 'things', 'verbs': ['delete']})))
 take('gate: uncovered', resolve_mut=gmut(lambda g: g[0]['covers'].__setitem__(0, {'groups': ['composition.krateo.io'], 'resources': ['openstacks'], 'verbs': ['get']})))
-check('every refusal key of the request is reached by a case (none unused, none missing)', sorted(set(k for k in KEYS if k.startswith(PRE)) - set(seen) - {PRE + 'title-metering', PRE + 'title-usage', PRE + 'title-cannot-register'}), [])
+check('every refusal key of the request is reached by a case (none unused, none missing)', sorted(set(k for k in KEYS if k.startswith(PRE)) - set(seen) - {PRE + 'title-metering', PRE + 'title-usage', PRE + 'title-cannot-register', PRE + 'title-gate'}), [])
 check('the three titles are keys of the request', all(PRE + t in KEYS for t in ('title-metering', 'title-usage', 'title-cannot-register')), True)
 
 # the keys the chart emits (the chart-keys fixture pins them) and the request agree both ways, for the refusals and the words of the two boxes

@@ -272,7 +272,7 @@ def main():
     check('header: one primary, Edit values is secondary while Open is the primary and primary when there is no address', (edit({'rollout': {'address': {'open': True}}}), edit({'rollout': {'address': None}}), edit({})), ('default', 'primary', 'primary'))
     flex = program(docs, 'Flex', 'composition-detail-rollout', 'items')
     check('the head: the calm headline, then the first workload short of its replicas when there is one (no bar, no steps: those come after what failed)', ([i['resourceRefId'] for i in run(flex, roll)], [i['resourceRefId'] for i in run(flex, {'rollout': {'resources': None}})],
-          [i['resourceRefId'] for i in run(flex, {'rollout': dict(roll['rollout'], lagging=None)})]), (['composition-detail-rollout-line', 'composition-detail-rollout-lagging'], ['composition-detail-rollout-line'], ['composition-detail-rollout-line']))
+          [i['resourceRefId'] for i in run(flex, {'rollout': dict(roll['rollout'], lagging=None)})]), (['composition-detail-rollout-headline', 'composition-detail-rollout-lagging'], ['composition-detail-rollout-headline'], ['composition-detail-rollout-headline']))
     rel = program(docs, 'Card', 'card-composition-detail-relations', 'items')
     rel_ids = lambda phase: [i['resourceRefId'] for i in run(rel, {'resources': [{'name': 'a'}], 'rollout': {'phase': phase}})]  # noqa: E731
     check('resources: the count line leads the list, and the "not created yet are not listed" note follows it only while installing or failed',
@@ -341,6 +341,18 @@ def main():
     conv = {'rollout': {'phase': 'converging', 'headlineKey': 'app.compositions.rollout.converging', 'headlineParams': {'ready': 12, 'total': 14}, 'resources': {'ready': 12, 'total': 14}, 'stages': STAGES}, 'total': 14, 'healthyCount': 12}
     said = [i['resourceRefId'] for i in expand(conv, run(program(docs, 'Flex', 'composition-detail-rollout', 'items'), conv))]
     check('converging 12 of 14: the head is the headline alone (no evidence line, no second count)', said, ['composition-detail-rollout-headline'])
+    # The line is mounted only when it holds something other than the headline alone; otherwise the rollout mounts the headline itself. Every phase, with and without its time.
+    both = []
+    for ph in ('', 'submitted', 'accepted', 'installing', 'converging', 'failed', 'ready'):
+        for at in (stg(), stg(installing=TT), stg(installed=TT)):
+            for sync, counts, ready in ((False, None, 1), (True, None, 1), (True, {'ready': 3, 'total': 3}, 3), (False, {'ready': 3, 'total': 3}, 3)):
+                for params in ({}, {'ready': 1, 'total': 3}, {'ready': 3, 'total': 3}):
+                    d = {'rollout': {'phase': ph, 'stages': at, 'syncFailed': sync, 'resources': counts, 'headlineParams': params}, 'total': 3 if counts else 0, 'healthyCount': ready if counts else 0, 'composition': {'readySince': TT}}
+                    alone = mounted(d) == ['composition-detail-rollout-headline']
+                    first = run(flex, d)[0]['resourceRefId']
+                    if first != ('composition-detail-rollout-headline' if alone else 'composition-detail-rollout-line'):
+                        both.append((ph, at, sync, counts, params, first))
+    check('the rollout mounts the line exactly when the line is not the headline alone', both[:3], [])
     st = run(steps, conv)
     check('converging 12 of 14: no step writes a count (the third carries the share as a bar)', [('titleParams' in i) or ('12' in i['title']) or ('14' in i['title']) for i in st], [False] * 3)
     check('the head, ready with a resource that has no signal: the headline, the evidence line and the note', heads(ready10), ['rollout-headline', 'status-evidence', 'status-no-signal'])

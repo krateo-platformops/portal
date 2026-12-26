@@ -512,7 +512,9 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
     | ([ (.record // empty) | [ . ] | flatten | .[] | objects | select(.kind == "ConfigMap" and .metadata.name == ("blueprint-record-" + $name)) ] | first // null) as $rec
     | ((.resolve // null) | if type == "object" then . else {} end) as $r
     | (($r.error // "") | str) as $svcErr
-    | (if $svcErr != "" then $svcErr else failedSayService(.resolveError; "The chart service") end) as $err
+    | (if $svcErr != "" then $svcErr else failedSayService(.resolveError; "The chart service") end) as $err0
+    {{/* The answer must carry the chart's values as an object ({} for a chart with no values.yaml); otherwise the look-up has failed. */}}
+    | (if $err0 == "" and ($r | length) > 0 and (($r.values | type) != "object") then "The chart's values couldn't be read. Try again; if it stays like this, check the chart's values.yaml." else $err0 end) as $err
     | (if $isRepo then (($r.archiveDigest // "") | str | ascii_downcase | if test("^[a-f0-9]{64}$") then "sha256:" + . else . end | if test("^sha256:[a-f0-9]{64}$") then . else "" end) else (($r.digest // "") | str) end) as $digest
     | (($r.values // {}) | if type == "object" then . else {} end) as $vals
     | ((($r.metadata // {}).annotations // {}) | if type == "object" then . else {} end) as $ann
@@ -524,10 +526,11 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
     | ((($r.crds // null) | type) == "array") as $gHasCrds
     | (gateGroupsOf($r.crds; "composition.krateo.io")) as $gGroups
     | (cm("approverSettings") | (.data // {}) | .gatedActionLevels // null | if type == "string" then (try fromjson catch null) else null end | if type == "array" and all(.[]; type == "string") then . else null end) as $gLevels
-    | (if ($gm | length) == 0 then null
+    | (if gateBadShape($vals) then rf("app.blueprint-onboarding.refuse.title-gate"; {}; "The chart declares a gate that is not valid")
+       elif ($gm | length) == 0 then null
        elif ($gPlural == "" or ($gHasCrds | not)) then rf("app.blueprint-onboarding.refuse.gate-service-old"; {}; "The chart service did not report the blueprint's resource or the CRDs the chart ships (an older version), so the gate can't be checked. A chart without a gate is not affected.")
        else gateFirstRefusal($gm; $gLevels; $gPlural; $gGroups) end) as $gateErr
-    | (if ($gm | length) > 0 and $gateErr == null then { gate: gateString($gm), resource: $gPlural, groups: groupsString($gGroups) } else { gate: "", resource: "", groups: "" } end) as $gdecl
+    | (if ($gm | length) > 0 and $gateErr == null then { gate: gateString($gm), resource: $gPlural, groups: gateGroupsNamed($gm; $gGroups) } else { gate: "", resource: "", groups: "" } end) as $gdecl
     | (if $metErr != null then { title: "The chart declares a metering that is not valid", titleKey: "app.blueprint-onboarding.refuse.title-metering", message: $metErr.t, messageKey: $metErr.k, messageParams: $metErr.p } elif $useErr != null then { title: "The chart declares a usage that is not valid", titleKey: "app.blueprint-onboarding.refuse.title-usage", message: $useErr.t, messageKey: $useErr.k, messageParams: $useErr.p } elif $gateErr != null then { title: "This chart cannot be registered", titleKey: "app.blueprint-onboarding.refuse.title-cannot-register", message: $gateErr.t, messageKey: $gateErr.k, messageParams: $gateErr.p } else null end) as $refuse
     | ($isRepo and (($url | capture("^https://(?<h>[^/ ]+)").h) | (test(":[0-9]+$") and (test(":443$") | not)))) as $portBad
     | ($url != "" and ($url | test("^oci://[^ ]+$") | not) and ($isRepo | not)) as $notOci
@@ -540,7 +543,7 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
     | ($err | test("unauthori[sz]ed|denied|authentication required|\\b40[13]\\b|forbidden|requires? auth"; "i")) as $private
     {{/* THE UPDATE (a new version of a registered blueprint): computed from the record, the answer of `resolveUpdate` and the typed `version`. It compares the NEW chart with the approved
          version (approved.*), never with chart.*, which holds what was last submitted. Rows on main: the usage meters and the metering (Removed first, then Changed, then Added: the order is the
-         server's), each with what it was and what it is. The record holds nothing else of the approved version to compare (no critical actions, kinds or inputs), see the test. `submit` is the data the write carries: chart.version, the digest, chart.by (the caller) and the usage and metering of the new chart; chart.at is added by the Form at
+         server's), each with what it was and what it is. Critical actions are compared on Approve (approved.gate), not here; kinds and inputs are not compared, see the test. `submit` is the data the write carries: chart.version, the digest, chart.by (the caller) and the usage, metering and critical actions (chart.gate, chart.resource, chart.groups) of the new chart; chart.at is added by the Form at
          click time. A key the record holds and the new chart no longer declares is written null (a merge-patch delete), because the guard cannot see a leftover, and so is every
          rejected.* key (a new submission removes the earlier rejection). */}}
     | (($rec.data // {}) as $ud
@@ -548,14 +551,25 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
        | (($uurl | test("^https://[^/ ]+/[^ ]*[^/ ]$")) and ($uurl | endswith(".tgz") | not)) as $uRepo
        | ((.resolveUpdate // null) | if type == "object" then . else {} end) as $ur
        | (($ur.error // "") | str) as $uSvc
-       | (if $uSvc != "" then $uSvc else failedSayService(.resolveUpdateError; "The chart service") end) as $uErr
+       | (if $uSvc != "" then $uSvc else failedSayService(.resolveUpdateError; "The chart service") end) as $uErr0
+       | (if $uErr0 == "" and ($ur | length) > 0 and (($ur.values | type) != "object") then "The chart's values couldn't be read, so nothing was submitted. Try again; if it stays like this, check the chart's values.yaml." else $uErr0 end) as $uErr
        | (if $uRepo then (($ur.archiveDigest // "") | str | ascii_downcase | if test("^[a-f0-9]{64}$") then "sha256:" + . else . end | if test("^sha256:[a-f0-9]{64}$") then . else "" end) else (($ur.digest // "") | str) end) as $uDigest
        | (($ur.values // {}) | if type == "object" then . else {} end) as $uVals
        | ((($ur.metadata // {}).annotations // {}) | if type == "object" then . else {} end) as $uAnn
        | ($uAnn["krateo.io/metering"] // null) as $uMetRaw
        | (if $uMetRaw == null or $uMetRaw == "adapter" or $uMetRaw == "host" then null else rf("app.blueprint-onboarding.refuse.metering-annotation"; {}; "The chart's krateo.io/metering annotation must be adapter or host.") end) as $uMetErr
        | (usageRefusal($uVals)) as $uUseErr
-       | (if $uMetErr != null then { title: "The chart declares a metering that is not valid", message: $uMetErr.t } elif $uUseErr != null then { title: "The chart declares a usage that is not valid", message: $uUseErr.t } else null end) as $uRefuse
+       | (gateModel($uVals)) as $uGm
+       | (($ur.plural // "") | str) as $uPlural
+       | ((($ur.crds // null) | type) == "array") as $uHasCrds
+       | (gateGroupsOf($ur.crds; "composition.krateo.io")) as $uGroups
+       | (cm("approverSettings") | (.data // {}) | .gatedActionLevels // null | if type == "string" then (try fromjson catch null) else null end | if type == "array" and all(.[]; type == "string") then . else null end) as $uLevels
+       | (if gateBadShape($uVals) then rf("app.blueprint-onboarding.refuse.title-gate"; {}; "The chart declares a gate that is not valid")
+          elif ($uGm | length) == 0 then null
+          elif ($uPlural == "" or ($uHasCrds | not)) then rf("app.blueprint-onboarding.refuse.gate-service-old"; {}; "The chart service did not report the blueprint's resource or the CRDs the chart ships (an older version), so the gate can't be checked. A chart without a gate is not affected.")
+          else gateFirstRefusal($uGm; $uLevels; $uPlural; $uGroups) end) as $uGateErr
+       | (if ($uGm | length) > 0 and $uGateErr == null then { "chart.gate": gateString($uGm), "chart.resource": $uPlural, "chart.groups": gateGroupsNamed($uGm; $uGroups) } else { "chart.gate": "", "chart.resource": "", "chart.groups": "" } end) as $uDecl
+       | (if $uMetErr != null then { title: "The chart declares a metering that is not valid", message: $uMetErr.t } elif $uUseErr != null then { title: "The chart declares a usage that is not valid", message: $uUseErr.t } elif $uGateErr != null then { title: "The chart declares a gate that is not valid", message: $uGateErr.t, messageKey: $uGateErr.k, messageParams: $uGateErr.p } else null end) as $uRefuse
        | (($ud["chart.version"] // "") | str) as $from
        | (($ud["chart.digest"] // $ud["chart.archiveDigest"] // "") | str) as $curDigest
        | (($ud["approved.version"] // "") | str) as $av
@@ -576,8 +590,8 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
              | sort_by(if .kind == "Removed" then 0 elif .kind == "Changed" then 1 else 2 end)) end) as $rows
        {{/* WHAT THE COMPARISON DOES NOT COVER, said on the page so that nobody reads "nothing else changed" into a table of meters: each further part is ONE line here, with the record key the approved side
             is read from (written when a version is approved) and `computed`, true once the rows for it exist in $rows above. A part is listed as not compared while the record has no key for it OR its rows
-            are not built yet; it leaves the list by itself when both hold. The listed ids are in this order (gate, kinds, inputs): the sentence's catalog message selects on them in this form. */}}
-       | ([ { id: "gate", key: "approved.gate", computed: false }, { id: "kinds", key: "approved.resource", computed: false }, { id: "inputs", key: "approved.inputs", computed: false } ]
+            are not built yet; it leaves the list by itself when both hold. The critical actions are the exception to "here": once approved.gate exists, Approve compares them row by row, so `gate` is not listed (the sentence says the approved version has no record of them, which would be false). The listed ids are in this order (gate, kinds, inputs): the sentence's catalog message selects on them in this form. */}}
+       | ([ { id: "gate", key: "approved.gate", computed: ($ud["approved.gate"] != null) }, { id: "kinds", key: "approved.resource", computed: false }, { id: "inputs", key: "approved.inputs", computed: false } ]
           | map(select(($ud[.key] == null) or (.computed | not)) | .id)) as $notCompared
        | ($rec != null and ((.version // "") | tostring) != "" and (((.version // "") | tostring) != $from)) as $on
        | (if ($on | not) then "none"
@@ -595,13 +609,14 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
            notCompared: (if $uState == "resolved" and $ad != "" then $notCompared else [] end),
            failure: (if $uState != "failed" then null
                      elif $uErr != "" then { title: "The chart could not be resolved", summary: "Nothing was submitted. Check the version, then try again.", detail: $uErr }
-                     elif $uRefuse != null then { title: $uRefuse.title, summary: $uRefuse.message, detail: "" }
+                     elif $uRefuse != null then { title: $uRefuse.title, summary: $uRefuse.message, detail: "" } + (if $uRefuse.messageKey then { summaryKey: $uRefuse.messageKey, summaryParams: $uRefuse.messageParams } else {} end)
                      else { title: "The chart has no digest to pin", summary: "The render service did not return the chart's digest, so it cannot be pinned. Nothing was submitted.", detail: "" } end),
            submit: (if $uState != "resolved" or ((.username // "") | str) == "" then null
                     else ( { "chart.version": ((.version // "") | tostring), (if $uRepo then "chart.archiveDigest" else "chart.digest" end): $uDigest, "chart.by": ((.username // "") | str) }
                            + (if $uMetRaw != null and $uMetRaw != "" then { "chart.metering": $uMetRaw } else (if $ud["chart.metering"] != null then { "chart.metering": null } else {} end) end)
                            + (if usageString($uVals) != "" then { "chart.usage": usageString($uVals) } else (if $ud["chart.usage"] != null then { "chart.usage": null } else {} end) end)
-                           + ([ "chart.gate", "chart.groups", "chart.resource", "rejected.by", "rejected.at", "rejected.version", "rejected.digest", "rejected.reason" ] | map(select($ud[.] != null) | { key: ., value: null }) | from_entries) ) end),
+                           + ([ "chart.gate", "chart.groups", "chart.resource" ] | map(. as $k | if $uDecl[$k] != "" then { key: $k, value: $uDecl[$k] } elif $ud[$k] != null then { key: $k, value: null } else empty end) | from_entries)
+                           + ([ "rejected.by", "rejected.at", "rejected.version", "rejected.digest", "rejected.reason" ] | map(select($ud[.] != null) | { key: ., value: null }) | from_entries) ) end),
            pending: (if ((($ud["chart.by"] // "") | str) != "") and ((($ud["chart.by"] // "") | str) != ((.username // "") | str)) and ((($ud["approved.digest"] // "") | str) != $curDigest) and ((($ud["rejected.digest"] // "") | str) != $curDigest) then { version: $from, by: (($ud["chart.by"] // "") | str) } else null end) }) as $update
     | (($rec.data // {}) as $rd
        | ((.validate // null) | if type == "object" then . else {} end) as $v

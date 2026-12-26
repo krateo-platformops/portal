@@ -32,7 +32,9 @@ import yaml
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # script -> why it does not run in CI.
-EXEMPT = {}
+EXEMPT = {
+    'lint-compdef-list-review.py': 'runs locally until no ALLOWED entry in it says unreviewed or open; then it gets a step in lint.yaml and this entry goes',
+}
 
 
 def referenced(workflow_text):
