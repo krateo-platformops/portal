@@ -407,6 +407,8 @@ def resolve_blueprint(chart, origin, cds, targets, comps, name=None, ns=NS, erro
     for step in ra['spec']['api']:
         n = step['name']
         if n not in ('peers', 'targets', 'peerComps'):
+            if errors and n in errors:   # a stage this model does not resolve, only failed (peerCompsShared)
+                data.setdefault(step.get('errorKey', 'error'), []).append(errors[n])
             continue
         raw = {'peers': cds, 'targets': targets}.get(n)
         key = step.get('errorKey', 'error')
@@ -497,6 +499,10 @@ def check_deployed_on_degrades_honestly(chart):
     out, _ = resolve_blueprint(chart, origin, [origin], targets, {}, errors={'peerComps': {'code': 503}})
     expect(f, 'compositions unread: not 0', [(r['compositions'], r['detail']) for r in out['deployedOn']['rows']], [(None, 'payments-api · compositions not read')])
     expect(f, 'and the read failure is said', out['deployedOn']['readFailed'], True)
+    # The by-name reads of the compositions shared with the caller are part of the count: when they failed the count may be too low, so it is not given as one.
+    out, _ = resolve_blueprint(chart, origin, [origin], targets, {}, errors={'peerCompsShared': {'code': 503}})
+    expect(f, 'shared compositions unread: not 0 either', [(r['compositions'], r['detail']) for r in out['deployedOn']['rows']], [(None, 'payments-api · compositions not read')])
+    expect(f, 'and that failure is said too', out['deployedOn']['readFailed'], True)
     # A lone local definition adds nothing the page does not say: no card.
     local = cdobj('payments-api')
     out, _ = resolve_blueprint(chart, local, [local], [], {})

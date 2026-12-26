@@ -1,0 +1,37 @@
+{{/* The one alert of the values panel of the Sandbox step: what the chart needs, or what is saved. `sandboxValues.status` of blueprint-sandbox-values (_sandbox-values.tpl): needs, needs-file (a required input only the
+chart's file can give), needs-no-runner (the platform's sandbox does not read saved values, so the form is not offered), saved, saved-problems (stale, too large, not valid, left over, a credential somebody wrote) or none (nothing drawn).
+Its lines are the problems, one per path, each worded by a catalog key. The what is the blueprint's name and the pinned version. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-values-status
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-sandbox-values
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    type: warning
+    showIcon: true
+    title: Test values
+    titleKey: app.blueprint-onboarding.sandbox-values.title
+    description: The values for the sandbox test. The catalog entry for this state says what is needed or saved.
+  widgetDataTemplate:
+  - forPath: type
+    expression: '${ (.sandboxValues.status // "none") as $s | if $s == "saved" then "success" else "warning" end }'
+  - forPath: titleKey
+    expression: '${ (.sandboxValues.status // "none") as $s | if $s == "needs" or $s == "needs-no-runner" then "app.blueprint-onboarding.sandbox-values.title-needs" elif $s == "needs-file" then "app.blueprint-onboarding.sandbox-values.title-needs-file" elif $s == "saved" then "app.blueprint-onboarding.sandbox-values.title-saved" elif $s == "saved-problems" then "app.blueprint-onboarding.sandbox-values.title-problems" else "app.blueprint-onboarding.sandbox-values.title" end }'
+  - forPath: titleParams
+    expression: '${ { n: (.sandboxValues.needsCount // 0) } }'
+  - forPath: descriptionKey
+    expression: '${ (.sandboxValues.status // "none") as $s | if $s == "needs" then "app.blueprint-onboarding.sandbox-values.needs" elif $s == "needs-file" then "app.blueprint-onboarding.sandbox-values.needs-file" elif $s == "needs-no-runner" then "app.blueprint-onboarding.sandbox-values.needs-no-runner" elif $s == "saved" then (if (.sandboxValues.saved.at // "") != "" then "app.blueprint-onboarding.sandbox-values.saved-when" else "app.blueprint-onboarding.sandbox-values.saved" end) else "app.blueprint-onboarding.sandbox-values.problems" end }'
+  - forPath: descriptionParams
+    expression: '${ { what: ((.name // "") + " " + (.sandboxValues.saved.pinned // "")), by: (.sandboxValues.saved.by // ""), at: (if (.sandboxValues.saved.at // "") != "" then "{ago:" + .sandboxValues.saved.at + "}" else "" end) } }'
+  - forPath: rowItems
+    expression: '${ (.sandboxValues.saved // {}) as $sv | ((if $sv.unreadable == true and $sv.tooLarge == true then [ { text: ("The saved values are " + ($sv.bytes | tostring) + " bytes, over the 4800 bytes the platform keeps. Clear them and type fewer."), textKey: "app.blueprint-onboarding.sandbox-values.problem-too-large", textParams: { bytes: ($sv.bytes | tostring) } } ] elif $sv.unreadable == true then [ { text: "The saved values are not a JSON map the page can read. The test still uses them if they are valid YAML. Save them again here, or clear them.", textKey: "app.blueprint-onboarding.sandbox-values.problem-unreadable" } ] else [] end) + [ ($sv.problems // [])[] | . as $p | ({ "type": ["is the wrong kind of value for this version", "app.blueprint-onboarding.sandbox-values.problem-type"], "enum": ["is not one of the choices this version allows", "app.blueprint-onboarding.sandbox-values.problem-enum"], "range": ["is outside the range this version allows", "app.blueprint-onboarding.sandbox-values.problem-range"], "pattern": ["does not match what this version expects", "app.blueprint-onboarding.sandbox-values.problem-pattern"], "left-over": ["is not an input of this version any more and is ignored by the chart", "app.blueprint-onboarding.sandbox-values.problem-left-over"], "credential": ["is a password or token, which the form never keeps; it is not used here. Give it in sandbox-values.yaml", "app.blueprint-onboarding.sandbox-values.problem-credential"] })[$p.why] as $m | { text: ($p.pathText + " " + $m[0]), textKey: $m[1], textParams: { path: $p.pathText } } ]) }'
+  resourcesRefs:
+    items: []

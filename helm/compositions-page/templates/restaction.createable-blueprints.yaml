@@ -106,7 +106,20 @@ spec:
         group: composition.krateo.io
         resource: ${ .resource }
         namespace: ${ .namespace }
+    {{/* WHY AN EMPTY LIST IS EMPTY. The compdefs read is a userAccessFilter stage: snowplow lists as its own service account and keeps what the caller may `list`, so a person who may list no
+         blueprint gets 200 and an EMPTY list with no error, the same answer as a platform where none is installed. The caller's own access review for `list` on blueprints in the release
+         namespace (the one blueprints-page's blueprints-list-state asks, where blueprints live) tells the two apart: an empty list with a clear no is `denied`, never `none`. A stage with no
+         answer is "not known": it claims nothing (`none` as before). */}}
+    - name: mayList
+      continueOnError: true
+      errorKey: mayListError
+      access:
+        verb: list
+        group: core.krateo.io
+        resource: compositiondefinitions
+        namespace: {{ .Release.Namespace | quote }}
   filter: |
+    {{- include "portal.accessAnswerDefs" . | nindent 4 }}
     def arr: if type == "array" then . else [] end;
     def answers($s): [ ($s // empty) | [ . ] | flatten | .[] | objects ];
     {{/* AN ACCESS READ THAT FAILED IS NOT "NO ACCESS" (the same rule, and the same lines, as the dashboard's copy). A stage of kind `access` answers allowed true or false per check and FAILS
@@ -142,7 +155,8 @@ spec:
         blueprints: $shown,
         noMatch: ($pick != "" and ($out | length) > 0 and ($shown | length) == 0),
         readFailed: ((((.compdefsError // null) != null) and ($cds | length) == 0) or ($accessFailed and ($out | length) == 0)),
-        none: (((.compdefsError // null) == null) and ($cds | length) == 0),
+        denied: (((.compdefsError // null) == null) and ($cds | length) == 0 and (accessVerdict(.mayList) == false)),
+        none: (((.compdefsError // null) == null) and ($cds | length) == 0 and (accessVerdict(.mayList) != false)),
         noNamespace: (($ready > 0) and ($out | length) == 0 and ($accessFailed | not)),
         pending: ([ $cds[] | select(.resource == "") ] | length)
       }

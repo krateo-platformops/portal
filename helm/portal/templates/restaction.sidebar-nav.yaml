@@ -265,7 +265,17 @@ spec:
      an entry with no group (a hidden route, no heading) after those. That keeps each group's entries together, which the Menu needs to
      draw one heading per group, and a new page can no longer land inside another group by picking a number. (No `#` comments inside
      the filter: it is a folded scalar and a comment would swallow the rest.) */}}
+  {{/* A READ OF THE PAGE ROOTS THAT FAILED FOR ANY REASON BUT "NOT FOUND" OR "NOT ALLOWED" FAILS THE WHOLE MENU. A namespace the caller may not read (403) or
+       without the kind (404) is an ordinary answer and costs only its pages. Anything else (a timeout, a 5xx, a refused connection) used to leave the pages
+       missing: a shorter menu, or, when every namespace failed, an EMPTY one that said nothing. The filter now fails instead, so that the answer is not
+       stored over a good one (the last good menu stays) and, with no good one, the shell says the navigation could not load, with its own retry. The message
+       carries the code only, never the server's text. */}}
   filter: >
+    ( [ (.pagesError // empty) | (if type == "array" then .[] else . end)
+        | select(((type == "object") | not) or (((.code // 0) != 403) and ((.code // 0) != 404))) ] ) as $unread
+    | if ($unread | length) > 0
+      then error("the page roots could not be read (" + ($unread[0] | if type == "object" then ((.code // 0) | tostring) else "no code" end) + ")")
+      else (
     ( {{ .Values.nav.groupOrder | toJson }} ) as $groupOrder
     | [ (.pages // [])[]
       | select(((.metadata.annotations // {})["krateo.io/nav-path"] // "") != "")
@@ -308,3 +318,4 @@ spec:
     | ( $entries | group_by([.path, (.linkOnly // false)]) | map(min_by(._rank)) ) as $chosen
     | { items: ( $chosen | map(del(._rank, ._ref)) | unique | sort_by(.order) ),
         refs:  ( [ $chosen[] | ._ref | select(. != null) ] | unique ) }
+      ) end

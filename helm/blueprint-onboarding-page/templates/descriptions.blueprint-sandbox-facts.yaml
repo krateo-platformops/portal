@@ -14,13 +14,10 @@ spec:
     name: blueprint-onboard-state
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: Result
     variant: form
     column: 4
     items: []
   widgetDataTemplate:
-  - forPath: title
-    expression: '${ .sandbox.facts.title // "Run" }'
   - forPath: items
     expression: '${ .sandbox.facts.items // [] }'
   resourcesRefs:

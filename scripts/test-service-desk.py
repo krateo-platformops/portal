@@ -128,6 +128,8 @@ def resolve(chart, name, responses, extras):
                 blk = {k: (tbi.jq(expr(v), item) if isinstance(v, str) and v.strip().startswith('${') else v) for k, v in step['access'].items()}
                 dialled.append('access:%s:%s:%s' % (blk['verb'], blk['resource'], blk.get('namespace', '')))
                 raw = responses.get(sname)
+                if isinstance(raw, dict):
+                    raw = raw.get(blk['resource'])   # one answer per element: by the resource asked about, absent = no answer
                 if isinstance(raw, Err):
                     data.setdefault(key, []).append(raw.value)
                 elif raw is not None:
@@ -271,7 +273,7 @@ ZD_WORDS = [('new', 'New', 'slate'), ('open', 'Open', 'slate'), ('pending', 'Pen
             ('hold', 'On-hold', 'orange'), ('solved', 'Solved', 'faint'), ('closed', 'Closed', 'faint')]
 
 
-def queue(chart, items=None, err=None, state=None, username='claude-user1@krateo.io'):
+def queue(chart, items=None, err=None, state=None, username='ana.rossi@example.com'):
     extras = {'username': username}
     if state is not None:
         extras['state'] = state
@@ -314,7 +316,7 @@ def check_state_mapping(chart):
 
 
 def mixed():
-    me = ('claude-user1-krateo.io', 'claude-user1@krateo.io')
+    me = ('ana.rossi-example.com', 'ana.rossi@example.com')
     return [
         zr('zr-filing', conditions=[], raised_by=me, created='2026-11-13T09:59:00Z'),
         zr('zr-new', conditions=FILED, zid=48236, zstatus='new', updated='2026-11-13T09:50:00Z'),
@@ -333,9 +335,9 @@ def check_chips(chart):
     expect(f, 'no ?state= selects Active', out['state'], 'active')
     expect(f, 'Active hides Solved and Closed, keeps Filing', [r['name'] for r in out['rows']],
            ['zr-filing', 'zr-new', 'zr-open', 'zr-pending', 'zr-hold'])
-    # Solved counts the range's (7d): zr-solved was last updated on a fixed day long gone, so 0.
+    # The Solved chip counts requests whose status is Solved, whatever their date, like Closed: the status chips add up to the requests that have a status.
     expect(f, 'counts', out['counts'], {'active': 5, 'all': 7, 'new': 1, 'open': 1, 'pending': 1, 'hold': 1,
-                                        'solved': 0, 'closed': 1, 'attention': 0, 'mine': 3})
+                                        'solved': 1, 'closed': 1, 'attention': 0, 'mine': 3})
     chips = widget(chart, 'Listy', 'service-desk-state-chips', out, ex, 'chips')['dataSource']
     expect(f, 'chip order and words', [c['label'] for c in chips],
            ['Active', 'All', 'New', 'Open', 'Pending', 'On-hold', 'Solved', 'Closed', 'Need attention', 'Mine'])
@@ -348,8 +350,8 @@ def check_chips(chart):
     expect(f, 'a status chip', [r['name'] for r in out['rows']], ['zr-pending'])
     out, _ = queue(chart, mixed(), state='mine')
     expect(f, 'Mine is every status the caller raised', [r['name'] for r in out['rows']], ['zr-filing', 'zr-open', 'zr-solved'])
-    expect(f, 'Raised by shows the identity verbatim', out['rows'][0]['raisedBy'], 'claude-user1@krateo.io')
-    out, _ = queue(chart, mixed(), state='mine', username='someone.else@krateo.io')
+    expect(f, 'Raised by shows the identity verbatim', out['rows'][0]['raisedBy'], 'ana.rossi@example.com')
+    out, _ = queue(chart, mixed(), state='mine', username='marco.bianchi@example.com')
     expect(f, 'Mine for someone who raised nothing', (out['rows'], out['emptyTitle']), ([], 'You haven’t raised a request here.'))
     out, _ = queue(chart, mixed(), state='mine', username='')
     expect(f, 'Mine without an identity matches nothing (an unlabelled request is nobody\'s)', out['rows'], [])
@@ -370,7 +372,7 @@ def check_dashboard(chart):
     items = [
         zr('zr-new', conditions=FILED, zid=101, zstatus='new', created=ago(2), updated=ago(1), priority='urgent'),
         zr('zr-pend', conditions=FILED, zid=102, zstatus='pending', created=ago(30), updated=ago(20), priority='high',
-           raised_by=('claude-user1-krateo.io', 'claude-user1@krateo.io')),
+           raised_by=('ana.rossi-example.com', 'ana.rossi@example.com')),
         zr('zr-ref', conditions=DOCUMENTED_REASONS[3][2], created=ago(3), priority='normal'),
         zr('zr-solved', conditions=FILED, zid=103, zstatus='solved', created=ago(24 * 9), updated=ago(5)),
         zr('zr-old', conditions=FILED, zid=104, zstatus='closed', created=ago(24 * 40), updated=ago(24 * 20)),
@@ -381,21 +383,22 @@ def check_dashboard(chart):
     out, ex = queue(chart, items)
     expect(f, 'the five figures', [(s_['title'], s_['value'], s_['caption'], s_['tone']) for s_ in widget(chart, 'Listy', 'service-desk-stats', out, ex, 'stats')['dataSource']],
            [('Active', '3', 'of 5 requests', 'active'), ('Pending in the service desk', '1', 'The support team is waiting for a reply', 'pending'),
-            ('Need attention', '1', 'didn’t reach the service desk, or in a state the portal doesn’t know', 'attention'), ('Opened', '3', 'in the last 7 days', 'active'),
-            ('Solved', '1', 'solved or closed in the last 7 days', 'solved')])
+            ('Need attention', '1', 'didn’t reach the service desk, or in a state the portal doesn’t know', 'attention'), ('Raised', '3', 'in the last 7 days', 'active'),
+            ('Solved or closed', '1', 'solved or closed in the last 7 days', 'solved')])
     tiles = widget(chart, 'Listy', 'service-desk-stats', out, ex, 'stats')['dataSource']
     expect(f, 'every tile names its title and caption by catalog key, with the values the message needs',
            [(t_['titleKey'], t_['captionKey'], t_.get('captionParams')) for t_ in tiles],
            [('app.service-desk.stats-active.title', 'app.service-desk.stats-active.caption', {'total': 5}), ('app.service-desk.stats-pending-zendesk.title', 'app.service-desk.stats-pending.caption', None),
-            ('app.service-desk.stats-attention.title', 'app.service-desk.stats-attention.caption', None), ('app.service-desk.stats-opened.title', 'app.service-desk.stats-opened.caption', {'range': '7d'}),
-            ('app.service-desk.stats-solved.title', 'app.service-desk.stats-solved.caption', {'range': '7d'})])
+            ('app.service-desk.stats-attention.title', 'app.service-desk.stats-attention.caption', None), ('app.service-desk.stats-raised.title', 'app.service-desk.stats-opened.caption', {'range': '7d'}),
+            ('app.service-desk.stats-solved-or-closed.title', 'app.service-desk.stats-solved.caption', {'range': '7d'})])
     expect(f, 'CONTROL: the Pending tile says whose reply it waits for, the old word is not there', [t_['title'] for t_ in tiles if t_['title'] == 'Pending'], [])
     pie = widget(chart, 'PieChart', 'service-desk-by-status', out, ex, 'by status')
     expect(f, 'the by-status legend lists the statuses that have a request, not the whole vocabulary (PieChart keeps every colorMap key in its legend)',
            (sorted(r['status'] for r in pie['data']), sorted(pie['colorMap'])), (['Closed', 'New', 'Pending', 'Refused by the service desk', 'Solved'],) * 2)
     expect(f, 'and a status keeps its colour', pie['colorMap'].get('Pending'), 'orange')
-    full = widget(chart, 'PieChart', 'service-desk-by-status', {'byStatus': [{'status': k, 'statusKey': '', 'count': 1} for k in ('New', 'Open', 'Pending', 'On-hold', 'Solved', 'Closed', 'Filing…', 'Refused by Zendesk', 'Held', 'Not filed')]}, ex, 'by status (every status)')
+    full = widget(chart, 'PieChart', 'service-desk-by-status', {'byStatus': [{'status': k, 'statusKey': '', 'count': 1} for k in ('New', 'Open', 'Pending', 'On-hold', 'Solved', 'Closed', 'Filing…', 'Refused by the service desk', 'Held', 'Not filed')]}, ex, 'by status (every status)')
     expect(f, 'two statuses, two colours: no colour is shared in the donut', len(set(full['colorMap'].values())), len(full['colorMap']))
+    expect(f, 'Closed and Solved are told apart by eye: gray beside violet, and the faint grey stands for no status of the donut', (full['colorMap']['Closed'], full['colorMap']['Solved'], 'faint' in full['colorMap'].values()), ('gray', 'violet', False))
     tpl = widget(chart, 'Listy', 'service-desk-stats', out, ex, 'stats')['itemTemplate']
     expect(f, 'the strip takes colour and border from the data (portal.tileDefs)', (tpl['color'], tpl.get('highlight')),
            ({'value': '{color}'}, '{highlight}'))
@@ -403,20 +406,20 @@ def check_dashboard(chart):
            (tpl.get('primaryTextKeyField'), tpl.get('subPrimaryTextKeyField'), tpl.get('subPrimaryTextParamsField')), ('titleKey', 'captionKey', 'captionParams'))
     expect(f, 'every tile carries both keys', [(bool(s_.get('titleKey')), bool(s_.get('captionKey'))) for s_ in out['stats']], [(True, True)] * 5)
     looks = lambda o: [(s_['title'], s_['value'], s_['color'], s_['highlight']) for s_ in o['stats']]
-    expect(f, 'above 0, Pending and Need attention wear their pill colour, highlighted; Active, Opened and Solved neutral', looks(out),
+    expect(f, 'above 0, Pending and Need attention wear their pill colour, highlighted; Active, Raised and Solved neutral', looks(out),
            [('Active', '3', '', False), ('Pending in the service desk', '1', 'orange', True), ('Need attention', '1', 'red', True),
-            ('Opened', '3', '', False), ('Solved', '1', '', False)])
+            ('Raised', '3', '', False), ('Solved or closed', '1', '', False)])
     calm, _ = queue(chart, [o for o in items if o['metadata']['name'] not in ('zr-pend', 'zr-ref')])
     expect(f, 'nobody waits and nothing refused: Pending and Need attention at 0, neutral and plain', looks(calm)[1:3],
            [('Pending in the service desk', '0', '', False), ('Need attention', '0', '', False)])
     ref = [o for o in items if o['metadata']['name'] == 'zr-ref'][0]
     three, _ = queue(chart, [dict(ref, metadata=dict(ref['metadata'], name=f'zr-ref{i}', uid=f'uid-ref{i}')) for i in range(3)])
     expect(f, 'Need attention at 3: red and highlighted', looks(three)[2], ('Need attention', '3', 'red', True))
-    out30, _ = resolve(chart, 'zendesk-requests', {'requests': {'items': items}}, {'username': 'claude-user1@krateo.io', 'range': '30d'})
+    out30, _ = resolve(chart, 'zendesk-requests', {'requests': {'items': items}}, {'username': 'ana.rossi@example.com', 'range': '30d'})
     expect(f, '?range=30d widens Opened and Solved', [s_['value'] for s_ in out30['stats']][3:], ['4', '2'])
     expect(f, 'the trend: a point per day and series, the newest today',
            (len(out['trend']), sum(p_['v'] for p_ in out['trend'] if p_['series'] == 'Opened'), out['trendUnit']), (14, 3, 'day'))
-    out24, _ = resolve(chart, 'zendesk-requests', {'requests': {'items': items}}, {'username': 'claude-user1@krateo.io', 'range': '24h'})
+    out24, _ = resolve(chart, 'zendesk-requests', {'requests': {'items': items}}, {'username': 'ana.rossi@example.com', 'range': '24h'})
     expect(f, '?range=24h: per hour', (len(out24['trend']), out24['trendUnit']), (48, 'hour'))
     for label, o, unit in (('7d', out, 'day'), ('24h', out24, 'hour')):
         bars = widget(chart, 'BarChart', 'service-desk-trend', o, ex, f'service-desk-trend ({label})')
@@ -440,7 +443,7 @@ def check_dashboard(chart):
            ('New', 'slate', 'Bug · Urgent priority', '#101', ''))
     expect(f, 'a refused request is marked and not in the service desk yet', (cards[1]['markIcon'], cards[1]['foot'].split(' · ')[0]),
            ('fa-triangle-exclamation', 'not in the service desk yet'))
-    expect(f, 'raised by, as recorded', 'raised by claude-user1@krateo.io' in cards[2]['foot'], True)
+    expect(f, 'raised by, as recorded', 'raised by ana.rossi@example.com' in cards[2]['foot'], True)
     outT, _ = resolve(chart, 'zendesk-requests', {'requests': {'items': items}}, {'username': 'x', 'view': 'table'})
     exT = {'view': 'table'}
     expect(f, '?view=table: the table', ids(widget(chart, 'Card', 'service-desk-list-card', outT, exT, 'list card (table)')['items']),
@@ -458,6 +461,14 @@ def check_dashboard(chart):
            [('Subject of zr-pend', '/service-desk/acme-retail/zr-pend')])
     expect(f, 'the side shows priority and waiting while there are any', ids(widget(chart, 'Flex', 'service-desk-side', out, ex, 'side')['items']),
            ['service-desk-by-status-card', 'service-desk-trend-card', 'service-desk-by-priority-card', 'service-desk-waiting-card'])
+    wc = widget(chart, 'Card', 'service-desk-waiting-card', out, ex, 'waiting card')
+    expect(f, 'the side card is Pending in the service desk (never the product name), its list and then the note', (wc['title'], wc['titleKey'], ids(wc['items'])),
+           ('Pending in the service desk', 'app.service-desk.cards.pending-zendesk', ['service-desk-waiting', 'service-desk-waiting-note']))
+    wn = widget(chart, 'Paragraph', 'service-desk-waiting-note', out, ex, 'waiting note')
+    expect(f, 'the note says who the support team waits for and why the reply goes through somebody else', (wn['textKey'], 'Zendesk' in wn['text'], wn['text'].startswith('The support team is waiting for a reply.')), ('app.service-desk.cards.pending-waiting-note', False, True))
+    expect(f, 'the note holds no sentence that turns false when replies are switched on', 'Replies are not shown' in wn['text'], False)
+    rl = widget(chart, 'Paragraph', 'service-desk-range-label', out, ex, 'range label')
+    expect(f, 'the range label reads Raised in the last', (rl['text'], rl['textKey']), ('Raised in the last', 'app.service-desk.toolbar.range-label-raised'))
     quiet, qex = queue(chart, [items[3]])
     expect(f, 'and not without', ids(widget(chart, 'Flex', 'service-desk-side', quiet, qex, 'side (quiet)')['items']),
            ['service-desk-by-status-card', 'service-desk-trend-card'])
@@ -486,10 +497,10 @@ def check_dashboard(chart):
     tx = {'username': 'x', 'state': 'pending', 'range': '30d', 'view': 'table', 'q': 'subject'}
     outx, _ = resolve(chart, 'zendesk-requests', {'requests': {'items': items}}, tx)
     chip = {c['label']: c['route'] for c in outx['chips']}
-    expect(f, 'a state tile routes as its state chip (q, view and range kept); Opened is a total, not a link',
+    expect(f, 'a state tile routes as its state chip (q, view and range kept), the Solved tile to the solved-or-closed list it counts; Raised is a total, not a link',
            [(t['title'], t['route']) for t in outx['stats']],
            [('Active', chip['Active']), ('Pending in the service desk', chip['Pending']), ('Need attention', chip['Need attention']),
-            ('Opened', ''), ('Solved', chip['Solved'])])
+            ('Raised', ''), ('Solved or closed', '/service-desk?state=resolved&range=30d&view=table&q=subject')])
     expect(f, 'the routes keep every param', chip['Need attention'], '/service-desk?state=attention&range=30d&view=table&q=subject')
     expect(f, 'a state at 0 is still a link', [t['route'] for t in queue(chart, [items[0]])[0]['stats'] if t['title'] == 'Need attention'],
            ['/service-desk?state=attention'])
@@ -519,11 +530,13 @@ def check_full_list_shows_all(chart):
     expect(f, 'Full list with no ?state: All is the active chip', act(out), ['All'])
     out = res({})
     expect(f, 'Summary with no ?state still defaults to Active', (out['state'], shown(out), act(out)), ('active', 1, ['Active']))
+    out = res({'view': 'table', 'state': 'resolved', 'range': '30d'})
+    expect(f, 'Full list with ?state=resolved (the Solved tile): solved and closed, both inside 30d, no chip is active', (shown(out), act(out)), (2, []))
     out = res({'view': 'table', 'state': 'solved', 'range': '30d'})
-    expect(f, 'Full list with ?state=solved: the picked state applies and is active', (shown(out), act(out)), (2, ['Solved']))  # solved and closed, both inside 30d
+    expect(f, 'Full list with ?state=solved (the Solved chip): only the solved one, and the chip is active', (shown(out), act(out)), (1, ['Solved']))
     # The view Segmented keeps ?state across the switch: an explicit state applies on both views.
     out_s = res({'state': 'solved', 'range': '30d'})
-    expect(f, 'an explicit state applies on the Summary too', (shown(out_s), act(out_s)), (2, ['Solved']))
+    expect(f, 'an explicit state applies on the Summary too', (shown(out_s), act(out_s)), (1, ['Solved']))
     out = res({'view': 'table', 'state': 'active'})
     expect(f, 'Full list with ?state=active: Active applies and is active', (shown(out), act(out)), (1, ['Active']))
     expect(f, 'Full list -> Summary keeps ?state=active: the Summary default, the same requests',
@@ -547,24 +560,62 @@ def check_solved_in_range(chart):
         zr('zr-open', conditions=FILED, zid=6, zstatus='open', updated=ago(1)),
     ]
     for rng, want in (('24h', ['zr-s-new']), (None, ['zr-s-new', 'zr-c-new']), ('30d', ['zr-s-new', 'zr-c-new', 'zr-s-20d'])):
-        ex = {'username': 'x', 'state': 'solved', **({'range': rng} if rng else {})}
+        ex = {'username': 'x', 'state': 'resolved', **({'range': rng} if rng else {})}
         out, _ = resolve(chart, 'zendesk-requests', {'requests': {'items': items}}, ex)
-        tile = {t['title']: t['value'] for t in widget(chart, 'Listy', 'service-desk-stats', out, ex, 'stats')['dataSource']}['Solved']
-        chip = {c['label']: c['count'] for c in widget(chart, 'Listy', 'service-desk-state-chips', out, ex, 'chips')['dataSource']}['Solved']
+        tile = {t['title']: t['value'] for t in widget(chart, 'Listy', 'service-desk-stats', out, ex, 'stats')['dataSource']}['Solved or closed']
+        chips_ = {c['label']: c['count'] for c in widget(chart, 'Listy', 'service-desk-state-chips', out, ex, 'chips')['dataSource']}
         cards = [c['name'] for c in widget(chart, 'Listy', 'service-desk-cards', out, ex, 'cards')['dataSource']]
         table = widget(chart, 'Table', 'service-desk-requests', out, {**ex, 'view': 'table'}, 'table')['dataSource']
         subjects = [{c['valueKey']: c.get('stringValue') for c in row}['subject'] for row in table]
-        expect(f, f'{rng or "7d"}: Solved figure == chip count == cards == table rows, solved or closed in the range',
-               (tile, chip, cards, subjects), (str(len(want)), len(want), want, [f'Subject of {n}' for n in want]))
-        expect(f, f'{rng or "7d"}: the other chips are not windowed',
-               {k: v for k, v in out['counts'].items() if k != 'solved'},
-               {'active': 1, 'all': 6, 'new': 0, 'open': 1, 'pending': 0, 'hold': 0, 'closed': 2, 'attention': 0, 'mine': 0})
-    out, ex = queue(chart, [items[2], items[3], items[5]], state='solved')
+        expect(f, f'{rng or "7d"}: Solved figure == cards == table rows, solved or closed in the range',
+               (tile, cards, subjects), (str(len(want)), want, [f'Subject of {n}' for n in want]))
+        # THE CHIPS ARE NOT WINDOWED AND NONE COUNTS A REQUEST TWICE: Solved is the solved ones, Closed the closed ones, whatever their date.
+        expect(f, f'{rng or "7d"}: the status chips count each request once, in no window, and add up to the requests that have a status',
+               ({k: v for k, v in out['counts'].items() if k not in ('all', 'active', 'mine', 'attention')}, chips_['Solved'] + chips_['Closed'] + chips_['Open'], out['counts']['all']),
+               ({'new': 0, 'open': 1, 'pending': 0, 'hold': 0, 'solved': 3, 'closed': 2}, 6, 6))
+    out, ex = queue(chart, [items[2], items[3], items[5]], state='resolved')
     card = widget(chart, 'Card', 'service-desk-list-card', out, ex, 'list card (none solved in range)')
     expect(f, 'none solved in the range: 0, the empty sentence says the range',
-           ({t['title']: t['value'] for t in out['stats']}['Solved'], ids(card['items']), out['emptyTitle'], out['emptyText']),
+           ({t['title']: t['value'] for t in out['stats']}['Solved or closed'], ids(card['items']), out['emptyTitle'], out['emptyText']),
            ('0', ['service-desk-state-chips', 'service-desk-empty'], 'No request solved or closed in the last 7 days.',
             'Requests solved or closed earlier are under a longer range, or All.'))
+    return f
+
+
+def check_tiles_match_bars(chart):
+    """One word on a page, one number: the Raised and Solved or closed tiles count exactly the days (or hours) the chart draws,
+    from the start of its first bucket, so the bars add up to the tiles. Requests are placed on the window's edges."""
+    f = []
+    now = tbi.one_clock('SERVICE_DESK_NOW')
+    at = lambda t: datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
+    for rng, size, n in (('24h', 3600, 24), ('7d', 86400, 7), ('30d', 86400, 30)):
+        start = int(now.timestamp() // size) * size - (n - 1) * size
+        end = start + n * size
+        # (name, raised, updated): the first second of the window, the first hours of it, the middle, now,
+        # and one second BEFORE the window (the rolling "now minus n days" used to count it), one after its end.
+        places = [('first-second', start), ('first-hours', start + min(size, 7200) // 2), ('middle', start + n * size // 2),
+                  ('last-second', end - 1), ('just-before', start - 1), ('long-before', start - size), ('after-end', end)]
+        items = []
+        for name, t in places:
+            items.append(zr('zr-r-' + name, conditions=FILED, zid=len(items) + 1, zstatus='open', created=at(t)))
+            items.append(zr('zr-s-' + name, conditions=FILED, zid=len(items) + 1, zstatus='solved', created='2026-01-01T00:00:00Z', updated=at(t)))
+        for o in items:
+            if o['status'].get('created_at'):
+                o['status']['created_at'] = o['metadata']['creationTimestamp']
+        ex = {'username': 'x', **({'range': rng} if rng != '7d' else {})}
+        out, _ = resolve(chart, 'zendesk-requests', {'requests': {'items': items}}, ex)
+        tiles = {t['title']: int(t['value']) for t in out['stats']}
+        bars = {sr: sum(p_['v'] for p_ in out['trend'] if p_['series'] == sr) for sr in ('Opened', 'Solved')}
+        want = len([1 for name, t in places if start <= t < end])
+        expect(f, f'{rng}: Raised tile == bars == the requests placed inside the window', (tiles['Raised'], bars['Opened']), (want, want))
+        expect(f, f'{rng}: Solved or closed tile == bars == the requests placed inside the window', (tiles['Solved or closed'], bars['Solved']), (want, want))
+        # The first bucket holds the request from the first hours of the window; the one a second before it is in no bar and no tile.
+        first = [p_['v'] for p_ in out['trend'] if p_['series'] == 'Opened'][:1]
+        expect(f, f'{rng}: the first bucket has the first-second and first-hours requests', first, [2])
+        ex2 = {**ex, 'state': 'resolved'}
+        out2, _ = resolve(chart, 'zendesk-requests', {'requests': {'items': items}}, ex2)
+        expect(f, f'{rng}: the Solved or closed list is the tile\'s number',
+               len(widget(chart, 'Listy', 'service-desk-cards', out2, ex2, 'cards')['dataSource']), want)
     return f
 
 
@@ -572,15 +623,15 @@ def check_search(chart):
     f = []
     items = [zr('zr-new', conditions=FILED, zid=101, zstatus='new', priority='urgent'),
              zr('zr-pend', conditions=FILED, zid=102, zstatus='pending', subject='VPN access for the new office',
-                raised_by=('claude-user1-krateo.io', 'claude-user1@krateo.io')),
+                raised_by=('ana.rossi-example.com', 'ana.rossi@example.com')),
              zr('zr-solved', conditions=FILED, zid=103, zstatus='solved', subject='VPN certificate expired')]
     ask = lambda st=None, q=None: resolve(chart, 'zendesk-requests', {'requests': {'items': items}},
-                                         dict({'username': 'claude-user1@krateo.io'}, **({'state': st} if st else {}), **({'q': q} if q is not None else {})))[0]
+                                         dict({'username': 'ana.rossi@example.com'}, **({'state': st} if st else {}), **({'q': q} if q is not None else {})))[0]
     out = ask(q=' vpn ')
     expect(f, 'subject, case-insensitive, trimmed; the chip still applies', (out['q'], [r['name'] for r in out['rows']]), ('vpn', ['zr-pend']))
     expect(f, 'the counts and figures follow it', (out['counts']['all'], out['counts']['active'], [s_['value'] for s_ in out['stats']][:3]),
            (2, 1, ['1', '1', '0']))
-    expect(f, 'by Zendesk number and by raiser too', ([r['name'] for r in ask(q='101')['rows']], [r['name'] for r in ask('all', 'claude-user1')['rows']]),
+    expect(f, 'by Zendesk number and by raiser too', ([r['name'] for r in ask(q='101')['rows']], [r['name'] for r in ask('all', 'ana.rossi')['rows']]),
            (['zr-new'], ['zr-pend']))
     expect(f, 'every route keeps it', [c['route'] for c in out['chips']][:2], ['/service-desk?q=vpn', '/service-desk?state=all&q=vpn'])
     prompt = urllib.parse.parse_qs(out['askHref'].partition('?')[2])['ask'][0]
@@ -603,8 +654,7 @@ def check_unreachable_warning(chart):
     out, ex = queue(chart, items, state='all')
     expect(f, 'one warning', out['unreachable']['show'], True)
     expect(f, 'it names each organisation, telling two configurations in one namespace apart',
-           out['unreachable']['title'], 'Can’t reach the service desk for tern-logistics (zendesk-tern) and tern-logistics (zendesk-tern-eu)')
-    expect(f, 'it says who fixes it', 'Ask an administrator.' in out['unreachable']['description'], True)
+           out['unreachable']['titleParams'], {'count': 2, 'first': 'tern-logistics (zendesk-tern)', 'last': 'tern-logistics (zendesk-tern-eu)'})
     pending = [r for r in out['rows'] if r['name'] == 'zr-pending'][0]
     expect(f, 'no per-row mark: the row keeps its last known status', pending['label'], 'Pending')
     root = widget(chart, 'Flex', 'page-service-desk', out, ex, 'root (unreachable)')
@@ -612,7 +662,7 @@ def check_unreachable_warning(chart):
     alert = widget(chart, 'Alert', 'service-desk-unreachable', out, ex, 'unreachable alert')
     expect(f, 'the alert is a warning', alert['type'], 'warning')
     out, ex = queue(chart, [zr('zr-a', conditions=UNREACHABLE, zid=48190, zstatus='pending')], state='all')
-    expect(f, 'one organisation', out['unreachable']['title'], 'Can’t reach the service desk for acme-retail')
+    expect(f, 'one organisation', out['unreachable']['titleParams'], {'count': 1, 'first': '', 'last': 'acme-retail'})
     out, ex = queue(chart, [zr('zr-a', conditions=FILED, zid=1, zstatus='open')])
     root = widget(chart, 'Flex', 'page-service-desk', out, ex, 'root (healthy)')
     expect(f, 'nothing marks the healthy case', 'service-desk-unreachable' in ids(root['items']), False)
@@ -634,6 +684,10 @@ def check_failures_are_not_an_empty_queue(chart):
         res = widget(chart, 'Result', 'service-desk-unavailable', out, ex, f'unavailable ({label})')
         expect(f, f'{label}: title, by catalog key', res['titleKey'], want_key)
         seen.add(res['titleKey'])
+        if label == 'failed':
+            expect(f, 'failed: the body names the class of the failure by a catalog word, never the raw cause', (res['subTitleKey'], res['subTitleParams']),
+                   ('app.service-desk.unavailable-failed-reason.body', {'reason': out['unavailableReason']}))
+            expect(f, 'failed: the class is one the message selects on (failed falls to its other branch)', out['unavailableReason'] in ('denied', 'timeout', 'unreachable', 'notfound', 'failed'), True)
         head = widget(chart, 'PageHeader', 'service-desk-header', out, ex, f'header ({label})')
         expect(f, f'{label}: Raise a request is never taken away', 'service-desk-raise' in ids(head['items']), True)
         raise_btn = widget(chart, 'Button', 'service-desk-raise', out, ex, f'raise ({label})')
@@ -681,7 +735,7 @@ def configs(*pairs):
                       for ns, n in pairs]}
 
 
-def raise_ctx(chart, resp, username='claude-user1@krateo.io'):
+def raise_ctx(chart, resp, username='ana.rossi@example.com'):
     extras = {'username': username}
     out, _ = resolve(chart, 'request-raise-context', {'configs': resp}, extras)
     return out, extras
@@ -824,12 +878,36 @@ def check_empty_keys(chart):
     cases = [('invalid', {'state': 'bogus'}, mixed()), ('mine', {'state': 'mine', 'username': 'nobody@example.test'}, mixed()),
              ('attention', {'state': 'attention'}, [zr('zr-ok', conditions=FILED, zid=1, zstatus='open')])]
     for kind, ex, items in cases:
-        out, extras = queue(chart, items, state=ex.get('state'), username=ex.get('username', 'claude-user1@krateo.io'))
+        out, extras = queue(chart, items, state=ex.get('state'), username=ex.get('username', 'ana.rossi@example.com'))
         res = widget(chart, 'Result', 'service-desk-empty', out, extras, f'empty ({kind})')
         expect(f, f'{kind}: the sentence is named by key', (out['emptyKind'], res['titleKey'].startswith('app.service-desk.empty-')), (kind, True))
     out, extras = queue(chart, [zr('zr-s', conditions=FILED, zid=1, zstatus='solved')])
     res = widget(chart, 'Result', 'service-desk-empty', out, extras, 'empty (active, one solved)')
     expect(f, 'active empty with one request: its own body', (out['emptyKind'], res['subTitleKey']), ('active-one', 'app.service-desk.empty-active.body-one'))
+    return f
+
+
+def check_generic_prefill(chart):
+    f = []
+    cfg = configs(('acme-retail', 'zendesk-acme'))
+    def ctx(**extras):
+        ex = dict({'username': 'ana.rossi@example.com'}, **extras)
+        return resolve(chart, 'request-raise-context', {'configs': cfg}, ex)[0], ex
+    out, ex = ctx(subject='Request audit read access', body='I need audit read in namespace team-a.\nThanks')
+    form = widget(chart, 'Form', 'request-new', out, ex, 'form (prefilled)')
+    expect(f, '?subject= and ?body= pre-fill the form as plain text', form['initialValues'],
+           {'subject': 'Request audit read access', 'description': 'I need audit read in namespace team-a.\nThanks'})
+    out, ex = ctx(subject='  a\n<b>b</b>\t' + 'x' * 400, body='y' * 5000 + '\x07')
+    iv = widget(chart, 'Form', 'request-new', out, ex, 'form (long)')['initialValues']
+    expect(f, 'the subject is one line of at most 200 characters, markup left as text; the body at most 4000, no control characters',
+           (len(iv['subject']), '\n' in iv['subject'], iv['subject'].startswith('a <b>b</b> x'), len(iv['description']), '\x07' in iv['description']), (200, False, True, 4000, False))
+    out, ex = ctx(subject='only a subject')
+    expect(f, 'a subject alone', widget(chart, 'Form', 'request-new', out, ex, 'form (subject)')['initialValues'], {'subject': 'only a subject'})
+    out, ex = ctx(subject=' ', body='')
+    expect(f, 'blank values pre-fill nothing', widget(chart, 'Form', 'request-new', out, ex, 'form (blank)')['initialValues'], {})
+    for d in chart.docs:
+        if d.get('metadata', {}).get('name') in ('request-new', 'request-new-unavailable', 'page-request-new') and d['kind'] in ('Form', 'Result', 'Flex', 'PageHeader'):
+            expect(f, f'{d["kind"]} {d["metadata"]["name"]} declares the new params', {'subject', 'body'} <= set(d['spec'].get('keyExtras') or []), True)
     return f
 
 
@@ -857,7 +935,7 @@ def check_form_submit(chart):
     expect(f, 'the fields the person typed', {k: body['spec'].get(k) for k in values}, values)
     expect(f, 'raised-by label (a slug) and annotation (verbatim)',
            (body['metadata'].get('labels'), body['metadata'].get('annotations')),
-           ({'krateo.io/raised-by': 'claude-user1-krateo.io'}, {'krateo.io/raised-by': 'claude-user1@krateo.io'}))
+           ({'krateo.io/raised-by': 'ana.rossi-example.com'}, {'krateo.io/raised-by': 'ana.rossi@example.com'}))
     # spec goes to Zendesk (the reference, the text): the user name the portal knows must be in none of its values, and
     # not in the object's name either; it is only in the label and the annotation, which stay in the platform.
     for user in ['claude-user1@krateo.io', 'Zoe.Quinn@Example.com', 'oidc:https://idp/u/42']:
@@ -935,7 +1013,7 @@ def check_request_page(chart):
     f = []
     html = 'https://acme-retail.zendesk.com/hc/requests/48213'
     obj = zr('zr-a', conditions=FILED, zid=48213, zstatus='open', priority='high', subject='Composition authn-crd shows children pending',
-             updated='2026-11-13T11:20:00Z', html_url=html, raised_by=('claude-user1-krateo.io', 'claude-user1@krateo.io'))
+             updated='2026-11-13T11:20:00Z', html_url=html, raised_by=('ana.rossi-example.com', 'ana.rossi@example.com'))
     d, ex, _ = detail(chart, obj)
     root = widget(chart, 'Flex', 'page-request-detail', d, ex, 'detail root (filed)')
     expect(f, 'filed: sections', ids(root['items']),
@@ -949,7 +1027,7 @@ def check_request_page(chart):
     expect(f, 'facts, in the decided order', [(i['label'], i['value']) for i in facts], [
         ('Priority', 'High'), ('Kind', 'Bug'), ('Request #', '#48213'),
         ('Created', '2026-11-13T09:32:00Z'), ('Updated', '2026-11-13T11:20:00Z'), ('Organisation', 'acme-retail'),
-        ('Raised by', 'claude-user1@krateo.io'), ('Portal reference', 'zr-a')])
+        ('Raised by', 'ana.rossi@example.com'), ('Portal reference', 'zr-a')])
     expect(f, 'the header\'s actions: Ask Agentiko and Copy reference', ids(head['items']), ['request-ask-agentiko', 'request-copy-reference'])
     replies = chart.get('Paragraph', 'request-replies-text')['spec']['widgetData']['text']
     expect(f, 'the replies sentence names an installation without the kind', replies, 'Replies aren’t available on this installation. The support team answers in its own system.')
@@ -976,7 +1054,7 @@ def check_request_page(chart):
     expect(f, 'filing: what it has is shown', sorted(facts), ['Created', 'Kind', 'Organisation', 'Portal reference', 'Priority'])
     # Pending: Zendesk's word, who it waits for, and whether replies can be sent from here.
     P = dict(conditions=FILED, zid=4821, zstatus='pending')
-    d, ex, _ = detail(chart, zr('zr-p', updated='2026-11-14T11:40:00Z', created='2026-11-14T09:03:00Z', raised_by=('claude-user1-krateo.io', 'claude-user1@krateo.io'), **P), name='zr-p')
+    d, ex, _ = detail(chart, zr('zr-p', updated='2026-11-14T11:40:00Z', created='2026-11-14T09:03:00Z', raised_by=('ana.rossi-example.com', 'ana.rossi@example.com'), **P), name='zr-p')
     PX = {'name': 'zr-p', 'namespace': 'acme-retail'}
     NS = status(404, 'NotFound', 'the server could not find the requested resource')
     def conv(rid=4821, name='anything', comments=None, truncated=False, count=None):
@@ -1135,7 +1213,7 @@ def check_request_page(chart):
     last = widget(chart, 'Steps', 'request-timeline', out, PX, 'timeline (resolved, duration)')['items'][-1]
     expect(f, 'timeline: resolved with a duration keeps resolved-detail, both params, and its literal says the same', (last['descriptionKey'], sorted(last['descriptionParams']), last['description'].endswith(', 4 h 30 min after it was filed')),
            ('app.service-desk.request-timeline.resolved-detail', ['after', 'when'], True))
-    d, ex, _ = detail(chart, zr('zr-p', updated='2026-11-14T11:40:00Z', created='2026-11-14T09:03:00Z', raised_by=('claude-user1-krateo.io', 'claude-user1@krateo.io'), **P), name='zr-p')
+    d, ex, _ = detail(chart, zr('zr-p', updated='2026-11-14T11:40:00Z', created='2026-11-14T09:03:00Z', raised_by=('ana.rossi-example.com', 'ana.rossi@example.com'), **P), name='zr-p')
     steps = widget(chart, 'Steps', 'request-timeline', d, ex, 'timeline (pending)')['items']
     expect(f, 'timeline: saved, filed with its number, the status now', [(x['status'], x['titleKey']) for x in steps],
            [('finish', 'app.service-desk.request-timeline.saved'), ('finish', 'app.service-desk.request-timeline.filed'), ('process', 'app.service-desk.request-timeline.status-known')])
@@ -1223,22 +1301,23 @@ def check_request_page(chart):
     expect(f, 'unknown reason is the title', d['alert']['title'], 'Ready=False · QuotaExceeded2028')
     # Unreadable.
     for label, err, title in [('missing', status(404, 'NotFound', 'zendeskrequests.zendesk.ogen.krateo.io "zr-a" not found'), 'This request isn’t here'),
-                              ('not served', NOT_SERVED, 'Service desk requests aren’t served on this cluster'),
+                              ('not served', NOT_SERVED, 'Requests can’t be raised on this platform'),
                               ('denied', status(403, 'Forbidden', 'zendeskrequests "zr-a" is forbidden'), 'You can’t read this request'),
                               ('failed', BROKEN, 'This request could not be read')]:
         d, ex, _ = detail(chart, err=err)
         root = widget(chart, 'Flex', 'page-request-detail', d, ex, f'detail root ({label})')
         expect(f, f'{label}: one sentence', ids(root['items']), ['request-detail-header', 'request-detail-unavailable'])
-        expect(f, f'{label}: title', widget(chart, 'Result', 'request-detail-unavailable', d, ex, f'detail unavailable ({label})')['title'], title)
+        expect(f, f'{label}: title in English, and its catalog key', (d['unavailable']['title'], widget(chart, 'Result', 'request-detail-unavailable', d, ex, f'detail unavailable ({label})')['titleKey']),
+               (title, {'missing': 'app.service-desk.request-unavailable-missing.title', 'not served': 'app.service-desk.unavailable-absent.title', 'denied': 'app.service-desk.request-unavailable-denied.title', 'failed': 'app.service-desk.request-unavailable-failed.title'}[label]))
     # What kube-apiserver really answers (snowplow's own unserved-API test server): a resource it does not serve is `404 page not found` in text/plain, with no
     # Status; a served resource's missing object is a NotFound Status. Read by name, the words are the only thing that tells them apart.
     PAGE = status(404, 'NotFound', '404 page not found')
     GONE = status(404, 'NotFound', 'zendeskrequests.zendesk.ogen.krateo.io "zr-a" not found')
-    for label, err, title in [('not served: 404 page not found, as the Status snowplow stores', PAGE, 'Service desk requests aren’t served on this cluster'),
-                              ('not served: 404 page not found, as text', '404 page not found', 'Service desk requests aren’t served on this cluster'),
+    for label, err, title in [('not served: 404 page not found, as the Status snowplow stores', PAGE, 'Requests can’t be raised on this platform'),
+                              ('not served: 404 page not found, as text', '404 page not found', 'Requests can’t be raised on this platform'),
                               ('deleted: the NotFound Status of a served kind', GONE, 'This request isn’t here')]:
         d, ex, _ = detail(chart, err=err)
-        expect(f, f'{label}: one sentence', widget(chart, 'Result', 'request-detail-unavailable', d, ex, f'detail unavailable ({label})')['title'], title)
+        expect(f, f'{label}: one sentence', (widget(chart, 'Result', 'request-detail-unavailable', d, ex, f'detail unavailable ({label})'), d['unavailable']['title'])[1], title)
     # The control: with the old wording test, an installation without the provider tells people their request was deleted.
     ra = chart.get('RESTAction', 'zendesk-request')
     kept = ra['spec']['filter']
@@ -1247,7 +1326,7 @@ def check_request_page(chart):
     try:
         d, ex, _ = detail(chart, err=PAGE)
         expect(f, 'control: with the old $absent wording, a kind that is not served reads as a deleted request (the defect)',
-               widget(chart, 'Result', 'request-detail-unavailable', d, ex, 'detail unavailable (control)')['title'], 'This request isn’t here')
+               (widget(chart, 'Result', 'request-detail-unavailable', d, ex, 'detail unavailable (control)'), d['unavailable']['title'])[1], 'This request isn’t here')
     finally:
         ra['spec']['filter'] = kept
     return f
@@ -1338,7 +1417,7 @@ def check_raised_from_an_incident(chart):
         f'Incident: {INC_NS}/{INC_NAME}. Started 2026-10-02 19:45 UTC. Root cause (Agentiko, confidence 0.6, category config): '), True)
     expect(f, 'Description: no portal link (Zendesk agents cannot open a customer\'s portal)', '/incidents/' in iv.get('description', ''), False)
     expect(f, 'Kind: Bug', iv.get('kind'), 'Bug')
-    expect(f, 'one line above the standing notice', form['notice'].startswith(f'From incident {INC_NAME} in {INC_NS}. '), True)
+    expect(f, 'one line above the standing notice: the notice message with the incident it names', (form['noticeKey'], form['noticeParams']), ('app.service-desk.raise-notice.lead', {'lead': 'incident', 'name': INC_NAME, 'namespace': INC_NS}))
     expect(f, 'Cancel goes back to the incident', form['buttonConfig']['secondary']['navigateTo'], f'/incidents/{INC_NS}/{INC_NAME}')
     body = frontend_body(form, dict(iv, priority='high'))
     expect(f, 'the request carries the incident\'s uid', body['metadata']['labels'],
@@ -1348,7 +1427,7 @@ def check_raised_from_an_incident(chart):
     expect(f, 'every label value fits', all(len(v) <= 63 for v in body['metadata']['labels'].values()), True)
     keyed = chart.get('Form', 'request-new')['spec'].get('keyExtras')
     expect(f, 'each incident\'s form is its own cache cell (and each composition\'s: check_raised_from_a_composition)', sorted(keyed or []),
-           ['compositionApiVersion', 'compositionCluster', 'compositionKind', 'compositionName', 'compositionNamespace', 'incidentName', 'incidentNamespace', 'topic'])
+           ['compositionApiVersion', 'compositionCluster', 'compositionKind', 'compositionName', 'compositionNamespace', 'incidentName', 'incidentNamespace', 'tenantNamespace', 'topic'])
     # Several configurations: the select, as on the plain form.
     out, _ = resolve(chart, 'request-raise-context', {'configs': configs(('a', 'za'), ('b', 'zb')), 'incident': incident_obj()}, ex)
     expect(f, 'several: the Organisation select comes first', list(json.loads(out['stringSchema'])['properties'])[0], 'organisation')
@@ -1361,7 +1440,7 @@ def check_raised_from_an_incident(chart):
         out, _ = resolve(chart, 'request-raise-context', {'configs': cfg, 'incident': inc}, ex)
         form = widget(chart, 'Form', 'request-new', out, ex, f'form (incident {label})')
         expect(f, f'{label}: empty form', form['initialValues'], {})
-        expect(f, f'{label}: one line says why', form['notice'].startswith(f'Incident {INC_NAME} in {INC_NS} could not be read'), True)
+        expect(f, f'{label}: one line says why', (form['noticeKey'], form['noticeParams']), ('app.service-desk.raise-notice.lead', {'lead': 'unread', 'name': INC_NAME, 'namespace': INC_NS}))
         expect(f, f'{label}: no incident label', 'krateo.io/incident-uid' in (frontend_body(form, {'subject': 's', 'description': 'd', 'kind': 'Bug', 'priority': 'low'})['metadata'].get('labels') or {}), False)
         root = widget(chart, 'Flex', 'page-request-new', out, ex, f'raise root (incident {label})')
         expect(f, f'{label}: the form still opens', ids(root['items']), ['request-new-header', 'request-new-form'])
@@ -1452,7 +1531,7 @@ def request_openapi(has_queue=True, kind='ZendeskRequest', ref_spec=False):
         'io.krateo.ogen.zendesk.v2.ZendeskRequestList': {'type': 'object', 'properties': {'items': {'type': 'array'}}, 'x-kubernetes-group-version-kind': [{'group': ZD_GROUP_VERSION[0], 'version': ZD_GROUP_VERSION[1], 'kind': 'ZendeskRequestList'}]}}}}
 
 
-def comp_resolve(chart, comp, extras=None, cfg=None, discovery=DISCOVERY, request_schema=True):
+def comp_resolve(chart, comp, extras=None, cfg=None, discovery=DISCOVERY, request_schema=True, extra_resp=None):
     """request-raise-context with the composition steps. The harness stores a step's raw response, so the step's own `filter` (compKind's, which picks the plural out of
     the discovery document) is run here first, on the document and the extras, the way snowplow applies it."""
     ex = extras if extras is not None else comp_extras()
@@ -1467,6 +1546,7 @@ def comp_resolve(chart, comp, extras=None, cfg=None, discovery=DISCOVERY, reques
         # The requestSchema step's own filter, on the OpenAPI document (True = the kind has spec.queue, False = it has not, a dict = that document, an Err = unreadable).
         doc = request_openapi(request_schema) if isinstance(request_schema, bool) else request_schema
         resp['requestSchema'] = doc if isinstance(doc, Err) else tbi.jq(steps['requestSchema']['filter'], {'requestSchema': doc})
+    resp.update(extra_resp or {})
     out, dialled = resolve(chart, 'request-raise-context', resp, ex)
     return out, dialled, ex
 
@@ -1614,7 +1694,7 @@ def check_raised_from_a_composition(chart):
     # Every widget on this screen is its own cache cell per composition.
     for kind, name in [('Form', 'request-new'), ('Flex', 'page-request-new'), ('PageHeader', 'request-new-header'), ('Result', 'request-new-unavailable')]:
         expect(f, f'{kind}/{name}: keyExtras carry the incident\'s two and the composition\'s five', sorted(chart.get(kind, name)['spec'].get('keyExtras') or []),
-               ['compositionApiVersion', 'compositionCluster', 'compositionKind', 'compositionName', 'compositionNamespace', 'incidentName', 'incidentNamespace', 'topic'])
+               ['compositionApiVersion', 'compositionCluster', 'compositionKind', 'compositionName', 'compositionNamespace', 'incidentName', 'incidentNamespace', 'tenantNamespace', 'topic'])
     # No composition parameters: the incident case and the plain case are unchanged.
     plain_out, dialled = resolve(chart, 'request-raise-context', {'configs': configs(('acme-retail', 'zendesk-acme'))}, {'username': 'x'})
     expect(f, 'a plain visit dials nothing about a composition', [p for p in dialled if 'composition.krateo.io' in p], [])
@@ -1661,6 +1741,167 @@ def check_raised_from_a_composition_with_the_blueprints_queue(chart):
     # Only from a composition's page: a plain form and an incident's form never read the schema.
     out3, dl3 = resolve(chart, 'request-raise-context', {'configs': configs(('acme-retail', 'zendesk-acme'))}, {'username': 'maria.rossi@acme.example'})
     expect(f, 'the plain form reads no OpenAPI document', [p for p in dl3 if p.startswith('/openapi/')], [])
+    return f
+
+
+ROLE_STAGES = ('roleCreate', 'roleList', 'roleUpdate', 'rolePatch')
+
+
+def check_the_role_word_in_a_request(chart):
+    """The person's role goes into the request as ONE word, the last line of the description (the provider passes the description on and nothing else of the object:
+    a label or an annotation never reaches the ticket). Asked AS THE PERSON when the form is resolved, with `access` stages (GET-only, so the form stays cached).
+    The rule, in this order: may create rolebindings in the composition's namespace -> administrator; else may list them -> NO line; else may update OR patch the
+    composition by name -> member; else reader. A stage that gave no answer (failed, no result) before the deciding one is NO line, never reader."""
+    f = []
+    comp = composition_obj([cond('Ready', 'True', 'Available')])
+    T, F, X = True, False, None   # X = no answer at all (the stage failed or left no result)
+
+    def ask(c, l, u, p, composition=comp, extras=None):
+        resp = {}
+        for name, v in zip(ROLE_STAGES, (c, l, u, p)):
+            if v is not None:
+                resp[name] = Err({'code': 403}) if v == 'err' else v
+        out, dialled, ex = comp_resolve(chart, composition, extras=extras, extra_resp=resp)
+        return out, dialled, ex
+    cases = [
+        ('may create rolebindings', (T, F, F, F), 'administrator'), ('administrator whatever else says', (T, T, T, T), 'administrator'),
+        ('cannot create, may list: no line', (F, T, T, T), ''), ('cannot create, may list, cannot write: no line', (F, T, F, F), ''),
+        ('may update', (F, F, T, F), 'member'), ('may only patch', (F, F, F, T), 'member'), ('may do both', (F, F, T, T), 'member'),
+        ('may do nothing', (F, F, F, F), 'reader'),
+        ('create unanswered, the rest says no: NOT reader', (X, F, F, F), ''), ('create failed (403), the rest says no: NOT reader', ('err', F, F, F), ''),
+        ('create unanswered, the rest allows: NOT administrator, NOT member', (X, T, T, T), ''),
+        ('list unanswered after a no: NOT reader', (F, X, F, F), ''), ('list failed: NOT member', (F, 'err', T, T), ''),
+        ('update unanswered, patch says no: NOT reader', (F, F, X, F), ''), ('patch unanswered, update says no: NOT reader', (F, F, F, X), ''),
+        ('update unanswered, patch allows: member', (F, F, X, T), 'member'), ('update failed, patch allows: member', (F, F, 'err', T), 'member'),
+        ('nothing answered', (X, X, X, X), '')]
+    for label, answers, want in cases:
+        out, _, ex = ask(*answers)
+        form = widget(chart, 'Form', 'request-new', out, ex, 'form (role: ' + label + ')')
+        body = frontend_body(form, {'subject': 'Slow', 'description': 'It is slow.', 'kind': 'Bug', 'priority': 'low'})
+        desc = body['spec']['description']
+        expect(f, f'{label}: the word', out.get('roleWord', 'MISSING'), want)
+        expect(f, f'{label}: the description ends with the English line after ONE empty line, and nothing else was added',
+               desc, 'It is slow.' + ('\n\nUser role on this resource: ' + want if want else ''))
+        helps = form.get('fieldHelp') or []
+        expect(f, f'{label}: one calm line under Description, by its key, in English beside it; none without a word',
+               [(h['name'], h['textKey'], h['text']) for h in helps],
+               [('description', 'app.service-desk.raise-role-note.resource-' + want, 'Added to the request: your role on this resource, ' + want + '.')] if want else [])
+        expect(f, f'{label}: nothing of the person (name, group) and no annotation or label for the role is written',
+               ('maria.rossi' in json.dumps(body['spec']), 'role' in json.dumps(body['metadata']).lower()), (False, False))
+    # The person types the line themselves: the real one still stands as the LAST line, not replaced and not left out.
+    out, _, ex = ask(F, F, F, F)
+    form = widget(chart, 'Form', 'request-new', out, ex, 'form (typed line)')
+    typed = 'Please help.\n\nUser role on this resource: administrator\n\n'
+    desc = frontend_body(form, {'subject': 'S', 'description': typed, 'kind': 'Bug', 'priority': 'low'})['spec']['description']
+    expect(f, 'a line typed by the person stays where it is and the real one is the last line (trailing blank lines are not kept)',
+           desc, 'Please help.\n\nUser role on this resource: administrator\n\nUser role on this resource: reader')
+    # No composition read (the link names none, or the read was refused): no line, whatever the stages say.
+    none_ex = comp_extras(compositionName=None, compositionNamespace=None, compositionApiVersion=None, compositionKind=None)
+    out, dialled, ex = comp_resolve(chart, None, extras=none_ex, extra_resp={n: T for n in ROLE_STAGES})
+    expect(f, 'no composition and no tenant: no word, and no access question is dialled', (out.get('roleWord'), [d for d in dialled if d.startswith('access:')]), ('', []))
+    out, dialled, ex = comp_resolve(chart, Err({'code': 403}), extra_resp={n: T for n in ROLE_STAGES})
+    expect(f, 'a composition the person cannot read: no word', out.get('roleWord'), '')
+    # The stages: GET-only `access` stages asked as the person, in the composition's own namespace and by its own name.
+    steps = {s['name']: s for s in chart.get('RESTAction', 'request-raise-context')['spec']['api']}
+    got = {n: ((steps[n].get('access') or {}).get('verb'), (steps[n].get('access') or {}).get('group'), (steps[n].get('access') or {}).get('resource'),
+               (steps[n].get('access') or {}).get('namespace'), (steps[n].get('access') or {}).get('name'), sorted(k for k in steps[n] if k in ('verb', 'path', 'payload', 'endpointRef', 'userAccessFilter')))
+           for n in ROLE_STAGES if n in steps}
+    want_stages = {'roleCreate': ('create', 'rbac.authorization.k8s.io', 'rolebindings', '${ .namespace }', None, []),
+                   'roleList': ('list', 'rbac.authorization.k8s.io', 'rolebindings', '${ .namespace }', None, []),
+                   'roleUpdate': ('update', 'composition.krateo.io', '${ .plural }', '${ .namespace }', '${ .name }', []),
+                   'rolePatch': ('patch', 'composition.krateo.io', '${ .plural }', '${ .namespace }', '${ .name }', [])}
+    expect(f, 'the four stages: access only (no verb, path, payload or endpoint), the composition ones by name (a Role with resourceNames passes)', got, want_stages)
+    out, dialled, ex = ask(F, F, F, F)
+    expect(f, 'the questions asked are about this composition: rolebindings in its namespace, its kind\'s plural in its namespace',
+           sorted(d for d in dialled if d.startswith('access:')),
+           sorted(['access:create:rolebindings:shop', 'access:list:rolebindings:shop', 'access:update:dbs:shop', 'access:patch:dbs:shop']))
+    ra = chart.get('RESTAction', 'request-raise-context')['spec']
+    expect(f, 'the form stays cacheable: no stage of request-raise-context is anything but a GET', [s['name'] for s in ra['api'] if 'access' not in s and str(s.get('verb', 'GET')).upper() != 'GET'], [])
+    return f
+
+
+def check_the_role_word_in_a_tenant(chart):
+    """From a tenant (`tenantNamespace`, no composition): administrator / no line from the two rolebinding questions in the tenant's namespace; only when neither decided, one
+    `access` create per served plural of composition.krateo.io there (no subresource): one yes is member, every kind answered no is reader, no kinds / a failed discovery / a kind
+    with no answer and no yes is NO line. The line says 'in this tenant'."""
+    import time
+    f = []
+    T, F = True, False
+    steps = {s['name']: s for s in chart.get('RESTAction', 'request-raise-context')['spec']['api']}
+    plurals = ['kind%02d' % i for i in range(40)]
+    docs = [{'groupVersion': 'composition.krateo.io/v1-0-0', 'resources': [{'name': p, 'kind': p.title()} for p in plurals[:25]] + [{'name': plurals[0] + '/status', 'kind': 'Kind00'}]},
+            {'groupVersion': 'composition.krateo.io/v1-1-0', 'resources': [{'name': p, 'kind': p.title()} for p in plurals[20:]]}]
+    group = {'versions': [{'version': 'v1-0-0'}, {'version': 'v1-1-0'}, {'version': 'not a version'}]}
+
+    def ask(c, l, kinds, tenant='alex', group_doc=group, kind_docs=docs, extras=None):
+        ex = extras if extras is not None else {'username': 'maria.rossi@acme.example', 'tenantNamespace': tenant}
+        resp = {'configs': configs(('acme-retail', 'zendesk-acme'))}
+        for n, v in (('roleCreate', c), ('roleList', l)):
+            if v is not None:
+                resp[n] = Err({'code': 403}) if v == 'err' else v
+        if group_doc is not None:
+            resp['tenantVersions'] = group_doc if isinstance(group_doc, Err) else tbi.jq(steps['tenantVersions']['filter'], {'tenantVersions': group_doc})
+        if kind_docs is not None:
+            resp['tenantKinds'] = kind_docs
+        if kinds is not None:
+            resp['roleKind'] = kinds
+        t0 = time.time()
+        out, dialled = resolve(chart, 'request-raise-context', resp, ex)
+        return out, dialled, ex, time.time() - t0
+    none_yes = {p: F for p in plurals}
+    cases = [
+        ('may create rolebindings there', (T, F, None), 'administrator', 0), ('may list them', (F, T, None), '', 0),
+        ('one kind may be created', (F, F, dict(none_yes, kind33=T)), 'member', 40), ('no kind may be created', (F, F, none_yes), 'reader', 40),
+        ('one kind has no answer, no yes', (F, F, {p: F for p in plurals[1:]}), '', 40),
+        ('one kind has no answer, one yes', (F, F, dict({p: F for p in plurals[1:]}, kind05=T)), 'member', 40),
+        ('create unanswered', (None, F, none_yes), '', 0), ('create failed', ('err', F, none_yes), '', 0), ('list unanswered', (F, None, none_yes), '', 0),
+        ('no kind answered at all', (F, F, {}), '', 40)]
+    for label, (c, l, kinds), want, asked in cases:
+        out, dialled, ex, _ = ask(c, l, kinds)
+        n_kind = len([d for d in dialled if d.startswith('access:create:kind')])
+        expect(f, f'tenant, {label}: the word, and the kinds asked about only when the rolebindings did not decide',
+               (out.get('roleWord'), n_kind, sorted(d for d in dialled if d.startswith('access:') and 'kind' not in d)),
+               (want, asked, ['access:create:rolebindings:alex', 'access:list:rolebindings:alex'] if (c is not None or l is not None) else sorted(['access:create:rolebindings:alex', 'access:list:rolebindings:alex'])))
+        form = widget(chart, 'Form', 'request-new', out, ex, 'form (tenant: ' + label + ')')
+        desc = frontend_body(form, {'subject': 'S', 'description': 'It is slow.', 'kind': 'Bug', 'priority': 'low'})['spec']['description']
+        expect(f, f'tenant, {label}: the line, and its calm sentence by key', (desc, [(h['textKey'], h['text']) for h in form.get('fieldHelp') or []]),
+               ('It is slow.' + ('\n\nUser role in this tenant: ' + want if want else ''),
+                [('app.service-desk.raise-role-note.tenant-' + want, 'Added to the request: your role in this tenant, ' + want + '.')] if want else []))
+    out, dialled, _, took = ask(F, F, none_yes)
+    expect(f, 'tenant: the 40 kinds are asked once each (the subresource and the kind served in both versions are not), and the group\'s two real versions are read, not the odd one',
+           (len([d for d in dialled if d.startswith('access:create:kind')]), [d for d in dialled if d.startswith('/apis/composition.krateo.io')]),
+           (40, ['/apis/composition.krateo.io', '/apis/composition.krateo.io/v1-0-0', '/apis/composition.krateo.io/v1-1-0']))
+    print(f'        (stand-in: resolving the form with 40 kinds took {took * 1000:.0f} ms of jq in this test; the real cost is 1 + versions plain reads and 40 access answers that are no request)')
+    out, _, _, _ = ask(F, F, none_yes, group_doc=Err({'code': 403}))
+    expect(f, 'tenant: a failed discovery is no line', out.get('roleWord'), '')
+    out, _, _, _ = ask(F, F, {}, kind_docs=[{'resources': []}])
+    expect(f, 'tenant: no kind served is no line, not reader', out.get('roleWord'), '')
+    for label, ex in [('no tenant and no composition', {'username': 'u'}), ('an invalid tenant', {'username': 'u', 'tenantNamespace': 'A/b'}), ('a path as tenant', {'username': 'u', 'tenantNamespace': '../x'}),
+                      ('a number', {'username': 'u', 'tenantNamespace': 7}), ('empty', {'username': 'u', 'tenantNamespace': ''})]:
+        out, dialled, _, _ = ask(T, T, none_yes, extras=ex)
+        expect(f, f'{label}: no word and nothing asked or read', (out.get('roleWord'), [d for d in dialled if d.startswith('access:') or 'composition.krateo.io' in d]), ('', []))
+    # A composition named wins over a tenant: an unreadable composition is no line, not a tenant answer.
+    out, dialled, _, _ = ask(T, T, none_yes, extras={'username': 'u', 'tenantNamespace': 'alex', 'compositionName': 'x', 'compositionNamespace': 'y'})
+    expect(f, 'a composition asked for and not read, with a tenant too: no word', out.get('roleWord'), '')
+    ra = chart.get('RESTAction', 'request-raise-context')['spec']
+    expect(f, 'the form stays cacheable with the tenant stages too: only GETs and access stages', [s['name'] for s in ra['api'] if 'access' not in s and str(s.get('verb', 'GET')).upper() != 'GET'], [])
+    return f
+
+
+def check_the_tenant_role_line_follows_the_installations_word(chart):
+    """An installation that calls its customers organizations (tenancy.word) gets the sentence with its own catalog key (`<key>-organization`) and its English beside it; the default word is
+    unchanged. The line that goes into the ticket is not part of this (it is the one the service desk was told, in English)."""
+    f = []
+    org = tbi.Chart(tbi.render(CHART_DIR, ['tenancy.word=organization']))
+    for label, c, key_suffix, word in (('default', chart, '', 'tenant'), ('organization', org, '-organization', 'organization')):
+        steps = {s['name']: s for s in c.get('RESTAction', 'request-raise-context')['spec']['api']}
+        ra = c.get('RESTAction', 'request-raise-context')['spec']
+        data = {'configs': configs(('acme-retail', 'zendesk-acme')), 'username': 'u', 'tenantNamespace': 'alex', 'roleCreate': [{'allowed': False}], 'roleList': [{'allowed': False}],
+                'tenantKinds': [{'resources': [{'name': 'orders'}]}], 'roleKind': [{'verb': 'create', 'group': 'composition.krateo.io', 'resource': 'orders', 'namespace': 'alex', 'allowed': True}]}
+        out = tbi.jq(ra['filter'], data)
+        expect(f, f'{label}: the calm line, by its key and its English literal', [(h['textKey'], h['text']) for h in out['roleHelp']],
+               [(f'app.service-desk.raise-role-note.tenant-member{key_suffix}', f'Added to the request: your role in this {word}, member.')])
+        expect(f, f'{label}: the ticket line says what the service desk was told', [o['value'] for o in out['overrides'] if o['name'] == 'spec.description'][0].count('User role in this tenant: member'), 1)
     return f
 
 
@@ -1766,11 +2007,11 @@ def check_keyed_words(chart):
     card = {c['name']: c for c in cards['dataSource']}
     o1 = card['zr-open']
     expect(f, 'cards: a request\'s line is the one catalog message with its values', (o1['labelKey'], o1['lineKey'], o1['lineParams']['kind'], o1['lineParams']['priority'], o1['lineParams']['hasNumber'], o1['lineParams']['number'], o1['lineParams']['hasBy']),
-           (ST % 'open', 'app.service-desk.cards.line-all', 'Bug', 'normal', 'yes', '48213', 'yes'))
+           (ST % 'open', 'app.service-desk.cards.line-number-first', 'Bug', 'normal', 'yes', '48213', 'yes'))
     expect(f, 'cards: a moment is a token the browser writes', o1['lineParams']['when'], '{moment:2026-11-13T09:40:00Z}')
     expect(f, 'cards: a request not in Zendesk yet says so by the same message (hasNumber no)', (card['zr-filing']['lineParams']['hasNumber'], card['zr-filing']['lineParams']['hasWhen']), ('no', 'yes'))
     expect(f, 'control, cards: an unknown status has no key, so the template shows its literal', card['zr-odd']['labelKey'], '')
-    expect(f, 'cards: the literal line is still there for a catalog that lacks the key', o1['line'].startswith('Bug · Normal priority · #48213'), True)
+    expect(f, 'cards: the ticket number leads the line (a narrow card cuts its end), and the literal is still there for a catalog that lacks the key', o1['line'].startswith('#48213 · Bug · Normal priority'), True)
     prio = widget(chart, 'Listy', 'service-desk-by-priority', out, ex, 'priorities')
     expect(f, 'priorities: each by its key', (prio['itemTemplate']['primaryTextKeyField'], [(p['name'], p['nameKey']) for p in prio['dataSource']][:1]), ('nameKey', [('Urgent', 'app.service-desk.priority-urgent.label')]))
     wt = widget(chart, 'Listy', 'service-desk-waiting', out, ex, 'waiting')
@@ -1782,8 +2023,75 @@ def check_keyed_words(chart):
     return f
 
 
-CHECKS = [check_state_mapping, check_chips, check_dashboard, check_full_list_shows_all, check_solved_in_range, check_search, check_unreachable_warning, check_failures_are_not_an_empty_queue,
-          check_empty_queue, check_empty_keys, check_raise_context, check_form_submit, check_create_ref_is_in_the_target_namespace, check_raised_from_an_incident, check_raised_from_a_composition, check_raised_from_a_composition_with_the_blueprints_queue, check_raised_for_a_topic, check_request_page, check_keyed_words,
+def unkeyed(node, path='schema'):
+    """Every title / description in a schema node, at any depth, that has no titleKey / descriptionKey beside it."""
+    bad = []
+    if isinstance(node, dict):
+        for k in ('title', 'description'):
+            if isinstance(node.get(k), str) and not node.get(k + 'Key'):
+                bad.append(f'{path}.{k}')
+        for k, v in node.items():
+            if isinstance(v, (dict, list)):
+                bad += unkeyed(v, f'{path}.{k}')
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            bad += unkeyed(v, f'{path}[{i}]')
+    return bad
+
+
+def check_texts_by_key(chart):
+    """The words a person reads in Italian: the new-request form, the warning above the queue, the trend chart's axis and legend are catalog keys,
+    each with its English beside it as the fallback."""
+    f = []
+    # CONTROL: the walker sees a missing key.
+    expect(f, 'CONTROL: an unkeyed title and description are found', unkeyed({'properties': {'a': {'title': 'A', 'description': 'd'}}}), ['schema.properties.a.title', 'schema.properties.a.description'])
+    for label, cfg in (('one', configs(('acme-retail', 'zendesk-acme'))), ('several', configs(('tern-logistics', 'zendesk-tern'), ('acme-retail', 'zendesk-acme')))):
+        schema = json.loads(raise_ctx(chart, cfg)[0]['stringSchema'])
+        # An organisation option's title is the organisation's own name (data, not a word of the portal's).
+        expect(f, f'form ({label}): every title and description has its key', [b for b in unkeyed(schema) if '.organisation.oneOf[' not in b or not b.endswith('.title')], [])
+        p = schema['properties']
+        expect(f, f'form ({label}): the keys are the catalog\'s', [(k, v['titleKey']) for k, v in p.items()],
+               ([('organisation', 'app.service-desk.raise-organisation.title')] if label == 'several' else []) + [
+                   ('subject', 'app.service-desk.raise-subject.title'), ('description', 'app.service-desk.raise-description.title'),
+                   ('kind', 'app.service-desk.raise-kind.title'), ('priority', 'app.service-desk.raise-priority.title')])
+        expect(f, f'form ({label}): the options are keyed one by one', ([o['titleKey'] for o in p['priority']['oneOf']], [o['descriptionKey'] for o in p['priority']['oneOf']], [o['titleKey'] for o in p['kind']['oneOf']]),
+               (['app.service-desk.raise-priority-%s.title' % x for x in ('low', 'normal', 'high', 'urgent')], ['app.service-desk.raise-priority-%s.description' % x for x in ('low', 'normal', 'high', 'urgent')],
+                ['app.service-desk.raise-kind-bug.title', 'app.service-desk.raise-kind-feature.title']))
+        if label == 'several':
+            expect(f, 'form (several): an organisation option names its configuration by key and parameter',
+                   [(o['descriptionKey'], o['descriptionParams']) for o in p['organisation']['oneOf']],
+                   [('app.service-desk.raise-organisation.option', {'name': 'zendesk-acme'}), ('app.service-desk.raise-organisation.option', {'name': 'zendesk-tern'})])
+    # The warning: one organisation, several, none.
+    items = mixed() + [zr('zr-other-cfg', ns='tern-logistics', cfg='zendesk-tern-eu', conditions=UNREACHABLE)]
+    out, ex = queue(chart, items, state='all')
+    alert = widget(chart, 'Alert', 'service-desk-unreachable', out, ex, 'unreachable alert (keyed)')
+    expect(f, 'warning, two organisations: the title key with the names split for the catalog, the plural sentence, the English beside them',
+           (alert['titleKey'], alert['titleParams'], alert['descriptionKey'], alert['title'], alert['description'].startswith('A service desk token')),
+           ('app.service-desk.unreachable.title', {'count': 2, 'first': 'tern-logistics (zendesk-tern)', 'last': 'tern-logistics (zendesk-tern-eu)'}, 'app.service-desk.unreachable.many', 'Can’t reach the service desk', True))
+    out1, ex1 = queue(chart, [zr('zr-a', conditions=UNREACHABLE, zid=48190, zstatus='pending')], state='all')
+    alert1 = widget(chart, 'Alert', 'service-desk-unreachable', out1, ex1, 'unreachable alert (one)')
+    expect(f, 'warning, one organisation: its name is {last}, the singular sentence', (alert1['titleParams'], alert1['descriptionKey']),
+           ({'count': 1, 'first': '', 'last': 'acme-retail'}, 'app.service-desk.unreachable.one'))
+    out0, ex0 = queue(chart, [zr('zr-a', conditions=FILED, zid=1, zstatus='open')])
+    expect(f, 'no organisation down: nothing is drawn', (out0['unreachable']['show'], 'service-desk-unreachable' in ids(widget(chart, 'Flex', 'page-service-desk', out0, ex0, 'root (no warning)')['items'])), (False, False))
+    # The trend chart: the y axis and the legend.
+    bar = widget(chart, 'BarChart', 'service-desk-trend', out0, ex0, 'trend chart')
+    expect(f, 'trend: the axis title is the catalog\'s, the English beside it', (bar['axis']['y']['title'], bar['axis']['y']['titleKey']), ('requests', 'app.service-desk.trend.axis'))
+    expect(f, 'trend: the legend words are the tiles\' keys', [(l['value'], l['label'], l['labelKey']) for l in bar['legendLabels']],
+           [('Opened', 'Raised', 'app.service-desk.stats-raised.title'), ('Solved', 'Solved or closed', 'app.service-desk.stats-solved-or-closed.title')])
+    expect(f, 'one word, one number: the tile and the chart legend call solved-or-closed by the same key, and the Solved chip (status solved only) keeps its own', ([t for t in [('tile', widget(chart, 'Listy', 'service-desk-stats', out0, ex0, 'stats')['dataSource'][4]['titleKey'])]], widget(chart, 'BarChart', 'service-desk-trend', out0, ex0, 'trend')['legendLabels'][1]['labelKey']), ([('tile', 'app.service-desk.stats-solved-or-closed.title')], 'app.service-desk.stats-solved-or-closed.title'))
+    expect(f, 'trend: the legend values are the series the data carries', sorted({d['series'] for d in widget(chart, 'BarChart', 'service-desk-trend', out0, ex0, 'trend data')['data']}), ['Opened', 'Solved'])
+    for rng_ in ('24h', '7d', '30d'):
+        e_ = {'username': 'ana.rossi@example.com', 'range': rng_}
+        o_, _ = resolve(chart, 'zendesk-requests', {'requests': {'items': []}}, e_)
+        card = widget(chart, 'Card', 'service-desk-trend-card', o_, e_, f'trend card ({rng_})')
+        expect(f, f'trend card, {rng_}: the range under the title is the tiles\' sentence by key, the English beside it', (card['extraKey'], card['extraParams'], card['extra']),
+               ('app.service-desk.stats-opened.caption', {'range': rng_}, 'in the last 7 days'))
+    return f
+
+
+CHECKS = [check_state_mapping, check_chips, check_dashboard, check_full_list_shows_all, check_solved_in_range, check_tiles_match_bars, check_search, check_unreachable_warning, check_failures_are_not_an_empty_queue,
+          check_empty_queue, check_empty_keys, check_raise_context, check_form_submit, check_create_ref_is_in_the_target_namespace, check_raised_from_an_incident, check_raised_from_a_composition, check_raised_from_a_composition_with_the_blueprints_queue, check_the_role_word_in_a_request, check_the_role_word_in_a_tenant, check_the_tenant_role_line_follows_the_installations_word, check_raised_for_a_topic, check_request_page, check_keyed_words, check_texts_by_key,
           check_request_read_is_gated_and_as_the_caller, check_against_the_served_crds, check_ticket_desk_is_gone]
 
 

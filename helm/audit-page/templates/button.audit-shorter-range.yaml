@@ -1,0 +1,34 @@
+{{/* Under the note that a period holds too many records to show (audit-records' tooMany): one button to the next shorter period, keeping every other filter
+     (30 days to 7 days, 7 days to 24 hours, 24 hours to 1 hour; 1 hour has none, and the note says only that the period holds too many). The route is
+     written by audit-records (shorterRoute, audit.href), the one place that knows the other filters. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-shorter-range
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, auditSignins]
+  apiRef:
+    name: audit-records
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Show the last 7 days
+    labelKey: app.audit.note.show-7d
+    size: middle
+    type: default
+    clickActionId: shorter
+    actions:
+      navigate:
+        - id: shorter
+          type: navigate
+          path: /audit
+  widgetDataTemplate:
+  - forPath: labelKey
+    expression: '${ { "7d": "app.audit.note.show-7d", "24h": "app.audit.note.show-24h", "1h": "app.audit.note.show-1h" }[.shorterRange] // "app.audit.note.show-7d" }'
+  - forPath: actions.navigate
+    expression: '${ [ { id: "shorter", type: "navigate", path: (.shorterRoute // "/audit") } ] }'
+  resourcesRefs:
+    items: []

@@ -760,7 +760,7 @@ spec:
   widgetData:
     title: Account requests
     titleKey: app.access-requests.header.title-account
-    subtitle: Approving creates the account and emails the person a sign-in link. Every decision is recorded with your name.
+    subtitle: Approving creates the account and emails the person a sign-in link. The request then shows who decided.
     subtitleKey: app.access-requests.header.subtitle
     allowedResources:
     - buttons

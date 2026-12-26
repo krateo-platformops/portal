@@ -19,6 +19,24 @@
     ],
     "reason": "Its content IS the result of POSTs: the `resolve`, `validateInspect` and `validate` stages post the chart reference to the render service, and the Validate step and the Register step before a record exists show what they answer. Everything else on the page reads `blueprint-onboard-state`, which declares only GETs."
   },
+  "krateo-blueprint-onboarding/blueprint-sandbox-values": {
+    "readers": [
+      "Alert/krateo-blueprint-onboarding/blueprint-sandbox-values-status",
+      "Button/krateo-blueprint-onboarding/blueprint-sandbox-values-clear",
+      "Descriptions/krateo-blueprint-onboarding/blueprint-sandbox-values-locked",
+      "Descriptions/krateo-blueprint-onboarding/blueprint-sandbox-values-missing",
+      "Descriptions/krateo-blueprint-onboarding/blueprint-sandbox-values-used",
+      "Flex/krateo-blueprint-onboarding/blueprint-sandbox-run-blocked-box",
+      "Flex/krateo-blueprint-onboarding/blueprint-sandbox-run-gated",
+      "Flex/krateo-blueprint-onboarding/blueprint-sandbox-values-box",
+      "Flex/krateo-blueprint-onboarding/blueprint-sandbox-values-buttons",
+      "Form/krateo-blueprint-onboarding/blueprint-sandbox-values-form",
+      "Paragraph/krateo-blueprint-onboarding/blueprint-sandbox-run-blocked",
+      "Paragraph/krateo-blueprint-onboarding/blueprint-sandbox-values-more",
+      "Paragraph/krateo-blueprint-onboarding/blueprint-sandbox-values-note"
+    ],
+    "reason": "Its `inspect` stage POSTs the pinned chart reference to the render service, which is the only way to read the chart's schema and its own sandbox-values.yaml. The values panel of the Sandbox step is the only reader, and it is drawn only while no sandbox run is in flight; while one is, the card places the live widgets that read `blueprint-onboard-state`, which declares only GETs and is pushed. A save or a clear navigates back to the step, which reads again."
+  },
   "krateo-blueprints/upgrade-impact": {
     "readers": [
       "Card/krateo-blueprints/card-blueprint-detail-impact",

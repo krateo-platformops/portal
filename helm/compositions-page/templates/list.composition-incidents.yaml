@@ -36,14 +36,19 @@ spec:
       color:
         value: '{stateColor}'
       primaryText: '{title}'
+      primaryTextKeyField: titleKey
       secondaryText: '{state}'
       secondaryTextAsTag: true
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ .rows // [] }'
+    {{/* A failed read is not "no incidents": the strip stays, with ONE inert row that says the incidents could not be read (a gray dot, no link). */}}
+    expression: '${ if (.failed // false) then [ { title: "The incidents could not be read.", titleKey: "app.compositions.incidents.unread", state: "", stateColor: "gray", route: "" } ] else (.rows // []) end }'
   {{/* The header and footer are catalog messages with a count; the literals beside them are the fallback for a catalog without the keys. */}}
+  {{/* A real incident's row is one line with its tooltip; the sentence that the incidents could not be read says something and wraps (no hover at 390 px). */}}
+  - forPath: itemTemplate.ellipsis
+    expression: '${ (.failed // false) | not }'
   - forPath: headerKey
-    expression: '${ "app.compositions.incidents.header" }'
+    expression: '${ if (.failed // false) then "app.compositions.incidents.unread-header" else "app.compositions.incidents.header" end }'
   - forPath: headerParams
     expression: '${ { count: (.activeCount // 0) } }'
   - forPath: footerKey

@@ -116,15 +116,18 @@ def main():
     # a version submitted again (the keys removed) and a rejection of another digest say nothing; no name and no reason are in the row
     E2 = dict(ENTRY, digest='sha256:bbb')
     rj = {'rejected.by': 'cy', 'rejected.at': '2026-12-07T09:00:00Z', 'rejected.version': '1.3.0', 'rejected.digest': 'sha256:bbb', 'rejected.reason': 'secret reason text'}
-    def second(extra, drop=()):
+    def second(extra, drop=(), **ex):
         d = {k: v for k, v in REC['data'].items() if not k.startswith('approved.')}
         d.update({'chart.digest': 'sha256:bbb', 'validated.digest': 'sha256:bbb'}); d.update(extra)
         for k in drop: d.pop(k, None)
-        r = row(run(entry=E2, record=dict(REC, data=d), rollout={'shop.last-test': 'Passed;x', 'shop.tested-digest': 'sha256:bbb'}), 'evidence-second')
+        r = row(run(entry=E2, record=dict(REC, data=d), rollout={'shop.last-test': 'Passed;x', 'shop.tested-digest': 'sha256:bbb'}, **ex), 'evidence-second')
         return r
-    r = second(rj)
-    check('rejected at this digest: Not met, the detail key and the date', (r['label'], r['detailKey'], r['detailParams']), ('Not met', 'app.blueprints.detail.evidence-second-rejected', {'date': '{date:2026-12-07T09:00:00Z}'}))
-    check('rejected: neither the name nor the reason is in the row', [w for w in ('cy', 'secret') if w in json.dumps(r)], [])
+    r = second(rj, mayDecide={'allowed': True, 'evaluated': True})
+    check('rejected at this digest, a caller who may patch the records: Not met, the detail key and the date', (r['label'], r['detailKey'], r['detailParams']), ('Not met', 'app.blueprints.detail.evidence-second-rejected', {'date': '{date:2026-12-07T09:00:00Z}'}))
+    rm = second(rj)
+    check('rejected at this digest, a caller without the right (no answer): that, when and why', (rm['label'], rm['detailKey'], rm['detailParams']), ('Not met', 'app.blueprints.detail.evidence-second-rejected-why', {'date': '{date:2026-12-07T09:00:00Z}', 'reason': 'secret reason text'}))
+    check('rejected, without the right: never the name', 'cy' in json.dumps(rm), False)
+    check('rejected, with the right: no name and no reason in the row, as before', [w for w in ('cy', 'secret') if w in json.dumps(r)], [])
     check('rejected at ANOTHER digest: nothing about a rejection', second(dict(rj, **{'rejected.digest': 'sha256:other'}))['detailKey'], 'app.blueprints.detail.evidence-second-none')
     check('rejected, then submitted again (the keys removed): nothing about a rejection', second({}, drop=())['detailKey'], 'app.blueprints.detail.evidence-second-none')
     check('a partial set (no reason) is not a rejection', second(rj, drop=('rejected.reason',))['detailKey'], 'app.blueprints.detail.evidence-second-none')
@@ -445,9 +448,9 @@ def main():
     for k in want:
         check('evidence table, rollout %s / record %s / approved for this digest %s: headline, sandbox row, contract row' % k, got[k], want[k])
     c_no = run(entry=E_D, rollout={k: v for k, v in ro_ok.items() if not k.endswith('tested-contract')})['evidence']['groups']['contract']
-    check('rollout read, no v2: does not follow (neutral)', c_no['labelKey'], K + 'evidence-contract-not-followed')
+    check('rollout read, no contract recorded: "No contract recorded" (neutral), not "does not follow"', (c_no['labelKey'], c_no['detailKey']), (K + 'evidence-contract-none', K + 'evidence-contract-not-followed-detail'))
     c_mv = run(entry=E_D, rollout=dict(ro_ok, **{'shop.tested-digest': 'sha256:' + 'c' * 64}))['evidence']['groups']['contract']
-    check('rollout read, v2 recorded at another digest: does not follow', c_mv['labelKey'], K + 'evidence-contract-not-followed')
+    check('rollout read, v2 recorded at another digest: does not follow, and the detail says so', (c_mv['labelKey'], c_mv['detailKey']), (K + 'evidence-contract-not-followed', K + 'evidence-contract-other-detail'))
     c_nd = run(entry=dict(ENTRY), record=None, recordError=[{'code': 500}], rollout=ro_ok)['evidence']['groups']['contract']
     check('v2 recorded, but neither the record nor the entry has a digest to compare: unread, not "does not follow"', (c_nd['labelKey'], c_nd['detail']),
           (K + 'evidence-contract-unread', 'The contract could not be checked right now: a record it needs could not be read.'))
@@ -478,8 +481,8 @@ def main():
     check('a running composition: Ready and Not ready each name the shared state key', crows,
           {'a': ('Ready', 'app.shared.composition-state.healthy'), 'b': ('Not ready', 'app.shared.composition-state.failed')})
     # --- contract wording (item 9) ---
-    check('contract not recorded: "Does not follow the contract", neutral', (row(ev, 'evidence-contract')['label'], row(run(rollout={}), 'evidence-contract')['label'], row(run(rollout={}), 'evidence-contract')['labelKey']),
-          ('Follows contract v2', 'Does not follow the contract', 'app.blueprints.detail.evidence-contract-not-followed'))
+    check('contract not recorded: "No contract recorded", neutral', (row(ev, 'evidence-contract')['label'], row(run(rollout={}), 'evidence-contract')['label'], row(run(rollout={}), 'evidence-contract')['labelKey']),
+          ('Follows contract v2', 'No contract recorded', 'app.blueprints.detail.evidence-contract-none'))
 
     # --- the one update action (item 11) ---
     info = docs[('Card', 'card-blueprint-detail-info')]

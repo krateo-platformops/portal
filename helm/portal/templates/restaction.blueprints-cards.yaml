@@ -71,6 +71,7 @@ spec:
              createsFirst: ((.status.contents.kinds // [])[0].kind // ""),
              createsMore: ((((.status.contents.kinds // []) | length) - (if ((.status.contents.kinds // []) | length) > 0 then 1 else 0 end)) + ((.status.contents.omitted // 0) | if type == "number" then . else 0 end)),
              readyState: (if $st.state == "drift" then "failed" else $st.state end),
+             waking: ($st.state == "installing" and cdWaking),
              readyReason: $st.reason,
              readyCode: (([ .status.conditions[]? | select(.type == "Ready") ][0].reason) // ""),
              readyCodeStatus: (([ .status.conditions[]? | select(.type == "Ready") ][0].status) // "" | tostring),

@@ -12,7 +12,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name, namespace, apiVersion, kind]
+  keyExtras: [name, namespace, apiVersion, kind, plural]
   {{/* ONE PRIMARY PER PAGE: the header's Open button is the primary when the composition has an address it can open; then Edit values is
        secondary. A composition with no openable address keeps Edit values as its one primary. */}}
   apiRef:

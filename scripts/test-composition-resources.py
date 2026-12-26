@@ -27,6 +27,7 @@ if __name__ == '__main__':
     _args.check(flags=('--floor',))
 import importlib.util
 import json
+import re
 import sys
 import os
 import subprocess
@@ -374,6 +375,31 @@ for _row in _table:
     check(f'child Composition Ready={_row["status"]}/{_row["reason"]}: {_state} is core-provider\'s {_row["verdict"]}',
           _state in VERDICT_STATES.get(_row['verdict'], set()), True)
 
+# THE REASON TABLE IS CHOSEN BY WHO WROTE THE STATUS (#722), not by the child's API group. core-provider's reason JSON names the routing key itself:
+# status.writtenBy.name. A child written by composition-dynamic-controller is read with the composition table whatever its group; a composition-group child
+# written by anything else is not. A child with no writtenBy at all (an older core-provider writes none) keeps the group rule, so compositions written before it
+# keep their reading.
+_LISTS = {n: json.loads(re.search(r'def readyUnknown' + n + r': (\[[^\]]*\]);', prog).group(1)) for n in ('Healthy', 'Converging', 'Failed')}
+_COMP, _CDC = 'composition.krateo.io', 'composition-dynamic-controller'
+_COMP_PATH = '/apis/composition.krateo.io/v1-2-0/namespaces/ns/portals/c'
+
+
+def _reading(grp, reason, wb):
+    kind, path = ('portals', _COMP_PATH) if grp == _COMP else (KRATEO_KIND, KRATEO_PATH)
+    live = {} if wb is None else {'wbname': wb}
+    row = jq(prog, payload(conds(('Ready', 'Unknown', reason)), getpath=path, kind=kind, grp=grp, **live))['resources'][0]
+    return (row['state'], row['stateLabel'])
+
+
+for _cls, _want in (('Failed', lambda r: ('failed', 'NotReady')), ('Healthy', lambda r: ('healthy', r)), ('Converging', lambda r: ('converging', r))):
+    _r = _LISTS[_cls][0]
+    check(f'#722: the table lists a {_cls} Ready=Unknown reason to test with', bool(_LISTS[_cls]), True)
+    check(f'#722: a composition-group child written by {_CDC} ({_r}) reads as the composition table says', _reading(_COMP, _r, _CDC), _want(_r))
+    check(f'#722: a composition-group child written by another controller ({_r}) does NOT get the composition reading', _reading(_COMP, _r, 'unstructured-runtime') != _want(_r), True)
+    check(f'#722: a child of another group written by {_CDC} ({_r}) DOES get it', _reading(KRATEO_GRP, _r, _CDC), _want(_r))
+    check(f'#722: a child of another group with no writtenBy ({_r}) does not', _reading(KRATEO_GRP, _r, None) != _want(_r), True)
+    check(f'#722: a composition-group child with no writtenBy ({_r}) keeps the group rule (an older core-provider writes none)', _reading(_COMP, _r, None), _want(_r))
+
 # DRIFT: counted as core-provider counts it (healthy), shown as what it is (Drift), and it keeps the
 # composition from reading converged ("All N resources match the desired state").
 out = jq(prog, payload(conds(('Ready', 'True', 'Available'), ('Synced', 'False', 'ReconcileError')),
@@ -453,6 +479,11 @@ _deploy = {'metadata': {'name': 'd', 'namespace': 'ns', 'generation': 4},
            'status': {'readyReplicas': 1, 'unavailableReplicas': 1, 'observedGeneration': 3, 'conditions': []}}
 _odd = {'metadata': {'name': 'o', 'namespace': 'ns'}, 'spec': 'not-an-object', 'status': {}}
 _proj = jq(res_prog, {'resources': _deploy}) + jq(res_prog, {'resources': _odd})
+_wb = jq(res_prog, {'resources': {'kind': 'Portal', 'apiVersion': 'composition.krateo.io/v1-2-0', 'metadata': {'name': 'w', 'namespace': 'ns'}, 'status': {'writtenBy': {'name': 'composition-dynamic-controller', 'version': '2.13.135'}, 'conditions': []}}})
+_wb += jq(res_prog, {'resources': {'kind': 'Portal', 'apiVersion': 'composition.krateo.io/v1-2-0', 'metadata': {'name': 'x', 'namespace': 'ns'}, 'status': {'writtenBy': 'not-an-object', 'conditions': []}}})
+_wb += jq(res_prog, {'resources': _odd})
+check('#722: the resources step projects who wrote the status (its name; nothing when it is absent or not an object)', [(_p['rname'], _p.get('wbname')) for _p in _wb],
+      [('w', 'composition-dynamic-controller'), ('x', ''), ('o', '')])
 check('resources step: a Deployment counts and generations',
       [(_p['rname'], _p.get('gen'), _p.get('ogen'), *[(_p.get('counts') or {}).get(k)
         for k in ('replicas', 'readyReplicas', 'unavailableReplicas')]) for _p in _proj],
@@ -857,7 +888,7 @@ def _found_rows_text():
     m = _re.search(r'define "portal\.foundRows" -\}\}\n\{\{- if not \.focusRoot -\}\}\n(.*?)\n\{\{- else -\}\}', src, _re.S)
     return m.group(1)
 FOUND_ROWS = _found_rows_text()
-TWO_SEL = 'mineOf(' + FOUND_ROWS + '; $n; $ns; (.apiVersion // ""); (.kind // "")) ) as $managed'
+TWO_SEL = 'mineOf(' + FOUND_ROWS + '; $n; $ns; (.apiVersion // ""); hintKind) ) as $managed'
 check('the composition choice is in the final filter once', prog.count(TWO_SEL), 1)
 # CONTROL: the selection by name and namespace alone (what main did) merges both compositions' rows.
 by_name = prog.replace(TWO_SEL, '[ ' + FOUND_ROWS + '[]? | select(._cn == $n and ._cns == $ns) ] ) as $managed')

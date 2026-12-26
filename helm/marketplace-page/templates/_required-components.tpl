@@ -24,7 +24,7 @@
 */}}
 {{- define "portal.marketplaceComponentDefs" -}}
 {{- include "portal.marketplaceReqKeyDefs" . }}
-def csv: tostring | sub("^v"; "") | split("-")[0] | split(".") | map(tonumber? // 0) | (. + [0, 0, 0])[0:3];
+def csv: tostring | sub("^v"; "") | (split("-")[0] // "") | split(".") | map(tonumber? // 0) | (. + [0, 0, 0])[0:3];
 def cOne($v): (([ capture("^(?<op>>=|<=|!=|==|=|>|<)?\\s*(?<r>v?[0-9][0-9A-Za-z.+-]*)$") ] | first) // null) as $c
   | if $c == null then null
     else ($v | csv) as $a | ($c.r | csv) as $b | ($c.op // "=") as $op

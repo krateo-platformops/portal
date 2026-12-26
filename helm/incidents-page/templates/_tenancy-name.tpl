@@ -33,5 +33,5 @@ def nsShown($ns; $entries): ([ $entries[] | select(.ns == $ns) | .name ] | first
 {{- end -}}
 
 {{- define "tenancy.ownerNamesDef" -}}
-def ownerNames($items): ([ $items[] | { ns: (.metadata.name // ""), owner: (((.metadata.labels // {})["krateo.io/tenant-user"] // "") | if type == "string" then . else "" end), own: ({{ include "tenancy.displayAnnotation" . }}) } ]) as $e | [ $e[] | . as $x | { ns: $x.ns, name: (([ $e[] | select($x.owner != "" and .owner == $x.owner and .own != "") ] | sort_by(.ns) | first | .own // null) // (if $x.own != "" then $x.own else null end) // (if $x.owner != "" then $x.owner else null end) // "") } ];
+def ownerNames($items): ([ $items[] | { ns: (.metadata.name // ""), owner: (((.metadata.labels // {})["krateo.io/tenant-user"] // "") | if type == "string" then . else "" end), own: ({{ include "tenancy.displayAnnotation" . }}) } ]) as $e | ([ $e[] | select(.owner != "" and .own != "") ] | sort_by(.ns) | reverse | map({key: .owner, value: .own}) | from_entries) as $first | [ $e[] | . as $x | { ns: $x.ns, name: ($first[$x.owner] // (if $x.own != "" then $x.own else null end) // (if $x.owner != "" then $x.owner else null end) // "") } ];
 {{- end -}}

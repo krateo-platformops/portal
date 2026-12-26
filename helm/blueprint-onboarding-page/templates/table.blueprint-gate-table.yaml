@@ -1,0 +1,103 @@
+{{/* THE CRITICAL ACTIONS, as the approver reads them: one row per action and per resource it protects (the action's own name and difference only on its first row), most important first.
+     Columns: the action (label, with its technical name small beneath), the difference from the approved version (a tag on EVERY row), the confirmation it needs (the level; a tag only when
+     it is not right), what the gate protects (verbs, on the resource), and what the capability's own roles allow on it. A write the roles allow on a resource the gate names but does not
+     protect is tagged "Not protected" beside the roles: it is derived from the two lists, never guessed (only the same resource name is compared). A view, not a rule. */}}
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-gate-table
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    fitContent: true
+    allowedResources: []
+    bordered: false
+    exportable: false
+    size: middle
+    columns:
+    - valueKey: action
+      title: Action
+      titleKey: app.blueprint-onboarding.approve.gate-col-action
+      minWidth: 150
+    - valueKey: diff
+      title: Compared with the approved version
+      titleKey: app.blueprint-onboarding.approve.gate-vs-approved
+      minWidth: 230
+      stackBelow: 600
+    - valueKey: confirm
+      title: Confirmation required
+      titleKey: app.blueprint-onboarding.approve.gate-confirm
+      minWidth: 190
+      stackBelow: 600
+    - valueKey: protects
+      title: Protects
+      titleKey: app.blueprint-onboarding.approve.gate-col-protects
+      minWidth: 180
+      stackBelow: 600
+    - valueKey: grants
+      title: Its roles allow
+      titleKey: app.blueprint-onboarding.approve.gate-col-grants
+      minWidth: 180
+      stackBelow: 600
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: columns
+    expression: >
+      ${ [ { valueKey: "action", title: "Action", titleKey: "app.blueprint-onboarding.approve.gate-col-action", minWidth: 150 } ]
+         + (if (.approval.declaredGate.compared // false) then [ { valueKey: "diff", title: "Compared with the approved version", titleKey: "app.blueprint-onboarding.approve.gate-vs-approved", minWidth: 230, stackBelow: 600 } ] else [] end)
+         + [ { valueKey: "confirm", title: "Confirmation required", titleKey: "app.blueprint-onboarding.approve.gate-confirm", minWidth: 190, stackBelow: 600 },
+             { valueKey: "protects", title: "Protects", titleKey: "app.blueprint-onboarding.approve.gate-col-protects", minWidth: 180, stackBelow: 600 },
+             { valueKey: "grants", title: "Its roles allow", titleKey: "app.blueprint-onboarding.approve.gate-col-grants", minWidth: 180, stackBelow: 600 } ] }
+  - forPath: dataSource
+    expression: >
+      ${ ["create","update","patch","delete","deletecollection","connect"] as $writes
+         | ["create","update","patch","delete","deletecollection","connect","get","list","watch"] as $order
+         | def cell(k; v): { valueKey: k, kind: "jsonSchemaType", type: "string", stringValue: v };
+           def keyed(k; v; key): cell(k; v) + { stringValueKey: key };
+           def faint: . + { color: "faint" };
+           def tag(k; v; key; c): { valueKey: k, kind: "tag", type: "string", stringValue: v, stringValueKey: key, color: c };
+           def flags($vs): (reduce $order[] as $v ({ n: 0, p: {} }; if ($vs | index($v)) != null then .p[$v] = (if .n == 0 then "1" else "2" end) | .n += 1 else .p[$v] = "0" end)) | .p;
+           def vtext($vs): [ $order[] | select(. as $v | $vs | index($v) != null) ] | join(", ");
+           def line(k; $vs; $res):
+             if ($vs | length) == 0 then (cell(k; "—") | faint)
+             elif ($vs | index("*")) != null then keyed(k; ("every operation on " + $res); "app.blueprint-onboarding.approve.gate-ops-all") + { stringValueParams: { resource: $res } }
+             else keyed(k; (vtext($vs) + " " + $res); "app.blueprint-onboarding.approve.gate-ops") + { stringValueParams: (flags($vs) + { resource: $res }) } end;
+           def merge($l): ($l | group_by(.resource) | map({ resource: .[0].resource, verbs: ([ .[].verbs[] ] | unique) }));
+           (.approval.declaredGate.compared // false) as $cmp
+         | [ (.approval.declaredGate.actions // [])[] | . as $a
+             | (merge($a.protects)) as $pr | (merge($a.grants)) as $gr
+             | ([ $pr[].resource ] + [ $gr[].resource ] | unique) as $res
+             | [ $res | to_entries[] | .key as $i | .value as $r
+                 | ([ $pr[] | select(.resource == $r) | .verbs[] ] | unique) as $pv
+                 | ([ $gr[] | select(.resource == $r) | .verbs[] ] | unique) as $gv
+                 | (if ($gv | index("*")) != null then $writes else $gv end) as $gw
+                 | ([ $gw[] | select(. as $v | ($writes | index($v)) != null and ($pv | index($v)) == null) ]) as $open
+                 | [ (if $i == 0 then (cell("action"; $a.label) + { secondaryText: $a.capability }) else cell("action"; "") end),
+                     (if ($cmp | not) then empty elif $i == 0 then
+                        (if $a.diff == "" then tag("diff"; "Unchanged"; "app.blueprint-onboarding.approve.gate-diff-same"; "gray")
+                         elif $a.diff == "added" then tag("diff"; "New"; "app.blueprint-onboarding.approve.gate-diff-added"; "blue")
+                         elif $a.diff == "removed" then tag("diff"; "Removed"; "app.blueprint-onboarding.approve.gate-diff-removed"; "red")
+                         elif $a.diff == "changed" then tag("diff"; "Changed"; "app.blueprint-onboarding.approve.gate-diff-changed"; "orange")
+                         else tag("diff"; "Weaker"; "app.blueprint-onboarding.approve.gate-diff-weaker"; "red") end)
+                      else cell("diff"; "") end),
+                     (if $i == 0 then
+                        (($a.acr | test(":loa:[0-9]+$")) as $isn | { kind: (if $isn then "n" else "id" end), value: $a.lvl } as $lp
+                         | if $a.level == "unset" then tag("confirm"; ((if $isn then "Level " + $a.lvl else $a.lvl end) + " · not set up"); "app.blueprint-onboarding.approve.gate-level-unset"; "orange") + { stringValueParams: $lp }
+                           elif $a.level == "unknown" then tag("confirm"; ((if $isn then "Level " + $a.lvl else $a.lvl end) + " · cannot be checked"); "app.blueprint-onboarding.approve.gate-level-unknown"; "gray") + { stringValueParams: $lp }
+                           else keyed("confirm"; (if $isn then "Level " + $a.lvl else $a.lvl end); "app.blueprint-onboarding.approve.gate-level") + { stringValueParams: $lp } end)
+                      else cell("confirm"; "") end),
+                     line("protects"; $pv; $r),
+                     (line("grants"; $gv; $r)
+                      + (if ($open | length) > 0 and ($pv | length) > 0 then
+                           (if ($gv | index("*")) != null then { secondaryText: ("Not protected: everything except " + vtext($pv)), secondaryTextKey: "app.blueprint-onboarding.approve.gate-open-except", secondaryTextParams: flags($pv), secondaryVariant: "line", secondaryColor: "red" }
+                            else { secondaryText: ("Not protected: " + vtext($open)), secondaryTextKey: "app.blueprint-onboarding.approve.gate-open", secondaryTextParams: flags($open), secondaryVariant: "line", secondaryColor: "red" } end)
+                         else {} end)) ] ] ] | flatten(1) }
+  resourcesRefs:
+    items: []

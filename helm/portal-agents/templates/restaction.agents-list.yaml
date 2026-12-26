@@ -180,7 +180,9 @@ spec:
     | (($in | fx_filters(["kind", "status", "owner"])) + { q: (if $q == "" then [] else ["1"] end) }) as $flt
     | ($in | fx_params($pkeys)) as $p
     | ((($in.view // "") | tostring) == "table") as $tableView
-    | def shipper: (.metadata.labels // {}) as $l
+    | def epoch: (if type == "string" and . != "" then (sub("\\.[0-9]+"; "") | sub("(\\+00:?00)$"; "Z")) else "" end) | (fromdateiso8601? // null);
+      def mom: (. // "") as $s | ($s | epoch) as $at | if $at == null then "" else "{moment:" + ($at | strftime("%Y-%m-%dT%H:%M:%SZ")) + "}" end;
+      def shipper: (.metadata.labels // {}) as $l
         | if ($l["krateo.io/composition-name"] // "") != "" then $l["krateo.io/composition-name"]
           else ($l["app.kubernetes.io/managed-by"] // "—") end;
       def qmatch($text): if $q == "" then "" elif ($text | ascii_downcase | contains($q)) then "1" else "0" end;
@@ -291,6 +293,8 @@ spec:
             # state of a new agent: gray, not a warning colour. A half-done registration stays a fault.
             # Waiting for registration: the gateway holds nothing for it AND it reports no problem of its own.
             awaiting:     ( $gw == "not routed · no Allow rule" and ($exc | length) == 0 ),
+            # when it was created, as the time token the page writes in the viewer's language ("" when the object carries none): what an agent waiting for registration says about how long it has waited
+            created:      ( (.metadata.creationTimestamp // "") | mom ),
             gatewayColor: ( if $gw == "not routed · no Allow rule" then "gray" elif $gw == "agent card refused" then "orange" elif $gw != "" then "red" else "" end ),
             statusLabel: statusWords([ $exc[].label ]),
             statusKey:   statusKeyOf([ $exc[].label ]),
@@ -332,6 +336,8 @@ spec:
                      # reports a problem of its own. An agent still waiting for registration is its own count.
                      gatewayGaps: (if $gatewayKnown then ([ $agentsInView[] | select((.gateway // "") != "" and (.awaiting | not)) ] | length) else null end),
                      awaiting: (if $gatewayKnown then ([ $agentsInView[] | select(.awaiting) ] | length) else null end),
+                     # the oldest of them: how long the longest-waiting one has waited (a token, "" when none carries a creation time)
+                     awaitingSince: (if $gatewayKnown then ([ $agentsInView[] | select(.awaiting and (.created // "") != "") | .created ] | sort | first // "") else "" end),
                      servers: ($serversInView | length),
                      serversNotAccepted: ([ $serversInView[] | select(.accepted | not) ] | length),
                      serversAccepted: ([ $serversInView[] | select(.accepted) ] | length),
@@ -426,8 +432,12 @@ spec:
         | { title: .name, tag: $s.tag, tagKey: ($s.tagKey // ""), tone: $s.tone,
             kind: ((if .orchestrator then "Orchestrator" else "Specialist" end) + (if .bench then " · bench" else "" end)),
             kindKey: (if .orchestrator then (if .bench then "app.agents.card.kind-orchestrator-bench" else "app.agents.card.kind-orchestrator" end) else (if .bench then "app.agents.card.kind-specialist-bench" else "app.agents.card.kind-specialist" end) end),
-            body: (if (.description // "") == "" then "No description." else .description end),
-            bodyKey: (if (.description // "") == "" then "app.agents.card.no-description" else "" end),
+            # An agent waiting for registration says so instead of its description, with how long (the drawing): "Created 3 minutes ago. A platform admin still has to ...".
+            body: (if (.gateway // "") != "" and .gatewayColor == "gray" then "Waiting for registration. A platform admin still has to add its route and an Allow rule at the gateway before anything can call it."
+                   elif (.description // "") == "" then "No description." else .description end),
+            bodyKey: (if (.gateway // "") != "" and .gatewayColor == "gray" then (if (.created // "") != "" then "app.agents.card.fix-waiting-age" else "app.agents.card.fix-waiting" end)
+                      elif (.description // "") == "" then "app.agents.card.no-description" else "" end),
+            bodyParams: (if (.gateway // "") != "" and .gatewayColor == "gray" and (.created // "") != "" then { when: .created } else {} end),
             # "owner <x>" only when it says something: an agent shipped by the composition of its
             # own name read "owner authn-agent" on authn-agent (UX audit AGT-5); an agent with no owner says nothing, never "owner —".
             foot: ((if (.shipper // "") == .name or (.shipper // "") == "" or .shipper == "—" then "" else "owner " + .shipper end) as $own
@@ -500,7 +510,7 @@ spec:
                    (if $gatewayKnown then { title: "Cannot be called", titleKey: "app.agents.stat.cannot-be-called", value: ($s.gatewayGaps // 0), tone: "bad", needs: "agents", detail: "the gateway refuses them", detailKey: "app.agents.stat.cannot-be-called-detail",
                              route: statusHref("notregistered") }
                     else { title: "Cannot be called", titleKey: "app.agents.stat.cannot-be-called", value: "", tone: "unchecked", needs: "agents", detail: "not checked", detailKey: "app.agents.stat.not-checked", route: "" } end),
-                   (if $gatewayKnown then { title: "Awaiting registration", titleKey: "app.agents.chip.awaiting", value: ($s.awaiting // 0), tone: "wait", needs: "agents", detail: "a platform admin has to register them", detailKey: "app.agents.stat.awaiting-detail",
+                   (if $gatewayKnown then { title: "Awaiting registration", titleKey: "app.agents.chip.awaiting", value: ($s.awaiting // 0), tone: "wait", needs: "agents", detail: "a platform admin has to register them", detailKey: (if ($s.awaitingSince // "") != "" and ($s.awaiting // 0) > 0 then "app.agents.stat.awaiting-age" else "app.agents.stat.awaiting-detail" end), detailParams: (if ($s.awaitingSince // "") != "" and ($s.awaiting // 0) > 0 then { when: $s.awaitingSince } else {} end),
                              route: grpHref("awaiting") }
                     else { title: "Awaiting registration", titleKey: "app.agents.chip.awaiting", value: "", tone: "unchecked", needs: "agents", detail: "not checked", detailKey: "app.agents.stat.not-checked", route: "" } end) ]
                    # The tool servers a person has to look at are in Needs attention and on the Tool servers tab, so they

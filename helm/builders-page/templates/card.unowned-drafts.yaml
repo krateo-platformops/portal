@@ -35,20 +35,11 @@ spec:
     items:
       - resourceRefId: unowned-drafts
   widgetDataTemplate:
-    - forPath: extra
-      expression: >
-        ${ (.items // []) as $items | ($items | length) as $n
-           | [ $items[] | (.created // "") | (try (fromdateiso8601 | gmtime) catch empty) ] as $times
-           | def day: .[2] | floor | tostring;
-             def mon: ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][.[1]];
-             (if ($times | length) == 0 then ""
-              else ($times | min) as $a | ($times | max) as $b
-                | if $a[0:3] == $b[0:3] then "\($b | day) \($b | mon)"
-                  elif $a[0:2] == $b[0:2] then "\($a | day)–\($b | day) \($b | mon)"
-                  else "\($a | day) \($a | mon) – \($b | day) \($b | mon)" end end) as $range
-           | if (.readFailed // false) then "could not be read"
-             elif $n == 0 then "none left"
-             else "\($n) draft\(if $n == 1 then "" else "s" end)" + (if $range == "" then "" else " · " + $range end) end }
+    {{/* `extra` keeps the English words (the fallback); the key and its values are the RESTAction's. */}}
+    - forPath: extraKey
+      expression: '${ .extraKey // "" }'
+    - forPath: extraParams
+      expression: '${ .extraParams // {} }'
   resourcesRefs:
     items:
       - id: unowned-drafts

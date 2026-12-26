@@ -61,7 +61,7 @@ spec:
        By kind chart) gets its removable chips under the scope; nothing else does. */}}
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "compositions-page-header" }, { resourceRefId: "compositions-toolbar" } ] + (if ((.chips // []) | length) > 0 then [ { resourceRefId: "compositions-active-filters" } ] else [] end) + (if ((.filteredAny // false) and ((.failed // false) | not) and ((.counts.all // 0) > 0) and ((.matched // 0) != (.counts.all // 0))) then [ { resourceRefId: "compositions-filter-count" } ] else [] end) + (if ((.failed // false) | not) and ((.counts.all // 0) == 0) then [ { resourceRefId: "compositions-empty-state" }, { resourceRefId: "compositions-empty-actions" } ] else (if (.clusterNotice.show // false) then [ { resourceRefId: "compositions-cluster-down" } ] else [] end) + [ { resourceRefId: "compositions-main" } ] end) }'
+    expression: '${ [ { resourceRefId: "compositions-page-header" }, { resourceRefId: "compositions-toolbar" } ] + (if ((.chips // []) | length) > 0 then [ { resourceRefId: "compositions-active-filters" } ] else [] end) + (if ((.filteredAny // false) and ((.failed // false) | not) and ((.counts.all // 0) > 0) and ((.matched // 0) != (.counts.all // 0))) then [ { resourceRefId: "compositions-filter-count" } ] else [] end) + (if ((.failed // false) | not) and ((.counts.all // 0) == 0) then (if (.noAccess // false) then [ { resourceRefId: "compositions-no-access" } ] else [ { resourceRefId: "compositions-empty-state" }, { resourceRefId: "compositions-empty-actions" } ] end) else (if (.clusterNotice.show // false) then [ { resourceRefId: "compositions-cluster-down" } ] else [] end) + (if (.readState // "") == "partial" then [ { resourceRefId: "compositions-partial" } ] else [] end) + [ { resourceRefId: "compositions-main" } ] end) }'
   resourcesRefs:
     items:
     - id: compositions-page-header
@@ -91,6 +91,18 @@ spec:
     - id: compositions-cluster-down
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: compositions-cluster-down
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: compositions-partial
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: compositions-partial
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: compositions-no-access
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: compositions-no-access
       namespace: {{ $.Values.namespace }}
       resource: alerts
       verb: GET

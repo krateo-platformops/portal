@@ -52,10 +52,11 @@ spec:
     - forPath: labelKey
       expression: '${ if (.running // false) then "app.reviews.run-now.running" else "app.reviews.run-now.label" end }'
     - forPath: disabled
-      expression: '${ (.running // false) or ((.reviewCronJob // null) == null) }'
-    {{/* Not readable: not installed, or no access to the CronJob. Said in one sentence, never hidden. */}}
+      expression: '${ (.running // false) or (.runsUnread // false) or ((.reviewCronJob // null) == null) }'
+    {{/* Not readable: not installed, or no access to the CronJob. Said in one sentence, never hidden. The same when the run list could not be read: whether one is running is then not known, and a second
+         Job started beside it records itself as not run (the nightly review's own guard) and becomes the newest run, which hides the real one from this page's banner and re-enables this button. */}}
     - forPath: disabledReasonKey
-      expression: '${ if (.running // false) then "app.reviews.run-now.disabled-running" else "app.reviews.run-now.disabled-access" end }'
+      expression: '${ if (.running // false) then "app.reviews.run-now.disabled-running" elif (.runsUnread // false) then "app.reviews.run-now.disabled-unread" else "app.reviews.run-now.disabled-access" end }'
     - forPath: actions
       expression: >-
         ${ (.reviewCronJob // {}) as $c

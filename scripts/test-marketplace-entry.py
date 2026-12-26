@@ -225,6 +225,10 @@ def checks(chart):
     expect('provider: objects but none Ready is not met', prov(providerGroups=[grp], providerKinds=[res], providers=[lst('False')]), [('Provider widgets.prov.example.io', 'notmet')])
     expect('provider: an empty list is not met', prov(providerGroups=[grp], providerKinds=[res], providers=[lst()]), [('Provider widgets.prov.example.io', 'notmet')])
     expect('provider: a list refused to the caller CANNOT BE CHECKED, never missing', prov(providerGroups=[grp], providerKinds=[res], providers='ERROR'), [('Provider widgets.prov.example.io', 'unchecked')])
+    rn = lambda *conds: kinds(P, providerGroups=[grp], providerKinds=[res], providers=[lst(*conds)])[0]['prerequisites'][0]
+    expect('provider: objects but none Ready keeps "found, none Ready"', (rn('False')['labelKey'], rn('False')['label']), ('app.marketplace.detail.row-notready', 'found, none Ready'))
+    expect('provider: an empty list says nothing is set up yet, still not met', (rn()['labelKey'], rn()['label'], rn()['state']), ('app.marketplace.detail.row-none-set-up', 'installed, but nothing is set up yet', 'notmet'))
+    expect('provider: a Ready object keeps its own row', (rn('True')['labelKey'], rn('True')['state']), ('app.marketplace.detail.row-ready', 'met'))
     expect('provider: the API server own list name is recognised too', prov(providerGroups=[grp], providerKinds=[res], providers=[lst('True', kind='WidgetList')]), [('Provider widgets.prov.example.io', 'met')])
     expect('provider: the list name is read without regard to case', prov(providerGroups=[grp], providerKinds=[res], providers=[lst('True', kind='widgetslist')]), [('Provider widgets.prov.example.io', 'met')])
     # two required kinds in ONE group and version: each answer goes to its own row, in either order, and a list is never taken for the other
@@ -341,9 +345,22 @@ def checks(chart):
     inst = tbi.jq(it, {'name': 'bp', 'catalog': {'entries': {'bp': [entry('1.3.0')]}}, 'compdefs': [proj(cd())]})
     expect('comps iterator when installed', inst, [{'group': 'composition.krateo.io', 'version': 'v1-3-0', 'resource': 'bps'}])
 
+def pill_checks(chart):
+    """The install form's prerequisite pill: the version only when there is one, never a bare "found"."""
+    def pill(st, found):
+        row = tbi.widget(chart, 'Listy', 'blueprint-install-prereq-list', 'dataSource', {'prereq': {'rows': [{'name': 'x', 'state': st, 'found': found, 'tone': 'green'}]}}, {})[0]
+        return (row['stateKey'], row['stateText'], row['stateParams'])
+    P = 'app.marketplace.install.prereq-state-'
+    expect('pill: met with a version', pill('met', '1.2.0'), (P + 'met-found', 'Met · {found}', {'found': '1.2.0', 'missing': 0, 'count': 0}))
+    expect('pill: met without one', pill('met', '')[:2], (P + 'met-plain', 'Met'))
+    expect('pill: not met with a version', pill('notmet', '1.2.0'), (P + 'notmet-found', 'Not met · {found}', {'found': '1.2.0', 'missing': 0, 'count': 0}))
+    expect('pill: not met without one', pill('notmet', '')[:2], (P + 'notmet-plain', 'Not met'))
+    expect('pill: another state keeps its own key', pill('notfound', '')[:2], (P + 'notfound', 'Not found here'))
+
 chart = tbi.Chart(tbi.render(os.path.join(REPO, 'helm', 'marketplace-page')))
 try:
     checks(chart)
+    pill_checks(chart)
 except Exception as e:
     fails.append(f'{type(e).__name__}: {e}')
 for f in fails: print('FAIL', f)

@@ -11,15 +11,30 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [name]
+  apiRef:
+    name: component-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     title: Pods
     titleKey: app.observability.component.pods
     titleVariant: eyebrow
     variant: outlined
+    allowedResources:
+      - tables
+      - paragraphs
     items:
       - resourceRefId: component-detail-pods
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ if (.podsFailed // false) then [ { resourceRefId: "component-detail-pods-failed" } ] else [ { resourceRefId: "component-detail-pods" } ] end }'
   resourcesRefs:
     items:
+      - id: component-detail-pods-failed
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: component-detail-pods-failed
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
       - id: component-detail-pods
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: component-detail-pods

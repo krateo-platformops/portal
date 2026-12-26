@@ -234,6 +234,9 @@
       "app.shared.reason-composition.chart-renderable-false-values-schema-violation",
       "app.shared.reason-composition.chart-renderable-true-renderable",
       "app.shared.reason-composition.chart-renderable-unknown-grant-not-settled",
+      "app.shared.reason-composition.fields-declared-false-undeclared-fields",
+      "app.shared.reason-composition.fields-declared-true-all-declared",
+      "app.shared.reason-composition.fields-declared-unknown-not-checked",
       "app.shared.reason-composition.rbac-complete-false-apply-failed",
       "app.shared.reason-composition.rbac-complete-false-grant-refused",
       "app.shared.reason-composition.rbac-complete-false-namespace-terminating",
@@ -476,6 +479,9 @@
       "app.shared.reason-composition.chart-renderable-false-values-schema-violation",
       "app.shared.reason-composition.chart-renderable-true-renderable",
       "app.shared.reason-composition.chart-renderable-unknown-grant-not-settled",
+      "app.shared.reason-composition.fields-declared-false-undeclared-fields",
+      "app.shared.reason-composition.fields-declared-true-all-declared",
+      "app.shared.reason-composition.fields-declared-unknown-not-checked",
       "app.shared.reason-composition.rbac-complete-false-apply-failed",
       "app.shared.reason-composition.rbac-complete-false-grant-refused",
       "app.shared.reason-composition.rbac-complete-false-namespace-terminating",
@@ -534,6 +540,17 @@
       "app.compositions.rollout.not-ready",
       "app.compositions.rollout.paused",
       "app.compositions.rollout.ready",
+      "app.dashboard.capacity.row-cpu",
+      "app.dashboard.capacity.row-memory",
+      "app.dashboard.capacity.row-pods",
+      "app.dashboard.capacity.row-volumes",
+      "app.dashboard.capacity.value-bytes",
+      "app.dashboard.capacity.value-bytes-used-unknown",
+      "app.dashboard.capacity.value-cores",
+      "app.dashboard.capacity.value-cores-used-unknown",
+      "app.dashboard.capacity.value-count-scaled",
+      "app.dashboard.capacity.value-count-text",
+      "app.dashboard.capacity.value-count-text-used-unknown",
       "app.dashboard.filters.chip-source",
       "app.dashboard.health.summary",
       "app.dashboard.health.title-drifting",
@@ -622,11 +639,13 @@
       "app.audit.action.create",
       "app.audit.action.deactivate-user",
       "app.audit.action.delete",
+      "app.audit.action.delete-collection",
       "app.audit.action.export",
       "app.audit.action.grant-exchange",
       "app.audit.action.group-create",
       "app.audit.action.group-delete",
       "app.audit.action.group-describe",
+      "app.audit.action.head",
       "app.audit.action.idp-account-created",
       "app.audit.action.idp-credential-removed",
       "app.audit.action.idp-credential-set",
@@ -639,17 +658,21 @@
       "app.audit.action.idp-setup-link-used",
       "app.audit.action.idp-signin",
       "app.audit.action.idp-signout",
+      "app.audit.action.list",
       "app.audit.action.login",
       "app.audit.action.membership-join",
       "app.audit.action.membership-join-self",
       "app.audit.action.membership-leave",
       "app.audit.action.membership-leave-self",
+      "app.audit.action.options",
       "app.audit.action.pam-replay",
       "app.audit.action.pam-request",
       "app.audit.action.pam-stream",
+      "app.audit.action.read",
       "app.audit.action.revoke-binding",
       "app.audit.action.session-logout",
       "app.audit.action.update",
+      "app.audit.action.watch",
       "app.audit.table.on-server",
       "app.audit.table.outcome-denied",
       "app.audit.table.outcome-failure",
@@ -831,6 +854,9 @@
       "app.shared.reason-composition.chart-renderable-false-values-schema-violation",
       "app.shared.reason-composition.chart-renderable-true-renderable",
       "app.shared.reason-composition.chart-renderable-unknown-grant-not-settled",
+      "app.shared.reason-composition.fields-declared-false-undeclared-fields",
+      "app.shared.reason-composition.fields-declared-true-all-declared",
+      "app.shared.reason-composition.fields-declared-unknown-not-checked",
       "app.shared.reason-composition.rbac-complete-false-apply-failed",
       "app.shared.reason-composition.rbac-complete-false-grant-refused",
       "app.shared.reason-composition.rbac-complete-false-namespace-terminating",
@@ -876,6 +902,10 @@
       "app.shared.reason-composition.synced-unknown-not-observed"
     ],
     "RESTAction/dashboard-tenants": [
+      "app.dashboard.tenants.quota-cores",
+      "app.dashboard.tenants.quota-cores-used-unknown",
+      "app.dashboard.tenants.quota-gib",
+      "app.dashboard.tenants.quota-gib-used-unknown",
       "app.shared.composition-state.degraded",
       "app.shared.composition-state.drift",
       "app.shared.composition-state.failed",
@@ -974,7 +1004,8 @@
     "Button/dashboard-fc-delete": {
       "actions.rest[0].successMessage": "app.compositions.detail.deleted",
       "disabledReason": [
-        "app.compositions.edit.denied"
+        "app.compositions.edit.denied",
+        "app.compositions.write.version-unknown"
       ],
       "label": "app.compositions.detail.delete"
     },
@@ -1154,6 +1185,13 @@
         "app.dashboard.returning.subtitle-ready"
       ]
     },
+    "Paragraph/dashboard-capacity-note": {
+      "text": [
+        "app.dashboard.capacity.note-failed",
+        "app.dashboard.capacity.note-none",
+        "app.dashboard.capacity.note-unlimited"
+      ]
+    },
     "Paragraph/dashboard-capacity-over-time": {
       "text": "app.dashboard.capacity.over-time-empty"
     },
@@ -1209,6 +1247,11 @@
     "Paragraph/dashboard-help-text": {
       "text": "app.dashboard.first-visit.help-text"
     },
+    "Paragraph/dashboard-hidden-note": {
+      "text": [
+        "app.dashboard.hidden-note.text"
+      ]
+    },
     "Paragraph/dashboard-needs-calm-text": {
       "text": [
         "app.dashboard.needs.calm",
@@ -1217,6 +1260,15 @@
     },
     "Paragraph/dashboard-needs-calm-unchecked": {
       "text": "app.dashboard.needs.unchecked"
+    },
+    "Paragraph/dashboard-needs-empty": {
+      "text": [
+        "app.dashboard.needs.calm",
+        "app.dashboard.needs.empty-fault",
+        "app.dashboard.needs.empty-other",
+        "app.dashboard.needs.empty-todo",
+        "app.dashboard.needs.empty-warning"
+      ]
     },
     "Paragraph/dashboard-needs-more": {
       "text": [
@@ -1245,6 +1297,9 @@
         "app.dashboard.recent.note-failed",
         "app.dashboard.returning.recent-no-access"
       ]
+    },
+    "Paragraph/dashboard-returning-unread": {
+      "text": "app.dashboard.returning.unread"
     },
     "Paragraph/dashboard-scope-create": {
       "text": [

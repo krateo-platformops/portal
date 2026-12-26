@@ -21,5 +21,9 @@ spec:
   widgetDataTemplate:
   - forPath: description
     expression: '${ if (.approval.view // "") == "unknown" then "The groups that can approve could not be read, so approving is not offered here." else ("Version " + (.approval.version // "") + " is waiting for a rollout approver. Only members of " + ((.approval.approvers // []) | join(", ")) + " can approve it.") end  + (if (.approval.stays // "") != "" and (.approval.usageDiff // null) == null then " " + .approval.stays else "" end) }'
+  - forPath: descriptionKey
+    expression: '${ .approval.waitingKey // "" }'
+  - forPath: descriptionParams
+    expression: '${ { version: (.approval.version // ""), groups: ((.approval.approvers // []) | join(", ")), stays: (if (.approval.usageDiff // null) != null then "none" else (.approval.staysKind // "none") end), current: (.approval.staysKeyParams.current // ""), next: (.approval.staysKeyParams.next // "") } }'
   resourcesRefs:
     items: []

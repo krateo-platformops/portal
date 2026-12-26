@@ -21,7 +21,8 @@ WHAT IT GUARDS.
   - A paused composition needs no one (decided 2026-11-25): it is never in Open issues, the strip, the
     facet's count or the prompt's list, and never counted Ready; the calm line names it apart. A
     composition's class is portal.compositionStateDefs' state, and what needs someone is its
-    compositionNeedsAttention plus Pending (copied byte-identical from helm/portal).
+    compositionNeedsAttention (copied byte-identical from helm/portal); a composition still being created is
+    not one of them, so every count on the page is the Compositions list's Not ready.
     (This carries over test-dashboard-assessable.py's rule, which the removed stat cards held.)
   - ?source= drives the strip, the cards, the calm line and the prompt; the facet counts stay over
     the other filters; the facet is hidden with fewer than two sources (decision Q2); the chips
@@ -324,6 +325,8 @@ def inbox(extras=None, gates=None, raw=None, errors=None):
     for g in ALL_GATES:
         if (gates or {}).get(g, True) is True:
             d['gate' + g] = jq(STAGES['gate' + g]['filter'], {'gate' + g: {'metadata': {'name': 'page-' + g.lower()}}})
+        elif isinstance(gates[g], dict):      # the gate's read FAILED (not a refusal): its own error entry
+            d['gate' + g + 'Error'] = [gates[g]]
         else:
             d['gate' + g + 'Error'] = [{'message': f'flexes.widgets.templates.krateo.io "page-{g.lower()}" is forbidden'}]
     for name, st in STAGES.items():
@@ -561,18 +564,17 @@ def _():
              unknown('helm-running', 'HelmOperationInProgress', 'False'), unknown('deleting', 'Deleting', 'False')]
     out = inbox(raw={'allCompositions': {'items': COMPS_DEMO + extra}})
     c = out['compositions']
-    check('defects: InventoryNotRecorded, ChildrenForbidden, a failure and the four converging reasons are not Ready', c['notReady'], 7)
+    check('defects: ChildrenForbidden and a failure are not Ready; InventoryNotRecorded and the four converging reasons are being created, not counted', c['notReady'], 2)
     check('defects: ZeroEvidence still set aside', c['notAssessable'], 2)
-    check('defects: each problem is classed, the paused one is none', sorted((p['name'], p['class']) for p in c['problems']), [
-        ('broken', 'failed'), ('children-forbidden', 'failed'),
-        ('creating', 'pending'), ('deleting', 'pending'), ('helm-pending', 'pending'), ('helm-running', 'pending'), ('inventory-not-recorded', 'pending')])
+    check('defects: each problem is classed, the paused one and the ones being created are none', sorted((p['name'], p['class']) for p in c['problems']), [
+        ('broken', 'failed'), ('children-forbidden', 'failed')])
     got = page(out)
-    check('defects: the tile goes red', got['strip'][4], ('Compositions not Ready', '7', 'of 89', 'red'))
+    check('defects: the tile goes red', got['strip'][4], ('Compositions not Ready', '2', 'of 89', 'red'))
     check('defects: and is highlighted (at 0 it is plain, see every source present)', got['strip_hl'][4], True)
     card = next(c for c in got['cards'] if c['subSecondaryText'] == 'Compositions')
     check('defects: one card, a fault, names capped at three', (card['primaryText'], card['subPrimaryText'], card['description'], card['color']),
-          ('7 compositions not Ready', 'inventory-not-recorded, children-forbidden, broken and 4 more',
-           '7 not Ready', 'red'))
+          ('2 compositions not Ready', 'children-forbidden, broken',
+           '2 not Ready', 'red'))
     zero = [i for i in COMPS_DEMO if i['status']['conditions'][0]['reason'] == 'ZeroEvidence']
     out = inbox(raw={'allCompositions': {'items': zero}})
     check('only ZeroEvidence: nothing not Ready, nothing needs anyone', (out['compositions']['notReady'], out['sources'][4]['items']), (0, 0))
@@ -586,7 +588,7 @@ def _():
                                                               failing(unknown('children-forbidden', 'ChildrenForbidden'))]}})
     check('Unknown/ObserveFailed + Synced=False: failed; with Synced=True: pending; ChildrenForbidden is failed (portal#719)',
           sorted((p['name'], p['class']) for p in out['compositions']['problems']),
-          [('alerts-page', 'failed'), ('children-forbidden', 'failed'), ('first-observe', 'pending')])
+          [('alerts-page', 'failed'), ('children-forbidden', 'failed')])
     states = {t['key']: (t['value'], t['color'], t['highlight']) for t in out['health']['tiles']}
     check('health: a failed one is Not ready, red and standing out; a drifting one is orange; a converging one is Creating, neutral; ZeroEvidence is Unknown; ChildrenForbidden is Not ready',
           (states['not-ready'], states['drifting'][1:], states.get('creating', ('0', '', False))[1:], int(states['unknown'][0]) >= 1, states['unknown'][1:]),
@@ -621,9 +623,9 @@ def _():
     out = inbox(raw=dict(QUIET_RAW, allCompositions={'items': mixed}))
     got = page(out)
     card = next(x for x in got['cards'] if x['subSecondaryText'] == 'Compositions')
-    check('mixed: the card counts the failed and the pending one, never the paused one',
-          (out['sources'][4]['items'], card['primaryText'], card['subPrimaryText'], card['description']),
-          (2, '2 compositions not Ready', 'broken, creating', '2 not Ready'))
+    check('mixed: the card counts the failed one, never the paused one nor the one being created',
+          (out['sources'][4]['items'], card['primaryText'], card['subPrimaryText']),
+          (1, '1 composition not Ready', 'broken'))
 
 
 # --- 2c. a drifting composition is not Ready (decided 2026-11-25) ----------------------------------
@@ -669,17 +671,17 @@ def _():
 
 
 # --- 2d. the not Ready tile's colour, computed by dashboard-inbox (decided 2026-11-25) --------------
-@case('the not Ready tile is red for a failure, orange for converging')
+@case('the not Ready tile is red for a failure, never lit by a composition being created')
 def _():
     base = QUIET_RAW['allCompositions']['items']
     def tile(extra):
         out = inbox(raw=dict(QUIET_RAW, allCompositions={'items': base + extra}))
         return out['compositions'].get('notReadyTone'), page(out)['strip'][4]
     check('none not Ready: no colour', tile([]), ('', ('Compositions not Ready', '0', 'of 81', None)))
-    check('only converging (Creating, Deleting): orange', tile([unknown('creating', 'Creating', 'False'), unknown('deleting', 'Deleting', 'False')]),
-          ('warn', ('Compositions not Ready', '2', 'of 83', 'orange')))
-    check('one failed among converging: red', tile([unknown('creating', 'Creating', 'False'), unknown('broken', 'ApplyFailed', 'False')]),
-          ('bad', ('Compositions not Ready', '2', 'of 83', 'red')))
+    check('only converging (Creating, Deleting): being created, not a problem, no colour', tile([unknown('creating', 'Creating', 'False'), unknown('deleting', 'Deleting', 'False')]),
+          ('', ('Compositions not Ready', '0', 'of 83', None)))
+    check('one failed among converging: red, and counts the failed one only', tile([unknown('creating', 'Creating', 'False'), unknown('broken', 'ApplyFailed', 'False')]),
+          ('bad', ('Compositions not Ready', '1', 'of 83', 'red')))
     check('ChildrenForbidden is failed: red', tile([unknown('locked', 'ChildrenForbidden')])[0], 'bad')
     degraded = unknown('web', 'Available', 'True')
     degraded['status']['workloadHealthy'] = False
@@ -692,7 +694,45 @@ def _():
           ('', ('Compositions not Ready', '0', 'of 82', None)))
 
 
+# --- 2e. one rule everywhere: a composition being created is not a problem (portal walk, 28 Dec) ---------
+@case('mixed states: the tile, the card, its names, the health tiles and the prompt all count the list\'s Not ready')
+def _():
+    base = QUIET_RAW['allCompositions']['items']
+    paused = [i for i in COMPS_DEMO if i['metadata']['name'] == 'acme-feedback-controller']
+    creating = [unknown('creating-%02d' % n, 'Creating', 'False') for n in range(35)]
+    out = inbox(raw=dict(QUIET_RAW, allCompositions={'items': base + [unknown('broken', 'ApplyFailed', 'False'), drifting('drifted')] + creating + paused}))
+    got = page(out)
+    c = out['compositions']
+    tiles = {t['key']: t['value'] for t in out['health']['tiles']}
+    check('the health card counts the list\'s states', (tiles['not-ready'], tiles['creating'], tiles['drifting'], tiles['paused']), ('1', '35', '1', '1'))
+    check('the tile counts the health card\'s Not ready, not the ones being created', (c['notReady'], got['strip'][4][1]), (1, tiles['not-ready']))
+    check('the problems name the failed and the drifting one only', sorted(p['name'] for p in c['problems']), ['broken', 'drifted'])
+    card = next(x for x in got['cards'] if x['subSecondaryText'] == 'Compositions')
+    check('the card counts the same two and names them', (out['sources'][4]['items'], card['primaryText'], card['subPrimaryText']),
+          (2, '2 compositions need attention', 'broken, drifted'))
+    check('the prompt counts the same', 'composition' in got['ask'][1] and '36' not in got['ask'][1] and 'creating-' not in got['ask'][1], True)
+    only = inbox(raw=dict(QUIET_RAW, allCompositions={'items': base + creating}))
+    gotq = page(only)
+    check('only ones being created: no tile count, no card, the calm line holds', (only['compositions']['notReady'], only['sources'][4]['items'], gotq['strip'][4][1], gotq['panel']), (0, 0, '0', None))
+
+
 # --- 3. each source absent (its page is not the caller's) -------------------------------------------
+@case('a source whose page gate could not be read is shown as not read, not left out')
+def _():
+    titles = {'Incidents': 'Open incidents', 'Alerts': 'Alerts firing', 'Agents': 'Agent gateway gaps',
+              'Reviews': 'Waiting for a decision', 'Compositions': 'Compositions not Ready'}
+    labels = {'Incidents': 'Incidents', 'Alerts': 'Alerts', 'Agents': 'Agents', 'Reviews': 'Platform review', 'Compositions': 'Compositions'}
+    for g in GATES:
+        for why, err in (('500', {'code': 500, 'message': 'internal error'}), ('timeout', {'message': 'context deadline exceeded'})):
+            got = page(inbox(gates={g: err}))
+            tile = next((t for t in got['strip'] if t[0] == titles[g]), None)
+            check(f'gate {g} {why}: the tile is "-", could not be read', tile and tile[2], 'could not be read')
+            check(f'gate {g} {why}: a card says it could not be read', labels[g] + ' could not be read' in [c['primaryText'] for c in got['cards']], True)
+    # A 404 of the gate (the page is not installed) is absent, like a refusal.
+    got = page(inbox(gates={'Incidents': {'code': 404, 'message': 'not found'}}))
+    check('gate 404: no tile', titles['Incidents'] in [t[0] for t in got['strip']], False)
+
+
 @case('a source whose page is not the caller\'s is absent')
 def _():
     titles = {'Incidents': 'Open incidents', 'Alerts': 'Alerts firing', 'Agents': 'Agent gateway gaps',
@@ -727,7 +767,7 @@ def _():
 # The gates are arrays ([true] / []) that the data stages iterate over: snowplow skips a stage whose iterator has no item (no
 # request, no token read), so an API group the cluster does not serve (kagent, review, agentgateway, the gateway API) is not
 # dialled, and not answered 404, for a caller whose page for it is not installed.
-STAGES_OF_GATE = {'Incidents': ['incidents'], 'Alerts': ['alerts'], 'Reviews': ['proposals'],
+STAGES_OF_GATE = {'Incidents': ['incidents', 'incidentNamespaces'], 'Alerts': ['alerts', 'alertNamespaces'], 'Reviews': ['proposals'],
                   'Agents': ['agents', 'servers', 'routes', 'policies']}
 SHARED_STAGES = ['crds', 'definitions', 'targets']
 
@@ -755,8 +795,40 @@ def _():
     check('gate open: the same page as always', page(inbox()), opened)
     check('the gates are arrays the stages iterate over (a boolean would not skip anything)',
           sorted((n, (st.get('dependsOn') or {}).get('name')) for n, st in STAGES.items() if (st.get('dependsOn') or {}).get('iterator', '').startswith('.gate')),
-          sorted([('incidents', 'gateIncidents'), ('alerts', 'gateAlerts'), ('proposals', 'gateReviews'), ('agents', 'gateAgents'), ('servers', 'gateAgents'),
+          sorted([('incidents', 'gateIncidents'), ('incidentNamespaces', 'gateIncidents'), ('alerts', 'gateAlerts'), ('alertNamespaces', 'gateAlerts'), ('proposals', 'gateReviews'), ('agents', 'gateAgents'), ('servers', 'gateAgents'),
                   ('routes', 'gateAgents'), ('policies', 'gateAgents')]))
+
+
+@case('a source the caller may list in no namespace is left out, not counted as 0 (walk, 28 Dec)')
+def _():
+    titles = lambda out: [t[0] for t in page(out)['strip']]  # noqa: E731
+    full = titles(inbox())
+    check('control: with no answer about the namespaces both tiles are drawn', ('Open incidents' in full, 'Alerts firing' in full), (True, True))
+    out = inbox(raw={'incidentNamespaces': {'items': []}, 'alertNamespaces': {'items': []}})
+    got = titles(out)
+    check('the caller may list incidents and alerts in no namespace: neither tile claims a 0', ('Open incidents' in got, 'Alerts firing' in got), (False, False))
+    check('their cards and the prompt do not name them either', [s['key'] for s in out['sources']] and [k for k in [s['key'] for s in out['sources']] if k in ('incidents', 'alerts')], [])
+    some = titles(inbox(raw={'incidentNamespaces': {'items': [{'metadata': {'name': 'a'}}]}, 'alertNamespaces': {'items': [{'metadata': {'name': 'a'}}]}}))
+    check('a namespace where they may list: both drawn, even at 0', ('Open incidents' in some, 'Alerts firing' in some), (True, True))
+    failed = titles(inbox(raw={'incidentNamespaces': None}, errors={'incidentNamespacesError': [{'message': 'boom'}]}))
+    check('the namespaces could not be read: still counted as before', 'Open incidents' in failed, True)
+    # NO ANSWER IS NOT "NONE": the namespaces could not be read and nothing came back = a failed read ("could not be read"), never a 0 ("all fine"); rows that came back prove the caller can list.
+    src = lambda out, k: [s for s in out['sources'] if s['key'] == k][0]['failed']  # noqa: E731
+    out = inbox(raw={'incidents': {'items': []}, 'alerts': {'items': []}, 'incidentNamespaces': None, 'alertNamespaces': None}, errors={'incidentNamespacesError': [{'message': 'boom'}], 'alertNamespacesError': [{'message': 'boom'}]})
+    check('namespaces unread and nothing came back: both sources are failed reads, not 0', (src(out, 'incidents'), src(out, 'alerts')), (True, True))
+    with_rows = inbox(raw={'incidentNamespaces': None, 'alertNamespaces': None}, errors={'incidentNamespacesError': [{'message': 'boom'}], 'alertNamespacesError': [{'message': 'boom'}]})
+    check('CONTROL namespaces unread but rows came back: the rows, not failed reads', (src(with_rows, 'incidents'), src(with_rows, 'alerts')), (False, False))
+
+
+@case('the strip is left out when the Compositions tile would be alone in it')
+def _():
+    titles = lambda out: [t[0] for t in page(out)['strip']]  # noqa: E731
+    only = inbox(gates={'Incidents': False, 'Alerts': False, 'Agents': False, 'Reviews': False, 'Clusters': False})
+    check('only the Compositions source: no strip (the health card beside it shows the same figures)', titles(only), [])
+    two = inbox(gates={'Alerts': False, 'Agents': False, 'Reviews': False, 'Clusters': False})
+    check('two sources: both tiles stay', titles(two), ['Open incidents', 'Compositions not Ready'])
+    none_but_one = inbox(gates={'Compositions': False, 'Agents': False, 'Reviews': False, 'Clusters': False, 'Alerts': False})
+    check('a single tile that is not Compositions stays', titles(none_but_one), ['Open incidents'])
 
 
 # What each source's clause in the prompt always says, and no other clause does.
@@ -1110,8 +1182,8 @@ def _():
          ('1 agent not reachable through the gateway', 'Fault', 'Agents', '/agents')]))
     check('?view=table: the chips keep it', got['chips'][1][3], '/dashboard?state=fault&view=table')
     got = needs_list(inbox(extras={'state': 'warning'}))
-    check('a picked state with no item: listed at 0 so it can be left, and said', ([c for c in got['chips'] if c[0] == 'Warnings'][0], got['titles'], got['kids'], got['empty']),
-          (('Warnings', 0, True, '/dashboard?state=warning'), [], ['dashboard-needs-state-chips', 'dashboard-needs-empty'], 'No warning right now.'))
+    check('a picked state with no item: listed at 0 so it can be left, and said (the literal is the generic sentence, each state has its own catalog key)', ([c for c in got['chips'] if c[0] == 'Warnings'][0], got['titles'], got['kids'], got['empty']),
+          (('Warnings', 0, True, '/dashboard?state=warning'), [], ['dashboard-needs-state-chips', 'dashboard-needs-empty'], 'Nothing in this state right now.'))
     got = needs_list(inbox(extras={'state': 'bogus'}))
     check('an unknown state is All', got['chips'][0][2], True)
     got = needs_list(inbox(errors={'incidentsError': [{'message': 'forbidden', 'code': 403}]}))
@@ -1249,7 +1321,6 @@ _RID = "LogAttributes['krateo.audit.request_id']"
 _PH = "LogAttributes['krateo.audit.record_phase']"
 _AK = "if(LogAttributes['krateo.audit.affected_user.uid'] != '', LogAttributes['krateo.audit.affected_user.uid'], LogAttributes['krateo.audit.affected_user.name'])"
 # Which records count (portal#1058), written out here independently of the chart's define.
-POP = POP + (f" AND (ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit/action') OR {_RID} = '' OR {_PH} != 'intent' OR ({_RID} NOT IN (SELECT {_RID} FROM krateo_audit WHERE ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit/action') AND {_PH} = 'result' AND {_RID} != '' AND Timestamp > now() - INTERVAL 7 DAY) AND (startsWith(LogAttributes['krateo.action'], 'group.') OR {_RID} NOT IN (SELECT {_RID} FROM krateo_audit WHERE ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit/action') AND {_PH} = 'intent' AND startsWith(LogAttributes['krateo.action'], 'group.') AND {_RID} != '' AND Timestamp > now() - INTERVAL 7 DAY))))")
 _EV = "LogAttributes['krateo.audit.source_event.id']"
 # The identity provider's sign-in the platform's own sign-in already shows, written out independently of the chart (test-audit-page.py's IDP_SHOWN).
 _IDP = 'github.com/krateo-platformops/identity-lifecycle/audit/idp'
@@ -1260,18 +1331,26 @@ _OC = ("if(LogAttributes['krateo.audit.record_phase'] = 'intent', 'started', "
 _ACT = "LogAttributes['krateo.action']"
 _AUTHN_ACTS = "'authn.login.oidc', 'authn.login.basic', 'authn.login.ldap', 'authn.login.oauth', 'authn.stepup.oidc'"
 _AUTHN = 'github.com/krateo-platformops/authn/audit'
-_IDP_SHOWN = (f"(ScopeName != '{_IDP}' OR {_ACT} != 'idp.signin' OR {_OC} != 'success' OR {_H} = '' OR {_C} = '' OR ({_T}, {_H}, {_C}, {_R}, {_EV}) "
-              f"NOT IN (SELECT tms, hh, cc, rr, ee FROM (SELECT tms, hh, cc, rr, ee, (sc = '{_IDP}' AND act = 'idp.signin' AND oc = 'success') AS is_idp, "
-              f"max(sc = '{_AUTHN}' AND act IN ({_AUTHN_ACTS}) AND oc = 'success') OVER (PARTITION BY hh, cc ORDER BY tms RANGE BETWEEN 60000 PRECEDING AND 600000 FOLLOWING) AS has_authn "
-              f"FROM (SELECT {_T} AS tms, ScopeName AS sc, {_ACT} AS act, {_OC} AS oc, {_H} AS hh, {_C} AS cc, {_R} AS rr, {_EV} AS ee FROM krateo_audit "
-              f"WHERE ScopeName IN ('{_IDP}', '{_AUTHN}') AND {_ACT} IN ('idp.signin', {_AUTHN_ACTS}) AND {_H} != '' AND {_C} != '' "
-              "AND Timestamp > now() - INTERVAL 7 DAY - INTERVAL 1 MINUTE)) WHERE is_idp = 1 AND has_authn = 1))")
+# ONE PASS reads both lookups (the results and group intents of an id, the sign-ins the platform already shows) in one scalar of three arrays, written out here
+# independently of the chart (audit.sql.links, as test-audit-page.py's LINKS).
+_PAIRED = "'github.com/krateo-platformops/identity-lifecycle/audit/action'"
+_LINKS = ("(SELECT groupArrayArray(res_ids), groupArrayArray(gint_ids), groupArrayArray(hidden) FROM (SELECT hh, cc, groupArrayIf(rid, is_res) AS res_ids, groupArrayIf(rid, is_gint) AS gint_ids, groupArrayIf(tuple(tms, rr, ee), is_idp) AS idps, groupArrayIf(tms, is_authn) AS atimes, "
+          "arrayMap(i -> sipHash128(i.1, hh, cc, i.2, i.3), arrayFilter(i -> arrayExists(x -> x >= i.1 - 60000 AND x <= i.1 + 600000, atimes), idps)) AS hidden FROM (SELECT tms, hh, cc, rr, ee, rid, "
+          f"(sc = '{_IDP}' AND act = 'idp.signin' AND oc = 'success') AS is_idp, (sc = '{_AUTHN}' AND act IN ({_AUTHN_ACTS}) AND oc = 'success') AS is_authn, (sc IN ({_PAIRED}) AND ph = 'result') AS is_res, "
+          f"(sc IN ({_PAIRED}) AND ph = 'intent' AND startsWith(act, 'group.')) AS is_gint FROM (SELECT {_T} AS tms, ScopeName AS sc, {_ACT} AS act, {_OC} AS oc, {_H} AS hh, {_C} AS cc, {_R} AS rr, {_EV} AS ee, {_RID} AS rid, {_PH} AS ph "
+          f"FROM krateo_audit WHERE Timestamp > now() - INTERVAL 7 DAY - INTERVAL 1 MINUTE AND ((ScopeName IN ('{_IDP}', '{_AUTHN}') AND {_ACT} IN ('idp.signin', {_AUTHN_ACTS}) AND {_H} != '' AND {_C} != '') "
+          f"OR (ScopeName IN ({_PAIRED}) AND {_RID} != '' AND Timestamp > now() - INTERVAL 7 DAY AND ({_PH} = 'result' OR ({_PH} = 'intent' AND startsWith({_ACT}, 'group.'))))))) GROUP BY hh, cc))")
+# Which records count (portal#1058) and the sign-in the platform already shows (test-audit-page.py's COUNTED and IDP_SHOWN).
+POP = POP + (f" AND (ScopeName NOT IN ({_PAIRED}) OR {_RID} = '' OR {_PH} != 'intent' OR ({_RID} NOT IN (SELECT arrayJoin(tupleElement({_LINKS}, 1))) "
+             f"AND (startsWith(LogAttributes['krateo.action'], 'group.') OR {_RID} NOT IN (SELECT arrayJoin(tupleElement({_LINKS}, 2))))))")
+_IDP_SHOWN = (f"(ScopeName != '{_IDP}' OR {_ACT} != 'idp.signin' OR {_OC} != 'success' OR {_H} = '' OR {_C} = '' OR "
+              f"sipHash128({_T}, {_H}, {_C}, {_R}, {_EV}) NOT IN (SELECT arrayJoin(tupleElement({_LINKS}, 3))))")
 POP = POP + " AND " + _IDP_SHOWN
 _DK = (f"if({_RID} != '', concat({_RID}, '|', {_PH}, '|', LogAttributes['krateo.action'], '|', {_AK}), "
        f"if({_EV} != '', concat('idp|', {_R}, '|', {_EV}, '|', LogAttributes['krateo.action']), '')), if({_RID} != '' OR {_EV} != '', 0, _part_index), if({_RID} != '' OR {_EV} != '', 0, _part_offset)")
 DRY = "(LogAttributes['krateo.audit.dry_run'] = 'true' OR endsWith(LogAttributes['krateo.action'], '.dryRun'))"
 SELECT = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, "
-          "LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, "
+          "LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, LogAttributes['krateo.audit.verb'] AS verb, "
           "LogAttributes['k8s.resource.resource'] AS res, LogAttributes['k8s.resource.kind'] AS kind, "
           "LogAttributes['k8s.resource.group'] AS grp, LogAttributes['k8s.resource.name'] AS name, "
           "LogAttributes['k8s.namespace.name'] AS ns, LogAttributes['outcome'] AS outcome, "
@@ -1376,7 +1455,7 @@ def capacity(out):
         'items': items,
         'rows': [(i['label'], i['value']) for i in resolved('dashboard-capacity-rows', 'Descriptions', out)['items']]
                 if 'dashboard-capacity-rows' in items else None,
-        'note': (note['text'], note['type']) if 'dashboard-capacity-note' in items else None,
+        'note': (note['textKey'], note['type']) if 'dashboard-capacity-note' in items else None,
         'over': (named(DASH, 'Paragraph', 'dashboard-capacity-over-time-label')['spec']['widgetData'],
                  named(DASH, 'Paragraph', 'dashboard-capacity-over-time')['spec']['widgetData']['text']),
     }
@@ -1394,6 +1473,18 @@ def ra_defs():
     return f[:f.index('((.projects // "") | tostring) as $projects')]
 
 
+@case('capacity: a used count in the limit\'s unit reaches the widget as a number and a unit, so its decimal mark follows the language')
+def _():
+    out = cap_out([quota('big', {'pods': '10k', 'persistentvolumeclaims': '1G'}, {'pods': '1500', 'persistentvolumeclaims': '30'})])
+    items = {i['labelKey']: i for i in resolved('dashboard-capacity-rows', 'Descriptions', out)['items']}
+    pods = items['app.dashboard.capacity.row-pods']
+    check('capacity count: 1500 of 10k is 1.5 + k beside the quota\'s own limit text', (pods['value'], pods['valueKey'], pods['valueParams']),
+          ('1.5k of 10k', 'app.dashboard.capacity.value-count-scaled', {'limit': '10k', 'used': 1.5, 'usedUnit': 'k'}))
+    pvc = items['app.dashboard.capacity.row-volumes']
+    check('capacity count: 30 of 1G stays text (it does not reach the unit)', (pvc['value'], pvc['valueKey'], pvc['valueParams']),
+          ('30 of 1G', 'app.dashboard.capacity.value-count-text', {'limit': '1G', 'used': '30'}))
+
+
 @case('capacity: one namespace with a quota')
 def _():
     out = cap_out([quota('compute', {'pods': '10', 'requests.cpu': '4', 'requests.memory': '8Gi', 'persistentvolumeclaims': '5'},
@@ -1405,6 +1496,13 @@ def _():
           ['dashboard-capacity-rows', 'dashboard-capacity-over-time-label', 'dashboard-capacity-over-time'])
     check('capacity: each resource, used of limit, in human units', got['rows'],
           [('Pods', '3 of 10'), ('CPU', '1.5 of 4 cores'), ('Memory', '3.2 GiB of 8 GiB'), ('Volumes (PVCs)', '2 of 5')])
+    # Every row carries its catalog keys beside the English literal (the keys of request 363, and the count text of request 443).
+    check('capacity: each row reaches the widget with its label key, value key and the figures as params',
+          [(i['labelKey'], i['valueKey'], i['valueParams']) for i in resolved('dashboard-capacity-rows', 'Descriptions', out)['items']],
+          [('app.dashboard.capacity.row-pods', 'app.dashboard.capacity.value-count-text', {'limit': '10', 'used': '3'}),
+           ('app.dashboard.capacity.row-cpu', 'app.dashboard.capacity.value-cores', {'hard': 4000, 'used': 1500}),
+           ('app.dashboard.capacity.row-memory', 'app.dashboard.capacity.value-bytes', {'hard': 80, 'hardUnit': 'GiB', 'used': 32, 'usedUnit': 'GiB'}),
+           ('app.dashboard.capacity.row-volumes', 'app.dashboard.capacity.value-count-text', {'limit': '5', 'used': '2'})])
     check('capacity: Use over time is the fixed sentence, under an eyebrow', got['over'],
           ({'text': 'Use over time', 'textKey': 'app.dashboard.capacity.over-time-label', 'variant': 'eyebrow'}, OVER_TIME))
     check('capacity: the data keeps the numbers in base units', [(r['key'], r['used'], r['hard']) for r in out['capacity']['rows']],
@@ -1434,8 +1532,22 @@ def _():
     # Units through the whole path.
     units = capacity(cap_out([quota('u', {'requests.cpu': '4000m', 'requests.memory': '1Ti', 'pods': '1k'},
                                     {'requests.cpu': '5m', 'requests.memory': '512Gi', 'pods': '1e2'})]))
-    check('capacity: millicores, Ti and Gi, k and an exponent', units['rows'],
-          [('Pods', '100 of 1000'), ('CPU', '0.005 of 4 cores'), ('Memory', '512 GiB of 1 TiB')])
+    check('capacity: millicores, Ti and Gi, k (a limit of 1k prints 1k) and an exponent', units['rows'],
+          [('Pods', '100 of 1k'), ('CPU', '0.005 of 4 cores'), ('Memory', '512 GiB of 1 TiB')])
+    # A count in the quota's own short form (portal#605): the limit picks the unit, the used figure follows it.
+    big = capacity(cap_out([quota('huge', {'pods': '1G', 'persistentvolumeclaims': '10k', 'requests.cpu': '500m', 'requests.memory': '2Gi'},
+                                  {'pods': '30', 'persistentvolumeclaims': '1500', 'requests.cpu': '250m', 'requests.memory': '1Gi'})]))
+    check('capacity: 1G pods prints 1G, not 1000000000; 10k volumes; 500m CPU; 2Gi memory', big['rows'],
+          [('Pods', '30 of 1G'), ('CPU', '0.25 of 0.5 cores'), ('Memory', '1 GiB of 2 GiB'), ('Volumes (PVCs)', '1.5k of 10k')])
+    plain = capacity(cap_out([quota('p', {'pods': '30', 'persistentvolumeclaims': '1234'}, {'pods': '4', 'persistentvolumeclaims': '1000'})]))
+    check('capacity: 30 stays 30, 1234 is not rounded to 1.2k', plain['rows'], [('Pods', '4 of 30'), ('Volumes (PVCs)', '1000 of 1234')])
+    # One case each: a limit WRITTEN plain stays plain (a person who wrote 1000 never sees a suffix they did not write);
+    # one written with a suffix keeps it; one written as an exponent is the only one put in the short form.
+    check('capacity: a limit written 1000 stays 1000', capacity(cap_out([quota('w', {'pods': '1000'}, {'pods': '30'})]))['rows'], [('Pods', '30 of 1000')])
+    check('capacity: a limit written 1k stays 1k', capacity(cap_out([quota('w', {'pods': '1k'}, {'pods': '30'})]))['rows'], [('Pods', '30 of 1k')])
+    check('capacity: a limit written as an exponent is put in the short form', capacity(cap_out([quota('w', {'pods': '1e3'}, {'pods': '30'})]))['rows'], [('Pods', '30 of 1k')])
+    reach = capacity(cap_out([quota('r', {'pods': '2G'}, {'pods': '1500M'})]))
+    check('capacity: a used figure that reaches the unit is written in it', reach['rows'], [('Pods', '1.5G of 2G')])
     counting = capacity(cap_out([quota('fresh', {'pods': '10'})]))
     check('capacity: a limit not counted yet is said as unknown, never 0', counting['rows'], [('Pods', '— of 10')])
 
@@ -1459,6 +1571,9 @@ def _():
     for (text, want), value in zip(cases, got):
         ok = value == want if want is None or value is None else abs(value - want) <= abs(want) * 1e-12
         check(f'qty {text!r}', value if not ok else want, want)
+    counts = jq(defs + ' [ .[] | (countUnit) as $u | countIn($u) ]', [0, 30, 999, 1000, 1234, 10000, 1500000, 1e9, 2.5e9, 3e12])
+    check('counts: the largest SI suffix the number is an exact whole of, else plain', counts,
+          ['0', '30', '999', '1k', '1234', '10k', '1.5M', '1G', '2.5G', '3T'])
     cores = jq(defs + ' [ .[] | coresText ]', [0, 0.0004, 0.005, 0.05, 0.25, 1.5, 4, 1.234])
     check('cores: two decimals, three under a tenth, never a false 0', cores,
           ['0', '< 0.001', '0.005', '0.05', '0.25', '1.5', '4', '1.23'])
@@ -1475,11 +1590,11 @@ def _():
         got = capacity(cap_out(quotas))
         check(f'no quota, {label}: one sentence, no rows', (got['items'], got['rows'], got['note']),
               (['dashboard-capacity-note', 'dashboard-capacity-over-time-label', 'dashboard-capacity-over-time'], None,
-               ('No quota limits this namespace.', 'secondary')))
+               ('app.dashboard.capacity.note-none', 'secondary')))
         check(f'no quota, {label}: Use over time still said', got['over'][1], OVER_TIME)
     other = capacity(cap_out([quota('objects', {'services': '10', 'configmaps': '50'}, {'services': '2', 'configmaps': '9'})]))
     check('a quota on none of the four: said, not "no quota"', other['note'],
-          ("No quota limits this namespace's pods, CPU, memory or volumes.", 'secondary'))
+          ('app.dashboard.capacity.note-unlimited', 'secondary'))
 
 
 @case('capacity: a failed read')
@@ -1488,20 +1603,20 @@ def _():
               'message': 'resourcequotas is forbidden: User "cyberjoker" cannot list resource "resourcequotas" in API group "" in the namespace "team-a"'}
     BARE = 'Get "https://10.0.0.1/api/v1/namespaces/team-a/resourcequotas": dial tcp 10.0.0.1:443: i/o timeout'
     for label, err, want in (
-            ('refused (the apiserver Status)', [status], 'The quota could not be read: forbidden (HTTP 403).'),
+            ('refused (the apiserver Status)', [status], 'forbidden (HTTP 403)'),
             ('a non-2xx envelope: the code, never the body', [{'code': 502, 'message': '<html><body>Bad gateway ' + 'x' * 2000}],
-             'The quota could not be read: HTTP 502.'),
+             'HTTP 502'),
             ('a bare message: its first line, short', [BARE + '\n' + 'y' * 500],
-             'The quota could not be read: ' + BARE[:79] + '….')):
+             BARE[:79] + '…')):
         out = cap_out(None, errors={'quotasError': err})
         got = capacity(out)
-        check(f'failed, {label}: the reason, as a warning, no rows', (got['note'], got['rows']), ((want, 'warning'), None))
+        check(f'failed, {label}: the reason, as a warning, no rows', (got['note'], got['rows']), (('app.dashboard.capacity.note-failed', 'warning'), None))
         check(f'failed, {label}: never "no quota"', out['capacity']['state'], 'failed')
     # A read that recorded an error AND served a list (an iterator that half-failed) is still failed.
     half = cap_out([quota('compute', {'pods': '10'}, {'pods': '1'})], errors={'quotasError': [status]})
     got = capacity(half)
     check('failed with a partial answer: still failed, no rows', (got['note'], got['rows']),
-          (('The quota could not be read: forbidden (HTTP 403).', 'warning'), None))
+          (('app.dashboard.capacity.note-failed', 'warning'), None))
 
 
 @case('capacity: zero or several namespaces, no card')

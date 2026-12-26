@@ -1,0 +1,16 @@
+{{/* The other way to give the values, on the page where the form is offered: ship them in the chart. This is the way the platform has always had, so it is said wherever values are missing, whether or not the form can be used. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-values-file
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  widgetData:
+    text: Or give them in the chart. Add a file named sandbox-values.yaml at the root of the chart, then register the new version.
+    textKey: app.blueprint-onboarding.sandbox-values.or-file
+    type: secondary
+  resourcesRefs:
+    items: []

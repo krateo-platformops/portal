@@ -91,7 +91,7 @@ def main():
         check(f'C3: install:contract:{k}: the platform sentence, verbatim', sb(ro('Failed', tc='', reason=f'install:contract:{k}'))['gloss'], "Platform's explanation: " + v)
     u = sb(ro('Failed', tc='', reason='install:contract:brand-new-rule'))
     check('a contract id the platform has no sentence for: the raw reason only', (u['reason'], u['gloss']), ('install:contract:brand-new-rule', ''))
-    check('the explanation sits under the failed alert, then the facts', [i['resourceRefId'] for i in tpl(DOCS[('Card', 'blueprint-onboard-sandbox')], {'sandbox': f}, 'items')], ['blueprint-sandbox-failed', 'blueprint-sandbox-gloss', 'blueprint-sandbox-facts', 'blueprint-sandbox-actions'])
+    check('the explanation sits under the failed alert, then the facts', [i['resourceRefId'] for i in tpl(DOCS[('Card', 'blueprint-onboard-sandbox')], {'sandbox': f}, 'items')], ['blueprint-sandbox-failed', 'blueprint-sandbox-gloss', 'blueprint-sandbox-facts', 'blueprint-sandbox-values-box', 'blueprint-sandbox-run-gated'])
 
     # --- C4, C5, C5b: the Approve gate
     a4 = ap(ro(tc='v2'))

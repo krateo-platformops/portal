@@ -194,7 +194,8 @@ check('CONTROL: once a composition exists step 1 is done and has no link', LINKS
 rdy = {**comp('web', READY, '2026-12-14T10:00:00Z', managed=[]), 'kind': 'WebApp', 'av': 'composition.krateo.io/v1-0-0'}
 gr = guide([rdy])['defaultGuide']['items']
 check('Ready: step 4 links to the composition\'s own page with the existing Open composition text',
-      LINKS(gr), [None, None, None, {'label': 'Open composition', 'labelKey': 'app.dashboard.first-composition.open', 'navigateTo': '/compositions/alex/web'}])
+      LINKS(gr), [None, None, None, {'label': 'Open composition', 'labelKey': 'app.dashboard.first-composition.open', 'navigateTo': '/compositions/alex/web?apiVersion=composition.krateo.io%2Fv1-0-0&kind=WebApp'}])
+check('a Ready composition whose kind is not known still links to the plain route', LINKS(guide([comp('web', READY, '2026-12-14T10:00:00Z', managed=[])])['defaultGuide']['items'])[3]['navigateTo'], '/compositions/alex/web')
 check('CONTROL: failed or still being created gives step 4 no link', [LINKS(guide([comp('web', FAILING, '2026-12-14T10:00:00Z')])['defaultGuide']['items'])[3], LINKS(gc)[3]], [None, None])
 check('heading and paragraph take their key from the phase', (resolved('Paragraph', 'dashboard-guide-heading', {'defaultGuide': {'titleKey': 'app.dashboard.guide-default.title-ready'}})['textKey'],
                                                             resolved('Paragraph', 'dashboard-guide-intro', {'defaultGuide': {}})['textKey']),
@@ -210,7 +211,10 @@ def inns(c, ns):
 
 def layout(items, **extra):
     # `sha256` is a snowplow builtin (the layout names its ConfigMap by it); here a stand-in, the layout's name is not what this reads.
-    return jq('def sha256: "0123456789abcdef0123456789abcdef"; ' + ra('dashboard-layout'), {'username': 'alex', 'allCompositions': items, **extra})
+    d = {'username': 'alex', 'allCompositions': items, 'admin': [{'allowed': False}], **extra}  # an explicit no unless a case says otherwise
+    if d['admin'] == 'ABSENT':
+        d.pop('admin')   # no `admin` key at all, as when the stage failed
+    return jq('def sha256: "0123456789abcdef0123456789abcdef"; ' + ra('dashboard-layout'), d)
 
 
 PLATFORM = [inns(comp(f'platform-{n}', READY, f'2026-12-1{n % 10}T10:00:00Z'), 'krateo-system') for n in range(17)]
@@ -235,8 +239,8 @@ check('a failed read of the compositions is never a first visit, platform or not
 
 
 # THE FIRST VISIT IS NOT AN ADMINISTRATOR'S: its words are addressed to somebody who is not one. An administrator with nothing, or with only the platform's own,
-# has the operator page; a person who owns nothing and is not one, or whose administrator check gave no answer (read failed: isAdmin says no, and the operator page
-# with its figures is the unsafe side), gets the first visit.
+# has the operator page; a person who owns nothing and is explicitly not one gets the first visit. A person whose administrator check gave no answer (the read
+# failed) gets neither: no answer is not a no, so they are not told they are not an administrator, and they are not given the operator figures as one either.
 ADMIN_YES = [{'verb': 'list', 'group': 'composition.krateo.io', 'resource': '*', 'namespace': '', 'name': '', 'allowed': True}]
 ADMIN_NO = [{'verb': 'list', 'group': 'composition.krateo.io', 'resource': '*', 'namespace': '', 'name': '', 'allowed': False}]
 for label, items, admin, want in [
@@ -244,9 +248,9 @@ for label, items, admin, want in [
         ('an administrator with only the platform\'s compositions', PLATFORM, ADMIN_YES, False),
         ('a person with nothing who is not an administrator', [], ADMIN_NO, True),
         ('a person with only the platform\'s compositions who is not an administrator', PLATFORM, ADMIN_NO, True),
-        ('nothing at all and the administrator check gave no answer (empty)', [], [], True),
-        ('nothing at all and the administrator check is absent', [], None, True)]:
-    extra = {} if admin is None else {'admin': admin}
+        ('nothing at all and the administrator check gave no answer (empty)', [], [], False),
+        ('nothing at all and the administrator check is absent', [], None, False)]:
+    extra = {'admin': 'ABSENT'} if admin is None else {'admin': admin}
     got = layout(items, **extra)
     check(f'{label}: first visit', got['firstVisit'], want)
     check(f'{label}: the page root draws {"the first visit" if want else "the operator page"}',
@@ -348,6 +352,10 @@ check('the RESTAction\'s answer is canRaiseRequest, and false when the read was 
 ask = named('Button', 'dashboard-first-visit-ask-team')['spec']['widgetData']
 check('the button goes to the service desk\'s Raise a request form, and its word is a catalog message (no "access request": that is the account\'s name)', (ask['actions']['navigate'][0]['path'], ask['labelKey'], 'access' in ask['label'].lower()), ('/service-desk/new?topic=another-namespace', 'app.audit.scope.ask-namespace', False))
 check('the request opens with its topic chosen, no text rides in the link', ask['actions']['navigate'][0].get('queryKeys'), None)
+pathof = lambda **d: resolved('Button', 'dashboard-first-visit-ask-team', d)['actions']['navigate'][0]['path']  # noqa: E731
+check('the support link passes the chosen tenant beside the topic, and only a single namespace: none, a list, the platform, an odd value send nothing more',
+      [pathof(projects=v) for v in ('alex', '', 'alex,bo', '~platform', 'A/b', '../x')] + [pathof()],
+      ['/service-desk/new?topic=another-namespace&tenantNamespace=alex'] + ['/service-desk/new?topic=another-namespace'] * 6)
 bp = lambda n: resolved('Listy', 'dashboard-blueprints', {'blueprints': [{'name': f'b{i}', 'createHref': f'/x/{i}'} for i in range(n)]})['grid']
 check('the blueprints fill the row: one is the full width, two are halves, three and more are three columns (one column on a phone)',
       [(bp(n)['column'], bp(n)['lg'], bp(n)['md'], bp(n)['xs']) for n in (0, 1, 2, 3, 6)], [(1, 1, 1, 1), (1, 1, 1, 1), (2, 2, 2, 1), (3, 3, 2, 1), (3, 3, 2, 1)])
@@ -568,6 +576,11 @@ check('the Delete address: a label that differs and is served for the kind, that
       guide([behind], crds=SERVED, labelServed=[{'servedVersion': 'v0-9-0', 'kind': 'WebApp'}])['first']['writeAv'], 'composition.krateo.io/v0-9-0')
 check('the Delete address: a label whose version is not served for the kind, the version read',
       guide([behind], crds=SERVED, labelServed=[{'servedVersion': 'v0-9-0', 'kind': 'Db'}])['first']['writeAv'], 'composition.krateo.io/v1-0-0')
+ERR503 = [{'code': 503, 'message': 'unavailable'}]
+check('the Delete is off (writeUnknown) when the label\'s version was never checked because the discovery read FAILED', guide([behind], crds=SERVED, labelServedError=ERR503)['first']['writeUnknown'], True)
+check('control: the discovery answered (not served): the Delete stays on, through the version read', guide([behind], crds=SERVED, labelServed=[])['first']['writeUnknown'], False)
+check('control: the discovery failed and the composition has no label: the Delete stays on', guide([mine], crds=SERVED, labelServedError=ERR503)['first']['writeUnknown'], False)
+check('control: the label was served: the Delete stays on', guide([behind], crds=SERVED, labelServed=[{'servedVersion': 'v0-9-0', 'kind': 'WebApp'}], labelServedError=ERR503)['first']['writeUnknown'], False)
 check('CONTROL: the same kind at another version, an unserved kind, an empty crds list or none read: no plural', 
       [guide([{**mine, 'av': 'composition.krateo.io/v2-0-0'}], crds=SERVED)['first']['plural'], guide([{**mine, 'kind': 'Nope'}], crds=SERVED)['first']['plural'], guide([mine], crds=[])['first']['plural'], guide([mine])['first']['plural']], ['', '', '', ''])
 # MAY THE CALLER CHANGE OR DELETE IT: an access stage per verb inside dashboard-guide (no extra round), greyed only on an explicit no
@@ -579,12 +592,28 @@ mid = {**comp('mid', READY, '2026-12-10T10:00:00Z'), 'kind': 'WebApp', 'av': 'co
 check('the two access stages ask the caller\'s own RBAC for patch and delete on the composition by name, both inside the guide, after the compositions are read',
       [(STAGES[n]['access']['verb'], STAGES[n]['access']['group'], STAGES[n]['access']['resource'], STAGES[n]['access']['namespace'], STAGES[n]['access']['name'], STAGES[n]['dependsOn']['name'], STAGES[n].get('continueOnError'), 'path' in STAGES[n]) for n in ('mayPatchFirst', 'mayDeleteFirst')],
       [('patch', 'composition.krateo.io', '${ .plural }', '${ .namespace }', '${ .name }', 'sharedCompositions', True, False), ('delete', 'composition.krateo.io', '${ .plural }', '${ .namespace }', '${ .name }', 'sharedCompositions', True, False)])
-check('they name the two compositions the card can be about: the newest, and the newest that is Ready, with the plural of their own kind and version',
-      sorted((x['name'], x['plural'], x['namespace']) for x in ITER('mayPatchFirst', {'allCompositions': [old, new, mid], 'crds': SERVED})),
+check('the delete stage names the two compositions the card can be about: the newest, and the newest that is Ready, with the plural of their own kind and version',
+      sorted((x['name'], x['plural'], x['namespace']) for x in ITER('mayDeleteFirst', {'allCompositions': [old, new, mid], 'crds': SERVED})),
       [('mid', 'webapps', 'alex'), ('new', 'webapps', 'alex')])
+check('the patch stage names those two and every other of the 50 newest (the guide counts only what the caller may change), each with the plural of its own kind and version',
+      sorted((x['name'], x['plural'], x['namespace']) for x in ITER('mayPatchFirst', {'allCompositions': [old, new, mid], 'crds': SERVED})),
+      [('mid', 'webapps', 'alex'), ('new', 'webapps', 'alex'), ('old', 'webapps', 'alex')])
 # A caller with no list right who holds ONE composition by name: it is among the two the stages ask about (portal.compositionRows), as the list and the counts show it.
 check('a composition shared by name is asked about, for a caller who may not list',
       sorted((x['name'], x['plural'], x['namespace']) for x in ITER('mayPatchFirst', {'allCompositions': [], 'sharedCompositions': [new], 'crds': SERVED})), [('new', 'webapps', 'alex')])
+# A caller who may list NO definition (`crds` empty): the plural of the shared composition's kind comes from the kinds found by discovery, which carry the kind
+DISC = [[{'plural': 'webapps', 'kind': 'WebApp', 'version': 'v1-0-0'}, {'plural': 'dbs', 'kind': 'Db', 'version': 'v1-0-0'}]]
+check('a caller who may list no definition (crds empty) and holds one share: the two stages still ask about it, with the plural the discovery gives for its kind and version',
+      (ITER('mayPatchFirst', {'allCompositions': [], 'sharedCompositions': [new], 'crds': [], 'sharedKinds': DISC}), ITER('mayDeleteFirst', {'allCompositions': [], 'sharedCompositions': [new], 'crds': [], 'sharedKinds': DISC})),
+      ([{'plural': 'webapps', 'namespace': 'alex', 'name': 'new'}],) * 2)
+check('CONTROL: discovery that does not know the kind (or carries no kind), no discovery at all, or a failed one, leave it unasked, as before: nothing is guessed',
+      (ITER('mayPatchFirst', {'allCompositions': [], 'sharedCompositions': [new], 'crds': [], 'sharedKinds': [[{'plural': 'dbs', 'kind': 'Db', 'version': 'v1-0-0'}]]}),
+       ITER('mayPatchFirst', {'allCompositions': [], 'sharedCompositions': [new], 'crds': [], 'sharedKinds': [[{'plural': 'webapps', 'version': 'v1-0-0'}]]}),
+       ITER('mayPatchFirst', {'allCompositions': [], 'sharedCompositions': [new], 'crds': []}), ITER('mayPatchFirst', {'allCompositions': [], 'sharedCompositions': [new], 'crds': [], 'sharedKinds': None})), ([], [], [], []))
+check('CONTROL: the definitions still win when the caller lists them (one target, the definitions\' plural)',
+      ITER('mayPatchFirst', {'allCompositions': [], 'sharedCompositions': [new], 'crds': SERVED, 'sharedKinds': DISC}), [{'plural': 'webapps', 'namespace': 'alex', 'name': 'new'}])
+gm = guide([new], crds=[], sharedKinds=DISC, mayPatchFirst=[{'name': 'new', 'namespace': 'alex', 'resource': 'webapps', 'allowed': False}], mayDeleteFirst=[{'name': 'new', 'namespace': 'alex', 'resource': 'webapps', 'allowed': False}])['first']['may']
+check('end to end for that caller: the guide reads the two reviews it now asked for (a clear no on both), where it used to know nothing (null)', gm, {'patch': False, 'delete': False})
 check('CONTROL: the same caller without the share has nothing to ask about',
       (ITER('mayPatchFirst', {'allCompositions': [], 'crds': SERVED}), ITER('mayPatchFirst', {'allCompositions': [], 'sharedCompositions': [], 'crds': SERVED})), ([], []))
 check('CONTROL: no served definition for the kind, or no compositions: nothing to ask',
@@ -599,6 +628,19 @@ check('CONTROL: no answer, a failed stage, an answer for another composition: un
       (may(), may(mayPatchFirstError=[{'message': 'x'}], mayDeleteFirstError=[{'message': 'x'}]), may(mayPatchFirst=[ans('patch', 'other', False)], mayDeleteFirst=[ans('delete', 'other', False)])),
       ({'patch': None, 'delete': None},) * 3)
 check('an answer that is one object, not a list, is read the same', may(mayPatchFirst=ans('patch', 'new', False))['patch'], False)
+# THE GUIDE SPEAKS TO THE PERSON WHO CREATED AND RUNS THE COMPOSITION: one the caller may only read is not counted in any step (a clear no on patch), the card still describes it
+rd = lambda **a: guide([old], crds=SERVED, **a)  # noqa: E731
+gd = lambda g: (g['defaultGuide']['phase'], statuses(g), g['defaultGuide']['done'], g['first']['name'] if g['first'] else None, g['owned'])  # noqa: E731
+check('a composition the caller may only READ (a clear no on patch): the guide is at its first step, as for a person with none; the card still describes it; it is still one of the visible compositions',
+      gd(rd(mayPatchFirst=[ans('patch', 'old', False)])), ('first', ['process', 'wait', 'wait', 'wait'], 0, 'old', 1))
+check('CONTROL: the right to change, no answer, a failed stage, or an answer for another composition: the guide counts it, as before',
+      [gd(rd(mayPatchFirst=[ans('patch', 'old', True)])), gd(rd()), gd(rd(mayPatchFirstError=[{'message': 'x'}])), gd(rd(mayPatchFirst=[ans('patch', 'other', False)]))],
+      [('ready', ['finish', 'finish', 'finish', 'process'], 3, 'old', 1)] * 4)
+check('two compositions, the newer one read-only, the older one the caller\'s: the guide counts the older (its phase is the older one\'s)',
+      guide([new, old], crds=SERVED, mayPatchFirst=[ans('patch', 'new', False), ans('patch', 'old', True)])['defaultGuide']['phase'], 'ready')
+check('the stage that asks the right to change covers the 50 newest compositions (as well as the two the card is about), one check each; the delete stage keeps the card\'s choices (here one: the newest is also the newest Ready)',
+      (len(ITER('mayPatchFirst', {'allCompositions': [{**old, 'name': f'c{i}', 'ts': f'2026-12-{(i % 28) + 1:02d}T10:00:00Z'} for i in range(60)], 'crds': SERVED})),
+       len(ITER('mayDeleteFirst', {'allCompositions': [{**old, 'name': f'c{i}', 'ts': f'2026-12-{(i % 28) + 1:02d}T10:00:00Z'} for i in range(60)], 'crds': SERVED}))), (50, 1))
 
 
 def fc(btn_name, may_value):
@@ -627,6 +669,12 @@ check('three next steps once Ready: change the values and see what it is made of
       ([(i['titleKey'].rsplit('.', 1)[1], i['href']) for i in ns(card='ready')], all(i['title'] and i['text'] and i['textKey'] for i in ns(card='ready'))),
       ([('change-title', '/compositions/alex/web'), ('see-title', '/compositions/alex/web'), ('another-title', '/blueprints')], True))
 check('control: no next steps while it is being created or has failed', (ns(card='creating'), ns(card='failed')), ([], []))
+nsm = lambda may: [i['titleKey'].rsplit('.', 1)[1] for i in ns(card='ready', may=may)]  # noqa: E731
+check('a person who may only READ the composition (a clear no on change) is not offered "Change its values"; the two read pages stay',
+      nsm({'patch': False, 'delete': False}), ['see-title', 'another-title'])
+check('CONTROL: a clear no on delete alone, a yes, no answer (null), or no review at all leave all three',
+      (nsm({'patch': True, 'delete': False}), nsm({'patch': True, 'delete': True}), nsm({'patch': None, 'delete': None}), nsm(None)),
+      (['change-title', 'see-title', 'another-title'],) * 4)
 check('the next steps name no blueprint, field or workload (no example is the product\'s)', [i for i in ns(card='ready') if any(w in (i['title'] + i['text']).lower() for w in ('replica', 'image', 'database', 'cache'))], [])
 ar = lambda **ro: [i['resourceRefId'].removeprefix('dashboard-fc-') for i in resolved('Flex', 'dashboard-fc-address-row', {'first': {**FIRST, 'card': 'ready', 'ro': {**FIRST['ro'], **ro}}})['items']]  # noqa: E731
 check('the address row: label, the copyable line and Open (↗) when the address is to be opened, with the blueprint\'s own word when it gave one; nothing for a composition with no address; no Open for one that is not to be opened',
@@ -662,6 +710,30 @@ check('CONTROL creates: a chart with no annotation is not known (never a zero)',
 check('CONTROL creates: two compositions owned: says nothing (which is "the first" is the guide\'s choice)', creates(allc=(ONE, {**ONE, 'name': 'b'}))['known'], False)
 check('CONTROL creates: a composition without the labels that name its definition is not guessed by kind', creates(allc=({**ONE, 'cd': '', 'cdNs': ''},))['known'], False)
 check('CONTROL creates: a definition the caller cannot list, or a catalog that could not be read, is not known', (creates(cds=())['known'], creates(cat=None)['known']), (False, False))
+# creates.json (the fetched small index {chart: {version: text}}) answers for a version the rendered catalogue has not: the card no longer waits for the internet
+def creates2(idx, cat=CAT, **kw):
+    return jq(CR, {'allCompositions': [ONE], 'cds': [CD], 'catalog': cat, 'createsIndex': idx, **kw})
+NEWV = {'webapp': {'1.4.0': '1 apps/Deployment\n3 core/ConfigMap'}}
+got = creates2(NEWV)
+check('creates.json: its text wins for the version the composition runs (the fetched index is newer than the rendered catalogue)', (got['known'], got['summary'], got['version']), (True, '1 Deployment · 3 ConfigMap', '1.4.0'))
+check('creates.json: a version only it names (the catalogue has no entry at all) is known', creates2({'webapp': {'1.4.0': '2 apps/Deployment'}}, cat={'entries': {}})['summary'], '2 Deployment')
+check('creates.json: a version that neither source names is NOT KNOWN, never "creates nothing" (no items, no summary)',
+      (lambda g: (g['known'], g['items'], g['summary'], g['version']))(creates2({'webapp': {'0.0.1': '1 apps/Deployment'}}, cat={'entries': {}})), (False, [], '', ''))
+check('creates.json: absent, null or not an object is the catalogue alone (no failure)', [creates2(i)['summary'] for i in (None, 'x', [], {})], ['1 Deployment · 1 Service · 2 HTTPRoute'] * 4)
+check('creates.json: a version it names with no text is not known (the version is named, nothing is invented)', creates2({'webapp': {'1.4.0': ''}})['known'], False)
+_api = named('RESTAction', 'dashboard-first-creates')['spec']['api']
+check('dashboard-first-creates reads NO outside source: no catalogLive step and no endpointRef in any step', ([s['name'] for s in _api if s['name'] == 'catalogLive'], [s['name'] for s in _api if 'endpointRef' in s]), ([], []))
+check('dashboard-first-creates reads creates.json as a tolerant step (a missing key or text that is not JSON is null, never a failed step that keeps an old answer)',
+      next(s for s in _api if s['name'] == 'createsIndex')['filter'], '(.createsIndex.data["creates.json"]? | if type == "string" then (try fromjson catch null) else null end)')
+# THROUGH THE STEP: snowplow stores a step's filter output UNDER THE STEP'S NAME, so what the step's filter gives must be the bare index (an earlier filter that wrapped it
+# in {createsIndex: ..} left `.createsIndex.createsIndex` and creates.json was never read: proved on kind with a probe RESTAction).
+_step = next(s for s in _api if s['name'] == 'createsIndex')['filter']
+_raw = lambda data: {'data': data}
+check('creates.json through its step: the status object\'s text comes out as the bare index, which the filter reads',
+      (jq(_step, {'createsIndex': _raw({'creates.json': json.dumps(NEWV)})}), creates2(jq(_step, {'createsIndex': _raw({'creates.json': json.dumps(NEWV)})}))['summary']),
+      (NEWV, '1 Deployment · 3 ConfigMap'))
+check('creates.json through its step: a missing key, text that is not JSON, or no data at all is null (the catalogue alone answers)',
+      [jq(_step, {'createsIndex': r}) for r in (_raw({}), _raw({'creates.json': 'not json'}), {}, None)], [None] * 4)
 sl = lambda **d: [i['resourceRefId'] for i in resolved('Flex', 'dashboard-fc-creates-slot', d)['items']]  # noqa: E731
 check('the slot holds the line only when the chart said what it creates', (sl(known=True), sl(known=False), sl()), (['dashboard-fc-creates'], [], []))
 cp = resolved('Paragraph', 'dashboard-fc-creates', {'summary': '1 Deployment', 'blueprint': 'webapp', 'version': '1.4.0'})

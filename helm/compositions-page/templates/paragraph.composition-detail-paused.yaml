@@ -1,6 +1,7 @@
 {{/* The pause note above the composition's conditions, shown only while it is paused (the Conditions */}}
 {{/* card includes it then, card.composition-detail-health). UX review round 3: a paused composition */}}
 {{/* showed Ready=True in green and Synced=False in red, both "ReconcilePaused", which read as broken. */}}
+{{/* The line has no leading bars any more: a Paragraph carries no icon and a catalog message cannot hold one outside its text. */}}
 {{/* Chosen: a muted gray line (antd Typography secondary) over a blue info Alert or a non-antd */}}
 {{/* neutral strip: https://claude.ai/artifact/2DzX7yxTtVAb72mTgs1YE7#pause-note. */}}
 {{/* "Since" is when a condition took the ReconcilePaused reason (its lastTransitionTime): the */}}
@@ -13,15 +14,17 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, namespace, apiVersion, kind]
+  keyExtras: [name, namespace, apiVersion, kind, plural]
   apiRef:
     name: composition-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: ""
+    text: Reconciliation is paused. Krateo isn’t changing this composition, so these are the last values before the pause.
+    textKey: app.compositions.detail.paused-note
     type: secondary
   widgetDataTemplate:
-    - forPath: text
-      expression: '${ ([ (.detail.status.conditions // [])[] | select(.reason == "ReconcilePaused") | .lastTransitionTime // empty ] | min) as $at | (if $at == null then "" else (try ($at | fromdateiso8601 | ((strftime("%d") | tonumber | tostring) + " " + strftime("%b %H:%M") + " UTC")) catch "") end) as $since | "❚❚ Reconciliation is paused" + (if $since == "" then "" else " since " + $since end) + ". Krateo isn''t changing this composition, so these are the last values before the pause." }'
+    {{/* The time is a moment token the viewer's browser writes in the reader's language and local time, as the status verdict does ({moment:ISO}). */}}
+    - forPath: textParams
+      expression: '${ ([ (.detail.status.conditions // [])[] | select(.reason == "ReconcilePaused") | .lastTransitionTime // empty ] | min) as $at | { hasSince: (if $at == null or $at == "" then "no" else "yes" end), since: (if $at == null or $at == "" then "" else ("{moment:" + ($at | tostring) + "}") end) } }'
   resourcesRefs:
     items: []

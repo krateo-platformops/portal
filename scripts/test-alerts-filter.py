@@ -17,7 +17,7 @@ every chip over the full set. The rules a reader would notice:
   - THE ALERT PAGE, FACTS FIRST (audit ALD-1): the header, an amber warning only while one holds,
     the Details card (the description, what it watches with the query as code, then when it fires,
     how often it is checked, since when it is in its state (status.stateSince, never stateObservedAt) as the browser's
-    ages, and whether it opens incidents), then a Tabs card: "Incidents · N open" (a table of #,
+    ages, and whether it opens incidents), then a Tabs card: "Incidents · N unresolved" (a table of #,
     started, root cause, state, each row opening its incident; # is the number the incident's own
     page gives it) while there are incidents, and the manifest;
   - the Incidents column is the count of the alert's unresolved incidents, gray at 0; an alert that opens none says why in the
@@ -259,7 +259,7 @@ def check_detail_page():
     expect(f, 'no duplicated facts in the header: it has no subtitle', 'subtitle' in detail_widget('PageHeader', 'alert-detail-page-header', out, ex, 'detail'), False)
     tabs = detail_widget('Tabs', 'alert-detail-tabs', out, ex, 'detail')
     expect(f, 'the tabs: incidents, then the manifest', [(t['label'], t['resourceRefId']) for t in tabs['items']],
-           [('Incidents · 2 open', 'alert-detail-incidents-table'), ('Manifest', 'alert-detail-manifest')])
+           [('Incidents · 2 unresolved', 'alert-detail-incidents-table'), ('Manifest', 'alert-detail-manifest')])
     table = detail_widget('Table', 'alert-detail-incidents-table', out, ex, 'detail')
     expect(f, 'the table: #, started, root cause, state', [(c['valueKey'], c['title']) for c in table['columns']],
            [('number', '#'), ('started', 'Started'), ('cause', 'Root cause'), ('state', 'State')])

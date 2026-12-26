@@ -68,7 +68,7 @@ spec:
             {{- include "groups.errorCases" . | nindent 12 }}
   widgetDataTemplate:
     - forPath: disabled
-      expression: '${ ((.group.canDelete // false) and (.group.countKnown // false) and ((.group.tooLarge // false) | not)) | not }'
+      expression: '${ ((.group.canDelete // false) and (.group.countKnown // false) and ((.group.insideUnread // false) | not) and ((.group.tooLarge // false) | not)) | not }'
     - forPath: disabledReasonKey
       expression: >-
         ${ if (.fullNames // false) then "app.groups.group-action.disabled-full-names"
@@ -76,6 +76,7 @@ spec:
            elif (.group.note // "") == "settings" then "app.groups.group-delete.disabled-settings"
            elif ((.group.canDelete // false) and (.group.tooLarge // false)) then "app.groups.group-delete.disabled-too-large"
            elif ((.group.canDelete // false) and ((.group.countKnown // false) | not)) then "app.groups.group-delete.disabled-no-count"
+           elif ((.group.canDelete // false) and (.group.insideUnread // false)) then "app.groups.group-delete.disabled-inside-unread"
            else "app.groups.group-action.disabled-read-only" end }
     - forPath: actions.service[0].query
       expression: '${ { people: ((.group.people // "") | tostring) } }'

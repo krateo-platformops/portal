@@ -91,10 +91,12 @@ def kindRows($nsNames; $nsFound; $nsAccess; $provs; $groups; $kinds; $lists; $pr
          elif $list == null then "unchecked"
          elif $ready > 0 then "met"
          else "notmet" end) as $state
+      {{/* A list that was read and holds no object at all is not "found, none Ready": nothing was found. Still not met; the row says so in its own words. */}}
+      | (($state == "notmet") and ($list != null) and ((($list.items // []) | length) == 0)) as $none
       | { name: ("Provider " + $p.plural + "." + $p.group), state: $state, why: $provWhy, found: (if $state == "met" then ($ready | tostring) + " ready" else "" end),
-          labelKey: ({ met: "app.marketplace.detail.row-ready", notmet: "app.marketplace.detail.row-notready", notfound: "app.marketplace.detail.row-crd-missing", unchecked: "app.marketplace.detail.row-unchecked" }[$state]),
+          labelKey: (if $none then "app.marketplace.detail.row-none-set-up" else ({ met: "app.marketplace.detail.row-ready", notmet: "app.marketplace.detail.row-notready", notfound: "app.marketplace.detail.row-crd-missing", unchecked: "app.marketplace.detail.row-unchecked" }[$state]) end),
           labelParams: { count: $ready },
-          text: ({ met: (($ready | tostring) + " ready"), notmet: "found, none Ready", notfound: "not found here", unchecked: "can not be checked with your access" }[$state]) } ]
+          text: ({ met: (($ready | tostring) + " ready"), notmet: (if $none then "installed, but nothing is set up yet" else "found, none Ready" end), notfound: "not found here", unchecked: "can not be checked with your access" }[$state]) } ]
   + $bad;
 {{- end -}}
 

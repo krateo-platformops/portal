@@ -32,12 +32,18 @@ spec:
         - 'Content-Type: application/merge-patch+json'
         successMessage: Validated
         successMessageKey: app.blueprint-onboarding.validate.validated
+        errorMessageCases:
+        - status: '409'
+          when: '${ (.response.message // "") | test("the object has been modified") }'
+          key: app.blueprint-onboarding.record.changed
+        onErrorSetExtras:
+          lostRace: changed
         payload: {}
         payloadToOverride:
         - { name: 'data["validated.at"]', value: '${ now | todate }' }
   widgetDataTemplate:
   - forPath: actions.rest[0].payload
-    expression: '${ { data: { "validated.version": .pin.version, "validated.digest": .validation.digest, "validated.by": .username } } }'
+    expression: '${ { data: { "validated.version": .pin.version, "validated.digest": .validation.digest, "validated.by": .username } } + {{ include "blueprint.rvMeta" . }} }'
   - forPath: actions.rest[0].onSuccessNavigateTo
     expression: '${ "/blueprints/onboard?name=" + .name + "&step=validate" }'
   resourcesRefs:

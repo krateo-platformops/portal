@@ -47,10 +47,8 @@ spec:
           errorMessageKey: app.settings.access-revoke.error
           loading:
             display: true
-          ops:
-            {{/* RoleBinding first: stop-on-first-error must never orphan a live binding. */}}
-            - resourceRefId: delete-grant-binding
-            - resourceRefId: delete-grant-role
+          {{/* RoleBinding first, then the Role (access.deletePairOps): stop-on-first-error must never orphan a live binding. */}}
+          ops:{{ include "access.deletePairOps" (dict "bindingId" "delete-grant-binding" "roleId" "delete-grant-role" "row" false) | nindent 12 }}
   widgetDataTemplate:
     - forPath: actions.rest[0].confirmation
       expression: >-

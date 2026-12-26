@@ -185,7 +185,7 @@ def main():
           (cur({'chart.usage': U})['approvedRecord']['version'], cur({'chart.usage': U})['stays']), ('1.4.2', 'The current approval of 1.4.2 stays in force until this resubmission is approved.'))
     check('the sentence for a same-version change: usage-only, metering-only and digest-only all say the current approval stays in force until this resubmission is approved',
           [cur(x)['stays'] for x in ({'chart.usage': U}, {'chart.metering': 'adapter'})] + [cur(digest=D2)['stays']], ['The current approval of 1.4.2 stays in force until this resubmission is approved.'] * 3)
-    check('the sentence for a version change is unchanged', cur(version='1.4.3', appr={})['stays'], '1.4.2 stays approved until 1.4.3 is.')
+    check('the sentence for a version change is unchanged', cur(version='1.4.3', appr={})['stays'], 'Version 1.4.2 stays approved until 1.4.3 is approved.')
     check("a usage-only change on a non-approver's view is the waiting view with the box, not \"approved\"", (cur({'chart.usage': U})['view'], cur({'chart.usage': U})['usageDiff'] is not None), ('waiting', True))
 
     # --- plain text: a meter is data, never markup
@@ -227,7 +227,10 @@ def main():
 
     # --- the difference box, drawn (frontend Descriptions `lines`, `foldAfter`, `note`, `section`)
     box = D[('Descriptions', 'blueprint-usage-diff')]
-    bitems = lambda s: _nk(A.tpl(box, s, 'items'))  # noqa: E731
+    KEYF = ('labelKey', 'labelParams', 'noteKey', 'noteParams')
+    LINEKEYF = ('textKey', 'textParams', 'noteKey', 'noteParams')
+    bfull = lambda s: A.tpl(box, s, 'items')  # noqa: E731
+    bitems = lambda s: [dict({k: v for k, v in i.items() if k not in KEYF}, **({'lines': [{k: v for k, v in l.items() if k not in LINEKEYF} for l in i['lines']]} if 'lines' in i else {})) for i in bfull(s)]  # noqa: E731
     sdb = bitems(sd)
     check('box: one item, titled by its own label with the approved version, closing with the full-list note, a labelled line per difference, the note on the Added one, foldAfter 5', sdb,
           [{'label': 'Usage changed since the approved version 1.4.1', 'foldAfter': 5, 'note': 'You are approving the full list in the Usage row, not only the changes.', 'lines': [
@@ -235,7 +238,7 @@ def main():
               {'text': 'Changed: storage.used: unit was MiB, now GiB'}, {'text': 'Changed: vcpu.used: kind was counter, now gauge'}]}])
     sw_ = st(usage=new, approved=ok_approval(usage=old), groups=('devs',))
     check('box in the waiting view: the same item; its note is the stays sentence, then the wording for a viewer who has no Approve button', (lambda i: (i[0]['label'], i[0].get('note')))(bitems(sw_)),
-          ('Usage changed since the approved version 1.4.1', '1.4.1 stays approved until 1.4.2 is. Approving covers the full list in the Usage row, not only the changes.'))
+          ('Usage changed since the approved version 1.4.1', 'Version 1.4.1 stays approved until 1.4.2 is approved. Approving covers the full list in the Usage row, not only the changes.'))
     same = A.state(record=A.rec(version='1.4.2', extra={'chart.usage': new}, approved=ok_approval(version='1.4.2', usage=old)), username='lin', groups=())
     check('box in the waiting view, a same-version change: the same-version wording of stays', bitems(same)[0].get('note'),
           'The current approval of 1.4.2 stays in force until this resubmission is approved. Approving covers the full list in the Usage row, not only the changes.')
@@ -244,7 +247,7 @@ def main():
     check('waiting view with a box: the stays sentence is in the box, not repeated in the line', 'stays' in desc(sw_), False)
     nodiff = A.state(record=A.rec(version='1.4.3', digest=A.D2, validated=('1.4.3', A.D2), approved=ok_approval()), username='lin', groups=())
     check('waiting view with no usage diff: the stays sentence is its own text in the line, after the usual sentence',
-          desc(nodiff), 'Version 1.4.3 is waiting for a rollout approver. Only members of admins can approve it. 1.4.1 stays approved until 1.4.3 is.')
+          desc(nodiff), 'Version 1.4.3 is waiting for a rollout approver. Only members of admins can approve it. Version 1.4.1 stays approved until 1.4.3 is approved.')
     check('waiting view, nothing approved yet: the line is unchanged', desc(st(groups=('devs',))), 'Version 1.4.2 is waiting for a rollout approver. Only members of admins can approve it.')
     check('box: no section (a section would draw a second heading over the label)', ['section' in i for i in sdb], [False])
     check('box: a rename is a Removed line plus an Added line (with its note), never Changed', bitems(ren)[0]['lines'], [{'text': 'Added: new.name · GiB · gauge', 'note': note}, {'text': 'Removed: old.name · GiB · gauge'}])
@@ -252,6 +255,19 @@ def main():
     check('box: first submission and unchanged usage give no items', (bitems(st(usage=U)), bitems(st(usage=U, approved=ok_approval(usage=U)))), ([], []))
     check('box: markup in a unit is a line\'s text, unchanged', [l['text'] for l in bitems(st(usage=canon(mk), approved=ok_approval(usage=canon([m('a.b', 'GiB')]))))[0]['lines']],
           ['Added: c.d · **bold** [x](javascript:alert(1)) · gauge', 'Changed: a.b: unit was GiB, now <img src=x onerror=alert(1)>; kind was gauge, now counter'])
+    K = 'app.blueprint-onboarding.'
+    bf = bfull(sd)[0]
+    check('box: the keys of the lines, with their params', [(l['textKey'], l['textParams']) for l in bf['lines']],
+          [(K + 'approve.usage-line-added', {'line': 'gpu.hours · h · counter'}), (K + 'approve.usage-line-removed', {'line': 'queue.depth · messages · gauge'}),
+           (K + 'approve.usage-line-changed-unit', {'name': 'storage.used', 'unitFrom': 'MiB', 'unitTo': 'GiB', 'kindFrom': 'capacity', 'kindTo': 'capacity'}),
+           (K + 'approve.usage-line-changed-kind', {'name': 'vcpu.used', 'unitFrom': 'cores', 'unitTo': 'cores', 'kindFrom': 'counter', 'kindTo': 'gauge'})])
+    check('box: the Added line keeps the existing key of its note, and the item the key of its heading and its closing note', (bf['lines'][0]['noteKey'], bf['labelKey'], bf['labelParams'], bf['noteKey']),
+          (K + 'value.usage-new-meter', K + 'approve.usage-changed-title', {'version': '1.4.1'}, K + 'approve.diff-note-approve'))
+    both = bfull(st(usage=canon([m('a.b', 'GiB', 'counter')]), approved=ok_approval(usage=canon([m('a.b', 'MiB', 'gauge')]))))[0]['lines'][0]
+    check('box: unit and kind both changed on one meter: the both-key', both['textKey'], K + 'approve.usage-line-changed-both')
+    lw = bfull(sw_)[0]
+    check('box in the waiting view: the note carries the waiting key and the stays kind with the versions', (lw['noteKey'], lw['noteParams']), (K + 'approve.diff-note-waiting', {'stays': 'later', 'approved': '1.4.1', 'current': '1.4.2'}))
+    check('box in the waiting view, a same-version change: stays is same', bfull(same)[0]['noteParams']['stays'], 'same')
     check('the box is on the approve card, after the facts and before the checks', ids(sd), ['blueprint-approve-facts', 'blueprint-usage-diff', 'blueprint-approve-checks', 'blueprint-approve-happens-title', 'blueprint-approve-happens', 'blueprint-approve-form', 'blueprint-approve-confirm-hint'])
     check('the box is in the waiting view, after the line', ids(st(usage=new, approved=ok_approval(usage=old), groups=('devs',))), ['blueprint-approve-waiting', 'blueprint-usage-diff'])
     check('waiting view, first submission: only the line', ids(st(usage=U, groups=('devs',))), ['blueprint-approve-waiting'])
@@ -321,8 +337,8 @@ def main():
     check('refusal (a) a meter that is not an object', refused(bc('x'))[1], 'Usage meter 1 must be an object with a name, a unit and a kind.')
     check('refusal: usage.metrics that is not a list', refused({'blueprintContract': {'version': 'v2', 'usage': {'interval': '60s', 'metrics': {'a': 1}}}})[1], 'The chart\'s usage.metrics must be a list of meters.')
     long_unit = 'x' * 33
-    check('refusal (b) unit length', refused(bc(mt('a.b'), mt('b.c'), mt('storage.used', long_unit)))[1], 'Usage meter 3 (storage.used): unit must be 1 to 32 characters: letters, digits and . _ / % { } -')
-    check('refusal (b) unit characters', refused(bc(mt('storage.used', 'G iB')))[1], 'Usage meter 1 (storage.used): unit must be 1 to 32 characters: letters, digits and . _ / % { } -')
+    check('refusal (b) unit length', refused(bc(mt('a.b'), mt('b.c'), mt('storage.used', long_unit)))[1], 'Usage meter 3 (storage.used): unit must be 1 to 32 characters: letters, digits and . _ / % { } -.')
+    check('refusal (b) unit characters', refused(bc(mt('storage.used', 'G iB')))[1], 'Usage meter 1 (storage.used): unit must be 1 to 32 characters: letters, digits and . _ / % { } -.')
     check('(b) a 32-character unit and the allowed punctuation pass', reg(bc(mt('a.b', 'a' * 32), mt('b.c', 'A0._/%{}-')))[0]['state'], 'resolved')
     n129 = 'a' * 129
     check('refusal (b) name length (129)', refused(bc(mt(n129)))[1], f'Usage meter 1 ({"a" * 64}…): name must be at most 128 characters.')
@@ -336,7 +352,7 @@ def main():
     # order across the checks
     check('order: (a) before (b): a bad kind in meter 2 beats a bad unit in meter 1', refused(bc(mt('a.b', long_unit), mt('b.c', 'GiB', 'x')))[1], 'Usage meter 2 (b.c): kind must be gauge, capacity or counter.')
     check('order: (b) count before the per-meter limits', refused(bc(*[mt('a' * 129, 'GiB')] * 1, *[mt(f'm{i}') for i in range(201)]))[1], 'Usage has 202 meters. The most allowed is 200.')
-    check('order: (b) before (c): a bad unit beats a duplicate', refused(bc(mt('a.b'), mt('a.b', 'G iB')))[1], 'Usage meter 2 (a.b): unit must be 1 to 32 characters: letters, digits and . _ / % { } -')
+    check('order: (b) before (c): a bad unit beats a duplicate', refused(bc(mt('a.b'), mt('a.b', 'G iB')))[1], 'Usage meter 2 (a.b): unit must be 1 to 32 characters: letters, digits and . _ / % { } -.')
     check('order: (c) before (d): a duplicate beats both contract keys', refused({**bc(mt('a.b'), mt('a.b')), **legacy})[1], 'Usage meters 1 and 2 are both named a.b. Each name can appear once.')
     check('order: (a) before (d)', refused({**bc(mt('a.b', 'GiB', 'x')), **legacy})[1], 'Usage meter 1 (a.b): kind must be gauge, capacity or counter.')
     check('only the first problem is shown (one message, one sentence from the list)', refused(bc(mt('Bad', '', 'x')))[1], 'Usage meter 1 (Bad): name must be lowercase letters and digits, joined by . or _.')
@@ -358,7 +374,8 @@ def main():
     check('metering and usage are both written, with the pin\'s keys', (d_.get('chart.metering'), d_.get('chart.usage')), ('adapter', '[{"name":"a.b","unit":"GiB","kind":"gauge"}]'))
     check('the registered record\'s pin is not recomputed from the render service', O.state({'url': O.URL, 'version': '0.3.1'}, record=O.record(), resolve=dict(O.OK, annotations={'krateo.io/metering': 'x'}))['pin'], {'url': O.URL, 'version': '0.3.1', 'digest': O.DIGEST})
     floor = tuple(int(x) for x in meta['krateo.io/requires-frontend-crd'].replace('>=', '').strip().split('.'))
-    check('the frontend-crd floor is at least 1.8.220 (the Steps item time; the Descriptions item valueKey/valueParams and the Alert descriptionParams); lines, foldAfter and note need only 1.8.184. A higher floor is for another field of this chart (Reject: 1.8.236).', floor >= (1, 8, 220), True)
+    check('the frontend-crd floor is at least 1.8.243 (the Steps item time; the Descriptions item valueKey/valueParams and the Alert descriptionParams); lines, foldAfter and note need only 1.8.184. The Descriptions lines field textKey/textParams: 1.8.243.', floor >= (1, 8, 243), True)
+    check('the frontend-crd floor is 1.8.243 for the usage lines written by catalog key (Descriptions lines[].textKey and textParams), with its reason', ('1.8.243' in meta['krateo.io/requires-frontend-crd-reason'], tuple(int(x) for x in meta['krateo.io/requires-frontend'].replace('>=', '').strip().split('.')) >= (1, 8, 243)), (True, True))
     check('the render-service floor is 0.7.0 (it is the first to return values and annotations)', meta['krateo.io/requires-blueprint-render-service'], '>= 0.7.0')
 
     for f in failures:
@@ -372,9 +389,9 @@ MUTATIONS = {
     'Register: the usage string unsorted': ('templates/_onboard-state.tpl', '| sort_by(.name | tostring)[]', '| .[]'),
     'Register: the usage string not compact': ('templates/_onboard-state.tpl', '| join(",")) + "]" end;', '| join(", ")) + "]" end;'),
     'Register: the legacy contract ignored': ('templates/_onboard-state.tpl', '(if $hasB then $v.blueprintContract else ($v.serviceContract // null) end) as $c', '(if $hasB then $v.blueprintContract else null end) as $c'),
-    'Register: both contract generations accepted': ('templates/_onboard-state.tpl', '(if $hasB and $hasS then "The chart has both', '(if false then "The chart has both'),
+    'Register: both contract generations accepted': ('templates/_onboard-state.tpl', '(if $hasB and $hasS then rf(', '(if false then rf('),
     'Register: the name rule dropped (a)': ('templates/_onboard-state.tpl', '($m.name | test("^[a-z0-9]+([._][a-z0-9]+)*$"))', 'true'),
-    'Register: the name-required message dropped (a)': ('templates/_onboard-state.tpl', '(if (($m.name | type) != "string" or $m.name == "") then $l + ": name is required." elif', '(if false then "" elif'),
+    'Register: the name-required message dropped (a)': ('templates/_onboard-state.tpl', '(if (($m.name | type) != "string" or $m.name == "") then rf(', '(if false then rf('),
     'Register: the unit-required rule dropped (a)': ('templates/_onboard-state.tpl', '(($m.unit | type) == "string" and $m.unit != "")', '(($m.unit | type) == "string")'),
     'Register: the kind rule dropped (a)': ('templates/_onboard-state.tpl', '($m.kind | IN("gauge", "capacity", "counter"))', 'true'),
     'Register: the minimum of 1 meter dropped (b)': ('templates/_onboard-state.tpl', '(if $ms != null and ($list | length) < 1 then', '(if false then'),
@@ -398,7 +415,7 @@ MUTATIONS = {
     'approved.usage missing from the payload': ('templates/_onboard-state.tpl', '(if $cu != "" then { "approved.usage": $cu } elif', '(if false then { "approved.usage": $cu } elif'),
     'approved.usage re-serialised, not the exact string': ('templates/_onboard-state.tpl', '{ "approved.usage": $cu }', '{ "approved.usage": ($ul | tojson) }'),
     'the null of a stale approved.usage dropped': ('templates/_onboard-state.tpl', ' elif $au != "" then { "approved.usage": null }', ''),
-    'a rename shown as Changed, not Removed plus Added': ('templates/_onboard-state.tpl', '"Removed", line: usageLine', '"Changed", line: usageLine'),
+    'a rename shown as Changed, not Removed plus Added': ('templates/_onboard-state.tpl', '"Removed", kind: "removed", line: usageLine', '"Changed", kind: "removed", line: usageLine'),
     'the Added note dropped': ('templates/_onboard-state.tpl', "note: \"New meter: it's billed only once the price list includes it.\"", 'note: ""'),
     'a changed usage still counts as approved': ('templates/_onboard-state.tpl', ' and $au == $cu)) as $approved', '))  as $approved'),
     'the box shown on a first submission': ('templates/_onboard-state.tpl', 'if $ad == "" or $cu == $au then null', 'if $cu == $au then null'),
@@ -406,14 +423,14 @@ MUTATIONS = {
     'the box drops the stays sentence in the waiting view': ('templates/descriptions.blueprint-usage-diff.yaml', '(if (.approval.stays // "") != "" then .approval.stays + " " else "" end) + ', ''),
     'the waiting line drops the stays sentence when there is no diff': ('templates/alert.blueprint-approve-waiting.yaml', ' + (if (.approval.stays // "") != "" and (.approval.usageDiff // null) == null then " " + .approval.stays else "" end)', ''),
     'the waiting line repeats the stays sentence even with a box': ('templates/alert.blueprint-approve-waiting.yaml', ' and (.approval.usageDiff // null) == null then', ' then'),
-    'the box loses its closing note': ('templates/descriptions.blueprint-usage-diff.yaml', ', note: (if $v == "waiting"', ', xnote: (if $v == "waiting"'),
-    'the box says the approve wording in the waiting view': ('templates/descriptions.blueprint-usage-diff.yaml', 'if $v == "waiting" or $v == "unknown" then ((if', 'if false then ((if'),
-    'the box loses its fold (foldAfter dropped)': ('templates/descriptions.blueprint-usage-diff.yaml', ' foldAfter: 5, note: (if $v', ' note: (if $v'),
+    'the box loses its closing note': ('templates/descriptions.blueprint-usage-diff.yaml', '(if $v == "waiting" or $v == "unknown" then { note:', '(if $v == "waiting" or $v == "unknown" then { xnote:'),
+    'the box says the approve wording in the waiting view': ('templates/descriptions.blueprint-usage-diff.yaml', '(if $v == "waiting" or $v == "unknown" then { note:', '(if false then { note:'),
+    'the box loses its fold (foldAfter dropped)': ('templates/descriptions.blueprint-usage-diff.yaml', '], foldAfter: 5 } + (if $v', '] } + (if $v'),
     'the box drops the Added note': ('templates/descriptions.blueprint-usage-diff.yaml', 'if (.note // "") != "" then { note: .note }', 'if false then { note: .note }'),
     'the box drops the label from its lines': ('templates/descriptions.blueprint-usage-diff.yaml', '{ text: (.label + ": " + .line) }', '{ text: .line }'),
     'the box is not mounted in the waiting view': ('templates/card.blueprint-onboard-approve.yaml', '[ { resourceRefId: "blueprint-approve-waiting" } ] + $diff', '[ { resourceRefId: "blueprint-approve-waiting" } ]'),
     'the floor left at 0.2.95': ('Chart.yaml', 'krateo.io/requires-blueprint-rollout: ">= 0.2.98"', 'krateo.io/requires-blueprint-rollout: ">= 0.2.95"'),
-    'the frontend-crd floor left below the Descriptions lines field': ('Chart.yaml', 'krateo.io/requires-frontend-crd: ">= 1.8.236"', 'krateo.io/requires-frontend-crd: ">= 1.8.136"'),
+    'the frontend-crd floor left below the Descriptions lines field': ('Chart.yaml', 'krateo.io/requires-frontend-crd: ">= 1.8.243"', 'krateo.io/requires-frontend-crd: ">= 1.8.242"'),
 }
 
 

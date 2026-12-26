@@ -20,7 +20,8 @@ And UNINSTALL'S PLACE AND WORDS (UX audit BP-4, approved mockup): Uninstall is u
 Agentiko and Create; View in marketplace, Deploy to clusters and Uninstall are under "⋯", and the menu,
 not the row, follows `may` (fleet, uninstall). Its rest action's `confirmation` is the page's (blueprint-detail's `confirmation`):
 "Uninstall <name>?", what it removes, an amber Alert listing the compositions created from it with
-their state and a link, none when there are none, and "could not be listed" when they were not read.
+their state and a link and the sentence that they are deleted too, none when there are none, and "could not be listed" when they were not read; the blueprint's name is typed
+whenever there are compositions or they could not be listed.
 The Details card has no Ready or Synced row (the header's pill reads both).
 BLUEPRINTS_CHART=<origin/main's chart> is the control: those checks fail there.
 And the /blueprints header's words (UX audit BP-3): the page's verb is Create, never the
@@ -89,6 +90,10 @@ def probe(ra, name, item):
     return (a['verb'], a['group'], a['resource'], val(a.get('namespace')), val(a.get('name')))
 
 
+ONE_GONE = 'It’s deleted too, usually with its data, unless another blueprint of the same kind takes it over.'
+MANY_GONE = 'They’re deleted too, usually with their data, unless another blueprint of the same kind takes them over.'
+
+
 def confirmation_failures(docs, ra):
     """BP-4: Uninstall's confirmation is the page's words, and Details has no Ready or Synced row."""
     f = []
@@ -129,22 +134,29 @@ def confirmation_failures(docs, ra):
             'message': 'This removes the blueprint acme-feedback from the Platform.', 'messageKey': 'app.blueprints.detail.uninstall-message', 'messageParams': {'name': 'acme-feedback'},
             'okLabel': 'Uninstall', 'okLabelKey': 'app.blueprints.detail.uninstall'}
     check('one composition (the mockup)', page(comps={'items': [comp('acme-feedback-controller', paused=True)]}).get('confirmation'),
-          dict(head, alert={'type': 'warning', 'message': '1 composition was created from it.', 'messageKey': 'app.blueprints.detail.uninstall-comps', 'messageParams': {'count': 1},
+          dict(head, typeToConfirm={'value': 'acme-feedback'}, alert={'type': 'warning', 'message': '1 composition was created from it. ' + ONE_GONE, 'messageKey': 'app.blueprints.detail.uninstall-comps', 'messageParams': {'count': 1},
                             'items': [{'label': 'acme-feedback-controller · krateo-system', 'href': '/compositions/krateo-system/acme-feedback-controller', 'tag': 'Paused'}]}))
     two = page(comps={'items': [comp('a'), comp('bb', ready='False')]}).get('confirmation') or {}
     check('twelve and two carry the plural key and the count', ((two.get('alert') or {}).get('messageKey'), (two.get('alert') or {}).get('messageParams')), ('app.blueprints.detail.uninstall-comps', {'count': 2}))
     check('two: plural, newest first, each its state', ((two.get('alert') or {}).get('message'), [(i['label'], i['tag']) for i in (two.get('alert') or {}).get('items', [])]),
-          ('2 compositions were created from it.', [('bb · krateo-system', 'Not ready'), ('a · krateo-system', 'Ready')]))
+          ('2 compositions were created from it. ' + MANY_GONE, [('bb · krateo-system', 'Not ready'), ('a · krateo-system', 'Ready')]))
     check('none: no Alert', page(comps={'items': []}).get('confirmation'), head)
     check('not listed: says so, never "none"', page(compsError=[{'message': 'forbidden'}]).get('confirmation'),
-          dict(head, alert={'type': 'warning', 'message': 'The compositions created from it could not be listed.', 'messageKey': 'app.blueprints.detail.uninstall-comps-failed'}))
+          dict(head, typeToConfirm={'value': 'acme-feedback'}, alert={'type': 'warning', 'message': 'The compositions created from it could not be listed. If there are any, ' + MANY_GONE[0].lower() + MANY_GONE[1:], 'messageKey': 'app.blueprints.detail.uninstall-comps-failed'}))
+    check('the by-name reads of the shared compositions failing is "not listed" too, never "none" (the count may be too low)',
+          page(compsSharedError=[{'message': 'forbidden'}]).get('confirmation'), page(compsError=[{'message': 'forbidden'}]).get('confirmation'))
     many = page(comps={'items': [comp('c' * (i + 1)) for i in range(12)]}).get('confirmation') or {}
     check('twelve: ten listed, the count is all of them', ((many.get('alert') or {}).get('message'), len((many.get('alert') or {}).get('items', []))),
-          ('12 compositions were created from it. The ten most recent are listed.', 10))
-    for c in (many, two, head):
-        text = json.dumps(c).lower()
-        if 'delet' in text or 'orphan' in text or 'keep running' in text:
-            f.append(f'confirmation says what happens to the compositions (not verified): {c}')
+          ('12 compositions were created from it. ' + MANY_GONE + ' The ten most recent are listed.', 10))
+    check('the name is typed when there are compositions, or when they could not be listed; never when there are none',
+          [(c or {}).get('typeToConfirm') for c in (many, two, page(compsError=[{'message': 'forbidden'}]).get('confirmation'), page(comps={'items': []}).get('confirmation'))],
+          [{'value': 'acme-feedback'}] * 3 + [None])
+    # what happens to the compositions is known now (the frontend's 1.8.242 words): they are deleted too, usually with their data
+    for c in (many, two, page(compsError=[{'message': 'forbidden'}]).get('confirmation')):
+        if 'deleted too' not in json.dumps(c) and 'delet' not in json.dumps(c):
+            f.append(f'confirmation does not say that the compositions are deleted too: {c}')
+    if 'delet' in json.dumps(head).lower():
+        f.append(f'a blueprint with no compositions must not warn about deleting them: {head}')
     info = template(get(docs, 'Descriptions', 'descriptions-blueprint-detail-info')['spec']['widgetDataTemplate'][0]['expression'])
     labels = [i['label'] for i in jq(info, page(comps={'items': []}))]
     check('Details: no Ready or Synced row', [l for l in labels if l in ('Ready', 'Synced')], [])

@@ -30,7 +30,7 @@ spec:
     colorMap:
       reconciles: cyan
     legend: false
-    height: 160
+    height: 258
     xTimeUnit: hour
     scale:
       "y":

@@ -498,6 +498,25 @@ def write_findings(who, problems):
     return [f'FAIL {who}: {p} (--write refuses to pin a render with findings)' for p in problems]
 
 
+def no_fixture(chart, chart_dir, fixture):
+    """A chart named on the command line with no fixture: say which of the two cases it is, instead of failing on the missing file. A chart whose render has no keyed
+    widget text (a chart of repositories and claims, no page) has nothing to pin; one that has keyed text needs its fixture (--write makes it)."""
+    if not any('widgets.templates.krateo.io' in open(os.path.join(d, n), encoding='utf-8', errors='replace').read()
+               for d, _, names in os.walk(os.path.join(chart_dir, 'templates')) for n in names):
+        print(f'lint-chart-keys {chart}: no fixture, and no template of the chart is a widget: nothing to pin')
+        return 0
+    docs = dangling.render(chart_dir, {})
+    if docs is None:
+        print(f'FAIL {chart}: no fixture {fixture}, and helm failed to render the chart', file=sys.stderr)
+        return 1
+    found, problems = keyed(docs, 'app.' + chart.split('-')[0] + '.', [], [])
+    if found or problems:
+        print(f'FAIL {chart}: no fixture {fixture}, and the render has {sum(len(v) for v in found.values())} keyed field(s) in {len(found)} widget(s) to pin: run --write {chart}')
+        return 1
+    print(f'lint-chart-keys {chart}: no fixture, and the render has no keyed widget text: nothing to pin')
+    return 0
+
+
 def lint(chart, write, catalog=None):
     """Findings for one chart (printed with the chart's and the render's name)."""
     fixture = os.path.join(FIXTURES, f'{chart}.json')
@@ -507,6 +526,8 @@ def lint(chart, write, catalog=None):
         return 1
     if write:
         pinned = load_fixture(open(fixture, encoding='utf-8')) if os.path.exists(fixture) else {'keyPrefix': 'app.' + chart.split('-')[0] + '.', 'fields': {}}
+    elif not os.path.exists(fixture):
+        return no_fixture(chart, chart_dir, fixture)
     else:
         with open(fixture, encoding='utf-8') as f:
             pinned = load_fixture(f)

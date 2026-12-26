@@ -49,7 +49,7 @@
 {{- $filters := include "audit.sql.filters" . -}}
 {{- $pop := include "audit.sql.population" (dict "c" . "iv" "$iv") -}}
 {{- $dry := include "audit.sql.dryRun" . -}}
-{{- $select := print "SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, LogAttributes['k8s.resource.resource'] AS res, LogAttributes['k8s.resource.kind'] AS kind, LogAttributes['k8s.resource.group'] AS grp, LogAttributes['k8s.resource.name'] AS name, LogAttributes['k8s.namespace.name'] AS ns, " (include "audit.attr.outcome" .) " AS outcome, LogAttributes['server.address'] AS server, count() OVER () AS matched FROM krateo_audit WHERE " -}}
+{{- $select := print "SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, LogAttributes['krateo.audit.verb'] AS verb, LogAttributes['k8s.resource.resource'] AS res, LogAttributes['k8s.resource.kind'] AS kind, LogAttributes['k8s.resource.group'] AS grp, LogAttributes['k8s.resource.name'] AS name, LogAttributes['k8s.namespace.name'] AS ns, " (include "audit.attr.outcome" .) " AS outcome, LogAttributes['server.address'] AS server, count() OVER () AS matched FROM krateo_audit WHERE " -}}
 {{- $iterator := printf "%s %s [ (recentIn) as $ri | select($ri.valid) | ({r: \"7d\", ns: \"\", usr: \"\", kd: \"\", nm: \"\", oc: \"success\", res: $ri.res, n: $ri.n} + (%s)) | select(.all or (.acc | length) > 0) ]" (include "audit.valid" .) (include "audit.recent.input" .) (include "audit.access" .) -}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
@@ -83,7 +83,7 @@ spec:
     | ($a.all or ($a.acc | length) > 0) as $granted
     | ($granted and $ri.valid) as $queried
     | [ ((.recent | objects | .data) // [])[]
-        | { tsMs: (.ts_ms | num), scope: (.scope // ""), user: (.usr // ""), action: (.act // ""), method: (.method // ""),
+        | { tsMs: (.ts_ms | num), scope: (.scope // ""), user: (.usr // ""), action: (.act // ""), method: (.method // ""), verb: (.verb // ""),
             resource: (.res // ""), kind: (.kind // ""), group: (.grp // ""), name: ((.name // "") | if . == "-" then "" else . end),
             namespace: (.ns // ""), outcome: (.outcome // ""), code: "", server: (.server // ""),
             matched: (.matched | num) }

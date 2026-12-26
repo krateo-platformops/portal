@@ -60,7 +60,7 @@ def checks(chart):
     expect('an operator entry is an operator, titled by its chart name', (o['operator'], o['title']), (True, 'op'))
     expect('not installed: Install, no tag, no notice', (o['opState'], o['operatorAction'], o['opTag'], o['opNotice']), ('notinstalled', 'install', [], None))
     expect('what it manages, by the runs-on names', (o['opManagesText'], o['opManagesUnknown']), ('OVHcloud, OpenStack', []))
-    expect('needed by: only blueprints requiring a component it provides, by their titles', [(b['title'], b['navHref'], b['detail']) for b in o['opNeededBy']], [('Web web', '/marketplace/web', 'Virtual machine · v1.0.0')])
+    expect('needed by: only blueprints requiring a component it provides, by their titles, the need word by its shared key, the version under it', [(b['title'], b['navHref'], b['need'], b['needKey'], b['versionLine']) for b in o['opNeededBy']], [('Web web', '/marketplace/web', 'Virtual machine', 'app.marketplace.grid.need-virtual-machine', 'v1.0.0')])
     expect('the Operator part says not installed, the definitions part is not installed', parts(o), [('Definitions', 'Not installed', 'example-definitions'), ('Operator', 'Not installed', 'op')])
     o = page(chart, compdefs=[cd()], comps=[])
     expect('registered without a Composition: set it up, tagged, the setup sentence', (o['opState'], o['operatorAction'], [t['label'] for t in o['opTag']], o['opNotice']['title'], o['opNotice']['description']),
@@ -166,7 +166,7 @@ def checks(chart):
     hp = lambda o: tbi.widget(chart, 'PageHeader', 'marketplace-detail-page-header', 'subtitleParams', o, {})
     o = page(chart, ann=dict(FULL, **{'krateo.io/category': 'x'}))
     p1 = hp(dict(o, created='2026-12-01T10:00:00Z', category='virtual-machine', version='1.2.0', maturity='', title='Amazon EC2', name='ec2-chart'))
-    expect('the subtitle parameters: parts, a separator, the time token', p1, {'info': 'ec2-chart  ·  virtual-machine  ·  v1.2.0', 'hasInfo': 'yes', 'hasAgo': 'yes', 'ago': '{ago:2026-12-01T10:00:00Z}'})
+    expect('the subtitle parameters: parts, a separator, the time token', p1, {'info': 'ec2-chart  ·  v1.2.0', 'hasInfo': 'yes', 'hasAgo': 'yes', 'ago': '{ago:2026-12-01T10:00:00Z}'})
     p2 = hp(dict(o, created='', category='', version='', maturity='', title='', name='x'))
     expect('nothing to say: no separator, no time', (p2['hasInfo'], p2['hasAgo'], p2['info']), ('no', 'no', ''))
     p3 = hp(dict(o, created='2026-12-01T10:00:00Z', category='', version='', maturity='', title='', name='x'))

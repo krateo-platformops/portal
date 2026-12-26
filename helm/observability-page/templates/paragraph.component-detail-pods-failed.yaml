@@ -1,0 +1,16 @@
+{{/* What the Pods card says in place of its table when the pods could not be read: an empty table would say that the component runs none. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: component-detail-pods-failed
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  widgetData:
+    text: The pods could not be read, so none are listed here. Your account may not be allowed to list pods in this namespace.
+    textKey: app.observability.component.pods-failed
+    type: warning
+  resourcesRefs:
+    items: []

@@ -45,13 +45,15 @@ spec:
     - forPath: title
       expression: '${ if (.title // "") != "" then .title else .name end }'
     - forPath: subtitleParams
-      expression: '${ ([ (if (.title // "") != "" and .title != .name then .name else empty end), (.category // empty), (.maturity // empty), (.version // "" | if . == "" then empty else "v" + . end) ] | map(select(. != null and . != "")) | join("  ·  ")) as $info | ((.created // "") | tostring) as $ts | { info: $info, hasInfo: (if $info != "" and $ts != "" then "yes" else "no" end), hasAgo: (if $ts != "" then "yes" else "no" end), ago: (if $ts != "" then "{ago:" + $ts + "}" else "" end) } }'
+      expression: '${ ([ (if (.title // "") != "" and .title != .name then .name else empty end), (if (.fromAddedRegistry // false) or (.maturityExpired // false) or ((.operator // false) and ((.levelListed // false) | not)) then empty else (.maturity // empty) end), (.version // "" | if . == "" then empty else "v" + . end) ] | map(select(. != null and . != "")) | join("  ·  ")) as $info | ((.created // "") | tostring) as $ts | { info: $info, hasInfo: (if $info != "" and $ts != "" then "yes" else "no" end), hasAgo: (if $ts != "" then "yes" else "no" end), ago: (if $ts != "" then "{ago:" + $ts + "}" else "" end) } }'
     - forPath: tags
       expression: >-
-        ${ if (.operator // false) then (.opTag // []) elif (.found // false) | not then []
-           else ((if .certified then [ { label: "Krateo certified", labelKey: "app.marketplace.grid.cert-krateo", color: "violet" } ] else [] end)
+        ${ if (.operator // false) then ((.opTag // []) + (if (.levelListed // false) and (.badgeKey // "") != "" then [ { label: .badgeLabel, labelKey: .badgeKey, labelParams: (.badgeParams // {}), color: .badgeColor } ] else [] end)) elif (.found // false) | not then []
+           elif (.levelsLive // false) then ((if (.badgeKey // "") != "" then [ { label: .badgeLabel, labelKey: .badgeKey, labelParams: (.badgeParams // {}), color: .badgeColor } ] else [] end)
+                 + (if (.registryName // "") != "" then [ { label: ("from registry: " + .registryName), labelKey: "app.marketplace.detail.from-registry", labelParams: { name: .registryName }, color: "gray" } ] else [] end))
+           else ((.approvalUnknown // false) as $unk | (if .certified then [ { label: "Krateo certified", labelKey: "app.marketplace.grid.cert-krateo", color: "violet" } ] else [] end)
                  + (if .approved then [ { label: "Approved here", labelKey: "app.marketplace.grid.cert-approved", color: "green" } ] else [] end)
-                 | if length == 0 then [ { label: "Community", labelKey: "app.marketplace.grid.cert-community", color: "gray" } ] else . end)
+                 | if length == 0 and ($unk | not) then [ { label: "Community", labelKey: "app.marketplace.grid.cert-community", color: "gray" } ] else . end)
                  + (if (.registryName // "") != "" then [ { label: ("from registry: " + .registryName), labelKey: "app.marketplace.detail.from-registry", labelParams: { name: .registryName }, color: "gray" } ] else [] end) end }
   resourcesRefs:
     items:

@@ -9,7 +9,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, namespace, apiVersion, kind]
+  keyExtras: [name, namespace, apiVersion, kind, plural]
   apiRef:
     name: composition-detail
     namespace: {{ $.Values.namespace }}
@@ -18,14 +18,16 @@ spec:
     gap: middle
     allowedResources:
       - cards
+      - flexes
     items:
       - resourceRefId: card-composition-detail-built-from
       - resourceRefId: card-composition-detail-health
       - resourceRefId: card-composition-detail-events
       - resourceRefId: card-composition-detail-details
+      - resourceRefId: composition-requests-slot
   widgetDataTemplate:
     - forPath: items
-      expression: '${ (if (.access.visible // false) then [ { resourceRefId: "composition-detail-access" } ] else [] end) + [ { resourceRefId: "card-composition-detail-built-from" }, { resourceRefId: "card-composition-detail-health" }, { resourceRefId: "card-composition-detail-events" }, { resourceRefId: "card-composition-detail-details" } ] }'
+      expression: '${ (if (.access.visible // false) then [ { resourceRefId: "composition-detail-access" } ] else [] end) + [ { resourceRefId: "card-composition-detail-built-from" }, { resourceRefId: "card-composition-detail-health" }, { resourceRefId: "card-composition-detail-events" }, { resourceRefId: "card-composition-detail-details" }, { resourceRefId: "composition-requests-slot" } ] }'
   resourcesRefs:
     items:
       - id: composition-detail-access
@@ -57,4 +59,11 @@ spec:
         name: card-composition-detail-details
         namespace: {{ $.Values.namespace }}
         resource: cards
+        verb: GET
+      {{/* The service desk requests raised for this composition, under its details; draws nothing (opens no gap) when the slot has no card. At a narrow width the column stacks under the left one, so it is last. */}}
+      - id: composition-requests-slot
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-requests-slot
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
         verb: GET

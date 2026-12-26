@@ -19,13 +19,20 @@ spec:
     title: "Version {version} was rejected by {by}"
     titleKey: app.blueprint-onboarding.reject.rejected-title
     description: ""
+    descriptionKey: app.blueprint-onboarding.reject.rejected-detail
     actions:
       - resourceRefId: blueprint-rejected-again
   widgetDataTemplate:
+  {{/* A caller who may patch the records sees who rejected it (the mayDecide access stage: `rejection.by` is empty for everyone else). Anyone else sees THAT it was rejected, when and why, never
+       who: the title without the name, and the date and the reason as one keyed sentence. The reason is the approver's own typed text: plain text, wrapped by the alert. */}}
+  - forPath: titleKey
+    expression: '${ if (.rejection.by // "") != "" then "app.blueprint-onboarding.reject.rejected-title" else "app.blueprint-onboarding.reject.rejected-title-anon" end }'
   - forPath: titleParams
     expression: '${ { version: (.rejection.version // ""), by: (.rejection.by // "") } }'
-  - forPath: description
-    expression: '${ "{moment:" + (.rejection.at // "") + "} · " + (.rejection.reason // "") }'
+  - forPath: descriptionKey
+    expression: '${ if (.rejection.by // "") != "" then "app.blueprint-onboarding.reject.rejected-detail" else "app.blueprint-onboarding.reject.rejected-why" end }'
+  - forPath: descriptionParams
+    expression: '${ if (.rejection.by // "") != "" then { at: ("{moment:" + (.rejection.at // "") + "}"), reason: (.rejection.reason // "") } else { date: ("{date:" + (.rejection.at // "") + "}"), reason: (.rejection.reason // "") } end }'
   resourcesRefs:
     items:
       - id: blueprint-rejected-again

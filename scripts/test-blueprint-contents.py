@@ -34,6 +34,7 @@ if __name__ == '__main__':
     _args.check()
 import json
 import _jqprog
+from _liveparts import as_read, live_as_parts
 import os
 import subprocess
 import sys
@@ -77,6 +78,7 @@ def render(chart=CHART):
 
 
 def jq(prog, data):
+    data = as_read(data)
     proc = subprocess.run(_jqprog.argv(JQ, prog), input=json.dumps(data), capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise AssertionError(proc.stderr.strip())
@@ -118,7 +120,8 @@ def marketplace_failures(mdocs):
                 'status': {'contents': SAMPLE}}
 
     def page(name, entries, compdefs):
-        out = jq(mprog, {'name': name, 'catalog': {'entries': {'acme-feedback': entries}}, 'compdefs': compdefs})
+        # Both index steps are in the real RA's answer: an index that is READ and has nothing of that name is {'entries': {}}; a step with no answer at all is an index that was NOT read (catalog-unread below).
+        out = jq(mprog, {'name': name, 'catalog': {'entries': {'acme-feedback': entries}}, 'operators': {'entries': {}}, 'compdefs': compdefs})
         return out, {r['label']: r['value'] for r in jq(about, out)}
 
     # Installed 0.1.0, the page is about 0.1.1 (MKT-1); an index that is not newest-first.
@@ -140,8 +143,11 @@ def marketplace_failures(mdocs):
     # A name the catalog does not hold, a platform component of that name installed (MKT-3).
     out, rows = page('observability-page', [entry('0.1.1')], [cd('1.8.163', name='observability-page', url='oci://ghcr.io/krateo-platformops/charts/observability-page', repo='')])
     check('not in the catalog: said', jq(desc, out),
-          'observability-page is not in the Marketplace catalog. A blueprint with this name is installed in krateo-system: Configure opens it.')
+          'observability-page is not in the Marketplace catalog, but a blueprint with this name is installed in krateo-system. Create composition uses the installed one.')   # the wording of app.marketplace.detail.not-in-catalog-installed
     check('not in the catalog: no About rows', rows, {})
+    # An index that was not read says so: a name absent from the one that was read may be in the other (never "not in the catalog").
+    out = jq(mprog, {'name': 'nothing', 'catalog': {'entries': {'acme-feedback': [entry('0.1.1')]}}, 'compdefs': []})
+    check('an index not read: said', jq(desc, out), 'nothing can’t be shown: the Marketplace catalog couldn’t be read. Reload the page in a minute.')
     out, rows = page('nothing', [entry('0.1.1')], [])
     check('not in the catalog, nothing installed', jq(desc, out), 'nothing is not in the Marketplace catalog.')
     return bad
@@ -180,6 +186,7 @@ def latest_failures(by, prog):
                 'catalog': {'entries': catalog}, 'comps': {'items': []}, **more}
         if live is not None:
             data['catalogLive'] = {'entries': live}
+        data = live_as_parts(data, raw=False)
         out = jq(prog, data)
         rows = {r['label']: r['value'] for r in jq(info, out)}
         return out, rows, jq(extra, out)

@@ -24,7 +24,8 @@ spec:
   widgetData:
     status: warning
     title: Service desk requests could not be read
-    subTitle: ""
+    # A sentence that holds in every state (the key picks the exact one); a frontend without the keys shows this, never a blank card.
+    subTitle: The requests can’t be shown. That doesn’t mean there are none. Tell an administrator.
   widgetDataTemplate:
     - forPath: status
       expression: '${ .unavailable.status // "warning" }'
@@ -37,8 +38,8 @@ spec:
     - forPath: subTitleKey
       expression: >-
         ${ { "absent": "app.service-desk.unavailable-absent.body", "denied": "app.service-desk.unavailable-denied.body",
-             "failed": "app.service-desk.unavailable-failed.body" }[.unavailable.kind // ""] // "" }
+             "failed": "app.service-desk.unavailable-failed-reason.body" }[.unavailable.kind // ""] // "" }
     - forPath: subTitleParams
-      expression: '${ { cause: (.unavailableCause // "") } }'
+      expression: '${ { reason: (.unavailableReason // "other") } }'
   resourcesRefs:
     items: []

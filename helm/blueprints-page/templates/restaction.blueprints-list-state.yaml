@@ -57,4 +57,4 @@ spec:
     | { state: (if $n > 0 then "list" elif $err != "" or $listDenied then "refused" else "empty" end),
         count: $n,
         cause: (if $err == "" and $listDenied then "denied" else $slug end),
-        mayInstall: (accessVerdict(.mayInstall) == true) }
+        mayInstall: (accessVerdict(.mayInstall) != false) }

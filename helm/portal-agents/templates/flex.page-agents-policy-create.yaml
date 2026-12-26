@@ -20,7 +20,8 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* Asks which kind the platform serves: with the policy kind absent the form has nothing to read its schema from, so the page says
-       that instead (agents-kinds, alert.agents-policy-kind-absent). */}}
+       that instead (agents-kinds, alert.agents-policy-kind-absent). When the kind is served but its definition cannot be read (`policyFormUnread`), ONE alert
+       stands in place of the locked, empty form and of the ownership card, which explains a form that is not there (alert.agents-policy-form-unread). */}}
   apiRef:
     name: agents-kinds
     namespace: {{ $.Values.namespace }}
@@ -39,9 +40,15 @@ spec:
     - resourceRefId: agents-policy-create-form-card
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if (.policyKindAbsent // false) then [ { resourceRefId: "agents-policy-create-page-header" }, { resourceRefId: "agents-policy-kind-absent" } ] else [ { resourceRefId: "agents-policy-create-page-header" }, { resourceRefId: "agents-policy-ownership-card" }, { resourceRefId: "agents-policy-create-form-card" } ] end }'
+    expression: '${ if (.policyKindAbsent // false) then [ { resourceRefId: "agents-policy-create-page-header" }, { resourceRefId: "agents-policy-kind-absent" } ] elif (.policyFormUnread // false) then [ { resourceRefId: "agents-policy-create-page-header" }, { resourceRefId: "agents-policy-form-unread" } ] else [ { resourceRefId: "agents-policy-create-page-header" }, { resourceRefId: "agents-policy-ownership-card" }, { resourceRefId: "agents-policy-create-form-card" } ] end }'
   resourcesRefs:
     items:
+    - id: agents-policy-form-unread
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: agents-policy-form-unread
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
     - id: agents-policy-kind-absent
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: agents-policy-kind-absent

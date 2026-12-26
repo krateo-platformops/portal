@@ -33,7 +33,7 @@
  "Bring the target back. If it is gone for good, an admin can release the blueprint by recording a reason for leaving the target as it is: nothing on it is deleted. The message says how.": "Riporta online il target. Se è perso per sempre, un amministratore può rilasciare il blueprint registrando un motivo per lasciare il target com’è: nulla su di esso viene eliminato. Il messaggio spiega come.",
  "Change the data source step the message names so it can be resolved without running it.": "Modifica il passo della sorgente dati indicato dal messaggio in modo che possa essere risolto senza eseguirlo.",
  "Check that the data source returns data for this composition.": "Controlla che la sorgente dati restituisca dati per questa composition.",
- "Edit its values, or ask the blueprint's owner if they look right.": "Modifica i suoi valori, oppure chiedi al proprietario del blueprint se sono corretti.",
+ "Edit its values, or ask the blueprint's owner if they look right.": "Modifica i valori della composition, oppure chiedi al proprietario del blueprint se sono corretti.",
  "Edit the composition's values so they satisfy the chart's values schema, or fix the schema.": "Modifica i valori della composition in modo che rispettino lo schema dei valori del chart, oppure correggi lo schema.",
  "Edit the named compositions' values so they satisfy the new version's schema.": "Modifica i valori delle composition indicate in modo che rispettino lo schema della nuova versione.",
  "Fix each default the message names in the chart's values.schema.json, then publish that chart version. If the blueprint pins the chart to one build, point it at the new build.": "Correggi ogni valore predefinito indicato dal messaggio nel values.schema.json del chart, poi pubblica quella versione del chart. Se il blueprint fissa il chart a una sola build, puntalo alla nuova build.",
@@ -161,5 +161,8 @@
  "Nothing to do: no older blueprint produces this Kind.": "Non devi fare nulla: nessun blueprint più vecchio produce questo Kind.",
  "Nothing to do: the older blueprint the message names produces this Kind from the same chart.": "Non devi fare nulla: il blueprint più vecchio indicato dal messaggio produce questo Kind dallo stesso chart.",
  "Wait: it is retried when the other blueprint has read its chart. If it lasts, the message names which blueprint has no recorded chart.": "Attendi: viene ritentato quando l’altro blueprint ha letto il suo chart. Se dura, il messaggio indica quale blueprint non ha un chart registrato.",
- "Check that the two sources are the same chart (a mirror) and not two different charts that share a name.": "Controlla che le due sorgenti siano lo stesso chart (uno specchio) e non due chart diversi con lo stesso nome."
+ "Check that the two sources are the same chart (a mirror) and not two different charts that share a name.": "Controlla che le due sorgenti siano lo stesso chart (uno specchio) e non due chart diversi con lo stesso nome.",
+ "The composition works, without the fields the message names. The chart's maintainers correct them, or an admin installs a version of the kind's CRD that has them.": "La composition funziona, senza i campi indicati nel messaggio. I manutentori del chart li correggono, oppure un amministratore installa una versione della CRD del kind che li contiene.",
+ "Nothing to do: every field the chart sets is declared.": "Niente da fare: ogni campo che il chart imposta è dichiarato.",
+ "An admin checks the objects the message names before the platform moves to Helm 4. The composition itself works.": "Un amministratore controlla gli oggetti indicati nel messaggio prima che la piattaforma passi a Helm 4. La composition in sé funziona."
 }

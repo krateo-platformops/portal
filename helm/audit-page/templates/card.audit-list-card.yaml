@@ -13,7 +13,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
-  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view]
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, auditSignins]
   apiRef:
     name: audit-records
     namespace: {{ $.Values.namespace }}
@@ -32,13 +32,14 @@ spec:
     - collapses
     items:
     - resourceRefId: audit-outcome-chips
+    - resourceRefId: audit-signins-chip
     - resourceRefId: audit-cards
     - resourceRefId: audit-note
     - resourceRefId: audit-note-detail-collapse
     - resourceRefId: audit-completeness
   widgetDataTemplate:
   - forPath: items
-    expression: '${ ((.rows // []) | length) as $n | (if (.scope // "none") == "all" then [ { resourceRefId: "audit-unknown-sources" } ] else [] end) + [ { resourceRefId: "audit-outcome-chips" } ] + (if $n == 0 then [ { resourceRefId: "audit-empty" } ] + (if (.scope // "none") == "none" and .canRaiseRequest == true then [ { resourceRefId: "audit-scope-request" } ] else [] end) elif .view == "table" then [ { resourceRefId: "audit-table-caption" }, { resourceRefId: "audit-records" } ] else [ { resourceRefId: "audit-cards" } ] + (if (.more // "") != "" then [ { resourceRefId: "audit-more" } ] else [] end) end) + (if $n > 0 then [ { resourceRefId: (if .noteParams != null then "audit-note-keyed" else "audit-note" end) } ] + (if (.noteDetail // "") != "" then [ { resourceRefId: "audit-note-detail-collapse" } ] else [] end) else [] end) + [ { resourceRefId: "audit-completeness" } ] }'
+    expression: '${ ((.rows // []) | length) as $n | (if (.scope // "none") == "all" then [ { resourceRefId: "audit-unknown-sources" } ] else [] end) + [ { resourceRefId: "audit-outcome-chips" }, { resourceRefId: "audit-signins-chip" } ] + (if $n == 0 then [ { resourceRefId: "audit-empty" } ] + (if (.shorterRange // "") != "" then [ { resourceRefId: "audit-shorter-range" } ] else [] end) + (if (.scope // "none") == "none" and .canRaiseRequest == true then [ { resourceRefId: "audit-scope-request" } ] else [] end) elif .view == "table" then [ { resourceRefId: "audit-table-caption" }, { resourceRefId: "audit-records" } ] else [ { resourceRefId: "audit-cards" } ] + (if (.more // "") != "" then [ { resourceRefId: "audit-more" } ] else [] end) end) + (if $n > 0 then [ { resourceRefId: (if .noteParams != null then "audit-note-keyed" else "audit-note" end) } ] + (if (.noteDetail // "") != "" then [ { resourceRefId: "audit-note-detail-collapse" } ] else [] end) else [] end) + [ { resourceRefId: "audit-completeness" } ] }'
   resourcesRefs:
     items:
     - id: audit-view
@@ -53,11 +54,23 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: listies
       verb: GET
+    - id: audit-signins-chip
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-signins-chip
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
     - id: audit-cards
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: audit-cards
       namespace: {{ $.Values.namespace }}
       resource: listies
+      verb: GET
+    - id: audit-shorter-range
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: audit-shorter-range
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
       verb: GET
     - id: audit-scope-request
       apiVersion: widgets.templates.krateo.io/v1beta1

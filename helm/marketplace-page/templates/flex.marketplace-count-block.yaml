@@ -1,0 +1,88 @@
+{{/* The count line and, right under it, the one line that says which blueprints are approved here could not be read (restaction.blueprints-catalog, approvalNoteKey): a block of its
+     own so the second line sits directly under the first, the same size and colour, and leaves no gap when it is not drawn. */}}
+apiVersion: widgets.templates.krateo.io/v1beta1
+kind: Flex
+metadata:
+  name: marketplace-count-block
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [category, cloud, community, q, section, show, sort, spotlight]
+  apiRef:
+    name: blueprints-catalog
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    vertical: true
+    gap: small
+    allowedResources:
+      - paragraphs
+    items:
+      - resourceRefId: marketplace-count
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "marketplace-count" } ] + (if (.indexNoteKey // "") != "" then [ { resourceRefId: "marketplace-index-note" } ] else [] end) + (if (.approvalNoteKey // "") != "" then [ { resourceRefId: "marketplace-approval-note" } ] else [] end) }'
+  resourcesRefs:
+    items:
+      - id: marketplace-count
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-count
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: marketplace-index-note
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-index-note
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: marketplace-approval-note
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-approval-note
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-approval-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [category, cloud, community, q, section, show, sort, spotlight]
+  apiRef:
+    name: blueprints-catalog
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ .approvalNoteKey // "app.marketplace.grid.approved-unread" }'
+  resourcesRefs:
+    items: []
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-index-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [category, cloud, community, q, section, show, sort, spotlight]
+  apiRef:
+    name: blueprints-catalog
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ .indexNoteKey // "" }'
+    - forPath: textParams
+      expression: '${ .indexNoteParams // {} }'
+  resourcesRefs:
+    items: []

@@ -408,8 +408,7 @@ ALIGNED = [
      {'bands': 'the Blueprint Builder is laid out in full-width bands (its list, the charts in one row, the notes), the Controller Builder keeps the two-column body (test-builders-overview)'}),
     ('Card', 'blueprint-builder-list-card', 'controller-builder-list-card',
      {'items': 'its RestDefinitions view mounts the registry table (test-builders-overview)',
-      'allowedResources': 'the Blueprint Builder\'s empty list mounts the first-use Card (BLD-2b, test-builders-overview); a controller has none',
-      'titleKey': 'the Blueprint Builder\'s heading is keyed (request 59); the other builders\' are not yet'}),
+      'allowedResources': 'the Blueprint Builder\'s empty list mounts the first-use Card (BLD-2b, test-builders-overview); a controller has none'}),
     ('Listy', 'blueprint-builder-cards-drafts', 'controller-builder-cards-drafts',
      {'grid': 'the Blueprint Builder\'s cards sit two to a row from the medium width up (no useless empty space); the Controller Builder keeps one column'}),
     ('Table', 'blueprint-builder-table', 'controller-builder-table',
@@ -727,11 +726,12 @@ def check_failed_reads_say_so():
         expect(f, f'status word and key, {label}', (r['status'], r['statusKey']), want)
     # unowned-drafts.
     ra = CHART.get('RESTAction', 'unowned-drafts')
-    for label, resp, failed, extra_want in (('read, none', {'roots': items()}, False, 'none left'),
-                                            ('refused (403)', {'roots': _status(403)}, True, 'could not be read'),
-                                            ('kind not served (404)', {'roots': _status(404, 'NotFound')}, False, 'none left')):
+    # The card's text is a catalog key and its values (the English `extra` stays as the fallback), so the key is what says "none" or "could not be read".
+    for label, resp, failed, extra_want in (('read, none', {'roots': items()}, False, 'app.builders.unowned.none-left'),
+                                            ('refused (403)', {'roots': _status(403)}, True, 'app.builders.unowned.unread'),
+                                            ('kind not served (404)', {'roots': _status(404, 'NotFound')}, False, 'app.builders.unowned.none-left')):
         _, _, out = gates.resolve(ra, {}, resp)
-        expect(f, f'unowned drafts, {label}', (out['readFailed'], tbi.resolved_widget(CHART, 'Card', 'unowned-drafts-card', out, {}, f'unowned card ({label})')['spec']['widgetData']['extra']), (failed, extra_want))
+        expect(f, f'unowned drafts, {label}', (out['readFailed'], tbi.resolved_widget(CHART, 'Card', 'unowned-drafts-card', out, {}, f'unowned card ({label})')['spec']['widgetData']['extraKey']), (failed, extra_want))
     # controller-configure-formdef.
     ra = CHART.get('RESTAction', 'controller-configure-formdef')
     ex = {'namespace': 'team-a', 'name': 'pets-pet'}

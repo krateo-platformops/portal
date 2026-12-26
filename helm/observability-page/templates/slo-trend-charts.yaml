@@ -138,10 +138,11 @@ spec:
   widgetDataTemplate:
   - forPath: type
     expression: '${ if (.charts.{{ $c.key }}.state // "") == "error" then "warning" else "info" end }'
-  - forPath: title
-    expression: '${ if (.charts.{{ $c.key }}.state // "") == "error" then "Couldn’t read this from the log and trace store." else "No samples in this window" end }'
-  - forPath: description
-    expression: '${ if (.charts.{{ $c.key }}.state // "") == "error" then "This chart only; the others are unaffected." else {{ $c.empty | quote }} end }'
+  {{/* The failed state's two sentences are catalog messages shared by every chart; the empty sentence is this chart's own literal, with no key yet. */}}
+  - forPath: titleKey
+    expression: '${ if (.charts.{{ $c.key }}.state // "") == "error" then "app.observability.slo-trend.read-failed-title" else "app.observability.slo-trend.no-samples-title" end }'
+  - forPath: descriptionKey
+    expression: '${ if (.charts.{{ $c.key }}.state // "") == "error" then "app.observability.slo-trend.read-failed-text" else "" end }'
   apiRef:
     name: {{ $c.ra }}
     namespace: {{ $.Values.namespace }}

@@ -49,7 +49,14 @@ spec:
           errorMessageCases:
             {{- include "groups.errorCases" . | nindent 12 }}
   widgetDataTemplate:
+    {{/* The group was not read (groups-detail `failed`: not set up, gone, refused or failed): no starting description (an empty one would read as "no description" and Save would clear the real one), Save off, and the reason. */}}
     - forPath: initialValues
-      expression: '${ { description: (.group.description // "") } }'
+      expression: '${ if (.failed != false) then {} else { description: (.group.description // "") } end }'
+    - forPath: submitDisabled
+      expression: '${ (.failed != false) }'
+    - forPath: disabled
+      expression: '${ (.failed != false) }'
+    - forPath: notices
+      expression: '${ if (.failed != false) then [ { type: "warning", title: "The current values couldn’t be read, so nothing can be saved. Close this and try again.", titleKey: "app.shared.edit.values-unread" } ] else [] end }'
   resourcesRefs:
     items: []

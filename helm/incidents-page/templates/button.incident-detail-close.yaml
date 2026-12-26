@@ -18,6 +18,9 @@ spec:
   widgetData:
     label: Close without verifying
     labelKey: app.incidents.detail.close-unverified
+    {{/* Shown only while the button is disabled (`disabled` below): the person lacks the right. A static sentence with its key, not a computed text. */}}
+    disabledReason: You need update access to this incident to close it. Ask an admin to grant it.
+    disabledReasonKey: app.incidents.detail.close-denied
     icon: fa-circle-xmark
     {{/* C26: Close dismisses without deleting anything: the dismiss role, the neutral outline (amber until the revision of 2026-11-25). */}}
     intent: dismiss
@@ -48,9 +51,6 @@ spec:
   widgetDataTemplate:
     - forPath: disabled
       expression: '${ (.patchAccess // "unchecked") == "no" }'
-    - forPath: disabledReason
-      expression: >-
-        ${ if (.patchAccess // "unchecked") == "no" then "You need update access to this incident to close it. Ask an admin to grant it." else "" end }
   resourcesRefs:
     items: []
   resourcesRefsTemplate:

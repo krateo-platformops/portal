@@ -167,7 +167,7 @@ for chart, args in CHARTS.items():
 # --- 2. the edge table, through each chart's RENDERED copy --------------------------------------
 LIFT_FROM = {
     'compositions-page': ('Statistic', 'composition-reconcile-p95', 'value'),
-    'observability-page': ('Statistic', 'obs-perf-p95', 'value'),
+    'observability-page': ('Listy', 'obs-perf-stats', 'dataSource'),
 }
 for chart, (kind, name, path) in LIFT_FROM.items():
     def edges(chart=chart, kind=kind, name=name, path=path):
@@ -196,8 +196,9 @@ agents = docs['portal-agents']
 def statistic(doc, cases):
     name = doc['metadata']['name']
     check(f'{name}: no static suffix', 'suffix' in doc['spec']['widgetData'], False)
+    # The duration never carries its unit as a suffix.
     check(f'{name}: no suffix template',
-          [e['forPath'] for e in doc['spec'].get('widgetDataTemplate', []) if e['forPath'] == 'suffix'], [])
+          [e['expression'] for e in doc['spec'].get('widgetDataTemplate', []) if e['forPath'] == 'suffix'], [])
     check(f'{name}: static value is the em dash', doc['spec']['widgetData'].get('value'), '—')
     prog = template(doc, 'value')
     for data, want in cases:
@@ -212,13 +213,16 @@ run('composition-reconcile-p95', lambda: statistic(named(comp, 'Statistic', 'com
     ({'p95': 1189, 'n': 7, 'read': False}, '—'),      # not read: a dash, never a duration
 ]))
 
-for q in ('p50', 'p95', 'p99'):
-    run(f'obs-perf-{q}', lambda q=q: statistic(named(obs, 'Statistic', f'obs-perf-{q}'), [
-        ({'n': 40, q: 1189}, '1.2 s'),
-        ({'n': 40, q: 830}, '830 ms'),
-        ({'n': 40, q: 41234}, '41.2 s'),
-        ({'n': 0, q: 0}, '—'),       # zero spans in range: never a fabricated "0 ms"
-    ]))
+def perf_tiles():
+    # The percentile tiles (a Listy of three, "—" below 20 samples): each value is the whole label, through the same helper.
+    prog = template(named(obs, 'Listy', 'obs-perf-stats'), 'dataSource')
+    for data, want in (({'n': 40, 'p50': 830, 'p95': 1189, 'p99': 41234}, ['830 ms', '1.2 s', '41.2 s']),
+                       ({'n': 0, 'p50': 0, 'p95': 0, 'p99': 0}, ['—', '—', '—']),        # zero spans in range: never a fabricated "0 ms"
+                       ({'n': 7, 'p50': 830, 'p95': 1189, 'p99': 41234}, ['—', '—', '—'])):  # too few samples: no figure
+        check(f'obs-perf-stats: values for {data}', [t['value'] for t in jq(prog, data)], want)
+
+
+run('obs-perf-stats', perf_tiles)
 
 
 def phases_card():
@@ -260,8 +264,8 @@ def phases_list():
 def by_composition():
     prog = template(named(obs, 'Table', 'obs-reconcile-by-composition'), 'dataSource')
     rows = jq(prog, {'rows': [
-        {'name': 'a', 'ns': 'n', 'kind': 'K', 'reconciles': '7', 'p95_ms': 3189, 'avg_ms': 830},
-        {'name': 'b', 'ns': 'n', 'kind': 'K', 'reconciles': '3', 'p95_ms': '1189', 'avg_ms': '999.6'},
+        {'name': 'a', 'ns': 'n', 'kind': 'K', 'reconciles': '70', 'p95_ms': 3189, 'avg_ms': 830},
+        {'name': 'b', 'ns': 'n', 'kind': 'K', 'reconciles': '30', 'p95_ms': '1189', 'avg_ms': '999.6'},
     ]})
     check('obs-reconcile-by-composition p95 cells', [cell(r, 'p95')['stringValue'] for r in rows], ['3.2 s', '1.2 s'])
     check('obs-reconcile-by-composition avg cells', [cell(r, 'avg')['stringValue'] for r in rows], ['830 ms', '1.0 s'])

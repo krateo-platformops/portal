@@ -60,7 +60,7 @@ spec:
     - forPath: submitDisabled
       expression: '${ (.retire.blocked == false | not) }'
     - forPath: typedConfirmation
-      expression: '${ { prompt: "Type the cluster name to confirm", promptKey: "app.clusters.retire.confirm-prompt", text: .name } }'
+      expression: '${ { prompt: "Type the cluster name to confirm", promptKey: "app.clusters.retire.confirm-prompt", text: (if (.name // "") == "" then "cluster" else .name end) } }'
     - forPath: actions.rest[0].payload
       expression: '${ { apiVersion: "core.krateo.io/v1alpha1", kind: "KubernetesTarget", metadata: { name: .name, namespace: .namespace } } }'
     - forPath: actions.rest[0].confirmation

@@ -23,6 +23,7 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ .stateChips // [] }'
+    {{/* Nothing read: a count would say 0, and not read is never 0. The chips stay (each still opens its list), without the number. */}}
+    expression: '${ (.failed // false) as $f | (.stateChips // []) | map(if $f then . + { count: "" } else . end) }'
   resourcesRefs:
     items: []

@@ -15,9 +15,9 @@ spec:
   - forPath: text
     expression: '${ .maintenance.burn.text // "" }'
   - forPath: textKey
-    expression: '${ .maintenance.burn.textKey }'
+    expression: '${ (.maintenance.burn.textKey // "") }'
   - forPath: textParams
-    expression: '${ .maintenance.burn.textParams }'
+    expression: '${ (.maintenance.burn.textParams // {}) }'
   apiRef:
     name: obs-slo
     namespace: {{ $.Values.namespace }}

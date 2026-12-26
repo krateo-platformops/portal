@@ -3,7 +3,7 @@
 {{/* the CR rendered, applied and reconciled on every install while nothing could ever reach it. */}}
 {{- if (.Values.observability | default dict).reconcileTracing }}
 {{/* "Reconcile time", a side card of the Reconciliation tab: the exact p50 / p95 / p99 of the */}}
-{{/* reconcile spans in the range (obs-perf-stat-row) over the mean of each step timed around them */}}
+{{/* reconcile spans in the range (obs-perf-stats) over the mean of each step timed around them */}}
 {{/* (obs-reconcile-phases). The `extra` shows the overall reconcile mean + sample count (from the */}}
 {{/* RA's pctl step) — e.g. "avg 1.2 s · 42 reconciles" (duration.label). */}}
 {{/* NOT "where reconcile time goes" (visual audit OBS-3: the bars added up to 1.9 s of an average */}}
@@ -30,12 +30,15 @@ spec:
     variant: outlined
     extra: 'mean per phase'
     allowedResources:
-    - rows
     - listies
+    - paragraphs
     items:
-    - resourceRefId: obs-perf-stat-row
+    - resourceRefId: obs-perf-stats
     - resourceRefId: obs-reconcile-phases
+  {{/* No phase timing in the window: one sentence says what is missing, in place of the empty list's "no data" box. */}}
   widgetDataTemplate:
+  - forPath: items
+    expression: '${ [ { resourceRefId: "obs-perf-stats" }, (if ((.phases // []) | length) > 0 then { resourceRefId: "obs-reconcile-phases" } else { resourceRefId: "obs-phases-empty" } end) ] }'
   - forPath: extraKey
     expression: '${ if (.failed // false) then "app.observability.health.unread" else "app.observability.phases-extra.avg" end }'
   - forPath: extraParams
@@ -45,11 +48,17 @@ spec:
     namespace: {{ $.Values.namespace }}
   resourcesRefs:
     items:
-    - id: obs-perf-stat-row
+    - id: obs-perf-stats
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-perf-stat-row
+      name: obs-perf-stats
       namespace: {{ $.Values.namespace }}
-      resource: rows
+      resource: listies
+      verb: GET
+    - id: obs-phases-empty
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-phases-empty
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
       verb: GET
     - id: obs-reconcile-phases
       apiVersion: widgets.templates.krateo.io/v1beta1

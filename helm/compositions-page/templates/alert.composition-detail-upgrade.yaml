@@ -10,7 +10,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, namespace, apiVersion, kind]
+  keyExtras: [name, namespace, apiVersion, kind, plural]
   apiRef:
     name: composition-detail
     namespace: {{ $.Values.namespace }}
@@ -25,7 +25,7 @@ spec:
     - forPath: titleParams
       expression: '${ { target: (if (.upgrade.target // "") != "" then .upgrade.target else (.upgrade.served // "") end) } }'
     - forPath: descriptionKey
-      expression: '${ if (.upgrade.approved // false) then (if (.upgrade.total // 0) > 0 then "app.compositions.upgrade.approved-progress" else "app.compositions.upgrade.approved" end) elif (.upgrade.policy // "") == "Manual" then (if (.upgrade.moves // 0) > 0 then "app.compositions.upgrade.manual-counted" else "app.compositions.upgrade.manual" end) elif (.upgrade.policy // "") == "Paused" then "app.compositions.upgrade.paused" else "app.compositions.upgrade.automatic" end }'
+      expression: '${ if (.upgrade.approved // false) then (if (.upgrade.total // 0) > 0 and ((.upgrade.fleetRead | if . == null then true else . end)) then "app.compositions.upgrade.approved-progress" else "app.compositions.upgrade.approved" end) elif (.upgrade.policy // "") == "Manual" then (if (.upgrade.moves // 0) > 0 and ((.upgrade.fleetRead | if . == null then true else . end)) then "app.compositions.upgrade.manual-counted" else "app.compositions.upgrade.manual" end) elif (.upgrade.policy // "") == "Paused" then "app.compositions.upgrade.paused" else "app.compositions.upgrade.automatic" end }'
     - forPath: descriptionParams
       expression: '${ { installed: (.upgrade.installed // ""), target: (if (.upgrade.target // "") != "" then .upgrade.target else (.upgrade.served // "") end), count: (.upgrade.moves // 0), done: (.upgrade.onNew // 0), total: (.upgrade.total // 0) } }'
     {{/* The approval is for a Manual policy not yet given and a definition that is ready; the review button goes with it, as the canvas draws the pair. */}}

@@ -21,6 +21,6 @@ spec:
     subTitle: ""
   widgetDataTemplate:
     - forPath: subTitleKey
-      expression: '${ if (.peopleUnreadCause // "") == "unreachable" then "app.groups.group-people.unread-body-unreachable" else "app.groups.group-people.unread-body" end }'
+      expression: '${ if (.peopleUnreadCause // "") == "unreachable" then "app.groups.group-people.unread-body-unreachable" elif (.peopleUnreadCause // "") == "denied" then "app.groups.group-people.unread-denied" else "app.groups.group-people.unread-body" end }'
   resourcesRefs:
     items: []

@@ -46,6 +46,7 @@ spec:
     - forPath: items
       expression: >-
         ${ if (.operatorHere // null) != null then [ { resourceRefId: "blueprint-install-page-header" }, { resourceRefId: "blueprint-install-operator-here" }, { resourceRefId: "blueprint-install-operator-open" } ]
+        elif (.formUnreadable // false) == true then [ { resourceRefId: "blueprint-install-page-header" }, { resourceRefId: "blueprint-install-no-access" } ]
         else [ { resourceRefId: "blueprint-install-page-header" } ]
         + (if ((.note // "") != "") then [ { resourceRefId: "blueprint-install-origin" } ] else [] end)
         + (if ((.deprecated.on // false) == true) then [ { resourceRefId: "blueprint-install-deprecated" } ] else [] end)
@@ -70,6 +71,12 @@ spec:
         name: blueprint-install-operator-open
         namespace: {{ $.Values.namespace }}
         resource: buttons
+        verb: GET
+      - id: blueprint-install-no-access
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-install-no-access
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
         verb: GET
       - id: blueprint-install-origin
         apiVersion: widgets.templates.krateo.io/v1beta1

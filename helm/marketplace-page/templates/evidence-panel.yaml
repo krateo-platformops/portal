@@ -1,7 +1,7 @@
 {{/* The certification evidence panel of the Marketplace entry: the same eight widgets as the blueprint page, from the ONE source (portal.blueprintEvidenceWidgets), reading marketplace-detail's `evidence`. */}}
-{{ include "portal.blueprintEvidenceWidgets" (dict "ctx" $ "prefix" "marketplace-detail" "api" "marketplace-detail" "extras" "[name]" "onboard" false "eyebrow" false "note" "marketplace-detail-cert-approved" "noteHideWhen" "((.approved // false) == true) or ((.evidence.rejected // false) == true)") }}
+{{ include "portal.blueprintEvidenceWidgets" (dict "ctx" $ "prefix" "marketplace-detail" "api" "marketplace-detail" "extras" "[name]" "onboard" false "eyebrow" false "note" "marketplace-detail-cert-approved" "noteHideWhen" "((.approved // false) == true) or ((.evidence.rejected // false) == true) or ((.approvalUnknown // false) == true)") }}
 ---
-{{/* The sentence under the Approved list: what it takes to be approved here before the chart is installed, and what was found; left out when it is approved, since the three criteria above say so, and when the version was rejected at this digest (nothing is missing: somebody said no, and the row above says when) (the Marketplace card of the earlier release said this too). */}}
+{{/* The sentence under the Approved list: what it takes to be approved here before the chart is installed, and what was found; left out when it is approved, since the three criteria above say so, when the record could not be read (nothing is known to be missing), and when the version was rejected at this digest (nothing is missing: somebody said no, and the row above says when) (the Marketplace card of the earlier release said this too). */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:

@@ -31,6 +31,7 @@ TRANSLATABLE_FIELD_NAMES = (
     'expandLabel',
     'extra',
     'eyebrow',
+    'fieldMessage',
     'footer',
     'footerNotice',
     'group',

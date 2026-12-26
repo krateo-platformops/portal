@@ -1,0 +1,41 @@
+{
+ "_note": "The Status objects the apiserver answered for the reads of access-fresh-read as snowplow 1.12.99 hands them over under errorKey (a list per stage; the Status carries details.name and details.kind = the plural, never the namespace). notFound and forbiddenDefs recorded through the RESTAction; forbiddenGet recorded from kubectl get --raw as that person (the apiserver's standard Status).",
+ "notFound": {
+  "apiVersion": "v1",
+  "code": 404,
+  "details": {
+   "group": "composition.krateo.io",
+   "kind": "orders",
+   "name": "order-b"
+  },
+  "kind": "Status",
+  "message": "orders.composition.krateo.io \"order-b\" not found",
+  "reason": "NotFound",
+  "status": "Failure"
+ },
+ "forbiddenDefs": {
+  "apiVersion": "v1",
+  "code": 403,
+  "details": {
+   "group": "core.krateo.io",
+   "kind": "compositiondefinitions"
+  },
+  "kind": "Status",
+  "message": "compositiondefinitions.core.krateo.io is forbidden: user not authorized to list at the cluster scope",
+  "reason": "Forbidden",
+  "status": "Failure"
+ },
+ "forbiddenGet": {
+  "apiVersion": "v1",
+  "code": 403,
+  "details": {
+   "group": "composition.krateo.io",
+   "kind": "orders",
+   "name": "order-a"
+  },
+  "kind": "Status",
+  "message": "orders.composition.krateo.io \"order-a\" is forbidden: User \"nobody\" cannot get resource \"orders\" in API group \"composition.krateo.io\" in the namespace \"ns-a\"",
+  "reason": "Forbidden",
+  "status": "Failure"
+ }
+}

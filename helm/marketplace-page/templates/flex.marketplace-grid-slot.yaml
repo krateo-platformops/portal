@@ -1,0 +1,32 @@
+{{/* The grid of cards, drawn unless the index this tab lists from was not read: then the sentence above says so and the grid's own "No data" would be a second voice that says "empty"
+     under "this does not mean it is empty" (restaction.blueprints-catalog, sectionUnread). */}}
+apiVersion: widgets.templates.krateo.io/v1beta1
+kind: Flex
+metadata:
+  name: marketplace-grid-slot
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [category, cloud, community, q, section, show, sort, spotlight]
+  apiRef:
+    name: blueprints-catalog
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    vertical: true
+    gap: small
+    allowedResources:
+      - listies
+    items:
+      - resourceRefId: marketplace-grid
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ if (.sectionUnread // false) then [] else [ { resourceRefId: "marketplace-grid" } ] end }'
+  resourcesRefs:
+    items:
+      - id: marketplace-grid
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-grid
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET

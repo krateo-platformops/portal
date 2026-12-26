@@ -32,6 +32,10 @@ CHART = os.environ.get('BLUEPRINTS_CHART') or os.path.join(ROOT, 'helm', 'bluepr
 JQ = os.environ.get('JQ', 'jq')
 
 
+import os, sys  # noqa: E401,E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _liveparts import as_read  # noqa: E402
+
 def render(chart):
     with tempfile.TemporaryDirectory() as tmp:
         copy = os.path.join(tmp, 'chart')
@@ -46,6 +50,7 @@ def render(chart):
 
 
 def jq(prog, data):
+    data = as_read(data)
     proc = subprocess.run(_jqprog.argv(JQ, prog), input=json.dumps(data), capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise AssertionError(proc.stderr.strip()[:600])
@@ -66,11 +71,14 @@ HEALTHY = [c('Ready', 'True', 'Available'), c('Synced', 'True', 'ReconcileSucces
            c('SchemaFullyEnforced', 'Unknown', 'SchemaInferred')]
 
 
-def cd(conds, version='1.3.0'):
+def cd(conds, version='1.3.0', scale_to_zero=None, api_version='composition.krateo.io/v1-3-0'):
+    spec = {'chart': {'repo': 'shop', 'version': version, 'url': 'https://ex.example/charts'}}
+    if scale_to_zero is not None:
+        spec['controller'] = {'scaleToZero': scale_to_zero}
     return {'apiVersion': 'core.krateo.io/v1alpha1', 'kind': 'CompositionDefinition',
             'metadata': {'name': 'shop', 'namespace': 'krateo-system', 'creationTimestamp': '2026-12-01T00:00:00Z'},
-            'spec': {'chart': {'repo': 'shop', 'version': version, 'url': 'https://ex.example/charts'}},
-            'status': {'apiVersion': 'composition.krateo.io/v1-3-0', 'kind': 'Shop', 'resource': 'shops', 'conditions': conds}}
+            'spec': spec,
+            'status': {'apiVersion': api_version, 'kind': 'Shop', 'resource': 'shops', 'conditions': conds}}
 
 
 def comp(name, ready, synced='True', reason='Available'):
@@ -92,7 +100,7 @@ def main():
 
     def run(conds, comps=(), versions=('1.3.0',), **extra):
         data = {'name': 'shop', 'namespace': 'krateo-system', 'compdef': cd(conds),
-                'catalog': {'entries': {'shop': [{'version': v, 'urls': ['https://ex.example/charts/shop-%s.tgz' % v]} for v in versions]}}, 'comps': {'items': list(comps)}}
+                'operators': {'entries': {}}, 'catalog': {'entries': {'shop': [{'version': v, 'urls': ['https://ex.example/charts/shop-%s.tgz' % v]} for v in versions]}}, 'comps': {'items': list(comps)}}
         data.update(extra)
         return jq(ra, data)
 
@@ -114,7 +122,7 @@ def main():
     check('paused', run([c('Ready', 'True', 'Available'), c('Synced', 'False', 'ReconcilePaused')])['verdict']['state'], 'paused')
     check('drift', run([c('Ready', 'True', 'Available'), c('Synced', 'False', 'ReconcileError')])['verdict']['state'], 'drift')
     check('no conditions yet: installing', run([])['verdict']['state'], 'installing')
-    gone = jq(ra, {'name': 'shop', 'namespace': 'krateo-system', 'compdef': {}, 'catalog': {'entries': {}}, 'comps': {'items': []}})
+    gone = jq(ra, {'name': 'shop', 'namespace': 'krateo-system', 'compdef': {}, 'operators': {'entries': {}}, 'catalog': {'entries': {}}, 'comps': {'items': []}})
     check('no definition read: unknown, nothing disabled by a guess', (gone['verdict']['state'], gone['verdict']['createBlocked']), ('unknown', False))
 
     # --- the checklist ---
@@ -161,6 +169,8 @@ def main():
     check('no compositions: no bar, a "none" tile', (out and run(HEALTHY)['rollup']['show'], tile(run(HEALTHY), 'Compositions')['textKey']), (False, 'app.blueprints.detail.fact-compositions-none'))
     unread = run(HEALTHY, compsError=[{'code': 503, 'reason': 'ServiceUnavailable', 'message': 'unavailable'}])
     check('compositions not listed: no bar, a dash and no sentence in the tile', (unread['rollup']['show'], tile(unread, 'Compositions')['text'], tile(unread, 'Compositions').get('detail')), (False, '—', None))
+    shared_unread = run(HEALTHY, compsSharedError=[{'code': 503, 'reason': 'ServiceUnavailable', 'message': 'unavailable'}])
+    check('shared compositions not read: the same as the list not read (no bar, a dash)', (shared_unread['rollup']['show'], tile(shared_unread, 'Compositions')['text']), (False, '—'))
     denied = run(HEALTHY, compsError=[{'code': 403, 'reason': 'Forbidden', 'message': 'forbidden'}])
     comps_c = docs[('Card', 'card-blueprint-detail-compositions')]
     check('compositions: a failed read says try again, a refused read says you cannot see them', ([i['resourceRefId'] for i in jq(expr(comps_c, 'items'), unread)], [i['resourceRefId'] for i in jq(expr(comps_c, 'items'), denied)]),
@@ -174,10 +184,10 @@ def main():
     check('newest version: up to date', tile(out, 'Version')['detailKey'], 'app.blueprints.detail.fact-version-current')
     # The live registry could not be read: the catalog alone is the whole index, so "up to date" is not said in green. A 404 (not served) and a
     # read that worked are the controls.
-    live_err = run(HEALTHY, catalogLiveError=[{'code': 503, 'reason': 'ServiceUnavailable', 'message': 'unavailable'}])
+    live_err = run(HEALTHY, catalogLive0Error=[{'code': 503, 'reason': 'ServiceUnavailable', 'message': 'unavailable'}])
     check('live registry unread: the version is gray and says so', (tile(live_err, 'Version')['color'], tile(live_err, 'Version')['detailKey']), ('gray', 'app.blueprints.detail.fact-version-current-unchecked'))
-    check('live registry not served (404): as if there were none', (tile(run(HEALTHY, catalogLiveError=[{'code': 404, 'reason': 'NotFound', 'message': 'x'}]), 'Version')['color'],), ('green',))
-    check('live registry unread, a newer version in the catalog: still says it is available', tile(run(HEALTHY, versions=('1.3.0', '1.4.0'), catalogLiveError=[{'code': 503, 'reason': 'ServiceUnavailable', 'message': 'unavailable'}]), 'Version')['detailKey'], 'app.blueprints.detail.fact-version-update-link')
+    check('live registry not served (404): no part was ever filled, so up to date is not claimed', (tile(run(HEALTHY, catalogLive0Error=[{'code': 404, 'reason': 'NotFound', 'message': 'x'}]), 'Version')['color'],), ('gray',))
+    check('live registry unread, a newer version in the catalog: still says it is available', tile(run(HEALTHY, versions=('1.3.0', '1.4.0'), catalogLive0Error=[{'code': 503, 'reason': 'ServiceUnavailable', 'message': 'unavailable'}]), 'Version')['detailKey'], 'app.blueprints.detail.fact-version-update-link')
     check('no catalog entry: the version alone', (tile(run(HEALTHY, versions=()), 'Version')['text'], 'detailKey' in tile(run(HEALTHY, versions=()), 'Version')), ('1.3.0', False))
 
     # --- the widgets that read it ---
@@ -194,11 +204,35 @@ def main():
     row1 = lambda o: jq(expr(summ, 'dataSource'), o)[0]
     check('conditions headline: a check before "4 of 4 healthy", green', (row1(out)['titleKey'], row1(out)['titleParams'], row1(out)['icon'], row1(out)['tone']), ('app.blueprints.detail.fact-conditions-verdict', {'healthy': 3, 'total': 3}, 'fa-check', 'success'))
     sick2 = run(HEALTHY + [c('PodsScheduled', 'False', 'Unschedulable')])
+    # The headline carries its English sentence as the literal, so a catalog without the key (an older frontend) still reads it.
+    check('conditions headline: the English literal beside the key (healthy, failing, converging)', (row1(out)['title'], row1(sick2)['title'], row1(conv)['title']),
+          ('3 of 3 healthy', '1 failing, 3 healthy', '1 needs attention, 1 healthy'))
     check('conditions headline: a cross and the failing and healthy counts, red; a converging one is a warning', (row1(sick2)['titleKey'], row1(sick2)['titleParams'], row1(sick2)['icon'], row1(sick2)['tone'], row1(conv)['tone']),
           ('app.blueprints.detail.conditions-summary-failing', {'count': 1, 'healthy': 3}, 'fa-xmark', 'danger', 'warning'))
     check('the conditions that need attention carry a cross, a clock or a question mark', (sick2['conditionsView']['attention'][0]['icon'], conv['conditionsView']['attention'][0]['icon']), ('fa-xmark', 'fa-clock'))
     check('conditions card: the failing list and the fold when both', [i['resourceRefId'] for i in jq(expr(conds_card, 'items'), run(HEALTHY + [c('ChartImagesRecorded', 'False', 'TooManyImages')]))],
           ['listy-blueprint-detail-conditions-summary', 'listy-blueprint-detail-conditions-attention', 'collapse-blueprint-detail-conditions-rest'])
+    # Since when (portal#551): each condition says how long it has been in its state, as the composition page's
+    # list does: the browser writes the {date:<ISO>} token as a relative time with the full date on hover.
+    at = lambda **kw: dict(c(kw.pop('t'), kw.pop('s'), kw.pop('r', ''), kw.pop('m', '')), **kw)
+    timed = run([at(t='Ready', s='True', r='Available', lastTransitionTime='2026-12-20T08:00:00Z'),
+                 at(t='Synced', s='True', r='ReconcileSuccess', lastTransitionTime='2026-12-21T09:30:00Z'),
+                 at(t='PodsScheduled', s='False', r='Unschedulable', lastTransitionTime='2026-12-22T10:15:00Z'),
+                 at(t='SchemaFullyEnforced', s='False', r='SchemaNotEnforced', lastTransitionTime='2026-12-19T07:00:00Z'),
+                 c('ControllerActive', 'True', 'Available')])
+    cvt = timed['conditionsView']
+    every = {r['type']: r['since'] for r in cvt['attention'] + cvt['hints'] + cvt['rest']}
+    check('since: every condition, wherever it is listed, carries its last transition as a date token (none where the object has none)', every,
+          {'Ready': '{date:2026-12-20T08:00:00Z}', 'Synced': '{date:2026-12-21T09:30:00Z}', 'PodsScheduled': '{date:2026-12-22T10:15:00Z}',
+           'SchemaFullyEnforced': '{date:2026-12-19T07:00:00Z}', 'ControllerActive': ''})
+    check('since: a failing condition is among the attention rows, with its token', [(a['type'], a['since']) for a in cvt['attention'] if a['type'] == 'PodsScheduled'], [('PodsScheduled', '{date:2026-12-22T10:15:00Z}')])
+    check('since: a transition time that is not a string gives no token', [r['since'] for r in run([at(t='Ready', s='True', r='Available', lastTransitionTime=12), c('Synced', 'True', 'ReconcileSuccess')])['conditionsView']['rest']], ['', ''])
+    check('since: an attention row reads "Type · State · <since>", the since part left out when there is none',
+          ([a['head'] for a in cvt['attention'] if a['type'] == 'PodsScheduled'], [a['head'] for a in run([c('Ready', 'False', 'Unavailable')])['conditionsView']['attention']]),
+          (['PodsScheduled · False · {date:2026-12-22T10:15:00Z}'], ['Ready · False']))
+    check('since: the attention list draws that line', docs[('Listy', 'blueprint-detail-conditions-attention')]['spec']['widgetData']['itemTemplate']['primaryText'], '{head}')
+    rest_tpl = docs[('Collapse', 'blueprint-detail-conditions-rest')]['spec']['widgetData']['itemTemplate']
+    check('since: the folded rows draw it beside the state word', (rest_tpl.get('subSecondaryText'), rest_tpl.get('secondaryText')), ('{since}', '{status}'))
     comps_card = docs[('Card', 'card-blueprint-detail-compositions')]
     check('compositions card: the roll-up bar leads the list', [i['resourceRefId'] for i in jq(expr(comps_card, 'items'), mixed)],
           ['progress-blueprint-detail-compositions-rollup', 'blueprint-detail-compositions'])
@@ -224,7 +258,7 @@ def main():
         d = cd(conds)
         if ct is not None:
             d['status']['contents'] = ct
-        return jq(ra, {'name': 'shop', 'namespace': 'krateo-system', 'compdef': d, 'catalog': {'entries': {}}, 'comps': {'items': []}})['contents']
+        return jq(ra, {'name': 'shop', 'namespace': 'krateo-system', 'compdef': d, 'operators': {'entries': {}}, 'catalog': {'entries': {}}, 'comps': {'items': []}})['contents']
     check('rendered with no resources: says so', contents(HEALTHY, {'chartVersion': '1.3.0', 'kinds': []})['state'], 'empty')
     check('a contents object with no kinds is not a render result: not available', contents(HEALTHY, {'chartVersion': '1.3.0'})['state'], 'none')
     unload = [c('Ready', 'False', 'ChartUnreadable'), c('Synced', 'True', 'ReconcileSuccess')]
@@ -241,6 +275,28 @@ def main():
     lost = run([c('Ready', 'False', 'ControllerNotRunning', 'ImagePullBackOff'), c('Synced', 'True', 'ReconcileSuccess'), c('ControllerActive', 'True', 'Running')])
     check('Ready False/Creating: not healthy, so Create is disabled with the "still setting up" reason (the CRD may not be Established yet)',
           (creating['verdict']['state'], creating['verdict']['createBlocked'], jq(reason, creating)), ('installing', True, 'app.blueprints.detail.create-blocked-installing'))
+    # --- a blueprint whose controller is waking up can be used: Create stays on while a controller that is allowed to rest wakes up ---
+    # (Ready False/Creating, ControllerActive True, the kind already generated); a first installation, a controller that is not running, and a blueprint with no
+    # scale-to-zero stay blocked. core-provider keeps the CRD served during the wake and accepts a second create, which waits.
+    SYN = c('Synced', 'True', 'ReconcileSuccess')
+    wake = lambda conds, **kw: run(conds, compdef=cd(conds, **kw))
+    waking = wake([c('Ready', 'False', 'Creating', 'waking'), SYN, c('ControllerActive', 'True', 'Running')], scale_to_zero=True)
+    check('waking (scale to zero, Creating, controller active, kind generated): Create stays usable, the pill still reads installing',
+          (waking['verdict']['state'], waking['verdict']['createBlocked']), ('installing', False))
+    check('first installation (no generated kind yet): still blocked',
+          wake([c('Ready', 'False', 'Creating', 'first'), SYN, c('ControllerActive', 'True', 'Running')], scale_to_zero=True, api_version='')['verdict']['createBlocked'], True)
+    check('waking for more than two minutes (ControllerNotRunning): blocked',
+          wake([c('Ready', 'False', 'ControllerNotRunning', 'pod does not start'), SYN, c('ControllerActive', 'True', 'Running')], scale_to_zero=True)['verdict']['createBlocked'], True)
+    check('cannot be scaled up (ControllerActive False/Unavailable): blocked',
+          wake([c('Ready', 'False', 'Unavailable'), SYN, c('ControllerActive', 'False', 'Unavailable')], scale_to_zero=True)['verdict']['createBlocked'], True)
+    check('resting (Ready True, ControllerActive False/ScaledToZero): usable',
+          wake([c('Ready', 'True', 'ScaledToZero'), SYN, c('ControllerActive', 'False', 'ScaledToZero')], scale_to_zero=True)['verdict']['createBlocked'], False)
+    check('an ordinary blueprint (no scale-to-zero field) that is Creating: blocked, as before',
+          wake([c('Ready', 'False', 'Creating', 'rolling out'), SYN, c('ControllerActive', 'True', 'Running')])['verdict']['createBlocked'], True)
+    check('scale to zero declared false and Creating: blocked',
+          wake([c('Ready', 'False', 'Creating', 'rolling out'), SYN, c('ControllerActive', 'True', 'Running')], scale_to_zero=False)['verdict']['createBlocked'], True)
+    check('Creating but ControllerActive is not True (no answer yet): blocked',
+          wake([c('Ready', 'False', 'Creating', 'x'), SYN], scale_to_zero=True)['verdict']['createBlocked'], True)
     dep = lambda n: {'kind': 'Deployment', 'spec': {'replicas': 1}, 'status': {'readyReplicas': n}}
     up = run(HEALTHY, ctrlDeploy=dep(1))
     check('a running controller says how many pods are ready, on which cluster (the tile is never bare)', (tile(up, 'Controller')['text'], tile(up, 'Controller')['detail'], tile(up, 'Controller')['detailKey'], tile(up, 'Controller')['detailParams']),

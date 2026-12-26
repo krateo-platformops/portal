@@ -395,7 +395,7 @@ spec:
     type: secondary
   widgetDataTemplate:
     - forPath: textKey
-      expression: '${ { "unlisted": "app.marketplace.detail.versions-note-installed-unlisted", "single": "app.marketplace.detail.versions-note-single" }[.versionsNote // ""] // "" }'
+      expression: '${ { "unlisted": "app.marketplace.detail.versions-note-installed-unlisted", "single": "app.marketplace.detail.versions-note-single", "list": "app.marketplace.detail.versions-note-list" }[.versionsNote // ""] // "" }'
     - forPath: textParams
       expression: '${ .versionsNoteParams // {} }'
   resourcesRefs:

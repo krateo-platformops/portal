@@ -1,0 +1,24 @@
+{{/* The warning over the list when part of it could not be read: rows were found and one of the reads failed (portal.compositionsRead, state
+     "partial": the list as the caller, or the by-name twin that reaches the compositions a person only holds by name), so the list may be a
+     part of what exists. It is on the page only then (flex.page-compositions); the cause is the word compositions-list gives (readSlug). */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: compositions-partial
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
+  apiRef:
+    name: compositions-list
+    namespace: {{ .Release.Namespace }}
+  widgetData:
+    title: Part of what this list is built from couldn’t be read, so it may be incomplete or show a wrong state.
+    titleKey: app.compositions.partial.notice
+    description: ''
+    type: warning
+    showIcon: true
+  widgetDataTemplate:
+    - forPath: titleParams
+      expression: '${ { cause: (.readSlug // "other") } }'

@@ -1,0 +1,22 @@
+{{/* The line under the Run button when the values stop it: `sandboxValues.blockedWhy`. Run is drawn disabled, with this reason, until the missing values are given or the saved ones are valid. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-run-blocked
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-sandbox-values
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: The test values stop Run. The catalog entry for this state says why.
+    type: secondary
+  widgetDataTemplate:
+  - forPath: textKey
+    expression: '${ ({ "needs": "app.blueprint-onboarding.sandbox-values.run-needs", "needs-no-runner": "app.blueprint-onboarding.sandbox-values.run-needs-no-runner", "needs-file": "app.blueprint-onboarding.sandbox-values.run-needs-file", "invalid": "app.blueprint-onboarding.sandbox-values.run-invalid" })[.sandboxValues.blockedWhy // ""] // "" }'
+  resourcesRefs:
+    items: []

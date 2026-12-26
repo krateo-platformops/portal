@@ -35,10 +35,12 @@ metadata:
 spec:
   api:
     {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints") | nindent 4 }}
-    {{- include "portal.catalogLiveStep" $ | nindent 4 }}
+    {{/* The sources are chained (name-only dependsOn: catalog, catalogLive, registryIndex, operators) because the approval reads below are one per OUTCOME the catalog lists
+         (withLive, registries included): the order is stated, not left to the queue (_catalog.tpl). */}}
+    {{- include "portal.catalogLiveStep" (dict "ctx" $ "after" "catalog") | nindent 4 }}
     {{/* The registries an admin added in Settings > Marketplace, read as the caller (withLive adds their charts). */}}
-    {{- include "portal.registriesSteps" $ | nindent 4 }}
-    {{- include "portal.catalogStep" (dict "ctx" $ "name" "operators" "index" "operators") | nindent 4 }}
+    {{- include "portal.registriesSteps" (dict "ctx" $ "after" (include "portal.catalogBeforeRegistries" $)) | nindent 4 }}
+    {{- include "portal.catalogStep" (dict "ctx" $ "name" "operators" "index" "operators" "after" (include "portal.catalogSourcesLast" $)) | nindent 4 }}
     {{/* MAY THE CALLER ADD A REGISTRY? "Add new registry" creates a MarketplaceRegistry: asked of the caller's own RBAC (an access stage, read-only), so the link is greyed with a reason
          for someone who may not, and left usable when the answer is missing (a failed stage). 
          NAMESPACE: the Add-registry form (settings-page, step `save`) creates in ITS release namespace; this asks in THIS chart's. They are the same only when both charts are installed
@@ -51,15 +53,50 @@ spec:
         namespace: {{ .Release.Namespace }}
       continueOnError: true
       errorKey: mayRegistryError
-    {{/* THE ONBOARDING EVIDENCE for Approved here, read as the caller (see _approved.tpl); a caller who may not read it sees Community. */}}
+    {{/* THE ONBOARDING EVIDENCE for Approved here, read as the caller (see _approved.tpl): ONE NAMED READ of blueprint-record-<name> per outcome the catalog lists, or ONE LIST where the caller may list (see the two access stages above). A reader group holds `get` and no `list` (rbac.evidence-readers.yaml): it gets the named reads. Each answer is its own: the record, 404 (no record: not approved), 403 or no answer (NOT KNOWN:
+         the card says nothing, it is never read as Community). The per-item filter keeps {name, data}; the failures land in recordsError, one Status each, naming the record. */}}
+    {{/* WHAT THE CALLER MAY DO WITH THE RECORDS, asked of the caller's own RBAC (access stages: nothing is sent). list: ONE LIST of the namespace (administrators, approvers); get: one named read per outcome
+         (a reader group holds get and no list, rbac.evidence-readers.yaml); neither: NO READ AT ALL, and the cards say they cannot tell (every member while grantEvidenceRead is off, so the usual case costs
+         nothing). A stage that cannot be asked (null) is read as get, as before. */}}
+    - name: mayListRecords
+      dependsOn:
+        name: operators
+      access:
+        verb: list
+        group: ""
+        resource: configmaps
+        namespace: {{ $.Values.onboarding.recordsNamespace }}
+      continueOnError: true
+      errorKey: mayListRecordsError
+    - name: mayGetRecords
+      dependsOn:
+        name: mayListRecords
+      access:
+        verb: get
+        group: ""
+        resource: configmaps
+        namespace: {{ $.Values.onboarding.recordsNamespace }}
+      continueOnError: true
+      errorKey: mayGetRecordsError
     - name: records
-      path: /api/v1/namespaces/{{ $.Values.onboarding.recordsNamespace }}/configmaps
+      dependsOn:
+        name: mayGetRecords
+        iterator: >-
+          {{ include "portal.catalogLiveOfDef" . }}
+          def accessAnswer($v): (($v // []) | if type == "array" then . else [.] end | flatten | map(objects) | first | (if type == "object" and has("allowed") then .allowed else null end));
+          def outcomeNames: objects | (.entries // {}) | objects | to_entries[] | (.value | if type == "array" then (map(select(type == "object")) | first // {}) else {} end) | select((((.annotations // {})["krateo.io/kind"] // "") == "outcome")) | (.name // "") | tostring | select(test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"));
+          accessAnswer(.mayListRecords) as $l | accessAnswer(.mayGetRecords) as $g
+          | if $l == true then [ { list: true } ]
+            elif $g == false then []
+            else [ ((.catalog // {}) | outcomeNames), (liveOf | outcomeNames),
+                   ((.registryIndex // {}) | objects | to_entries[] | select((.key | endswith(".json")) and .key != "_registries.json" and ((.value | type) == "string")) | (.value | try fromjson catch null) | outcomeNames) ] | unique | map({ name: . }) end
+      path: ${ "/api/v1/namespaces/{{ $.Values.onboarding.recordsNamespace }}/configmaps" + (if .list == true then "" else "/blueprint-record-" + .name end) }
       verb: GET
       headers:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: recordsError
-      filter: '[ .records.items[]? | select((.metadata.name // "") | startswith("blueprint-record-")) | { name: .metadata.name, data: (.data // {}) } ]'
+      filter: '[ .records | (if type == "array" then .[] elif type == "object" then (if has("items") then .items[]? else . end) else empty end) | objects | select((.metadata.name // "") | startswith("blueprint-record-")) | { name: .metadata.name, data: (.data // {}) } ]'
     - name: rollout
       path: /api/v1/namespaces/{{ $.Release.Namespace }}/configmaps/blueprint-rollout
       verb: GET
@@ -109,12 +146,14 @@ spec:
   filter: |
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "marketplace.catalogDefs" . | nindent 4 }}
+    {{- include "portal.catalogUnfetchedDef" . | nindent 4 }}
     {{- include "marketplace.deprecatedDefs" . | nindent 4 }}
     {{- include "portal.marketplaceInstalledDefs" . | nindent 4 }}
     {{- include "portal.marketplaceCategoryDefs" . | nindent 4 }}
     {{- include "portal.marketplaceApprovedDefs" . | nindent 4 }}
     {{- include "portal.marketplaceReqKeyDefs" . | nindent 4 }}
     {{- include "marketplace.operatorDefs" . | nindent 4 }}
+    {{- include "marketplace.levelDefs" . | nindent 4 }}
     # A /marketplace link with these params, each value @uri-encoded, the empty ones left out.
     def qstr($p): ([ $p | to_entries[] | select(.value != null and .value != "") | (.key + "=" + (.value | tostring | @uri)) ] | join("&")) as $s
       | (if $s == "" then "/marketplace" else "/marketplace?" + $s end);
@@ -136,12 +175,22 @@ spec:
     # chart's detail page share: chart identity, the helm repo + chart for a helm-repo install and
     # the chart name for an OCI one (same name counts, UX audit MKT-2), never the CD's own name.
     # withLive first: the live index's newly published blueprints join the catalog (_catalog.tpl).
-    withLive
+    # THE PUBLISHED LIST BEFORE THE MERGE (levelDefs, _levels.tpl): the tested versions, and whether it is the new list (any entry carries a maturity) or the old one.
+    # Read BEFORE withLive, which turns an absent index into an empty object: a null index is an unread one.
+    (.catalog == null) as $catNull
+    # THE LIST NOT YET READ FROM THE LIVE INDEX (liveUnfetched): what the snapshot holds is shown, and nothing is called absent.
+    | liveUnfetched as $unfetched
+    | (.operators == null) as $opsNull
+    | levelList(.) as $lst
+    | levelsLive($lst) as $live
+    | withLive
     | ((((.catalog // {}).entries) // {}) + (((.operators // {}).entries) // {})) as $allE
     | (.compdefs // []) as $cds
     | (((.compdefsError // null) != null)) as $cdsFailed
     | servedDisc(.servedGroups; .servedKinds) as $disc
-    | (.records // []) as $recs
+    | ((.records // []) | if type == "array" then . elif type == "object" then [.] else [] end) as $recs
+    | (accessAnswer(.mayListRecords) as $l | accessAnswer(.mayGetRecords) as $g | if $l != true and $g == false then "none" elif $l == true then "list" else "get" end) as $recMode
+    | ((if $recMode == "none" then [ { code: 403, reason: "Forbidden", message: "the caller may not read the onboarding records" } ] else .recordsError end) // null) as $recErrs
     | ((.rollout // {}) | if type == "object" then . else {} end) as $ro
     # ?category= is one "what you need" value an outcome chart carries (krateo.io/category), any case.
     # There is no keyword filter (the Keyword select was removed). AN OLD LINK — ?category=<keyword>, as Ask
@@ -162,7 +211,7 @@ spec:
     | (((.cloud) // "") | tostring | ascii_downcase | if . == "all" or managesTable[.] != null then . else "" end) as $cloudIn
     | ((((.show) // "1") | tostring | tonumber? // 1) | if . < 1 then 1 elif . > 50 then 50 else floor end) as $showN
     | (
-        [ (((.catalog // {}).entries) // {}) | to_entries[] | (.value[0] + {id: .key, source: "blueprint", versions: .value}) ]
+        [ (((.catalog // {}).entries) // {}) | to_entries[] | .key as $k | .value as $vs | levelPick($k; $vs; $lst; $live) as $pk | select($pk.drop | not) | ($pk.entry + {id: $k, source: "blueprint", versions: $vs, level: $pk.level}) ]
         # The operators index also lists what the operators are made of (their definitions charts) and the upstream charts they depend on:
         # only an entry whose newest version says krateo.io/kind: operator is a card of its own.
         + [ (((.operators // {}).entries) // {}) | to_entries[] | select(.value[0] | isOperator) | (.value[0] + {id: .key, source: "operator", versions: .value}) ]
@@ -185,6 +234,11 @@ spec:
           | (if .source == "operator" and isOperator then ([ operatorProvides[] as $c | ($needs[$c] // [])[] ] | unique_by(.name)) else [] end) as $nbl
           | ($nbl | length) as $nb
           | deprecatedOf(.; $allE) as $dep
+          | approvalState($recs; $recErrs; .name) as $ast
+          | levelBadge(certifiedOf; approvedHere($recs; $ro; .name; (.digest // "")); (.level // {}); $ast; ($live and .source == "blueprint" and (.level == null or (.level.listed | not)) and ((.registry // "") == ""))) as $bd
+          {{/* An operator of the platform's own operators list carries its test in its own entry: the same pill as a blueprint, from the same fields. An operator with no test draws no pill, as before. */}}
+          | (if .source == "operator" and ((.registry // "") == "") then levelRead(.) else { listed: false } end) as $opl
+          | (if $opl.listed then levelBadge(false; false; $opl; "none"; false) else null end) as $bdo
           | ((($clash.kind // "") | if . == "" then null else . end) // .name) as $clashKind
           | {
               id: .id,
@@ -206,7 +260,7 @@ spec:
               # Per-card glyph: its category's, else its type's (fa-gears an operator, fa-layer-group a blueprint).
               icon: (categoryGlyph[marketplaceCategory] // (if .source == "operator" then "fa-gears" else "fa-layer-group" end)),
               maturity: ((.annotations // {})["krateo.io/maturity"] // ""),
-              version: (.version // ""),
+              version: ((.version // "") | tostring),
               # helm index publish timestamp (RFC3339); drives the "recently updated" sort.
               created: (.created // ""),
               url: (.urls[0] // ""),
@@ -231,20 +285,34 @@ spec:
               managesUnknown: (if .source == "operator" and isOperator then operatorManagesUnknown else [] end),
               # WHERE A RESULT RUNS (cloudsOf, _operators.tpl): an operator's `manages`, a blueprint's `runs-on`; one list, one filter, one table.
               cloudIds: cloudsOf,
-              versionLine: (((.version // "") | if . == "" then "" else "v" + . end) + (if .source == "operator" then "" else ([ blueprintRunsOn[] | managesTable[.] ] | if length == 0 then "" else " · " + join(" · ") end) end)),
-              whereKey: "app.marketplace.card.version-where",
-              whereParams: {version: ((.version // "") | if . == "" then "" else "v" + . end), names: (if .source == "operator" then "none" else cloudNames(blueprintRunsOn) end), any: (if .source == "operator" then "false" else cloudAny(blueprintRunsOn) end)},
+              versionLine: ([ ((.version // "") | tostring | if . == "" then empty else "v" + . end), (if .source == "operator" then empty else ([ blueprintRunsOn[] | managesTable[.] ] | if length == 0 then empty else join(" · ") end) end) ] | join(" · ")),
+              {{/* NO VERSION: the key's text starts with {version}, so the line would open on a separator; the line is then the names alone, plain text (cloud names are proper names), and nothing when there are none; when the chart runs on any cluster the word is translated, so the detail page's key (no version in it) says it. */}}
+              whereKey: (if (.version // "") != "" then "app.marketplace.card.version-where"
+                          elif .source != "operator" and cloudAny(blueprintRunsOn) == "true" then "app.marketplace.detail.where-value"
+                          else "" end),
+              whereParams: {version: ((.version // "") | tostring | if . == "" then "" else "v" + . end), names: (if .source == "operator" then "none" else cloudNames(blueprintRunsOn) end), any: (if .source == "operator" then "false" else cloudAny(blueprintRunsOn) end)},
               neededByCount: $nb,
               neededByList: $nbl,
               neededLabel: (if $nb > 0 then ("Needed by " + ($nb | tostring) + (if $nb == 1 then " blueprint" else " blueprints" end)) else "" end),
               neededKey: (if $nb > 0 then "app.marketplace.operators.needed-by" else "" end),
               neededParams: (if $nb > 0 then { count: $nb } else {} end),
               need: (((.annotations // {})["krateo.io/category"] // "") | tostring | ascii_downcase),
-              needLabel: (((.annotations // {})["krateo.io/category"] // "") | tostring | gsub("-"; " ") | if . == "" then "" else (.[0:1] | ascii_upcase) + .[1:] end),
-              cert: (if ((.certified // "") | tostring) == "true" then "krateo" elif (approvedHere($recs; $ro; .name; (.digest // ""))) then "approved" else "community" end),
+              needLabel: marketplaceNeedLabel,
+              cert: (if $live and .source == "blueprint" then $bd.cert else (if certifiedOf then "krateo" elif (approvedHere($recs; $ro; .name; (.digest // ""))) then "approved" elif ($ast == "denied" or $ast == "unknown") then "unknown" else "community" end) end),
+              approval: $ast,
+              # THE BADGE AND THE FOOTER (levelBadge, _levels.tpl). The old list: the footer says certified or approved, no badge, as before. The new list: one badge (Krateo certified,
+              # Approved here, the level, Test expired, Not approved yet, Community) and a footer that is the date (and the level when the badge is not the level).
+              badgeKey: (if $live and .source == "blueprint" then $bd.key elif $bdo != null then $bdo.key else "" end),
+              badgeLabel: (if $live and .source == "blueprint" then $bd.label elif $bdo != null then $bdo.label else "" end),
+              badgeParams: (if $live and .source == "blueprint" then $bd.params elif $bdo != null then $bdo.params else {} end),
+              badgeColor: (if $live and .source == "blueprint" then $bd.color elif $bdo != null then $bdo.color else "" end),
+              levelState: (.level.state // ""),
+              footText: (if $live and .source == "blueprint" then $bd.foot.label else (if certifiedOf then "Krateo certified" elif (approvedHere($recs; $ro; .name; (.digest // ""))) then "Approved here" elif ($ast == "denied" or $ast == "unknown") then "" else "Community" end) end),
+              footTextKey: (if $live and .source == "blueprint" then $bd.foot.key else (if certifiedOf then "app.marketplace.grid.cert-krateo" elif (approvedHere($recs; $ro; .name; (.digest // ""))) then "app.marketplace.grid.cert-approved" elif ($ast == "denied" or $ast == "unknown") then "" else "app.marketplace.grid.cert-community" end) end),
+              footTextParams: (if $live and .source == "blueprint" then $bd.foot.params else {} end),
               # The same words as catalog keys, for the card's tag and footer (the grid names the key FIELDS, a row cannot take a literal key).
-              needKey: ({ "virtual-machine": "app.marketplace.grid.need-virtual-machine", "kubernetes-cluster": "app.marketplace.grid.need-kubernetes-cluster", "database": "app.marketplace.grid.need-database", "storage": "app.marketplace.grid.need-storage", "network": "app.marketplace.grid.need-network", "environment": "app.marketplace.grid.need-environment", "identity": "app.marketplace.grid.need-identity" }[((.annotations // {})["krateo.io/category"] // "") | tostring | ascii_downcase] // ""),
-              certKey: (if ((.certified // "") | tostring) == "true" then "app.marketplace.grid.cert-krateo" elif (approvedHere($recs; $ro; .name; (.digest // ""))) then "app.marketplace.grid.cert-approved" else "app.marketplace.grid.cert-community" end),
+              needKey: marketplaceNeedKey,
+              certKey: (if certifiedOf then "app.marketplace.grid.cert-krateo" elif (approvedHere($recs; $ro; .name; (.digest // ""))) then "app.marketplace.grid.cert-approved" elif ($ast == "denied" or $ast == "unknown") then "" else "app.marketplace.grid.cert-community" end),
               installVisible: (if $match == null then "true" else "false" end),
               # The same kind is already created by another source (kindHolder, _installed.tpl): the tile stays (R5), its Install is off with the reason.
               # DEPRECATED (marketplace.deprecatedDefs): the newest version says so; the tile stays, an installed one keeps working. Install is off for a new installation, with the reason.
@@ -255,7 +323,7 @@ spec:
               installBlockedKey: ({ taken: "app.marketplace.grid.install-kind-taken", inuse: "app.marketplace.grid.install-kind-in-use", unchecked: "app.marketplace.grid.install-kind-unchecked", ok: (if $dep.on then "app.marketplace.deprecated.not-offered" else "" end) }[$verdict.state]),
               installBlockedParams: (if $verdict.state != "ok" then { kind: $clashKind } else {} end),
               openVisible: (if $match != null then "true" else "false" end),
-              certLabel: (if ((.certified // "") | tostring) == "true" then "Krateo certified" elif (approvedHere($recs; $ro; .name; (.digest // ""))) then "Approved here" else "Community" end),
+              certLabel: (if certifiedOf then "Krateo certified" elif (approvedHere($recs; $ro; .name; (.digest // ""))) then "Approved here" elif ($ast == "denied" or $ast == "unknown") then "" else "Community" end),
               # at-a-glance "already installed" glyph on the tile (reuses the Listy status channel);
               # empty icon when not installed -> the card renders no glyph (exception-only badge).
               installedIcon: (if $match != null then "fa-circle-check" else "" end),
@@ -306,14 +374,13 @@ spec:
     | ([ $withNeed[] | . as $c | ($c.cloudIds[]? | select(. != "any-cluster")) as $k | { need: $c.need, cloud: $k } ] | unique) as $pairs
     | ([ $pairs[].need ] | unique) as $coveredNeeds
     | ([ $pairs[].cloud ] | unique) as $coveredClouds
-    | ([ $coveredNeeds[] | . as $n | $coveredClouds[] | . as $k | select(any($pairs[]; .need == $n and .cloud == $k) | not) | { need: $n, cloud: $k, needLabel: ([ $withNeed[] | select(.need == $n) ] | first | .needLabel), needKey: ([ $withNeed[] | select(.need == $n) ] | first | .needKey) } ] | sort_by([.needLabel, managesTable[.cloud]])) as $gaps
-    | ([ $withNeed[] | select((.cloudIds | length) > 0 and all(.cloudIds[]; . == "any-cluster")) | { need, needLabel, needKey } ] | unique_by(.need) | map(select(.need as $n | any($pairs[]; .need == $n) | not))) as $anyOnly
+    | (if $section != "operators" and $unfetched then [] else [ $coveredNeeds[] | . as $n | $coveredClouds[] | . as $k | select(any($pairs[]; .need == $n and .cloud == $k) | not) | { need: $n, cloud: $k, needLabel: ([ $withNeed[] | select(.need == $n) ] | first | .needLabel), needKey: ([ $withNeed[] | select(.need == $n) ] | first | .needKey) } ] | sort_by([.needLabel, managesTable[.cloud]]) end) as $gaps
     | ([ $cards[] | select(.operator) ]) as $operators
     | (($cards | length) - ($outcomes | length) - ($operators | length)) as $otherEntries
     | ([ $outcomes[] | select(.cert == "community") ] | length) as $communityTotal
     | (if $community then 0 else ([ $faceted[] | select(passBut("cert")) | select(.outcome and .cert == "community") ] | length) end) as $communityHidden
-    | ([ (if (.catalogError | failed) then "the blueprints index could not be read (" + (.catalogError | errCause) + ")" else empty end),
-         (if (.operatorsError | failed) then "the operators index could not be read (" + (.operatorsError | errCause) + ")" else empty end) ]) as $indexErrors
+    | ([ (if (.catalogError | failed) then "the blueprints index could not be read (" + (.catalogError | errCause) + ")" elif $catNull then "the blueprints index could not be read (the index is missing from the catalog or not valid)" else empty end),
+         (if (.operatorsError | failed) then "the operators index could not be read (" + (.operatorsError | errCause) + ")" elif $opsNull then "the operators index could not be read (the index is missing from the catalog or not valid)" else empty end) ]) as $indexErrors
     | (if (.compdefsError | failed) then (.compdefsError | errCause) else "" end) as $installError
     # WHERE THE CHARTS COME FROM (portal.registriesDefs): "From N registries" is the built-in catalog plus the enabled registries that
     # were read (ok), said only above one; a registry that could not be read, or the index that could not be read at all, is said
@@ -325,6 +392,13 @@ spec:
     | ([ (if $fromCount > 1 then { key: "app.marketplace.grid.from-registries", text: ("From " + ($fromCount | tostring) + " registries"), params: { count: $fromCount } } else empty end),
          (if (.registriesUnreadable // false) then { key: "app.marketplace.grid.registries-unreadable", text: "The registries added in Settings could not be read, so only the built-in catalog is shown.", params: {} }
           elif ($regFailed | length) > 0 then { key: "app.marketplace.grid.registries-failed", text: ((if ($regFailed | length) == 1 then "A registry" else (($regFailed | length | tostring) + " registries") end) + " added in Settings could not be read: " + ($regFailed | join(", ")) + "."), params: { count: ($regFailed | length), names: ($regFailed | join(", ")) } } else empty end) ]) as $registriesLines
+    # WHICH BLUEPRINTS ARE APPROVED HERE could not be read (approvalState, _approved.tpl): a card whose record was refused (403) or not answered is NOT a Community one and is never hidden:
+    # it has no badge, and ONE line under the count says why (the paragraph beside the count, drawn only then). A 404 is an answer (no record) and says nothing.
+    # With every card unknown there is no Community card, so the Include community switch is not offered: nothing can be hidden while nobody knows who approved what.
+    | (if $section == "operators" then ""
+       elif any($outcomes[]; .cert == "unknown" and .approval == "denied") then "app.marketplace.grid.approved-denied"
+       elif any($outcomes[]; .cert == "unknown") then "app.marketplace.grid.approved-unread"
+       else "" end) as $approvalNoteKey
     | ([ $shown[] | select(.installed) ]) as $inst
     | (if $section == "operators" then
          "Help me choose operators to install on this platform: the Marketplace lists " + ($shown | length | tostring) + " operators"
@@ -351,17 +425,33 @@ spec:
        elif ($outcomes | length) == 0 then { key: "app.marketplace.grid.empty-no-outcome-v2", params: { other: $otherEntries } }
        elif ($shown | length) == 0 and $communityHidden > 0 then { key: "app.marketplace.grid.empty-community", params: { count: $communityHidden } }
        elif ($shown | length) == 0 then { key: "app.marketplace.grid.empty-filters", params: {} }
+       elif $otherEntries == 0 then { key: "app.marketplace.grid.count-v3", params: { count: ($shown | length), hidden: $communityHidden, other: 0 } }
        else { key: "app.marketplace.grid.count-v2", params: { count: ($shown | length), hidden: $communityHidden, other: $otherEntries } } end) as $countLine
+    # AN INDEX THAT WAS NOT READ IS NOT AN EMPTY ONE. When the index this section lists from was not read and nothing else filled it, the count line says the catalog
+    # could not be read (and the note under it says that this does not mean it is empty); when only part of the catalog was not read, what was read stays and one
+    # line says the list is not complete. ($catNull and $opsNull are read before withLive.)
+    # A PART OF THE FETCHED CATALOG THAT WAS REFUSED OR TIMED OUT (its step has an error) is not "not fetched yet": what the snapshot holds is shown, and the page says
+    # the list could not be read completely. Only a part that was read and is empty (never fetched) shows the snapshot with no note.
+    | (liveErr != null) as $partsRefused
+    | (if $section == "operators" then ($opsNull and ($operators | length) == 0) else ($catNull and ($outcomes | length) == 0) end) as $sectionUnread
+    # While the list is unread, a tab with nothing to show says that sentence in place of "no blueprint is declared" or "nothing matches", and draws no empty grid.
+    | ($section != "operators" and $unfetched and ($sectionUnread | not) and ($shown | length) == 0) as $nothingYet
+    | (if $sectionUnread then { key: "app.marketplace.grid.unread-title", params: {} } elif $nothingYet then { key: "app.marketplace.grid.unread-part", params: { part: "blueprints" } } else $countLine end) as $countLine
+    # THE NOTE BELONGS TO THE TAB WHOSE INDEX WAS NOT READ: the Blueprints tab lists from the blueprints index and the Operators tab from the operators index, so the other tab is complete.
+    | (if $sectionUnread then { key: "app.marketplace.grid.unread-text", params: {} }
+       elif $nothingYet then { key: "", params: {} }
+       elif $section == "operators" and $opsNull then { key: "app.marketplace.grid.unread-part", params: { part: "operators" } }
+       elif $section != "operators" and ($catNull or $partsRefused or $unfetched) then { key: "app.marketplace.grid.unread-part", params: { part: "blueprints" } }
+       else { key: "", params: {} } end) as $indexNote
     | {
         askHref: (qstr($params) | . + (if test("\\?") then "&" else "?" end) + "ask=" + ($prompt | @uri)),
         section: $section,
         selectedCategory: (if $needSel == "" then "all" else $needSel end),
         selectedCloud: (if $cloudIn == "" then "all" else $cloudIn end),
-        # The block under the grid (blueprint tab only): one head row, one cell per gap, one cell per need that does not depend on a provider, two links.
-        uncoveredHead: (if $section == "operators" or (($gaps | length) + ($anyOnly | length)) == 0 then [] else [ { text: "Not covered yet in your registries", key: "app.marketplace.uncovered.title" } ] end),
+        # The block under the grid (blueprint tab only): one head row, one cell per gap, two links.
+        uncoveredHead: (if $section == "operators" or ($gaps | length) == 0 then [] else [ { text: "Not covered yet in your registries", key: "app.marketplace.uncovered.title" } ] end),
         uncoveredCells: (if $section == "operators" then [] else
-            [ $gaps[] | { title: .needLabel, titleKey: .needKey, sub: managesTable[.cloud], subKey: managesKeys[.cloud], detail: "No blueprint for this yet. Build one in the Blueprint Builder, or add a registry that has one.", detailKey: "app.marketplace.uncovered.detail" } ]
-            + [ $anyOnly[] | { title: .needLabel, titleKey: .needKey, sub: "Other providers", subKey: "app.marketplace.uncovered.other-providers", detail: "Not needed: it runs on any cluster Krateo manages, so provider filters do not apply.", detailKey: "app.marketplace.uncovered.not-needed" } ] end),
+            [ $gaps[] | { title: .needLabel, titleKey: .needKey, sub: managesTable[.cloud], subKey: managesKeys[.cloud], detail: "No blueprint for this yet. Build one in the Blueprint Builder, or add a registry that has one.", detailKey: "app.marketplace.uncovered.detail" } ] end),
         mayAddRegistry: ((.mayRegistry // []) | if type == "array" then . else [.] end | flatten | map(objects) | first | (if type == "object" and has("allowed") then .allowed else null end)),
         uncoveredActions: (if $section == "operators" or ($gaps | length) == 0 then [] else
             [ { key: "builder" }, { key: "registry" } ] end),
@@ -383,6 +473,10 @@ spec:
         otherEntries: $otherEntries,
         communityHidden: $communityHidden,
         registriesLines: $registriesLines,
+        approvalNoteKey: $approvalNoteKey,
+        sectionUnread: ($sectionUnread or $nothingYet),
+        indexNoteKey: $indexNote.key,
+        indexNoteParams: $indexNote.params,
         countKey: $countLine.key,
         countParams: $countLine.params,
         countLabel: "blueprints",
@@ -402,7 +496,7 @@ spec:
         cards: (
           ( if $sort == "recent" then ($shown | sort_by(.created) | reverse)
             elif $section == "operators" then ($shown | sort_by([ -.neededByCount, (.title | ascii_downcase), .name ]))
-            else ($shown | sort_by([ (.title | ascii_downcase), .name ])) end )
+            else ($shown | sort_by([ (if .levelState == "expired" then 1 else 0 end), (.title | ascii_downcase), .name ])) end )
           | (if $spot == "" then .
              else ( map(if (.name == $spot) and (.installed | not)
                         then . + { installedIcon: "fa-star", installedColor: "orange", installedTooltip: "Matched your search" }

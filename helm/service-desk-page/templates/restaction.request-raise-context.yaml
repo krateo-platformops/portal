@@ -139,10 +139,73 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       filter: '{ queueField: ([ (.requestSchema | objects | (.components // {}) | objects | (.schemas // {}) | objects | .[] | select(type == "object") | select((try (.["x-kubernetes-group-version-kind"] | any(.group + "/" + .version == "{{ include "servicedesk.zendeskRequestAPIVersion" . }}" and .kind == "ZendeskRequest")) catch false)) | (.properties // {}) | objects | (.spec // {}) | objects | (.properties // {}) | objects | has("queue")) ] | any) }'
+    {{/* THE PERSON'S ROLE, ONE WORD, asked as the person when the form is resolved (the answer stays with the form's own cache cell, which is per person): the request
+         carries it as the last line of its description, so the service desk knows how much the sender may do with the composition. Four `access` stages (snowplow
+         #1730: the caller's own RBAC, no request and no POST, so this RESTAction stays stored and cacheable) over the ONE composition this form was opened from, and
+         only when it was read above AS THE CALLER (an iterator over nothing is not dialled). The rule is in the filter: may create rolebindings in the composition's
+         namespace is administrator; else may list them, no line; else may update OR patch the composition, by its name, is member; else reader. `name` is honoured for
+         update and patch, so a Role that names the object passes; create and list have no name. RBAC only: where another authorizer than RBAC would allow it, this says no. */}}
+    {{- range $stage := list (dict "name" "roleCreate" "verb" "create" "group" "rbac.authorization.k8s.io" "resource" "rolebindings" "named" false) (dict "name" "roleList" "verb" "list" "group" "rbac.authorization.k8s.io" "resource" "rolebindings" "named" false) (dict "name" "roleUpdate" "verb" "update" "group" "composition.krateo.io" "resource" "${ .plural }" "named" true) (dict "name" "rolePatch" "verb" "patch" "group" "composition.krateo.io" "resource" "${ .plural }" "named" true) }}
+    - name: {{ $stage.name }}
+      dependsOn:
+        name: composition
+        {{- if $stage.named }}
+        iterator: '(.compositionName // "") as $n | (.compositionNamespace // "") as $ns | if ((.composition | if type == "array" then .[0] else . end | objects | select((.metadata.name // "") == $n and (.metadata.namespace // "") == $ns and $n != "")) // null) == null then [] else [ .compKind | arrays | .[] | objects | select((.plural | type) == "string" and .plural != "") ] end'
+        {{- else }}
+        iterator: '(.compositionName // "") as $n | (.compositionNamespace // "") as $ns | (.tenantNamespace // "") as $tn | if $n != "" then (if ((.composition | if type == "array" then .[0] else . end | objects | select((.metadata.name // "") == $n and (.metadata.namespace // "") == $ns and $n != "")) // null) == null then [] else [ { namespace: $ns } ] end) elif ($tn | type) == "string" and ($tn | test("^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$")) then [ { namespace: $tn } ] else [] end'
+        {{- end }}
+      continueOnError: true
+      errorKey: {{ $stage.name }}Error
+      access:
+        verb: {{ $stage.verb }}
+        group: {{ $stage.group }}
+        resource: {{ $stage.resource | quote }}
+        namespace: ${ .namespace }
+        {{- if $stage.named }}
+        name: ${ .name }
+        {{- end }}
+    {{- end }}
+    {{/* THE ROLE IN A TENANT, when the form is opened from a tenant (`tenantNamespace`) and from no composition: the same two rolebinding questions above, in the tenant's namespace; and
+         only when they did not decide (neither says create nor list is allowed), which kinds of composition the caller may create there: the group's versions, then each version's kinds,
+         then one `access` create per served plural (no subresource). One yes is member, all no is reader (see the filter). Plain GETs and `access` stages: the form stays cacheable. The
+         discovery documents are open to every signed-in caller; a failed read leaves no kinds, which is no line. */}}
+    - name: tenantVersions
+      dependsOn:
+        name: roleList
+        iterator: '(.tenantNamespace // "") as $tn | if (.compositionName // "") == "" and ($tn | type) == "string" and ($tn | test("^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$")) and ([ .roleCreate, .roleList ] | map([ . ] | flatten | map(select(type == "object") | .allowed) | .[0]) | . == [false, false]) then [ {} ] else [] end'
+      path: /apis/composition.krateo.io
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: tenantVersionsError
+      filter: '[ .tenantVersions.versions[]? | .version | select(type == "string" and test("^v[0-9a-z-]{1,40}$")) ]'
+    - name: tenantKinds
+      dependsOn:
+        name: tenantVersions
+        iterator: '[ .tenantVersions | arrays | .[] | { version: . } ]'
+      path: ${ "/apis/composition.krateo.io/" + .version }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: tenantKindsError
+    - name: roleKind
+      dependsOn:
+        name: tenantKinds
+        iterator: '(.tenantNamespace // "") as $tn | [ [ .tenantKinds ] | flatten | .[] | objects | .resources[]? | select((.name // "") | test("^[a-z0-9]+$")) | .name ] | unique | map({ plural: ., namespace: $tn })'
+      continueOnError: true
+      errorKey: roleKindError
+      access:
+        verb: create
+        group: composition.krateo.io
+        resource: ${ .plural }
+        namespace: ${ .namespace }
   {{/* Literal `|` block: the filter carries `#` comments, which a folded block would join into one
        line and so comment out the rest of the program. */}}
   filter: |
     {{- include "portal.readFailureDefs" . | nindent 4 }}
+    {{- include "portal.accessAnswerDefs" . | nindent 4 }}
     def str: if type == "string" then . else "" end;
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
     def errtext: if . == null then ""
@@ -189,6 +252,34 @@ spec:
     # published schema has spec.queue (stage requestSchema; no answer is "no"). Absent, it is "".
     | (if $fromComposition then (((($comp.status // {}) | if type == "object" then (.ticketing // {}) else {} end) | if type == "object" then (.queue // "") else "" end) | if type == "string" and test("^[a-z0-9_-]{1,63}$") then . else "" end) else "" end) as $queue
     | ((.requestSchema // null) | if type == "array" then .[0] else . end | if type == "object" then (.queueField == true) else false end) as $queueField
+    # THE PERSON'S ROLE, from the four `access` answers above and only for a composition read AS THE CALLER. In this order: may create rolebindings there is administrator; else may
+    # list them, no line; else may update OR patch the composition is member; else reader. An answer that is missing (the stage failed or left no result) before the deciding one
+    # is NO line, never reader: "not asked" is not "no". Nothing here reads a name, a group or the person.
+    | ((.tenantNamespace // "") | if type == "string" and test("^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$") then . else "" end) as $tenantNs
+    | ($cAskedName == "" and $tenantNs != "") as $fromTenant
+    | (if $fromComposition then
+         (accessVerdict(.roleCreate) as $rc | accessVerdict(.roleList) as $rl | accessVerdict(.roleUpdate) as $ru | accessVerdict(.rolePatch) as $rp
+          | if $rc == null then ""
+            elif $rc then "administrator"
+            elif $rl == null then ""
+            elif $rl then ""
+            elif ($ru == true or $rp == true) then "member"
+            elif ($ru == false and $rp == false) then "reader"
+            else "" end)
+       elif $fromTenant then
+         # A tenant: the same two rolebinding questions, then one create per served kind. One clear yes is member; every kind answered no is reader; no kinds, or a kind with no answer and no yes, no line.
+         (accessVerdict(.roleCreate) as $rc | accessVerdict(.roleList) as $rl | (accessAnswers(.roleKind) | map(.allowed == true)) as $ks | ([ [ .tenantKinds ] | flatten | .[] | objects | .resources[]? | select((.name // "") | test("^[a-z0-9]+$")) | .name ] | unique | length) as $expected
+          | if $rc == null then ""
+            elif $rc then "administrator"
+            elif $rl == null then ""
+            elif $rl then ""
+            elif ($ks | any) then "member"
+            elif $expected > 0 and ($ks | length) == $expected then "reader"
+            else "" end)
+       else "" end) as $roleWord
+    # THE TICKET'S LINE ALWAYS SAYS "tenant", whatever tenancy.word is: the support team reads the tickets of every customer and needs one fixed line. The form's own sentence (roleHelp below) speaks the installation's word.
+    | (if $fromTenant then "User role in this tenant: " else "User role on this resource: " end + $roleWord) as $roleLine
+    | (if $fromTenant then "tenant" else "resource" end) as $roleScope
     # A FIXED CASE: the topic key names one of these, and the sentence is the page's own.
     | ({ "another-namespace": { subject: "Access to another namespace",
                                 description: "I need access to another namespace. The namespace is: ",
@@ -329,11 +420,16 @@ spec:
                          else "" end),
         cancelTo: (if $fromIncident then $incidentPath elif $fromComposition then $compositionPath else "/service-desk" end),
         hasForm: ($state == "one" or $state == "several"),
+        # The word and the calm line under Description that says what is added to the request (the Form's fieldHelp; it takes no parameters, so one key per word).
+        roleWord: $roleWord,
+        roleHelp: (if $roleWord == "" then [] else [ { name: "description", text: ("Added to the request: your role " + (if $fromTenant then "in this {{ include "portal.tenancyText" (list . "tenant" "organization") }}, " else "on this resource, " end) + $roleWord + "."), textKey: ({ "resource-administrator": "app.service-desk.raise-role-note.resource-administrator", "resource-member": "app.service-desk.raise-role-note.resource-member", "resource-reader": "app.service-desk.raise-role-note.resource-reader", "tenant-administrator": "{{ include "portal.tenancyKey" (list . "app.service-desk.raise-role-note.tenant-administrator") }}", "tenant-member": "{{ include "portal.tenancyKey" (list . "app.service-desk.raise-role-note.tenant-member") }}", "tenant-reader": "{{ include "portal.tenancyKey" (list . "app.service-desk.raise-role-note.tenant-reader") }}" }[$roleScope + "-" + $roleWord]) } ] end),
         stringSchema: $schema,
         createNamespace: $createNs,
         overrides: ($where + [
           { name: "spec.subject", value: "${ .json.subject // \"\" }" },
-          { name: "spec.description", value: "${ .json.description // \"\" }" },
+          { name: "spec.description",
+            value: (if $roleWord == "" then "${ .json.description // \"\" }"
+                    else ("${ ((.json.description // \"\") | sub(\"\\\\s+$\"; \"\")) + " + (("\n\n" + $roleLine) | tojson) + " }") end) },
           { name: "spec.kind", value: "${ .json.kind // \"\" }" },
           { name: "spec.priority", value: "${ .json.priority // \"normal\" }" } ]
           + (if $queue != "" and $queueField then [ { name: "spec.queue", value: $queue } ] else [] end)),

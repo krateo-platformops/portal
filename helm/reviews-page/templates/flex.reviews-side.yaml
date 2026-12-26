@@ -23,7 +23,7 @@ spec:
     - resourceRefId: reviews-by-state-card
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "reviews-trend-card" } ] + (if ((.byState // []) | length) > 0 then [ { resourceRefId: "reviews-by-state-card" } ] else [] end) + (if ((.byKind // []) | length) > 0 then [ { resourceRefId: "reviews-by-kind-card" } ] else [] end) + (if (.runCount // 0) > 0 or .runsFailed then [ { resourceRefId: "reviews-runs-card" } ] else [] end) }'
+    expression: '${ [ { resourceRefId: "reviews-trend-card" } ] + (if ((.byState // []) | length) > 0 then [ { resourceRefId: "reviews-by-state-card" } ] else [] end) + (if ((.byKind // []) | length) > 0 then [ { resourceRefId: "reviews-by-kind-card" } ] else [] end) + (if (.runCount // 0) > 0 then [ { resourceRefId: "reviews-runs-card" } ] else [] end) }'
   resourcesRefs:
     items:
     - id: reviews-trend-card

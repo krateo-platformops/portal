@@ -25,6 +25,20 @@ MAX_INDEX_BYTES=${MAX_INDEX_BYTES:-900000}   # the whole aggregated ConfigMap, s
 
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
+# A kubectl call that gets no answer (a network policy that drops the API server's port, an API server that does not answer) must end and SAY SO: the run
+# fails with this sentence in its log instead of waiting until the Job's deadline, and the page keeps the list it had, marked by the Job's failure.
+# KUBECTL_TIMEOUT seconds (default 90). (No `timeout` on the machine: no limit, as before.)
+if command -v timeout > /dev/null 2>&1; then
+  kubectl() {
+    timeout "${KUBECTL_TIMEOUT:-90}" kubectl "$@" && return 0
+    rc=$?
+    # 124 is GNU timeout's status; busybox's (the alpine image) is 128 + the signal it sent, 143.
+    if [ "$rc" = 124 ] || [ "$rc" = 143 ]; then echo "The Kubernetes API server at ${KUBERNETES_SERVICE_HOST:-unknown}:${KUBERNETES_SERVICE_PORT:-unknown} did not answer kubectl $1 within ${KUBECTL_TIMEOUT:-90} s: the network policy may drop its port (the default opens 443 and 6443; another port: marketplace.registries.apiServerEgress port, apiServerPorts) or the API server is down. This run failed; the list the page shows is the last one written." >&2; fi
+    return "$rc"
+  }
+fi
+
+
 reason() {
   case "$1" in
     400) echo "400 Bad Request" ;; 401) echo "401 Unauthorized" ;; 403) echo "403 Forbidden" ;;
@@ -105,6 +119,8 @@ fetch() {
   fi
   clean=$(printf '%s' "$have_p" | jq -r .url)
   proto='=http,https' redir='=http,https'
+  # The built-in channel's address is fixed by the installation; a redirect must stay on https (a redirect to plain http is refused and the run fails).
+  [ "${FETCH_RAW:-}" = 1 ] && redir='=https'
   follow=-L
   if [ -n "$cred" ]; then
     if [ -z "$CREDENTIALS_NAMESPACE" ]; then
@@ -178,6 +194,11 @@ fetch() {
   if ! jq -e '(.entries | type) == "object"' "$WORK/raw.json" > /dev/null 2>&1; then
     FETCH_REASON=NotAnIndex
     FETCH_MSG="The response has no entries, so it is not a Helm index."
+    return 0
+  fi
+  # The built-in channel is partitioned by do_builtin, which trims it itself: it takes the parsed index as it is.
+  if [ "${FETCH_RAW:-}" = 1 ]; then
+    FETCH_OK=true FETCH_MSG=OK
     return 0
   fi
   # Only what the catalog readers use, so a real registry fits one ConfigMap (1 MiB): the NEWEST version of a chart in full
@@ -387,6 +408,140 @@ guarded_probe() {
   return 0
 }
 
+# ---------------------------------------------------------------------------------------------------------------------------------------
+# THE BUILT-IN CHANNEL, in parts (MODE=builtin, its own CronJob and first-fill Job: templates/marketplace-catalog-parts.yaml, independent of the registries). The Marketplace's own catalog used to be read per request: the ConfigMap the catalog release renders
+# plus the live krateo-blueprints index (5 MB of YAML fetched, parsed and merged inside every call). Here the fetcher does that merge
+# ONCE per run and keeps the result in ConfigMaps people may read by exact name, so a request reads a few hundred KB of ready JSON and
+# fetches nothing outside the cluster.
+#   <base>-charts-0 .. <base>-charts-N-1   key `index.json`: {apiVersion, generated, entries}. A chart is in part catalogPartOf(name)
+#                                          (the jq text in CATALOG_PART_JQ, the SAME text the readers use). The newest version carries
+#                                          every field a reader uses (and the repoBase of a live chart, which a reader gives its older versions), an older one only {version, digest}.
+#   <base>-status                          key `status.json` (what happened), key `creates.json` (what each version creates: the one
+#                                          annotation readers need for versions that are no longer the newest).
+# The merge is the one the RESTActions did (portal.catalogLiveDefs): the live index LEADS for a name both carry, the snapshot's versions
+# the live index lacks stay below, a live chart is taken only if a krateo-blueprints repository published it. Written only when the
+# content changed. A run that cannot fetch keeps the last good parts and says so in the status; a part that would not fit one ConfigMap
+# (MAX_PART_BYTES) is never cut: nothing is written and the status names it.
+# Environment: CATALOG_PART_NAMES (space-separated object names, the charts parts first, the status last), CATALOG_PART_JQ,
+# BLUEPRINTS_REPO_BASE (empty = do not fetch: the parts are the snapshot's alone), BUILTIN_CONFIGMAP (the snapshot), MAX_PART_BYTES.
+MAX_PART_BYTES=${MAX_PART_BYTES:-800000}
+
+builtin_status() { # RESULT [REASON]: writes the status objects only when their content differs from what is there
+  res=$1 why=${2:-}
+  { kubectl get configmap "$STATUS_CM" -n "$NAMESPACE" -o json 2> /dev/null | jq -c '.data // {}'; } > "$WORK/st-old.json" 2> /dev/null || true
+  [ -s "$WORK/st-old.json" ] || echo '{}' > "$WORK/st-old.json"
+  jq -c -n --arg res "$res" --arg why "$why" --arg t "$(now)" --arg src "${SOURCE:-snapshot}" --argjson charts "${CHARTS:-0}" --argjson maxb "${MAXB:-0}" \
+    --argjson changed "${CHANGED:-false}" --argjson kept "${KEPT:-false}" --slurpfile old "$WORK/st-old.json" '
+    (($old[0]["status.json"] // "{}") | (fromjson? // {})) as $o
+    | { result: $res, source: (if $kept then ($o.source // $src) else $src end), charts: (if $kept then ($o.charts // $charts) else $charts end),
+        largestPartBytes: (if $kept then ($o.largestPartBytes // $maxb) else $maxb end),
+        updatedAt: (if $changed or ($o.updatedAt // "") == "" then $t else $o.updatedAt end) }
+    + (if $res == "OK" then {} else { reason: ($why | if test("^[A-Za-z]{1,40}$") then . else "FetchFailed" end), failedSince: (if ($o.result // "OK") != "OK" and ($o.failedSince // "") != "" then $o.failedSince else $t end) } end)' > "$WORK/st-new.json"
+  [ -s "$WORK/creates.json" ] || echo '{}' > "$WORK/creates.json"
+  jq -n --rawfile s "$WORK/st-new.json" --rawfile c "$WORK/creates.json" '{data: {"status.json": ($s | rtrimstr("\n")), "creates.json": ($c | rtrimstr("\n"))}}' > "$WORK/st-patch.json"
+  if [ "$(jq -r '.data["status.json"]' "$WORK/st-patch.json")" != "$(jq -r '.["status.json"] // ""' "$WORK/st-old.json")" ] \
+     || [ "$(jq -r '.data["creates.json"]' "$WORK/st-patch.json")" != "$(jq -r '.["creates.json"] // ""' "$WORK/st-old.json")" ]; then
+    kubectl patch configmap "$STATUS_CM" -n "$NAMESPACE" --type merge --patch-file "$WORK/st-patch.json" > /dev/null
+  fi
+}
+
+do_builtin() {
+  [ -n "${CATALOG_PART_NAMES:-}" ] || return 0
+  parts="" ; STATUS_CM=""
+  for n in $CATALOG_PART_NAMES; do [ -z "$STATUS_CM" ] || parts="$parts $STATUS_CM"; STATUS_CM=$n; done
+  SOURCE=snapshot CHARTS=0 MAXB=0 CHANGED=false
+  # The snapshot the catalog release rendered: may be missing (first start, air-gapped): then {}.
+  { kubectl get configmap "$BUILTIN_CONFIGMAP" -n "$NAMESPACE" -o json 2> /dev/null \
+    | jq -c '(.data["blueprints-index.json"] // "{}") | (fromjson? // {}) | if type == "object" then . else {} end'; } > "$WORK/snap.json" 2> /dev/null || true
+  [ -s "$WORK/snap.json" ] || echo '{}' > "$WORK/snap.json"
+  echo '{}' > "$WORK/raw.json"
+  live=false liveFail=""
+  if [ -n "${BLUEPRINTS_REPO_BASE:-}" ]; then
+    FETCH_RAW=1
+    fetch "$BLUEPRINTS_REPO_BASE" ""
+    FETCH_RAW=
+    if [ "$FETCH_OK" = true ]; then live=true; SOURCE=live
+    else
+      liveFail=${FETCH_REASON:-FetchFailed}
+      # Keep what is there when something is there: the snapshot is OLDER than the last good fetch.
+      first=$(printf '%s' "$parts" | awk '{print $1}')
+      have=$({ kubectl get configmap "$first" -n "$NAMESPACE" -o json 2> /dev/null | jq -r '(.data["index.json"] // "") | length'; } 2> /dev/null || echo 0)
+      if [ "${have:-0}" -gt 2 ]; then
+        echo "built-in channel: not fetched ($liveFail), the parts are kept"
+        KEPT=true
+        builtin_status Failed "$liveFail"
+        return 0
+      fi
+      echo "built-in channel: not fetched ($liveFail), the snapshot alone fills the parts"
+    fi
+  fi
+  count=$(printf '%s' "$parts" | wc -w | tr -d ' ')
+  if ! jq -c -S -n --argjson count "$count" --arg base "${BLUEPRINTS_REPO_BASE:-}" --argjson live "$live" --slurpfile raw "$WORK/raw.json" --slurpfile snap "$WORK/snap.json" "
+    $CATALOG_PART_JQ"'
+    def ver: (tostring | sub("^v"; "") | (split("-")[0] // "") | split(".") | map(tonumber? // 0));
+    def owned: (type == "object") and ((((.annotations // {})["krateo.io/source-repo"] // "") | tostring) != "" or any(((.sources // []) | if type == "array" then .[] else empty end); tostring | ascii_downcase | startswith("https://github.com/krateo-blueprints/")));
+    def keepAnn: with_entries(select(.key as $k | ["krateo.io/source-repo","krateo.io/category","krateo.io/maturity","krateoSupportedVersion","krateo.io/creates","krateo.io/kind","krateo.io/display-name","krateo.io/runs-on"] | (index($k) != null) or ($k | startswith("krateo.io/requires"))));
+    def clean: with_entries(select(.value != null and .value != {} and .value != []));
+    def newest: ({name,version,appVersion,description,icon,keywords,sources,urls,created,digest,type,home,maintainers,dependencies,repoBase,
+                  deprecated: (if .deprecated == true then true else null end),
+                  annotations: ((.annotations // {}) | if type == "object" then keepAnn else {} end)} | clean);
+    def older: ({version, digest} | clean);
+    ((($raw[0].entries // {}) | if type == "object" then . else {} end)) as $liveAll
+    | (($snap[0].entries // {}) | if type == "object" then . else {} end) as $cur
+    | (if $live then ($liveAll | with_entries(select(((.value | type) == "array") and ((.value[0] // null) | owned)) | .value |= map(select(type == "object") | . + {repoBase: $base}))) else {} end) as $add
+    | ($cur + ($add | with_entries(.key as $k | .value as $lv
+        | .value = (($lv + ((($cur[$k] // []) | if type == "array" then . else [] end) | map(select(type == "object") | select(.version as $v | ($lv | any(.[]; .version == $v)) | not))))
+                    | sort_by(.version | ver) | reverse)))) as $all
+    | ($all | with_entries(select((.value | type) == "array" and (.value | length) > 0))) as $e
+    | { creates: ($e | with_entries(.value |= ([ .[] | select(((.annotations // {})["krateo.io/creates"] // "") != "") | {key: (.version | tostring), value: .annotations["krateo.io/creates"]} ] | from_entries)) | with_entries(select(.value != {}))),
+        generated: (if $live then ($raw[0].generated // "") else ($snap[0].generated // "") end),
+        parts: ([ range(0; $count) as $i
+                  | { entries: ($e | with_entries(select(catalogPartOf(.key; $count) == $i) | .value |= ([ (.[0] | newest) ] + [ .[1:][] | older ]))) } ]) }' > "$WORK/built.json" 2> "$WORK/err"; then
+    echo "built-in channel: the merge failed: $(head -c 300 "$WORK/err")" >&2
+    builtin_status Failed MergeFailed
+    return 0
+  fi
+  jq -c '.creates' "$WORK/built.json" > "$WORK/creates.json"
+  gen=$(jq -r '.generated' "$WORK/built.json")
+  CHARTS=$(jq '[.parts[].entries | length] | add' "$WORK/built.json")
+  # Sizes first: ONE part too large writes nothing (the parts must agree), keeps the last good ones, and says so.
+  i=0 MAXB=0
+  for n in $parts; do
+    jq -c -S --arg g "$gen" --argjson i "$i" '{apiVersion: "v1", generated: $g, entries: .parts[$i].entries}' "$WORK/built.json" > "$WORK/part-$i.json"
+    sz=$(wc -c < "$WORK/part-$i.json" | tr -d ' ')
+    [ "$sz" -le "$MAXB" ] || MAXB=$sz
+    i=$((i + 1))
+  done
+  if [ "$MAXB" -gt "$MAX_PART_BYTES" ]; then
+    echo "built-in channel: a part is $MAXB bytes, over the $MAX_PART_BYTES one ConfigMap may carry: nothing written" >&2
+    KEPT=true
+    builtin_status Failed PartTooLarge
+    return 0
+  fi
+  i=0
+  for n in $parts; do
+    { kubectl get configmap "$n" -n "$NAMESPACE" -o json 2> /dev/null | jq -j '.data["index.json"] // ""'; } > "$WORK/part-old-$i.json" 2> /dev/null || : > "$WORK/part-old-$i.json"
+    if ! { printf '%s' "$(cat "$WORK/part-$i.json")" | cmp -s - "$WORK/part-old-$i.json"; }; then
+      jq -n --rawfile v "$WORK/part-$i.json" '{data: {"index.json": ($v | rtrimstr("\n"))}}' > "$WORK/part-patch.json"
+      kubectl patch configmap "$n" -n "$NAMESPACE" --type merge --patch-file "$WORK/part-patch.json" > /dev/null
+      CHANGED=true
+    fi
+    i=$((i + 1))
+  done
+  # Wanted live and could not: the snapshot filled the parts, and the status says the fetch failed.
+  if [ -n "$liveFail" ]; then builtin_status Failed "$liveFail"; else builtin_status OK; fi
+  echo "built-in channel: $CHARTS charts in $count parts ($SOURCE), changed: $CHANGED"
+}
+
+guarded_builtin() {
+  set +e
+  ( set -e; do_builtin )
+  rc=$?
+  set -e
+  [ "$rc" -eq 0 ] || echo "built-in channel: the fetcher failed ($rc)" >&2
+  return 0
+}
+
 case "${MODE:?MODE is required}" in
   all)
     publish_credential_names
@@ -403,6 +558,15 @@ case "${MODE:?MODE is required}" in
       i=$((i + 1))
     done
     publish_status || true
+    ;;
+  builtin)
+    # Alone (the channel's own Job and CronJob) a failure the run cannot recover from, such as an API server that does not answer, FAILS the run: the Job shows
+    # it. (Inside MODE=all it stays guarded: the registries' run does not fail because of the built-in one.)
+    set +e
+    ( set -e; do_builtin )
+    rc=$?
+    set -e
+    if [ "$rc" -ne 0 ]; then echo "built-in channel: the fetcher failed ($rc)" >&2; exit "$rc"; fi
     ;;
   one)
     guarded_registry "$(kubectl get "marketplaceregistries.$API" "${NAME:?NAME is required}" -n "$NAMESPACE" -o json | jq -c .)"

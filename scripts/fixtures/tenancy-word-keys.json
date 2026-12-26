@@ -6,7 +6,7 @@
   "app.access-requests.review.standard-message",
   "app.blueprint-onboarding.approve.confirm-message",
   "app.blueprint-onboarding.approve.contract-failed-approved",
-  "app.blueprint-onboarding.approve.done-description",
+  "app.blueprint-onboarding.approve.done-sentence",
   "app.blueprint-onboarding.approve.happens-next",
   "app.blueprint-onboarding.expose-fields.tenants-short",
   "app.blueprint-onboarding.expose-fields.tenants-title",
@@ -44,7 +44,10 @@
   "app.dashboard.tenants.footnote",
   "app.dashboard.tenants.more",
   "app.dashboard.tenants.summary",
-  "app.dashboard.tenants.title"
+  "app.dashboard.tenants.title",
+  "app.service-desk.raise-role-note.tenant-administrator",
+  "app.service-desk.raise-role-note.tenant-member",
+  "app.service-desk.raise-role-note.tenant-reader"
  ],
  "plain": {
   "app.blueprint-onboarding.expose.stage-2-current": "its sentence is only the placeholder {tenants}: no word to change"

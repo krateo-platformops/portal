@@ -32,10 +32,10 @@ spec:
       - resourceRefId: marketplace-page-header
       - resourceRefId: marketplace-section
       - resourceRefId: marketplace-filters-row
-      - resourceRefId: marketplace-count
+      - resourceRefId: marketplace-count-block
       - resourceRefId: marketplace-registries
       - resourceRefId: marketplace-active-search
-      - resourceRefId: marketplace-grid
+      - resourceRefId: marketplace-grid-slot
       - resourceRefId: marketplace-show-more
       - resourceRefId: marketplace-uncovered-head
       - resourceRefId: marketplace-uncovered-cells
@@ -79,11 +79,11 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: rows
         verb: GET
-      - id: marketplace-count
+      - id: marketplace-count-block
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: marketplace-count
+        name: marketplace-count-block
         namespace: {{ $.Values.namespace }}
-        resource: paragraphs
+        resource: flexes
         verb: GET
       - id: marketplace-registries
         apiVersion: widgets.templates.krateo.io/v1beta1
@@ -97,11 +97,11 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: listies
         verb: GET
-      - id: marketplace-grid
+      - id: marketplace-grid-slot
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: marketplace-grid
+        name: marketplace-grid-slot
         namespace: {{ $.Values.namespace }}
-        resource: listies
+        resource: flexes
         verb: GET
       - id: marketplace-show-more
         apiVersion: widgets.templates.krateo.io/v1beta1

@@ -120,6 +120,7 @@ def main():
     for label, extra, want in (('a Ready object', {'providers': [repos('True')]}, 'met'), ('objects and none Ready', {'providers': [repos('False')]}, 'notmet'),
                                ('an empty list', {'providers': [repos()]}, 'notmet'), ('a list refused to the caller', {'providersError': [{'code': 403}]}, 'unchecked')):
         check(f'provider kind, {label}: ' + want, rows(state(cat, extra=dict({'providerGroups': pg, 'providerKinds': pk}, **extra))).get('Provider repos.git.krateo.io'), want)
+    # The words of the row (installed, but nothing is set up yet) are the Marketplace's row, tested in test-marketplace-entry.py: the sandbox list here carries name, state, found and tone only.
     check('control: no error, nothing found: not found here', rows(state(cat, extra={'crds': []})).get('CRD widgets.templates.krateo.io'), 'notfound')
     # THE APPROVER WHO IS NOT AN ADMINISTRATOR: the CRDs are read BY NAME as the caller, so for such a person the read is a 403. It says "could not be checked", never
     # "not found here" or "not met", and it blocks nothing: the approval and the Run button are the same with or without the requirement reads (lint-caller-cluster-reads ALLOWED names this test).
@@ -165,6 +166,17 @@ def main():
     check('its details carry the ConfigMap name as the parameter', tpl(DOCS[('Alert', 'blueprint-sandbox-prereq-nocatalog')], {'prereq': gone}, 'descriptionParams'), {'name': 'blueprints-catalog-index'})
 
     # --- the widgets
+    # the state pill of a row: the version only when there is one, never a bare "found"
+    lst = DOCS[('Listy', 'blueprint-sandbox-prereq-list')]
+    def pill(st, found):
+        row = tpl(lst, {'prereq': {'rows': [{'name': 'x', 'state': st, 'found': found, 'tone': 'green'}]}}, 'dataSource')[0]
+        return (row['stateKey'], row['stateText'], row['stateParams'])
+    P = 'app.marketplace.install.prereq-state-'
+    check('pill: met with a version', pill('met', '1.2.0'), (P + 'met-found', 'Met · {found}', {'found': '1.2.0'}))
+    check('pill: met without one', pill('met', '')[:2], (P + 'met-plain', 'Met'))
+    check('pill: not met with a version', pill('notmet', '1.2.0'), (P + 'notmet-found', 'Not met · {found}', {'found': '1.2.0'}))
+    check('pill: not met without one', pill('notmet', '')[:2], (P + 'notmet-plain', 'Not met'))
+    check('pill: another state keeps its own key', pill('notfound', '')[:2], (P + 'notfound', 'Not found here'))
     for name in ('blueprint-sandbox-prereq-block', 'blueprint-sandbox-prereq', 'blueprint-sandbox-prereq-list', 'blueprint-sandbox-prereq-nocheck'):
         check(f'{name} is rendered', ('Flex' if name.endswith('block') else 'Listy' if name.endswith('list') else 'Alert', name) in [(k, n) for (k, n) in DOCS], True)
     block = DOCS[('Flex', 'blueprint-sandbox-prereq-block')]
@@ -179,7 +191,7 @@ def main():
         return [i['resourceRefId'] for i in tpl(card, {'sandbox': s, 'prereq': pr}, 'items')]
     pr = {'state': 'allmet', 'rows': [{'name': 'x'}]}
     none = items('none', pr)
-    check('before the first Run the block sits right above the actions', none[-2:], ['blueprint-sandbox-prereq-block', 'blueprint-sandbox-actions'])
+    check('before the first Run the block sits right above the Run box', none[-2:], ['blueprint-sandbox-prereq-block', 'blueprint-sandbox-run-gated'])
     check('after a failed run (Run again) it is there too', 'blueprint-sandbox-prereq-block' in items('done', pr, 'failed'), True)
     check('after a pass with every requirement met it is left out', 'blueprint-sandbox-prereq-block' in items('done', pr, 'passed'), False)
     check('while queued or running it is not (nothing to decide)', ['blueprint-sandbox-prereq-block' in items(ph, pr) for ph in ('queued', 'running')], [False, False])

@@ -81,8 +81,10 @@ def check_resource_detail_does_not_read_a_secret():
     disco = {'resources': [{'name': 'secrets', 'kind': 'Secret', 'namespaced': True}]}
     requests, _, out = gates.resolve(ra, extras, {'disco': disco})
     # The object itself is never requested (fetchablePath refuses Secrets), so there is no events read either; the compositions of the namespace
-    # are looked up (crds) only to offer the owning composition. No request names a Secret.
-    expect(f, 'requests', [(s, p) for s, p, _ in requests], [('disco', '/api/v1'), ('crds', '/apis/core.krateo.io/v1alpha1/compositiondefinitions')])
+    # are looked up (crds), and the composition group's served versions (sharedVersions: the kinds a composition is shared as), only to offer the owning
+    # composition. No request names a Secret.
+    expect(f, 'requests', [(s, p) for s, p, _ in requests], [('disco', '/api/v1'), ('crds', '/apis/core.krateo.io/v1alpha1/compositiondefinitions'),
+                                                             ('sharedVersions', '/apis/composition.krateo.io')])
     expect(f, 'no request names a secret or an event list', [p for s, p, _ in requests if 'secrets' in p or p.endswith('/events')], [])
     expect(f, 'header', [out['found'], out['state'], out['manifestJson']], [False, 'notread', ''])
     # A ConfigMap still reads.

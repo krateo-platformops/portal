@@ -389,10 +389,10 @@ def check_shared_list_keeps_who_at_phone_width():
     f = []
     cols = {c['valueKey']: c for c in CHART.get('Table', 'access-shared')['spec']['widgetData']['columns']}
     expect(f, 'the composition column is the only one that never stacks', sorted(k for k, c in cols.items() if not c.get('stackBelow')), ['composition'])
-    expect(f, 'who it is shared with stacks at phone width', cols['subject'].get('stackBelow'), 640)
-    expect(f, 'the long columns wrap (a 60-character name is never cut or scrolled away)', [(k, cols[k].get('wrap'), cols[k].get('minWidth')) for k in ('composition', 'subject', 'rights')], [(k, True, 160) for k in ('composition', 'subject', 'rights')])
+    expect(f, 'who it is shared with stacks at phone width', cols['subjectCell'].get('stackBelow'), 640)
+    expect(f, 'the long columns wrap (a 60-character name is never cut or scrolled away)', [(k, cols[k].get('wrap'), cols[k].get('minWidth')) for k in ('composition', 'subjectCell', 'rights')], [(k, True, 160) for k in ('composition', 'subjectCell', 'rights')])
     # CONTROL: the check can fail
-    if dict(cols['subject'], stackBelow=None).get('stackBelow') == 640:
+    if dict(cols['subjectCell'], stackBelow=None).get('stackBelow') == 640:
         f.append('control: a column without stackBelow was read as stacked')
     return f
 
@@ -426,6 +426,38 @@ def check_form_pairs_its_short_fields():
     expect(f, 'no field is on two rows', len(named), len(set(named)))
     expect(f, 'the rows', rows, [['subjectKind', 'subjectName', 'group'], ['scope', 'kind'], ['compositions'], ['rights', 'kindRights']])
     expect(f, 'no row is wider than three', [len(r) <= 3 for r in rows], [True] * len(rows))
+    return f
+
+
+def check_a_share_whose_binding_is_gone_says_it_is_for_no_one():
+    """A Role with no RoleBinding gives nobody anything. The "Shared with" cell of such a row says "No one · was for <name>" (key and params beside the English) and not just the
+    name, so it is not read as an existing access; a row in effect keeps the name. A group is named by its shown name. The plain `subject` cell stays the name (the confirmations
+    read it). The state, Remove and Finish are as before. A list that was NOT read has no rows at all (so no row says "no one"). Control: the same row WITH its binding."""
+    f = []
+    def role(name, kind, subj, extra=None):
+        return {'metadata': {'name': name, 'namespace': 'team-a', 'labels': {'krateo.io/subject': subj}, 'annotations': {'krateo.io/subject-kind': kind, 'krateo.io/subject-name': subj}, **(extra or {}),
+                             'ownerReferences': [{'apiVersion': 'composition.krateo.io/v1', 'kind': 'Widget', 'name': 'alpha', 'uid': 'u'}]}, 'rules': [{'verbs': ['get']}]}
+    grace, gina = role('r-grace', 'User', 'grace'), role('r-ops', 'Group', 'ops-id')
+    keep = {'metadata': {'name': 'r-ops', 'namespace': 'team-a'}, 'roleRef': {'name': 'r-ops'}, 'subjects': [{'kind': 'Group', 'name': 'ops-id'}]}
+    def cells(roles, bindings):
+        out = resolve(sharedRoles={'items': roles}, sharedBindings={'items': bindings},
+                      groupsCm={'data': {'groups': json.dumps([{'id': 'ops-id', 'label': 'Operations', 'names': ['ops-id']}])}})
+        doc = tbi.resolved_widget(CHART, 'Table', 'access-shared', out, {}, 'shared list')
+        return [{c['valueKey']: c for c in row} for row in doc['spec']['widgetData']['dataSource']]
+    rows = cells([grace, gina], [keep])      # grace has no binding, the group has one
+    byname = {r['name']['stringValue']: r for r in rows}
+    gone, held = byname['r-grace'], byname['r-ops']
+    expect(f, 'the column shows the new cell', [c['valueKey'] for c in CHART.get('Table', 'access-shared')['spec']['widgetData']['columns']][2], 'subjectCell')
+    expect(f, 'a share whose binding is gone: "No one · was for grace", by key and params', (gone['subjectCell']['stringValue'], gone['subjectCell'].get('stringValueKey'), gone['subjectCell'].get('stringValueParams')),
+           ('No one · was for grace', 'app.settings.access-shared.subject-not-in-effect', {'subject': 'grace'}))
+    expect(f, 'control: the share that still has its binding keeps the plain name', (held['subjectCell']['stringValue'], held['subjectCell'].get('stringValueKey')), ('Operations', None))
+    expect(f, 'the plain subject cell stays the name for the confirmations', gone['subject']['stringValue'], 'grace')
+    expect(f, 'state, and the offered actions flags, are as before', (gone['state']['stringValueKey'], gone['isUnfinished']['stringValue'], gone['isFinishable']['stringValue'], held['isShared']['stringValue']),
+           ('app.settings.access-shared.state-unfinished', 'true', 'true', 'true'))
+    rows = cells([gina], [])                 # a group with no binding: its shown name
+    expect(f, 'a group whose binding is gone is named by its shown name', (rows[0]['subjectCell']['stringValue'], rows[0]['subjectCell']['stringValueParams']), ('No one · was for Operations', {'subject': 'Operations'}))
+    out = resolve(sharedRoles='ERROR', sharedBindings={'items': []})
+    expect(f, 'a list that could not be read has no rows, so no row says "no one"', (out['sharedUnread'], out['shared']), (True, []))
     return f
 
 
@@ -591,7 +623,30 @@ def check_the_state_of_a_share_is_one_definition_and_asks_only_for_the_binding()
         row = resolve(sharedRoles={'items': [role]}, sharedBindings={'items': bindings})['shared'][0]
         expect(f, label, row['state'], want)
     text = open(os.path.join(CHART_DIR, 'templates', '_share-api.tpl')).read()
-    expect(f, 'the expression stands once, as a definition, and both lists call it', (text.count('def shareState('), text.count('state: shareState($bindings; $r)')), (1, 2))
+    expect(f, 'the expression stands once, as a definition, and both lists call it', (text.count('def shareState('), text.count('state: shareState($boundRole; $r)')), (1, 2))
+    return f
+
+
+def check_a_shared_list_that_was_not_read_is_not_nothing_shared():
+    """The Roles and the RoleBindings are two reads and the state of a share needs both. Either failing leaves no rows and says so (`sharedUnread`), never "Nothing is
+    shared yet" and never every share "Not in effect". Controls: both read and empty is really empty; both read gives the rows."""
+    f = []
+    role = {'metadata': {'name': 'r', 'namespace': 'team-a', 'labels': {'krateo.io/subject': 'grace'}, 'annotations': {'krateo.io/subject-kind': 'User', 'krateo.io/subject-name': 'grace'},
+                         'ownerReferences': [{'apiVersion': 'composition.krateo.io/v1', 'kind': 'Widget', 'name': 'alpha', 'uid': 'u'}]}, 'rules': [{'verbs': ['get']}]}
+    binding = {'metadata': {'name': 'r', 'namespace': 'team-a'}, 'roleRef': {'name': 'r'}, 'subjects': [{'kind': 'User', 'name': 'grace'}]}
+    for label, more in (('the Roles failed', {'sharedRoles': 'ERROR', 'sharedBindings': {'items': [binding]}}), ('the RoleBindings failed', {'sharedRoles': {'items': [role]}, 'sharedBindings': 'ERROR'}),
+                        ('both failed', {'sharedRoles': 'ERROR', 'sharedBindings': 'ERROR'})):
+        out = resolve(**more)
+        expect(f, label + ': flagged unread, no rows (so no share reads "Not in effect")', (out['sharedUnread'], out['shared']), (True, []))
+        expect(f, label + ': the cause is a class', out['sharedUnreadCause'] in ('denied', 'unreachable', 'unexpected'), True)
+    out = resolve(sharedRoles={'items': []}, sharedBindings={'items': []})
+    expect(f, 'control: read and really empty is not unread', (out['sharedUnread'], out['shared']), (False, []))
+    out = resolve(sharedRoles={'items': [role]}, sharedBindings={'items': [binding]})
+    expect(f, 'control: read, the row is there and in effect', (out['sharedUnread'], [r['state'] for r in out['shared']]), (False, ['shared']))
+    card = CHART.get('Card', 'access-shared-card')['spec']
+    prog = [x['expression'] for x in card['widgetDataTemplate'] if x['forPath'] == 'items'][0]
+    expect(f, 'the card draws the warning in place of the table when unread, the table otherwise',
+           ([i['resourceRefId'] for i in tbi.jq(prog[2:-1], {'sharedUnread': True})], [i['resourceRefId'] for i in tbi.jq(prog[2:-1], {})]), (['access-shared-unread'], ['access-shared']))
     return f
 
 
@@ -678,10 +733,10 @@ def check_stop_and_share_ask_for_roles_and_role_bindings():
     return f
 
 
-CHECKS = [check_stop_and_share_ask_for_roles_and_role_bindings, check_levels_write_exact_verbs, check_control_planted_rules_are_caught, check_levels_follow_what_the_caller_holds,
+CHECKS = [check_a_share_whose_binding_is_gone_says_it_is_for_no_one, check_stop_and_share_ask_for_roles_and_role_bindings, check_levels_write_exact_verbs, check_control_planted_rules_are_caught, check_levels_follow_what_the_caller_holds,
           check_form_offers_only_held_levels, check_access_stages_share_one_iterator, check_a_refused_level_has_its_own_sentence,
           check_shared_list_names_the_delete_level, check_kind_scope_writes_exact_rules, check_ops_choose_the_scope,
-          check_kind_levels_and_options, check_kind_row_in_the_list, check_floor_covers_when, check_preview_reason_wraps, check_the_level_choice_says_what_the_rights_cover, check_the_name_says_who_can_be_named, check_the_state_of_a_share_is_one_definition_and_asks_only_for_the_binding, check_permissions_cell_says_on_in_the_persons_language, check_preview_and_header_fit_the_phone_and_say_no_system_group,
+          check_kind_levels_and_options, check_kind_row_in_the_list, check_floor_covers_when, check_preview_reason_wraps, check_the_level_choice_says_what_the_rights_cover, check_the_name_says_who_can_be_named, check_a_shared_list_that_was_not_read_is_not_nothing_shared, check_the_state_of_a_share_is_one_definition_and_asks_only_for_the_binding, check_permissions_cell_says_on_in_the_persons_language, check_preview_and_header_fit_the_phone_and_say_no_system_group,
           check_shared_list_keeps_who_at_phone_width, check_confirmations_say_what_the_person_decides, check_form_pairs_its_short_fields,
           check_a_share_without_its_binding_is_not_called_unfinished, check_the_name_hint_says_it_is_not_checked,
           check_a_row_without_a_binding_offers_remove_first_and_finish_with_care, check_existing_grants_table_folds_at_phone_width,

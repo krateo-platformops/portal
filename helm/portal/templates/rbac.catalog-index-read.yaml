@@ -3,10 +3,14 @@
 {{/* Every signed-in person may read the marketplace catalogue index — the same ADR 0001 shape as */}}
 {{/* rbac.builders-read.yaml, for the same reason: the portal reads it AS THE CALLER. */}}
 {{/* */}}
-{{/* Seven RESTActions share one `catalog` step (_catalog.tpl) that GETs this ConfigMap by name with */}}
-{{/* no endpointRef and no credentials, so it dials the apiserver as the signed-in user: */}}
-{{/* blueprints-catalog, marketplace-detail, blueprint-detail, blueprint-install-formdef, */}}
-{{/* blueprint-install-origin, blueprint-builder-deliverables and global-search. No RBAC anywhere */}}
+{{/* Fifteen RESTActions read this ConfigMap by name with no endpointRef and no credentials, so they dial */}}
+{{/* the apiserver as the signed-in user: blueprints-catalog, marketplace-detail, blueprint-detail, */}}
+{{/* blueprint-install-formdef, blueprint-install-origin, composition-detail-catalog, dashboard-first-creates, */}}
+{{/* blueprint-onboard-render, blueprint-onboard-state, blueprint-builder-overview, */}}
+{{/* blueprint-builder-deliverables, createable-blueprints (two charts), global-search and blueprints-cards. */}}
+{{/* The built-in catalog is ALSO kept by the registry fetcher in nine more objects (portal.catalogPartNames in _catalog.tpl: */}}
+{{/* eight `-charts-N` parts and a `-status`), so a request reads a few hundred KB of ready JSON instead of fetching the */}}
+{{/* live index. They are public catalogue data like this ConfigMap; each is named here, `get` only. No RBAC anywhere */}}
 {{/* granted it — a sweep of every Role and ClusterRole for one naming this ConfigMap in */}}
 {{/* resourceNames returned nothing — so Marketplace, Blueprints, every install flow and global */}}
 {{/* search read empty for everyone, admin included (portal#307). */}}
@@ -38,6 +42,10 @@ rules:
   - configmaps
   resourceNames:
   - {{ $mp.configMapName | default "blueprints-catalog-index" | quote }}
+  {{- /* the parts, from the ONE list the fetcher and the RESTActions also use */}}
+  {{- range (include "portal.catalogPartNames" . | fromYamlArray) }}
+  - {{ . | quote }}
+  {{- end }}
   verbs:
   - get
 ---

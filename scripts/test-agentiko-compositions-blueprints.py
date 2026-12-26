@@ -40,6 +40,10 @@ JQ = os.environ.get('JQ', 'jq')
 failures = []
 
 
+import os, sys  # noqa: E401,E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _liveparts import as_read  # noqa: E402
+
 def check(label, got, want):
     if got != want:
         failures.append(f'{label}: {got!r} != {want!r}')
@@ -70,6 +74,7 @@ def named(docs, kind, name):
 
 
 def jq(program, data):
+    data = as_read(data)
     with tempfile.NamedTemporaryFile('w', suffix='.jq', delete=False) as fh:
         fh.write(program)
         path = fh.name
@@ -215,7 +220,7 @@ button_check('compositions button', cbutton, normal, 'askHref', '/compositions')
 check('compositions button: keyExtras = the table\'s', cbutton['spec']['keyExtras'],
       named(cpage, 'Table', 'compositions-table')['spec']['keyExtras'])
 check('compositions header: Ask, then Create', items_of(named(cpage, 'PageHeader', 'compositions-page-header')),
-      ['compositions-ask-agentiko', 'new-composition'])
+      ['compositions-ask-agentiko', 'compositions-create'])
 
 # --- /blueprints: the shell's blueprints-cards ------------------------------------------------------
 cards_prog = named(portal, 'RESTAction', 'blueprints-cards')['spec']['filter']
@@ -614,12 +619,12 @@ check('tile: the row carries what the template reads', {k: row.get(k) for k in (
 check('tile: the installed check keeps its colour', tmpl.get('status', {}).get('color'), '{installedColor}')
 
 cat_details = {n: jq(detail_prog, {'name': n, 'catalog': CAT_INDEX, 'operators': CAT_OPS, 'compdefs': []}) for n in WANT_CAT}
-check('category rule: the detail page says what the tile says', {n: d['category'] for n, d in cat_details.items()}, WANT_CAT)
+check('category rule: the detail page names the same "what you need" word as the tile tag, and the key beside it', {n: (d['needLabel'], d['needKey']) for n, d in cat_details.items() if n in cat_cards}, {n: (c['needLabel'], c['needKey']) for n, c in cat_cards.items()})
 about = expr_of(named(mpage, 'Descriptions', 'descriptions-marketplace-detail-about'), 'items')
-check('category rule: the Category row, derived or annotated, and no row for none',
-      {n: [i['value'] for i in jq(about, d) if i['label'] == 'Category'] for n, d in cat_details.items()},
-      {n: ([v] if v else []) for n, v in WANT_CAT.items()})
-check('category rule: one definition, included by both', all('def marketplaceCategory:' in p for p in (cat_prog, detail_prog)), True)
+check('category rule: the Category row is that word (with its key), and no row when the chart names none',
+      {n: [(i['value'], i.get('valueKey', '')) for i in jq(about, d) if i['label'] == 'Category'] for n, d in cat_details.items() if n in cat_cards},
+      {n: ([(c['needLabel'], c['needKey'])] if c['needLabel'] else []) for n, c in cat_cards.items()})
+check('category rule: one definition, included by both', all('def marketplaceCategory:' in p and 'def marketplaceNeedLabel:' in p for p in (cat_prog, detail_prog)), True)
 
 # --- THE FILTERS (UX audit MKT-4, approved mockup 2026-11-25) --------------------------------------
 # Type chips and category chips with counts, the keywords as one Select whose options merge the
@@ -703,7 +708,7 @@ def filters_checks():
     check('filters: no category at all -> no what-you-need row', fx(catalog={'entries': {'x': fxentry('x')}}, community='1')['categoryFacets'], [])
     check('filters: the orders the index supports', fx()['sorts'], [{'value': 'name', 'label': 'Name (A–Z)'}, {'value': 'recent', 'label': 'Recently updated'}])
     page_items = items_of(named(mpage, 'Flex', 'page-marketplace'))
-    check('filters: page order', page_items, ['marketplace-page-header', 'marketplace-section', 'marketplace-filters-row', 'marketplace-count', 'marketplace-registries', 'marketplace-active-search', 'marketplace-grid', 'marketplace-show-more', 'marketplace-uncovered-head', 'marketplace-uncovered-cells', 'marketplace-uncovered-actions'])
+    check('filters: page order', page_items, ['marketplace-page-header', 'marketplace-section', 'marketplace-filters-row', 'marketplace-count-block', 'marketplace-registries', 'marketplace-active-search', 'marketplace-grid-slot', 'marketplace-show-more', 'marketplace-uncovered-head', 'marketplace-uncovered-cells', 'marketplace-uncovered-actions'])
     row = named(mpage, 'Row', 'marketplace-filters-row')['spec']['widgetData']['items']
     check('filters: the toolbar, filters left and search right',
           [(i['resourceRefId'], i['size'], i.get('xs')) for i in row], [('marketplace-facets', 18, 24), ('marketplace-search-wrap', 6, 24)])
@@ -725,7 +730,7 @@ def filters_checks():
            # marketplace-registries is "From N registries": it counts the registries that were read, which no filter changes, so it is not a view of the filtered catalog.
            if d.get('kind') != 'RESTAction' and (d.get('spec', {}).get('apiRef') or {}).get('name') == 'blueprints-catalog' and d['metadata']['name'] != 'marketplace-registries'},
           {n: ['category', 'cloud', 'community', 'q', 'section', 'show', 'sort'] for n in ('marketplace-category-chips', 'marketplace-cloud-chips', 'marketplace-community-toggle',
-                                                                          'marketplace-page-header', 'marketplace-ask-agentiko', 'marketplace-grid', 'marketplace-count', 'marketplace-show-more', 'marketplace-uncovered-head', 'marketplace-uncovered-cells', 'marketplace-uncovered-actions', 'marketplace-uncovered-add-registry')})
+                                                                          'marketplace-page-header', 'marketplace-ask-agentiko', 'marketplace-grid', 'marketplace-grid-slot', 'marketplace-count', 'marketplace-count-block', 'marketplace-index-note', 'marketplace-approval-note', 'marketplace-show-more', 'marketplace-uncovered-head', 'marketplace-uncovered-cells', 'marketplace-uncovered-actions', 'marketplace-uncovered-add-registry')})
 
 
 # Run as one unit: on code without the filters a missing key is one failure, not a traceback.

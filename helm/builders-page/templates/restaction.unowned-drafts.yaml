@@ -37,9 +37,7 @@ spec:
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     ([ (.roots.items // [])[] | ((.spec.resourcesRefs.items) // [])[]
        | select((.resource // "") == "flexes") | (.name // "") ]) as $children
-    | { {{/* A failed read is not "none left": readFailed says the list could not be read (a 404, the kind not served, is not a fault). */}}
-        readFailed: ((.rootsError // null) as $e | ($e != null and (notServed($e) | not))),
-        items: ([ ((.roots.items // [])[]
+    | ([ ((.roots.items // [])[]
         | select((.metadata.labels["krateo.io/purpose"] // "") == "preview-draft")
         | select((.metadata.name // "") as $name | $children | any(. == $name) | not)
         | select(((.metadata.labels // {}) | has("krateo.io/draft-owner")) | not)
@@ -49,4 +47,18 @@ spec:
             created: (.metadata.creationTimestamp // ""),
             widgets: (((.spec.resourcesRefs.items) // []) | length),
             adoptPath: ("/portal-builder/compose?adopt=" + .metadata.name) }) ]
-        | sort_by(.created) | reverse) }
+        | sort_by(.created) | reverse) as $items
+    | ([ $items[] | (.created // "") | select(. != "") ]) as $ts
+    | { {{/* A failed read is not "none left": readFailed says the list could not be read (a 404, the kind not served, is not a fault). */}}
+        readFailed: ((.rootsError // null) as $e | ($e != null and (notServed($e) | not))),
+        items: $items,
+        {{/* The card's top-right text as a catalog key and its values: the count, and the days the drafts were made on as {date:...} tokens the browser writes in the viewer's language (never month names built here). */}}
+        extraKey: (if ((.rootsError // null) as $e | ($e != null and (notServed($e) | not))) then "app.builders.unowned.unread"
+                   elif ($items | length) == 0 then "app.builders.unowned.none-left"
+                   elif ($ts | length) == 0 then "app.builders.unowned.count"
+                   elif ($ts | min | .[0:10]) == ($ts | max | .[0:10]) then "app.builders.unowned.count-day"
+                   else "app.builders.unowned.count-range" end),
+        extraParams: ({ count: ($items | length) }
+                      + (if ($ts | length) == 0 then {}
+                         elif ($ts | min | .[0:10]) == ($ts | max | .[0:10]) then { day: ("{date:" + ($ts | max) + "}") }
+                         else { from: ("{date:" + ($ts | min) + "}"), to: ("{date:" + ($ts | max) + "}") } end)) }

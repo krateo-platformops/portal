@@ -7,7 +7,12 @@
      404. It is a LIST on purpose (a GET by name answers 404 for a missing object too), `limit=1` because only the error is read,
      and under userAccessFilter so snowplow lists as its own SA: a caller who may not read CustomResourceDefinitions, or may not
      list the kind, still gets the true answer about the platform. A 403, a 5xx or a mix is not "absent": the page then draws its
-     form as before and the form's own read reports what failed. */}}
+     form as before and the form's own read reports what failed.
+
+     `agentFormUnread` / `policyFormUnread` are the other half: the kind IS served (or not known to be absent) but the form's definition (the CRD
+     the form builds its fields from) could not be read as the caller: a 403, a 5xx or a mix. The create page then says that in ONE alert in place of a
+     locked, empty form (and of the ownership card and registration panel that explain the form). The CRD is read here exactly as the form's own read does
+     (a plain GET as the caller), so the two cannot disagree for long; a 404 is `absent`, never `unread`, as in the formdefs' `crdState`. */}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
 metadata:
@@ -37,6 +42,24 @@ spec:
       namespaceFrom: .metadata.namespace
     continueOnError: true
     errorKey: policiesError
+  - name: agentCrd
+    path: /apis/apiextensions.k8s.io/v1/customresourcedefinitions/agents.kagent.dev
+    verb: GET
+    headers:
+    - 'Accept: application/json'
+    filter: '.metadata.name'
+    continueOnError: true
+    errorKey: agentCrdError
+  - name: policyCrd
+    path: /apis/apiextensions.k8s.io/v1/customresourcedefinitions/agentgatewaypolicies.agentgateway.dev
+    verb: GET
+    headers:
+    - 'Accept: application/json'
+    filter: '.metadata.name'
+    continueOnError: true
+    errorKey: policyCrdError
   filter: |
     {{- include "portal.readFailureDefs" . | nindent 4 }}
-    { agentKindAbsent: notServed(.agentsError), policyKindAbsent: notServed(.policiesError) }
+    def unread($e): $e != null and (notServed($e) | not);
+    { agentKindAbsent: notServed(.agentsError), policyKindAbsent: notServed(.policiesError),
+      agentFormUnread: unread(.agentCrdError), policyFormUnread: unread(.policyCrdError) }

@@ -29,12 +29,7 @@ spec:
     layout: vertical
     submitActionId: submit
     submitDisabledWhenPristine: true
-    notice: Enter the names of an existing Secret. This page never reads the Secret, so it cannot tell you whether it exists or holds a usable credential; the next probe does, and says so on this page.
-    noticeKey: app.clusters.edit.notice
-    {{/* core-provider >= 2.13.183 refuses a kubeconfig whose credential is not in the Secret (reason CredentialsNotExplicit): said before the person saves one. */}}
-    notices:
-      - title: "The kubeconfig must hold the credential itself. One that signs in through a command, as cloud command-line tools often export it, is refused."
-        titleKey: app.clusters.register-note.credential-inline
+    {{/* The two instructions for filling in the form are the first two notices (the page's, then core-provider >= 2.13.183's refusal of a kubeconfig whose credential is not in the Secret, reason CredentialsNotExplicit: said before the person saves one). With the read failed they are left out: the one sentence stands alone. */}}
     schema:
       type: object
       required:
@@ -78,10 +73,17 @@ spec:
             - { name: spec.kubeconfigRef.namespace, value: '${ .json.secretNamespace }' }
             - { name: spec.kubeconfigRef.key, value: '${ .json.secretKey }' }
   widgetDataTemplate:
+    {{/* The cluster was not read: no starting values (no "kubeconfig" key invented), no write address (the target's name and namespace stay empty), Save off, and the reason. */}}
     - forPath: initialValues
-      expression: '${ { secretName: (.edit.secretName // ""), secretNamespace: (.edit.secretNamespace // ""), secretKey: (.edit.secretKey // "kubeconfig") } }'
+      expression: '${ if (.edit.unread != false) then { secretName: "", secretNamespace: "", secretKey: "" } else { secretName: (.edit.secretName // ""), secretNamespace: (.edit.secretNamespace // ""), secretKey: (.edit.secretKey // "kubeconfig") } end }'
+    - forPath: submitDisabled
+      expression: '${ (.edit.unread != false) }'
+    - forPath: disabled
+      expression: '${ (.edit.unread != false) }'
+    - forPath: notices
+      expression: '${ if (.edit.unread != false) then [ { type: "warning", title: "The current values couldn’t be read, so nothing can be saved. Close this and try again.", titleKey: "app.shared.edit.values-unread" } ] else [ { title: "Enter the names of an existing Secret. This page never reads the Secret, so it cannot tell you whether it exists or holds a usable credential; the next probe does, and says so on this page.", titleKey: "app.clusters.edit.notice" }, { title: "The kubeconfig must hold the credential itself. One that signs in through a command, as cloud command-line tools often export it, is refused.", titleKey: "app.clusters.register-note.credential-inline" } ] end }'
     - forPath: actions.rest[0].payload
-      expression: '${ { apiVersion: "core.krateo.io/v1alpha1", kind: "KubernetesTarget", metadata: { name: .name, namespace: .namespace } } }'
+      expression: '${ { apiVersion: "core.krateo.io/v1alpha1", kind: "KubernetesTarget", metadata: { name: (if (.edit.unread != false) then "" else .name end), namespace: (if (.edit.unread != false) then "" else .namespace end) } } }'
     - forPath: actions.rest[0].confirmation
       expression: '${ { title: ("Change the credentials for " + .name + "?"), titleKey: "app.clusters.edit.confirm-title", titleParams: { name: .name }, message: "core-provider will build its client from the Secret you name, from the next probe on. The Secret is not read here, so a wrong name shows up as a diagnosis on this page.", messageKey: "app.clusters.edit.confirm-message", okLabel: "Save credentials", okLabelKey: "app.clusters.edit.save" } }'
   resourcesRefs:
@@ -91,6 +93,6 @@ spec:
         id: patch-target
         apiVersion: core.krateo.io/v1alpha1
         resource: kubernetestargets
-        name: ${ .name }
-        namespace: ${ .namespace }
+        name: '${ if (.edit.unread != false) then "" else .name end }'
+        namespace: '${ if (.edit.unread != false) then "" else .namespace end }'
         verb: PATCH

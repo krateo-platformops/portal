@@ -119,11 +119,16 @@ metadata:
     krateo.io/verbose: "true"
 spec:
   api:
+    {{/* The Agent CRD. continueOnError, because two different answers must not look alike: a 404 is the KIND not being served (agents are not installed here: the page
+         says so, the form has nothing to draw and Save stays off, no error), while a refusal or a failure is a read that did not work (the form says it could not be
+         built and Save stays off). Neither is ever read as the other: `crdState` below. */}}
     - name: crd
       path: /apis/apiextensions.k8s.io/v1/customresourcedefinitions/agents.kagent.dev
       verb: GET
       headers:
         - 'Accept: application/json'
+      continueOnError: true
+      errorKey: crdError
     {{/* Model catalogue. `.spec.model` is carried into the field description so the picker shows what */}}
     {{/* a config actually resolves to — gemini-pro and gemini-flash both point at gemini-3.8-flash */}}
     {{/* today, and a bare config name would imply two models where there is one. */}}
@@ -268,7 +273,9 @@ spec:
     | (errText(.serversError))    as $srvErr
     | (errText(.agentsError))     as $agErr
     | (errText(.namespacesError)) as $nsErr
-    | (.crd.spec.versions[]? | select(.name == $ver) | .schema.openAPIV3Schema.properties.spec) as $spec
+    # The CRD read has three answers. A step that failed leaves NO `.crd`, so the lookup below must not be a bare stream: an empty stream would end the whole filter without an answer.
+    | ( if (.crdError // null) == null then "ok" elif notServed(.crdError) then "absent" else "unread" end ) as $crdState
+    | ( first(.crd.spec.versions[]? | select(.name == $ver) | .schema.openAPIV3Schema.properties.spec) // {} ) as $spec
     | ($spec.properties.description // { type: "string" }) as $pDesc
     | ($spec.properties.declarative.properties.runtime // { type: "string" }) as $pRuntime
     | ($spec.properties.declarative.properties.systemMessage // { type: "string" }) as $pSysMsg
@@ -449,13 +456,29 @@ spec:
                  __delegates__: [ ($sd.tools // [])[] | select(.type == "Agent") | (.agent.name // "") ] }
                + ( if $dup then { __agent_name__: (($src.metadata.name // "") + "-copy"),
                                   __agent_namespace__: ($src.metadata.namespace // "") } else {} end ) ) end ) as $fromSrc
+    # The agent to COPY could not be had: the form would open blank with no word, and somebody could save an empty agent as a "copy". Said by the page in place of the
+    # form (sourceUnread), with the class of the reason: denied (403), missing (404, or an agent the caller's own access review did not let through), failed (anything else).
+    | ( ($dup or $edit) and (($src.metadata.name // "") == "") ) as $srcUnread
+    | ( if (.sourceError | errCause) == "" then "missing"
+        else ((.sourceError | readCauseKind) | if . == "denied" then "denied" elif . == "notfound" then "missing" else "failed" end) end ) as $srcCause
     # Assembled as TEXT so the properties block never becomes a jq object. Each node still goes
     # through tojson, where key order carries no meaning.
-    | ( "{\"type\":\"object\",\"properties\":{"
+    | ( if (($edit and $srcUnread) or $crdState != "ok") then "{\"type\":\"object\",\"properties\":{},\"required\":[]}" else ( "{\"type\":\"object\",\"properties\":{"
         + ( [ $props[] | ((.k | tojson) + ":" + (.v | tojson)) ] | join(",") )
-        + "},\"required\":" + ($required | tojson) + "}" ) as $schemaString
+        + "},\"required\":" + ($required | tojson) + "}" ) end ) as $schemaString
     | {
         schemaString: $schemaString,
+        sourceUnread: $srcUnread,
+        sourceUnreadCause: (if $srcUnread then $srcCause else "" end),
+        # EDIT only: the form refuses. No fields (nothing that looks like the agent's values), the primary button off (Form submitDisabled) and the reason said (notices).
+        # Also off while the Agent kind cannot be drawn, and a locked Save always says why, wherever the form is opened from: not served (the sentence of the page's own alert, as information) or its definition could not be read (a warning that says that, never "not installed").
+        submitDisabled: (($edit and $srcUnread) or $crdState != "ok"),
+        crdState: $crdState,
+        notices: (if $crdState == "unread" then [ { type: "warning", title: "The form cannot be built right now: the agent definition could not be read. Reload the page in a moment.", titleKey: "app.agents.form.no-form" } ]
+                  elif $crdState == "absent" then [ { type: "info", title: "Agents are not installed on this platform", titleKey: "app.agents.kind-absent.title" } ]
+                  elif ($edit and $srcUnread) then [ { type: "warning",
+                    title: ({ denied: "Your role can’t read this agent, so there is nothing to edit or save.", missing: "This agent doesn’t exist any more, or you can’t see it, so there is nothing to edit or save.", failed: "Reading this agent failed, so there is nothing safe to edit or save. Try again in a moment." }[$srcCause]),
+                    titleKey: ({ denied: "app.agents.action.edit-source-denied", missing: "app.agents.action.edit-source-missing", failed: "app.agents.action.edit-source-failed" }[$srcCause]) } ] else [] end),
         propertiesToHide: [],
         initialValues: ( { __owner: (if $edit then ($draftKey | sub("__agent-create$"; "__agent-edit")) elif $dup then ($draftKey | sub("__agent-create$"; "__agent-duplicate")) else $draftKey end) } + $fromSrc ),
         apiVersion: "kagent.dev/v1alpha2",

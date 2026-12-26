@@ -26,9 +26,7 @@ spec:
   {{- include "builders.overviewReader" (dict "ctx" $ "key" $key) | nindent 2 }}
   widgetData:
     title: {{ $b.cardTitle }}
-    {{- if eq $key "blueprint" }}
-    titleKey: app.builders.list.blueprints-title
-    {{- end }}
+    titleKey: {{ if eq $key "blueprint" }}app.builders.list.blueprints-title{{ else if eq $key "controller" }}app.builders.list.controllers-title{{ else }}app.builders.list.pages-title{{ end }}
     titleVariant: eyebrow
     variant: outlined
     extraRefId: {{ $key }}-builder-view-chips

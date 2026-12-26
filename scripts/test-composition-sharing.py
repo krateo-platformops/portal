@@ -64,7 +64,8 @@ PROBE += '''{{- define "probe.row" -}}{name: .metadata.name, ns: .metadata.names
 def scratch(tmp):
     chart = os.path.join(tmp, 'probe'); os.makedirs(os.path.join(chart, 'templates'))
     open(os.path.join(chart, 'Chart.yaml'), 'w').write('apiVersion: v2\nname: probe\nversion: 0.0.0-dev\n')
-    shutil.copy(os.path.join(REPO, 'helm', 'portal', 'templates', '_composition-stages.tpl'), os.path.join(chart, 'templates', '_composition-stages.tpl'))
+    for tpl in ('_composition-stages.tpl', '_compositions-read.tpl', '_read-failure.tpl'):
+        shutil.copy(os.path.join(REPO, 'helm', 'portal', 'templates', tpl), os.path.join(chart, 'templates', tpl))
     open(os.path.join(chart, 'templates', 'probe.yaml'), 'w').write(PROBE)
     return chart
 
@@ -103,9 +104,9 @@ expect('dict: rows keyed on kind, namespace and name, read from the named stage'
 disc_versions = {'kind': 'APIGroup', 'name': 'composition.krateo.io', 'versions': [{'groupVersion': 'composition.krateo.io/v1-3-0', 'version': 'v1-3-0'}, {'groupVersion': 'composition.krateo.io/v1-4-0', 'version': 'v1-4-0'}]}
 versions = tbi.jq(by['sharedVersions']['filter'], {'sharedVersions': disc_versions})
 expect('versions', versions, [{'version': 'v1-3-0'}, {'version': 'v1-4-0'}])
-rl = {'kind': 'APIResourceList', 'groupVersion': 'composition.krateo.io/v1-3-0', 'resources': [{'name': 'orders'}, {'name': 'orders/status'}, {'name': 'carts'}]}
+rl = {'kind': 'APIResourceList', 'groupVersion': 'composition.krateo.io/v1-3-0', 'resources': [{'name': 'orders', 'kind': 'Order'}, {'name': 'orders/status', 'kind': 'Order'}, {'name': 'carts', 'kind': 'Cart'}]}
 kinds_item = tbi.jq(by['sharedKinds']['filter'], rl)
-expect('kinds of an iterated response (the item itself)', kinds_item, [{'plural': 'orders', 'version': 'v1-3-0'}, {'plural': 'carts', 'version': 'v1-3-0'}])
+expect('kinds of an iterated response (the item itself)', kinds_item, [{'plural': 'orders', 'kind': 'Order', 'version': 'v1-3-0'}, {'plural': 'carts', 'kind': 'Cart', 'version': 'v1-3-0'}])  # the kind rides along: the guide reads it for a person who may list no definition
 expect('kinds: also when the response is under the stage name', tbi.jq(by['sharedKinds']['filter'], {'sharedKinds': rl}), kinds_item)
 expect('kinds: a sub-resource is never a kind', any('/' in k['plural'] for k in kinds_item), False)
 state = {'crds': [{'plural': 'orders', 'version': 'v1-3-0', 'kind': 'Orders'}], 'sharedKinds': [kinds_item, [{'plural': 'orders', 'version': 'v1-3-0'}, {'plural': 'jobs', 'version': 'v1-4-0'}]]}
@@ -144,7 +145,7 @@ expect('no kind name in a row', any(k in r for r in tbi.jq(rows_expr, named) for
 
 # 4b DISCOVERY REFUSED: a person who may list still sees their rows (no false "nothing here", no warning); a person with no row at all gets the errors, so the page says it could not read
 import subprocess
-_probe = '{{ include "portal.sharedReadErrors" . }}'
+_probe = '{{- include "portal.readFailureDefs" . | nindent 4 }}\n    ({{ include "portal.compositionsRead" . }}).errors'
 def shared_errors(state):
     with tempfile.TemporaryDirectory() as t2:
         ch = scratch(t2)
@@ -152,10 +153,12 @@ def shared_errors(state):
         f = ra(ch, 'probe-err')['filter']
     return tbi.jq(f, state)
 refused = {'sharedVersionsError': [{'status': 403}], 'sharedKindsError': []}  # an empty list is no error
-expect('discovery refused, a lister has rows: no error is raised', shared_errors(dict(refused, allCompositions=[row('1')])), [])
+# portal.compositionsRead (one value for every page): the errors are carried whenever a read failed, with rows (a partial list) or without (nothing to show)
+expect('discovery refused, a lister has rows: the error is carried (a partial list)', shared_errors(dict(refused, allCompositions=[row('1')])), [[{'status': 403}]])
 expect('discovery refused, nothing listed: the error is carried', shared_errors(dict(refused, allCompositions=[])), [[{'status': 403}]])
 expect('discovery answered, nothing listed: no error', shared_errors({'allCompositions': []}), [])
-expect('discovery refused, nothing listed but a row read by name: no error', shared_errors(dict(refused, allCompositions=[], sharedCompositions=[row('7')])), [])
+expect('discovery refused, nothing listed but a row read by name: the error is carried (the by-name read of the other kinds may have failed too)', shared_errors(dict(refused, allCompositions=[], sharedCompositions=[row('7')])), [[{'status': 403}]])
+expect('CONTROL: an answer that is only a 404 is a kind not served, not an error', shared_errors({'sharedKindsError': [{'code': 404}], 'allCompositions': []}), [])
 
 # 5 THERE IS NO SWITCH. Reading the compositions a person holds by name is always on: no chart declares a value for it, no template branches on one, so forgetting a setting can never hide a composition.
 SWITCH = re.compile(r'compositionSharing')
@@ -276,7 +279,7 @@ list_on = next(d for d in tbi.render(os.path.join(REPO, 'helm', 'portal')) if d.
 # the same RESTAction as it was before the sharing (the merged rows put back to the list's own): the CONTROL
 list_off = json.loads(json.dumps(list_on))
 list_off['spec']['filter'] = without_sharing(list_off['spec']['filter'])
-expect('CONTROL: the filter as it was before the sharing reads the list only', 'sharedCompositions' in list_off['spec']['filter'], False)
+expect('CONTROL: the filter as it was before the sharing reads the list only (its error keys, which portal.compositionsRead looks at, are not the rows)', bool(re.search(r'\.sharedCompositions(?!Error)', list_off['spec']['filter'])), False)
 def ready(uid, name):
     return {'uid': uid, 'name': name, 'ns': 'team-payments', 'ts': '2026-12-01T10:00:00Z', 'kind': 'Orders', 'av': 'composition.krateo.io/v1-3-0',
             'conditions': [{'type': 'Ready', 'status': 'True', 'reason': 'Available'}], 'cd': 'orders', 'cdNs': 'krateo-system'}

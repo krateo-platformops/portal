@@ -414,6 +414,9 @@ check('every column but Name is sized to its content, Name alone is flexible', {
 check('Name and Cluster wrap: the name is the row\'s identity and breaks at its hyphens, an owner message is free text, both read in full', (_cols['cluster'].get('wrap'), _cols['name'].get('wrap')), (True, True))
 check('the NotReady reason line is not cut by the RA (the Table clamps it at two lines, the whole text on hover)', status_cell(_raw('k', [_c('Ready', 'False', 'AReasonNotInTheTable', 'x' * 300)]))[0]['secondaryText'], 'x' * 300 + '.')
 check('failed with a reason the table does not list: the message stands, its first sentence', _cell['secondaryText'], 'the controller said this.')
+# A failed composition whose condition has no message and a reason the table does not hold: no line under the tag at all, never a lone '.'.
+_cell, _ = status_cell(_raw('nm', [_c('Ready', 'False', 'Failed')]))
+check('failed with no sentence and no message: the tag alone, no secondaryText (never a lone dot)', (_cell['kind'], _cell['stringValue'], 'secondaryText' in _cell), ('tag', 'Not ready', False))
 _cell, _ = status_cell(_raw('g', [_c('Ready', 'True', 'Available'), _c('Synced', 'True', 'ReconcileSuccess')], managed=[{'path': 'x'}]))
 check('ready: today\'s pills, unchanged', (_cell['kind'], [p['type'] for p in json.loads(_cell['stringValue'])]), ('conditions', ['Ready', 'Synced']))
 _cell, _ = status_cell(_raw('h', [_c('Ready', 'True', 'ReconcilePaused'), _c('Synced', 'False', 'ReconcilePaused')]))

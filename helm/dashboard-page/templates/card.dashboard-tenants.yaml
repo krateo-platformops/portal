@@ -104,7 +104,7 @@ spec:
          what their cells ask for, a meter asks for almost nothing (its reading is `label`, not the value), and the Tenant column
          took nearly all the room, squeezing the readings to "12.3" and "19.4 o". The Tenant column has a MINIMUM (160), not a width: at 1240 it takes its share of what is left, at 390 only about 160 px stay visible beside the
          fixed Open / Rename column, so the name wraps on two lines and the namespace chip is cut with an ellipsis instead of going under the buttons. The room
-         comes out of the two quota columns (130 holds "8.5 / 12" and the bar; the four state columns have a minimum of 84, so the row is about 880 px: 160 + 4 x 84 + 2 x 130 + the Open and Rename buttons). */}}
+         comes out of the two quota columns (130 holds "8.5 / 12" and the bar; the state columns have a minimum of 84 (Unknown 112: its title in Italian, Sconosciuta, is one 11-letter word that cannot wrap), so the row is about 910 px: 160 + 3 x 84 + 112 + 2 x 130 + the Open and Rename buttons). */}}
     - valueKey: cpu
       title: CPU (cores)
       titleKey: app.dashboard.tenants.column-cpu
@@ -129,7 +129,7 @@ spec:
            { valueKey: "unknown", title: "Unknown", titleKey: "app.compositions.pill.unknown" },
            { valueKey: "paused", title: "Paused", titleKey: "app.compositions.rollout.paused" } ]
          | map(select(.valueKey == "tenant" or .valueKey == "ready" or .valueKey == "notReady" or .valueKey == "drifting" or .valueKey == "paused" or some(.valueKey)))
-         | map(if .valueKey == "tenant" then . else . + { minWidth: 84, stackBelow: 520 } end)
+         | map(if .valueKey == "tenant" then . else . + { minWidth: (if .valueKey == "unknown" then 112 else 84 end), stackBelow: 520 } end)
          + (if has("cpu") then [ { valueKey: "cpu", title: "CPU (cores)", titleKey: "app.dashboard.tenants.column-cpu", width: 130 } ] else [] end)
          + (if has("memory") then [ { valueKey: "memory", title: "Memory (GiB)", titleKey: "app.dashboard.tenants.column-memory", width: 130 } ] else [] end) }
   - forPath: dataSource
@@ -139,9 +139,9 @@ spec:
          def pill($k; $v; $color): if $v > 0 then { valueKey: $k, kind: "tag", stringValue: ($v | tostring), color: $color } else num($k; $v; "") end;
          def quota($k; $c):
            if ($c.state == "used" or $c.state == "zero") and $c.pct != null
-           then { valueKey: $k, kind: "meter", stringValue: ($c.pct | tostring), label: $c.reading, tooltip: (($c.pct | tostring) + "%") }
+           then { valueKey: $k, kind: "meter", stringValue: ($c.pct | tostring), label: $c.reading, labelKey: $c.readingKey, labelParams: $c.readingParams, tooltip: (($c.pct | tostring) + "%") }
                 + (if $c.full then { color: "red" } elif $c.hi then { color: "orange" } else {} end)
-           elif $c.state == "used" or $c.state == "zero" then { valueKey: $k, kind: "jsonSchemaType", type: "string", stringValue: $c.reading }
+           elif $c.state == "used" or $c.state == "zero" then { valueKey: $k, kind: "jsonSchemaType", type: "string", stringValue: $c.reading, stringValueKey: $c.readingKey, stringValueParams: $c.readingParams }
            elif $c.state == "unreadable" then { valueKey: $k, kind: "jsonSchemaType", type: "string", stringValue: "Quota could not be read", stringValueKey: "app.dashboard.tenants.quota-unreadable", color: "faint" }
            else { valueKey: $k, kind: "jsonSchemaType", type: "string", stringValue: "—", color: "faint" } end;
          [ (.rows // [])[]

@@ -15,7 +15,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name, namespace, status, apiVersion, kind]
+  keyExtras: [name, namespace, status, apiVersion, kind, plural]
   apiRef:
     name: composition-detail
     namespace: {{ $.Values.namespace }}
@@ -35,8 +35,10 @@ spec:
       {{/* https://claude.ai/artifact/2DzX7yxTtVAb72mTgs1YE7): a pause made Ready=True green and */}}
       {{/* Synced=False red, both ReconcilePaused. The True/False word stays; the colour is `tone`, */}}
       {{/* computed below: ReconcilePaused → paused (gray, both rows); a Ready=False reason core-provider */}}
-      {{/* classes as converging (portal.readyReasonDefs) → orange, never red; otherwise True green, */}}
-      {{/* False red, anything else gray. 'red' is the palette's crimson failed-hex. */}}
+      {{/* classes as converging (portal.readyReasonDefs) → orange, never red; Ready and Workload otherwise True green, */}}
+      {{/* False red, anything else gray. EVERY OTHER condition (Synced included) is drawn by core-provider's own weight for it, `display` (compDisplay, */}}
+      {{/* generated from docs/ready-reasons.json by type/status/reason): error red, warning orange, info gray, none green when True. A False with no row */}}
+      {{/* there is info, never red: only Ready decides the state. No condition's name is here. 'red' is the palette's crimson failed-hex. */}}
       color:
         value: '{tone}'
         map:
@@ -44,12 +46,15 @@ spec:
           failed: red
           converging: orange
           paused: gray
+          error: red
+          warning: orange
+          info: gray
         default: gray
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource
       {{/* .conditions = raw status.conditions + the synthesized Workload condition when it is unhealthy (RA-side). A workload the composition's status projection reports healthy (workloadHealthy true)
            is the third line the canvas draws, "Workload · Healthy", added here and only here: the RA's `conditions` stays what the header pill and the list read. */}}
-      expression: '${ {{ include "portal.readyReasonDefs" . }} [ (((.conditions // []) + (if (.workloadHealthy == true) and (((.conditions // []) | map(.type) | index("Workload")) == null) then [ { type: "Workload", status: "True", reason: "Healthy" } ] else [] end) + (if (.workloadHealthy == null) and (((.conditions // []) | map(.type) | index("Workload")) == null) and (((.rollout.phase // "") | tostring) as $ph | ["submitted", "accepted", "installing", "converging", "failed"] | any(. == $ph)) then [ { type: "Workload", status: "Unknown", reason: "NotEvaluated", notEvaluated: true, nothingRunning: (((.rollout.stages // []) | any(.key == "installed" and .state == "done")) | not) } ] else [] end)) | sort_by({Ready: 0, Synced: 1, Workload: 2}[.type] // 3))[] | (.status | tostring) as $s | (.reason // "") as $r | { type: .type, status: $s, title: (.type + (if ($r | length) > 0 then " · " + $r else "" end)), description: (.message // ""), since: (if ((.lastTransitionTime // "") | length) > 0 then "{date:" + .lastTransitionTime + "}" else "" end), tone: (if $r == "ReconcilePaused" then "paused" elif .type == "Ready" and $s == "False" and ($r | isConvergingFalse) then "converging" elif $s == "True" then "healthy" elif $s == "False" then "failed" else "unknown" end) } + (if (.notEvaluated // false) then { title: "Workload · not evaluated", titleKey: "app.compositions.conditions.workload-not-evaluated" } + (if (.nothingRunning // false) then { description: "nothing is running yet", descriptionKey: "app.compositions.conditions.workload-nothing-running" } else {} end) else {} end) ] }'
+      expression: '${ {{ include "portal.readyReasonDefs" . }} [ (((.conditions // []) + (if (.workloadHealthy == true) and (((.conditions // []) | map(.type) | index("Workload")) == null) then [ { type: "Workload", status: "True", reason: "Healthy" } ] else [] end) + (if (.workloadHealthy == null) and (((.conditions // []) | map(.type) | index("Workload")) == null) and (((.rollout.phase // "") | tostring) as $ph | ["submitted", "accepted", "installing", "converging", "failed"] | any(. == $ph)) then [ { type: "Workload", status: "Unknown", reason: "NotEvaluated", notEvaluated: true, nothingRunning: (((.rollout.stages // []) | any(.key == "installed" and .state == "done")) | not) } ] else [] end)) | sort_by({Ready: 0, Synced: 1, Workload: 2}[.type] // 3))[] | (.status | tostring) as $s | (.reason // "") as $r | { type: .type, status: $s, title: (.type + (if ($r | length) > 0 then " · " + $r else "" end)), description: (.message // ""), since: (if ((.lastTransitionTime // "") | length) > 0 then "{date:" + .lastTransitionTime + "}" else "" end), tone: (if $r == "ReconcilePaused" then "paused" elif .type == "Ready" and $s == "False" and ($r | isConvergingFalse) then "converging" elif .type == "Ready" or .type == "Workload" then (if $s == "True" then "healthy" elif $s == "False" then "failed" else "unknown" end) else (compDisplay[.type + "/" + $s + "/" + $r]) as $d | (if $d == "error" or $d == "warning" or $d == "info" then $d elif $s == "True" then "healthy" elif $s == "False" then "info" else "unknown" end) end) } + (if (.notEvaluated // false) then { title: "Workload · not evaluated", titleKey: "app.compositions.conditions.workload-not-evaluated" } + (if (.nothingRunning // false) then { description: "nothing is running yet", descriptionKey: "app.compositions.conditions.workload-nothing-running" } else {} end) else {} end) ] }'
   resourcesRefs:
     items: []

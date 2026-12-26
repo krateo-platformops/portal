@@ -28,7 +28,7 @@ spec:
         payload: {}
   widgetDataTemplate:
   - forPath: actions.rest[0].payload
-    expression: '${ .contract.retest.payload }'
+    expression: '${ .contract.retest.payload // {} }'
   - forPath: actions.rest[0].onSuccessNavigateTo
     expression: '${ "${ \"/blueprints/onboard?name=" + .name + "&step=sandbox&run=r\" + (.response.metadata.uid | tostring | gsub(\"-\"; \"\") | .[0:12]) }" }'
   resourcesRefs:

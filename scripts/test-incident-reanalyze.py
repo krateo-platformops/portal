@@ -55,8 +55,8 @@ expect, apply_overrides, ref_template = tpr.expect, tpr.apply_overrides, tpr.ref
 WIDGETS = (('Flex', 'incident-detail-actions'), ('Dropdown', 'incident-detail-more'), ('Button', 'incident-detail-reanalyze'),
            ('Form', 'incident-reanalyze-form'),
            ('Markdown', 'incident-rem-step-md-0'), ('Markdown', 'incident-rem-step-md-1'),
-           ('Markdown', 'incident-rem-step-md-2'), ('Alert', 'incident-no-analysis'),
-           ('PageHeader', 'incident-detail-page-header'))
+           ('Markdown', 'incident-rem-step-md-2'), ('Alert', 'incident-no-analysis'), ('Alert', 'incident-error'),
+           ('PageHeader', 'incident-detail-page-header'), ('Descriptions', 'incident-error-desc'))
 
 # As the demo cluster carries it (sre-probe-failing-20261011-224948): verify exits 2 on a jq parse error.
 JQ_ERROR = ('jq: error: Invalid escape at line 1, column 4 (while parsing \'"\\x"\') at <top-level>, line 1:\n'
@@ -212,6 +212,55 @@ def check_analysed_by_a_person(chart):
     del plain['status']['howToFix'], plain['status']['rootCause']
     out, _ = resolve(chart, plain, 'another label value')
     expect(f, 'any other label value: a failure is still one', (out['sections']['error'], out['sections']['noAnalysis']), (True, False))
+    # The failed analysis's own words are a Descriptions line of their own under the details (never in a row shared with other items, never inside a sentence).
+    expect(f, 'a failed analysis: its raw cause is one line of its own, not a sentence and not a meta row',
+           ([(i['label'], i['value'], i.get('valueStyle')) for i in out['errorItems']], [i['label'] for i in out['metaItems']]),
+           ([('Analysis error', 'the model timed out', 'text')], []))
+    out, _ = resolve(chart, plain, 'header block')
+    ids = [i['resourceRefId'] for i in tbi.widget(chart, 'Flex', 'incident-detail-header-block', 'items', out, {'name': 'hp-3', 'namespace': NS})]
+    expect(f, 'the header block shows the error line under the meta line', 'incident-error-desc' in ids, True)
+    out, _ = resolve(chart, incident('ok-2'), 'header block, no error')
+    ids = [i['resourceRefId'] for i in tbi.widget(chart, 'Flex', 'incident-detail-header-block', 'items', out, {'name': 'ok-2', 'namespace': NS})]
+    expect(f, 'no error: no error line in the header block', 'incident-error-desc' in ids, False)
+    expect(f, 'the line is not truncated', len(resolve(chart, dict(plain, status=dict(plain['status'], error='x' * 900)), 'long error')[0]['errorItems'][0]['value']), 900)
+    out, _ = resolve(chart, person('hp-4'), 'by a person, no line')
+    expect(f, 'no line for an incident no model analyses', out['errorItems'], [])
+    out, _ = resolve(chart, incident('ok-1'), 'no error, no line')
+    expect(f, 'no error: no line', out['errorItems'], [])
+    return f
+
+
+def check_error_line_widget(chart):
+    """The Descriptions line that carries a failed analysis's own words (incident-error-desc), over what the incident-detail RESTAction answers
+    for each incident a person can open: one item, written as the provider wrote it, or none."""
+    f = []
+    line = lambda text: [{'label': 'Analysis error', 'labelKey': 'app.incidents.meta.analysis-error', 'value': text, 'valueStyle': 'text'}]  # noqa: E731
+
+    def shown(inc, label):
+        out, w = resolve(chart, inc, label)
+        ex = {'name': inc['metadata']['name'], 'namespace': NS}
+        ids = [i['resourceRefId'] for i in tbi.widget(chart, 'Flex', 'incident-detail-header-block', 'items', out, ex)]
+        return w['incident-error-desc']['items'], 'incident-error-desc' in ids
+
+    failed_with = incident('el-1')
+    failed_with['status'].update({'error': 'the model timed out'})
+    del failed_with['status']['howToFix'], failed_with['status']['rootCause']
+    expect(f, 'a failed analysis with its message: one line, the provider\'s words, and the header block shows it',
+           shown(failed_with, 'failed, with a message'), (line('the model timed out'), True))
+    multi = incident('el-2')
+    multi['status']['error'] = 'rpc error: code = DeadlineExceeded\ndesc = context deadline exceeded'
+    expect(f, 'a message of several lines is one value, unchanged', shown(multi, 'several lines')[0], line('rpc error: code = DeadlineExceeded\ndesc = context deadline exceeded'))
+    expect(f, 'a long message is shown whole', len(shown(dict(failed_with, status=dict(failed_with['status'], error='x' * 900)), 'long')[0][0]['value']), 900)
+    for label, mutate in (('no message', lambda s: s.pop('error', None)), ('an empty message', lambda s: s.update(error=''))):
+        inc = incident('el-3')
+        mutate(inc['status'])
+        del inc['status']['howToFix'], inc['status']['rootCause']
+        expect(f, f'a failed analysis with {label}: no line, and the header block does not make room for one', shown(inc, label), ([], False))
+    expect(f, 'an incident that was analysed: no line', shown(incident('el-4'), 'analysed'), ([], False))
+    human = incident('el-5')
+    human['metadata']['labels']['observability.krateo.io/analysis'] = 'human'
+    human['status'] = {'state': 'Open', 'error': HUMAN_ONLY, 'completedAt': '2026-11-14T17:14:27Z'}
+    expect(f, 'an alert a person analyses carries a message that is not a failure: no line', shown(human, 'a person'), ([], False))
     return f
 
 
@@ -330,9 +379,59 @@ def check_flagged_note_offers_the_rerun(chart):
     return f
 
 
+ERR_OPEN = ('No fix was proposed. If you close the incident while the alert still fires, a new incident opens with a '
+            'fresh analysis, unless another unresolved incident of this alert describes the same problem.')
+ERR_CLOSED = ('No fix was proposed, so this incident was closed. If the alert still fires after a short wait, a new incident opens '
+              'with a fresh analysis, unless another unresolved incident of this alert describes the same problem.')
+
+
+def check_failed_analysis_says_what_happens_next(chart):
+    """alert-provider closes the incident ITSELF after a first (or a person's) analysis without a usable fix
+    (spec.closed + closed-reason=analysis-failed); it stays Open only when a re-analysis failed or the close
+    was refused. So the notice has two sentences, by state; a close by a person, a Resolved incident and an
+    incident no model analyses get neither."""
+    f = []
+
+    def failed(name, state, reason=None, by=None):
+        inc = incident(name, state=state)
+        inc['status'].update({'error': 'the model timed out'})
+        del inc['status']['howToFix'], inc['status']['rootCause']
+        if reason:
+            inc['metadata'].setdefault('annotations', {})['observability.krateo.io/closed-reason'] = reason
+        if by:
+            inc['status']['resolution'] = {'at': '2026-10-21T10:00:00Z', 'by': by}
+        return inc
+
+    def notice(inc, label):
+        out, w = resolve(chart, inc, label)
+        shown = out['sections']['error']
+        return shown, (w['incident-error'].get('description'), w['incident-error'].get('descriptionKey')) if shown else None
+
+    expect(f, 'still Open: ask again or close',
+           notice(failed('fa-1', 'Open'), 'open'), (True, (ERR_OPEN, 'app.incidents.detail.analysis-failed-open')))
+    expect(f, 'closed by alert-provider (annotation): it says it was closed',
+           notice(failed('fa-2', 'Closed', reason='analysis-failed'), 'closed annotation'),
+           (True, (ERR_CLOSED, 'app.incidents.detail.analysis-failed-closed')))
+    expect(f, 'closed by alert-provider (resolution.by): the same',
+           notice(failed('fa-3', 'Closed', by='analysis-failed'), 'closed by')[1],
+           (ERR_CLOSED, 'app.incidents.detail.analysis-failed-closed'))
+    expect(f, 'closed by a person: no sentence about what happens next', notice(failed('fa-4', 'Closed', by='user'), 'closed by a person'), (False, None))
+    expect(f, 'resolved: none', notice(failed('fa-5', 'Resolved', by='verify'), 'resolved'), (False, None))
+    na = failed('fa-6', 'Open')
+    na['status']['conditions'] = [c for c in na['status']['conditions'] if c['type'] != 'AnalysisUnavailable'] + [
+        {'type': 'AnalysisUnavailable', 'status': 'True', 'reason': 'NoAnalysisAgent', 'message': 'none'}]
+    out, w = resolve(chart, na, 'no analysis agent, with an error')
+    expect(f, 'no analysis agent (every platform without assistants): never this notice (the page shows it only when sections.error), only the existing one',
+           (out['sections']['error'], out['sections']['noAnalysis']),
+           (False, True))
+    return f
+
+
 CHECKS = [
+    check_failed_analysis_says_what_happens_next,
     check_no_analysis_agent,
     check_analysed_by_a_person,
+    check_error_line_widget,
     check_shown_for_open_and_verifying_only,
     check_drawer_form_patches_spec_reanalysis,
     check_meta_items_show_the_reanalysis,

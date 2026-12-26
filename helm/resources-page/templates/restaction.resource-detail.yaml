@@ -171,10 +171,14 @@ spec:
          status.managed names this resource is the owner. Exactly one match is offered; none, several, or a refused list say nothing
          (no guess). Only the compositions' name, namespace, kind and apiVersion leave the step. */}}
     {{- include "portal.crdsStage" . | nindent 4 }}
+    {{/* The kinds a person may read without may-list on the blueprint (the CompositionDefinitions are in another namespace, so `crds` is [] for them): the API server's own
+         discovery, as the caller (portal.sharedKindsStages). A kind a definition names is read in the version the definition names; a kind only the discovery names, in the
+         highest version it serves. */}}
+    {{- include "portal.sharedKindsStages" (dict "ctx" . "after" "crds") | nindent 4 }}
     - name: ownerComps
       dependsOn:
-        name: crds
-        iterator: '(.namespace // "") as $ns | [ (.crds // [])[] ] | group_by([.plural, .kind]) | map(sort_by(((.version // "") | ltrimstr("v") | split("-") | map(tonumber? // 0))) | last) | map(select($ns != "") | { version: .version, plural: .plural, ns: $ns })'
+        name: sharedKinds
+        iterator: '(.namespace // "") as $ns | ((.crds // []) | map({plural, version, kind})) as $def | (((.sharedKinds // []) | flatten | map({plural, version})) | map(select(. as $d | any($def[]; .plural == $d.plural) | not))) as $disc | ($def + $disc) | group_by([.plural, .kind]) | map(sort_by(((.version // "") | ltrimstr("v") | split("-") | map(tonumber? // 0))) | last) | map(select($ns != "") | { version: .version, plural: .plural, ns: $ns })'
       path: ${ "/apis/composition.krateo.io/" + (.version) + "/namespaces/" + (.ns) + "/" + (.plural) }
       verb: GET
       headers:
@@ -303,9 +307,11 @@ spec:
                               then { label: ($m[0].kind + " " + $m[0].name), href: ("/compositions/" + ($m[0].ns | @uri) + "/" + ($m[0].name | @uri) + "?apiVersion=" + ($m[0].av | @uri) + "&kind=" + ($m[0].kind | @uri)) }
                               else null end),
         # THE EVENTS of this object, newest first, at most ten: the namespace's events narrowed by the involved object's kind and
-        # name (and uid when both carry one). `eventsState`: read (a list, possibly empty), denied (a 403 code) or unread.
+        # name and namespace (and uid when both carry one); the namespace is checked here because a list over every namespace can answer the step. `eventsState`: read (a list, possibly empty), denied (a 403 code) or unread.
         events: (([ (.events // empty) | [ . ] | flatten | .[] | objects | (.items // [])[] ]) as $all
+                 | ($o.metadata.namespace // (.namespace // "")) as $objNs
                  | [ $all[] | select((.involvedObject.name // "") == ($o.metadata.name // "") and (.involvedObject.kind // "") == $kind
+                                     and (([ .involvedObject.namespace, .metadata.namespace ] | map(select(. != null and . != "")) | first // "") as $evNs | $evNs == "" or $evNs == $objNs)
                                      and ((($o.metadata.uid // "") == "") or ((.involvedObject.uid // "") == "") or .involvedObject.uid == $o.metadata.uid))
                      | { type: (.type // "Normal"), reason: (.reason // ""), message: ((.message // "") | tostring),
                          ts: ((.lastTimestamp // .eventTime // .firstTimestamp // .metadata.creationTimestamp) // ""), count: (.count // 1) } ]

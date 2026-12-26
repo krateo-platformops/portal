@@ -187,8 +187,8 @@ def check_figures():
     expect(f, 'alerts unread: every figure a dash, orange and highlighted', {(s['value'], s['caption'], s['color'], s['highlight']) for s in failed['stats']},
            {('', 'could not be read', 'orange', True)})
     para = w('Paragraph', 'alerts-empty', failed)
-    expect(f, 'alerts unread: said, as a warning', (para['text'], para['type']),
-           ('The alerts can’t be read right now.', 'warning'))
+    expect(f, 'alerts unread: said, as a warning', (para['textKey'], para['type']),
+           ('app.alerts.empty.read-failed', 'warning'))
     return f
 
 
@@ -248,7 +248,8 @@ def check_search():
     starts = 'Review my observability alerts in the view on screen (State: OK, Search: "cert"): 1 alert —'
     expect(f, 'Ask keeps it and the prompt names it', (params['q'], params['ask'][0][:len(starts)]), (['cert'], starts))
     none = resolve({'q': 'zzz'})
-    expect(f, 'nothing matches: said', w('Paragraph', 'alerts-empty', none, {'q': 'zzz'})['text'], 'No alert matches "zzz".')
+    expect(f, 'nothing matches: said', (w('Paragraph', 'alerts-empty', none, {'q': 'zzz'})['textKey'], w('Paragraph', 'alerts-empty', none, {'q': 'zzz'})['textParams']['q']), ('app.alerts.empty.no-match', 'zzz'))
+    expect(f, 'no alert at all while the picked state is Firing: it says there are none, not "all 0 alerts are quiet"', w('Paragraph', 'alerts-empty', dict(none, q=''), {'status': 'alert'})['textKey'], 'app.alerts.empty.none')
     return f
 
 
@@ -295,8 +296,8 @@ def check_layout():
     expect(f, 'no incident in the range: no "Most incidents"', items('Row', 'alerts-charts', resolve({}, incidents=[])),
            ['alerts-by-state-card', 'alerts-by-signal-card', 'alerts-incident-trend-card'])
     quiet = resolve({}, [a for a in ALERTS if a['status']['state'] == 'OK' and a['status'].get('hyperdxAlertId')], incidents=[])
-    expect(f, 'nothing firing: the line in place of the cards', (items('Card', 'alerts-list-card', quiet), w('Paragraph', 'alerts-empty', quiet)['text']),
-           (['alerts-status-chips', 'alerts-empty'], 'Nothing is firing: all 7 alerts are quiet.'))
+    expect(f, 'nothing firing: the line in place of the cards', (items('Card', 'alerts-list-card', quiet), (w('Paragraph', 'alerts-empty', quiet)['textKey'], w('Paragraph', 'alerts-empty', quiet)['textParams']['total'])),
+           (['alerts-status-chips', 'alerts-empty'], ('app.alerts.empty.quiet', 7)))
     ex = {'status': 'ok', 'view': 'table'}
     t = resolve(ex)
     expect(f, '?view=table: the table, in the picked state', (items('Card', 'alerts-list-card', t, ex),
@@ -437,12 +438,12 @@ def check_tile_routes():
     expect(f, 'open-incidents: the prompt names it', parse_qs(path.partition('?')[2])['ask'][0][:len(starts)], starts)
     none = resolve(ex, incidents=[])
     para = w('Paragraph', 'alerts-empty', none, ex)
-    expect(f, 'open-incidents, none: said', (none['rows'], para['text'], para['type']), ([], 'No alert has an unresolved incident.', 'secondary'))
+    expect(f, 'open-incidents, none: said', (none['rows'], para['textKey'], para['type']), ([], 'app.alerts.empty.none-with-incident', 'secondary'))
     unread = resolve(ex, incidents='ERROR')
     para = w('Paragraph', 'alerts-empty', unread, ex)
     expect(f, 'open-incidents, incidents unread: said as a warning, no chip, no route',
-           (unread['rows'], para['text'], para['type'], [c['label'] for c in unread['chips']][-1], unread['stats'][4]['route']),
-           ([], 'The incidents could not be read, so which alerts have an unresolved incident is unknown.', 'warning', 'OK', ''))
+           (unread['rows'], para['textKey'], para['type'], [c['label'] for c in unread['chips']][-1], unread['stats'][4]['route']),
+           ([], 'app.alerts.empty.incidents-unread', 'warning', 'OK', ''))
     ra = CH.get('RESTAction', 'obs-alerts')
     failed = tbi.jq(ra['spec']['filter'], {'alertsError': ['dial tcp: i/o timeout'], 'incidents': []})
     expect(f, 'alerts unread: no figure is clickable', [s['route'] for s in failed['stats']], [''] * 5)

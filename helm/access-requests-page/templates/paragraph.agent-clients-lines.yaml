@@ -14,10 +14,11 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     text: Nothing is waiting for a decision.
+    textKey: app.access-requests.clients.waiting-empty
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ .waitingEmptyText // "Nothing is waiting for a decision." }'
+  - forPath: textParams
+    expression: '${ { hasQuery: (if (.searchQuery // "") == "" then "false" else "true" end), q: (.searchQuery // "") } }'
   resourcesRefs:
     items: []
 ---
@@ -35,10 +36,11 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     text: No agent client has been decided yet.
+    textKey: app.access-requests.clients.decided-empty
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ .decidedEmptyText // "No agent client has been decided yet." }'
+  - forPath: textParams
+    expression: '${ { filtered: (if (.statusFilter // "all") == "all" then "false" else "true" end), hasQuery: (if (.searchQuery // "") == "" then "false" else "true" end), q: (.searchQuery // "") } }'
   resourcesRefs:
     items: []
 ---
@@ -56,10 +58,11 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     text: Some registrations are still being read from Keycloak.
+    textKey: app.access-requests.clients.observing
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ .observingText // "" }'
+  - forPath: textParams
+    expression: '${ { count: (.observingCount // 0) } }'
   resourcesRefs:
     items: []
 {{- end }}

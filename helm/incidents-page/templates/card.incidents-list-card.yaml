@@ -31,9 +31,15 @@ spec:
     - resourceRefId: incidents-cards
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (if .failed then [] else [ { resourceRefId: "incidents-status-chips" } ] end) + (if .failed then [ { resourceRefId: "incidents-read-failed" } ] elif (.matched // 0) == 0 then [ { resourceRefId: "incidents-empty" } ] elif .view == "table" then [ { resourceRefId: "incidents-table" } ] else [ { resourceRefId: "incidents-cards" } ] end) }'
+    expression: '${ (if .failed then [] else [ { resourceRefId: "incidents-status-chips" } ] end) + (if .failed then [ { resourceRefId: "incidents-read-failed" } ] elif (.noAccess // false) then [ { resourceRefId: "incidents-no-access" } ] elif (.matched // 0) == 0 then [ { resourceRefId: "incidents-empty" } ] elif .view == "table" then [ { resourceRefId: "incidents-table" } ] else [ { resourceRefId: "incidents-cards" } ] end) }'
   resourcesRefs:
     items:
+    - id: incidents-no-access
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incidents-no-access
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
     - id: incidents-view
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incidents-view

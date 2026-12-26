@@ -223,9 +223,11 @@ def resolve(chart, responses, extras):
     return tbi.jq(ra['spec']['filter'], data), dialled
 
 
-def run(chart, targets, cds=(), comps=None, ns='krateo-system', name='prod-us', patch=SAR_YES, delete=SAR_YES):
+def run(chart, targets, cds=(), comps=None, ns='krateo-system', name='prod-us', patch=SAR_YES, delete=SAR_YES, may_list_defs=None):
     resp = {'targets': targets, 'compdefs': list(cds) if not isinstance(cds, Err) else cds,
             'compositions': {'by_path': comps or {}}, 'mayPatch': patch, 'mayDelete': delete}
+    if may_list_defs is not None:
+        resp['mayListDefs'] = may_list_defs
     return resolve(chart, resp, {'namespace': ns, 'name': name})
 
 
@@ -723,6 +725,16 @@ def check_the_blueprint_side_and_the_authn_hint(chart):
     # A failed blueprint read is "not known", not "all met".
     out, _ = run(chart, t, Err(UNAVAILABLE_503), {}, name='prod-eu')
     expect(f, 'blueprints unread: not known, and a dash', (out['prerequisites'][3]['state'], out['blueprintCount']), ('unknown', None))
+    # A person who may read the cluster but may not LIST the blueprints gets an empty `compdefs` and no error: the page must not say "no blueprint", "none" or "no composition runs here".
+    out, _ = run(chart, t, [], {}, name='prod-eu', may_list_defs=SAR_NO)
+    expect(f, 'may not list the blueprints: not known, dashes, and the sentences that say "none" are the could-not-read ones',
+           (out['prerequisites'][3]['state'], out['prerequisites'][3]['detail'], out['blueprintCount'], out['compositionsHead']),
+           ('unknown', 'The blueprints could not be read', None, 'The compositions could not be read.'))
+    out, _ = run(chart, t, [], {}, name='prod-eu', may_list_defs=SAR_YES)
+    expect(f, 'CONTROL may list them and there are none: the page says none, and 0', (out['prerequisites'][3]['detail'], out['blueprintCount'], out['compositionsHead']),
+           ('No blueprint targets this cluster yet', 0, 'No composition runs on this cluster yet.'))
+    out, _ = run(chart, t, [], {}, name='prod-eu')
+    expect(f, 'CONTROL no answer from the check: as before, a missing answer never blocks', (out['prerequisites'][3]['detail'], out['blueprintCount']), ('No blueprint targets this cluster yet', 0))
     return f
 
 
@@ -1020,13 +1032,13 @@ def check_edit_credentials(chart):
     f = []
     t = [target('prod-us', 'Down', 'v1.36.1', msg=CREDENTIALS, secret='old-kc', secret_ns='team-secrets', key='kc.yaml')]
     out, _ = run(chart, t)
-    expect(f, 'the form opens on the current reference', out['edit'], {'secretName': 'old-kc', 'secretNamespace': 'team-secrets', 'secretKey': 'kc.yaml'})
+    expect(f, 'the form opens on the current reference', out['edit'], {'unread': False, 'secretName': 'old-kc', 'secretNamespace': 'team-secrets', 'secretKey': 'kc.yaml'})
     form = widget_data(chart, 'Form', 'cluster-detail-edit-form', out, ex(), 'edit form')
     expect(f, 'initial values', form['initialValues'], {'secretName': 'old-kc', 'secretNamespace': 'team-secrets', 'secretKey': 'kc.yaml'})
     expect(f, 'three typed fields, all required', (sorted(form['schema']['properties']), sorted(form['schema']['required'])),
            (['secretKey', 'secretName', 'secretNamespace'], ['secretKey', 'secretName', 'secretNamespace']))
     expect(f, 'save is disabled until something changes', form['submitDisabledWhenPristine'], True)
-    expect(f, 'it says the Secret is never read', 'never reads the Secret' in form['notice'], True)
+    expect(f, 'it says the Secret is never read', 'never reads the Secret' in form['notices'][0]['title'], True)
     act = form['actions']['rest'][0]
     expect(f, 'a merge-patch', [h for h in act['headers']], ['Content-Type: application/merge-patch+json'])
     expect(f, 'it overrides the three fields of kubeconfigRef and nothing else', [o['name'] for o in act['payloadToOverride']],
@@ -1036,7 +1048,7 @@ def check_edit_credentials(chart):
     ref = chart.get('Form', 'cluster-detail-edit-form')['spec']['resourcesRefsTemplate']
     expect(f, 'ONE write: a PATCH of kubernetestargets, by the route\'s name and namespace',
            [(r['template']['verb'], r['template']['resource'], r['template']['name'], r['template']['namespace']) for r in ref],
-           [('PATCH', 'kubernetestargets', '${ .name }', '${ .namespace }')])
+           [('PATCH', 'kubernetestargets', '${ if (.edit.unread != false) then "" else .name end }', '${ if (.edit.unread != false) then "" else .namespace end }')])
     # The Secret NAMES are typed: nothing reads a Secret.
     ra_text = json.dumps(chart.get('RESTAction', 'cluster-detail'))
     expect(f, 'the RESTAction reads no Secret', '/secrets' in ra_text or '"secrets"' in ra_text or 'resource: secrets' in ra_text, False)

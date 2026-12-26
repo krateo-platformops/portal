@@ -127,7 +127,7 @@
   headers:
   - 'Accept: application/json'
   {{/* In an iterated stage the response is the item itself, not under the stage's name (hence the // .). */}}
-  filter: "(.sharedKinds // .) as $r | [$r.resources[]? | select((.name | test(\"/\")) | not) | {plural: .name, version: ($r.groupVersion | split(\"/\")[1])}]"
+  filter: "(.sharedKinds // .) as $r | [$r.resources[]? | select((.name | test(\"/\")) | not) | {plural: .name, kind: .kind, version: ($r.groupVersion | split(\"/\")[1])}]"
   continueOnError: true
   errorKey: sharedKindsError
 {{- end -}}
@@ -163,13 +163,6 @@
 {{- $ctx := . -}}{{- $listed := "allCompositions" -}}
 {{- if hasKey . "ctx" -}}{{- $ctx = .ctx -}}{{- $listed = (.listed | default $listed) -}}{{- end -}}
 ((.{{ $listed }} // []) as $listed | ($listed | map({key: ((.kind // "") + "/" + (.ns // "") + "/" + (.name // "")), value: true}) | from_entries) as $seen | $listed + [((.sharedCompositions // []) | arrays | .[]?) | select(($seen[(.kind // "") + "/" + (.ns // "") + "/" + (.name // "")] // false) | not) | . + {sharedViaGet: true}])
-{{- end -}}
-
-{{/* portal.sharedReadErrors: the errors of the discovery reads (a list, empty when none), and ONLY when the page found no composition at all. A refused discovery
-     means the kinds a person holds by name could not be looked for: with rows the page is whole (what the caller may list is shown), with none it must say it could
-     not read, never "nothing here". With the discovery refused the by-name read still covers the kinds the CompositionDefinitions name. */}}
-{{- define "portal.sharedReadErrors" -}}
-(if (({{ include "portal.compositionRows" . }} | if type == "array" then . else [] end) | length) == 0 then ([ (.sharedVersionsError // empty), (.sharedKindsError // empty) ] | map(select(. != null and . != [] and . != ""))) else [] end)
 {{- end -}}
 
 {{/*

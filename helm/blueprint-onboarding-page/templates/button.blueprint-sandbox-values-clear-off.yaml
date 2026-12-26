@@ -1,0 +1,25 @@
+{{/* The Clear values button when it cannot be used: present, disabled, with the reason under it. It has no action. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-values-clear-off
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  widgetData:
+    label: Clear values
+    labelKey: app.blueprint-onboarding.sandbox-values.clear
+    type: default
+    danger: true
+    icon: fa-trash
+    disabled: true
+    clickActionId: none
+    actions:
+      navigate:
+        - id: none
+          type: navigate
+          path: /blueprints/onboard
+  resourcesRefs:
+    items: []

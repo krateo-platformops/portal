@@ -20,6 +20,8 @@ def blueprintEvidenceOf($bpName; $e; $want):
     | (($recCodes | length) > 0 and all($recCodes[]; . == 403)) as $recDenied
     | (if $rec != null then "found" elif ($recCodes | index(404)) != null then "none" elif ((.recordError // null) | errCause) != "" then "unreadable" else "none" end) as $recState
     | (($rec.data // {}) | if type == "object" then . else {} end) as $rd
+    {{/* WHO REJECTED stays in the answer only for a caller who may patch the records (the mayDecide access stage of the page's RESTAction); no answer is no name. */}}
+    | (((.mayDecide // null) | if type == "object" then (.allowed == true) else false end)) as $mayDecide
     | ((.rollout // {}) | if type == "object" then . else {} end) as $ro
     | (if ($want | tostring) != "" then ($want | tostring) else (($rd["chart.digest"] // "") | tostring) end) as $chd
     {{/* APPROVED HERE is the approval's own digest equal to the ENTRY's digest (approved.digest = the catalog entry's digest); chart.digest only says what has been submitted, and a
@@ -70,7 +72,7 @@ def blueprintEvidenceOf($bpName; $e; $want):
           else evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "none"; "app.blueprints.detail.evidence-sandbox-none"; "Not sandbox-tested yet."; {}; "blueprint-rollout: last-test · tested-digest"; false) end),
          ((($rd["approved.by"] // "") | tostring) as $ab | (($rd["approved.digest"] // "") | tostring) as $ad
           | if $atApproval and $ab != $cby and (($rd["approved.at"] // "") | tostring) != "" then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "met"; "app.blueprints.detail.evidence-second-approved"; ("Approved by " + $ab + ", " + (($rd["approved.at"] // "") | tostring | dateTok) + "."); { by: $ab, at: (($rd["approved.at"] // "") | tostring | dateTok) }; "blueprint-record-" + $bpName + ": approved.*"; false)
-            elif $rejected then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "not"; "app.blueprints.detail.evidence-second-rejected"; ("Rejected on " + (($rd["rejected.at"] // "") | tostring | dateTok) + "."); { date: (($rd["rejected.at"] // "") | tostring | dateTok) }; "blueprint-record-" + $bpName + ": rejected.*"; false)
+            elif $rejected then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "not"; (if $mayDecide then "app.blueprints.detail.evidence-second-rejected" else "app.blueprints.detail.evidence-second-rejected-why" end); (if $mayDecide then ("Rejected on " + (($rd["rejected.at"] // "") | tostring | dateTok) + ".") else ("Rejected on " + (($rd["rejected.at"] // "") | tostring | dateTok) + ". Reason: " + (($rd["rejected.reason"] // "") | tostring)) end); (if $mayDecide then { date: (($rd["rejected.at"] // "") | tostring | dateTok) } else { date: (($rd["rejected.at"] // "") | tostring | dateTok), reason: (($rd["rejected.reason"] // "") | tostring) } end); "blueprint-record-" + $bpName + ": rejected.*"; false)
             elif $ab != "" and $ad == $cd and $cby == "" then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "met"; ""; ""; {}; "blueprint-record-" + $bpName + ": approved.by"; false)
             elif $ab != "" and $ad == $cd and $ab != $cby then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "met"; "app.blueprints.detail.evidence-second-met"; ("Approved by " + $ab + ", submitted by " + $cby + "."); { by: $ab, submitter: $cby }; "blueprint-record-" + $bpName + ": approved.by"; false)
             elif $ab != "" and $ad != $cd then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "not"; "app.blueprints.detail.evidence-second-moved"; "It was approved at another digest."; {}; "blueprint-record-" + $bpName + ": approved.by"; false)
@@ -94,10 +96,10 @@ def blueprintEvidenceOf($bpName; $e; $want):
          | (($v2rec and $td == $cmpD and $cmpD != "")) as $v2
          | ($roFailed or ($v2rec and $cmpD == "")) as $cUnread
          | { title: "Blueprint contract", titleKey: "app.blueprints.detail.evidence-contract", color: (if $v2 then "green" else "gray" end), icon: (if $v2 then "fa-check" elif $cUnread then "fa-question" else "fa-minus" end),
-             label: (if $v2 then "Follows contract v2" elif $cUnread then "Could not be read" else "Does not follow the contract" end),
-             labelKey: (if $v2 then "app.blueprints.detail.evidence-contract-v2" elif $cUnread then "app.blueprints.detail.evidence-contract-unread" else "app.blueprints.detail.evidence-contract-not-followed" end),
-             detail: (if $v2 then "Proven for this digest. Separate from certification." elif $cUnread then "The contract could not be checked right now: a record it needs could not be read." else "No contract version is recorded for this blueprint. This is neutral: adherence is optional." end),
-             detailKey: (if $v2 then "app.blueprints.detail.evidence-contract-v2-detail" elif $cUnread then "app.blueprints.detail.evidence-contract-unread-detail" else "app.blueprints.detail.evidence-contract-not-followed-detail" end),
+             label: (if $v2 then "Follows contract v2" elif $cUnread then "Could not be read" elif $v2rec then "Does not follow the contract" else "No contract recorded" end),
+             labelKey: (if $v2 then "app.blueprints.detail.evidence-contract-v2" elif $cUnread then "app.blueprints.detail.evidence-contract-unread" elif $v2rec then "app.blueprints.detail.evidence-contract-not-followed" else "app.blueprints.detail.evidence-contract-none" end),
+             detail: (if $v2 then "Proven for this digest. Separate from certification." elif $cUnread then "The contract could not be checked right now: a record it needs could not be read." elif $v2rec then "The contract was proven for another digest of this blueprint." else "No contract version is recorded for this blueprint. This is neutral: adherence is optional." end),
+             detailKey: (if $v2 then "app.blueprints.detail.evidence-contract-v2-detail" elif $cUnread then "app.blueprints.detail.evidence-contract-unread-detail" elif $v2rec then "app.blueprints.detail.evidence-contract-other-detail" else "app.blueprints.detail.evidence-contract-not-followed-detail" end),
              source: ("blueprint-rollout: " + $bpName + ".tested-contract") })) as $contractRow
     | { krateo: (if $certified then { head: { titleKey: "app.blueprints.detail.evidence-head-krateo", params: { met: 1, total: 1 }, color: "green" }, rows: $krateoRows }
                  else { head: { titleKey: "app.blueprints.detail.evidence-head-krateo-not", params: {}, color: "gray" }, rows: [] } end),
@@ -107,7 +109,7 @@ def blueprintEvidenceOf($bpName; $e; $want):
                    elif $levelHidden then { head: { titleKey: "app.blueprints.detail.evidence-head-approved-not-known", params: {}, color: "gray" }, rows: $approvedRows }
                    else { head: { titleKey: "app.blueprints.detail.evidence-head-approved-not", params: { met: $approvedMet, total: 3 }, color: "gray" }, rows: $approvedRows } end),
         contract: (if $rolloutHidden then null else $contractRow end) } as $evGroups
-    | { groups: $evGroups, rows: ($krateoRows + (if $recState == "unreadable" then [] else $approvedRows end) + (if $rolloutHidden then [] else [ $contractRow ] end)), recState: $recState, recDenied: $recDenied, cd: $cd, approvedHere: $approvedHere, rejected: $rejected, levelHidden: $levelHidden, certified: $certified, rd: $rd, apd: $apd, apb: $apb };
+    | { groups: $evGroups, rows: ($krateoRows + (if $recState == "unreadable" then [] else $approvedRows end) + (if $rolloutHidden then [] else [ $contractRow ] end)), recState: $recState, recDenied: $recDenied, cd: $cd, approvedHere: $approvedHere, rejected: $rejected, levelHidden: $levelHidden, certified: $certified, rd: (if $mayDecide then $rd else ($rd | del(."rejected.by")) end), apd: $apd, apb: $apb };
 {{- end -}}
 {{/*
   portal.blueprintEvidenceWidgets: the certification evidence PANEL (a Card, three heads, three lists, the rule), the same eight widgets for the blueprint page and the
@@ -147,8 +149,11 @@ spec:
   {{/* GROUPED (the canvas): the Krateo certified head and its criteria, the Approved here head and its criteria, the blueprint contract apart, the rule, and, while the
        platform offers onboarding (a caller who may install, no onboarding record yet), the way to it. A group whose data cannot be read is not drawn. */}}
   widgetDataTemplate:
+    {{/* The Marketplace entry page on the new list says "Tests and certification" (evidence.words, set by marketplace-detail); the blueprint page keeps its words. */}}
+    - forPath: titleKey
+      expression: '${ if (.evidence.words // "") == "levels" then "app.marketplace.detail.evidence-title-tests" else "app.blueprints.detail.evidence-title" end }'
     - forPath: items
-      expression: '${ [ { resourceRefId: "paragraph-{{ $p }}-evidence-head-krateo" } ] + (if ((.evidence.groups.krateo.rows // []) | length) > 0 then [ { resourceRefId: "listy-{{ $p }}-evidence-krateo" } ] else [] end)
+      expression: '${ (if (.evidence.groups.tested // null) != null then [ { resourceRefId: "paragraph-{{ $p }}-evidence-head-tested" } ] + (if ((.evidence.groups.tested.rows // []) | length) > 0 then [ { resourceRefId: "listy-{{ $p }}-evidence-tested" } ] else [] end) else [] end) + [ { resourceRefId: "paragraph-{{ $p }}-evidence-head-krateo" } ] + (if ((.evidence.groups.krateo.rows // []) | length) > 0 then [ { resourceRefId: "listy-{{ $p }}-evidence-krateo" } ] else [] end)
         + (if (.evidence.groups.approved // null) != null then [ { resourceRefId: "paragraph-{{ $p }}-evidence-head-approved" } ] + (if ((.evidence.groups.approved.rows // []) | length) > 0 then [ { resourceRefId: "listy-{{ $p }}-evidence-approved" } ] else [] end) else [] end)
 {{- if $note }}
         + (if ({{ $noteHideWhen }}) then [] else [ { resourceRefId: "{{ $note }}" } ] end)
@@ -160,6 +165,18 @@ spec:
 {{- end }}
   resourcesRefs:
     items:
+      - id: paragraph-{{ $p }}-evidence-head-tested
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: {{ $p }}-evidence-head-tested
+        namespace: {{ $ns }}
+        resource: paragraphs
+        verb: GET
+      - id: listy-{{ $p }}-evidence-tested
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: {{ $p }}-evidence-tested
+        namespace: {{ $ns }}
+        resource: listies
+        verb: GET
       - id: paragraph-{{ $p }}-evidence-head-krateo
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: {{ $p }}-evidence-head-krateo
@@ -219,6 +236,75 @@ spec:
         verb: GET
 {{- end }}
 ---
+{{/* card.{{ $p }}-evidence: the head of the TEST LEVEL group (Tested · beta, or Test expired on a date), from the published list: the page's `evidence.groups.tested`, drawn only when the list says a level. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: {{ $p }}-evidence-head-tested
+  namespace: {{ $ns }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: {{ $extras }}
+  apiRef:
+    name: {{ $api }}
+    namespace: {{ $ns }}
+  widgetData:
+    text: ""
+    textKey: ""
+    strong: true
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ .evidence.groups.tested.head.titleKey // "app.marketplace.level.tested-alpha" }'
+    - forPath: textParams
+      expression: '${ .evidence.groups.tested.head.params // {} }'
+    - forPath: type
+      expression: '${ if (.evidence.groups.tested.head.color // "") == "green" then "success" else "secondary" end }'
+  resourcesRefs:
+    items: []
+---
+{{/* card.{{ $p }}-evidence: the test level group: the test with its day, the last valid day and the version ({{ $p }}'s evidence.groups.tested). The words are catalog keys with params. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: {{ $p }}-evidence-tested
+  namespace: {{ $ns }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: {{ $extras }}
+  apiRef:
+    name: {{ $api }}
+    namespace: {{ $ns }}
+  widgetData:
+    itemTemplate:
+      iconVariant: inline
+      icon: '{icon}'
+      primaryText: '{title}'
+      primaryTextKeyField: titleKey
+      primaryTextParamsField: titleParams
+      {{/* "Name · Met" on the title's own line, the value found under it. */}}
+      subPrimaryText: '{label}'
+      subPrimaryPlacement: inline
+      subPrimaryTextKeyField: labelKey
+      subSecondaryText: '{detail}'
+      subSecondaryTextKeyField: detailKey
+      subSecondaryTextParamsField: detailParams
+      subSecondaryPlacement: left
+      color:
+        value: '{color}'
+        map:
+          green: green
+          orange: orange
+          red: red
+        default: gray
+    dataSource: []
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ .evidence.groups.tested.rows // [] }'
+  resourcesRefs:
+    items: []
+---
 {{/* card.{{ $p }}-evidence: the head of the krateo group: the badge and how many of its criteria are met ("Approved here · 3 of 3 criteria met").
      Its sentence is the key {{ $p }} emits in evidence.groups.krateo.head. */}}
 kind: Paragraph
@@ -266,15 +352,21 @@ spec:
       iconVariant: inline
       icon: '{icon}'
       primaryText: '{title}'
+      primaryTextKeyField: titleKey
+      primaryTextParamsField: titleParams
       {{/* "Name · Met" on the title's own line, the value found under it. */}}
       subPrimaryText: '{label}'
       subPrimaryPlacement: inline
+      subPrimaryTextKeyField: labelKey
       subSecondaryText: '{detail}'
+      subSecondaryTextKeyField: detailKey
+      subSecondaryTextParamsField: detailParams
       subSecondaryPlacement: left
       color:
         value: '{color}'
         map:
           green: green
+          orange: orange
           red: red
         default: gray
     dataSource: []
@@ -409,11 +501,19 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  keyExtras: {{ $extras }}
+  apiRef:
+    name: {{ $api }}
+    namespace: {{ $ns }}
   widgetData:
     text: A badge is shown only when every criterion under it is met. Everything else reads Community. No ratings or install counts are used.
     textKey: app.blueprints.detail.evidence-rule
     type: secondary
     size: small
+  widgetDataTemplate:
+    {{/* On the Marketplace entry page with the new list, Community has one meaning: no test is recorded in the Marketplace list. */}}
+    - forPath: textKey
+      expression: '${ if (.evidence.words // "") == "levels" then "app.marketplace.detail.evidence-rule-community" else "app.blueprints.detail.evidence-rule" end }'
   resourcesRefs:
     items: []
 {{- end -}}

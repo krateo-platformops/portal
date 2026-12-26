@@ -55,7 +55,7 @@ spec:
     - resourceRefId: incidents-charts
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "incidents-page-header" } ] + (if (.scope.kind // "none") != "none" then [ { resourceRefId: "incidents-scope" } ] else [] end) + [ { resourceRefId: "incidents-toolbar" }, { resourceRefId: "incidents-active-search" }, { resourceRefId: "incidents-stats" }, { resourceRefId: "incidents-awaiting-row" }, { resourceRefId: "incidents-list-card" }, { resourceRefId: "incidents-charts" } ] }'
+    expression: '${ [ { resourceRefId: "incidents-page-header" } ] + (if (.scope.kind // "none") != "none" then [ { resourceRefId: "incidents-scope" } ] else [] end) + [ { resourceRefId: "incidents-toolbar" }, { resourceRefId: "incidents-active-search" }, { resourceRefId: "incidents-stats" }, { resourceRefId: "incidents-awaiting-row" }, { resourceRefId: "incidents-list-card" } ] + (if (.noAccess // false) then [] else [ { resourceRefId: "incidents-charts" } ] end) }'
   resourcesRefs:
     items:
     - id: incidents-page-header

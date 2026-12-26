@@ -12,7 +12,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
-  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view]
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, auditSignins]
   apiRef:
     name: audit-records
     namespace: {{ $.Values.namespace }}
@@ -22,7 +22,7 @@ spec:
     color: gray
   widgetDataTemplate:
   - forPath: labelKey
-    expression: '${ (.namespaces // []) as $ns | if .scope == "all" then "app.audit.scope.all" elif .scope == "namespaces" then (if ($ns | length) > 8 then "app.audit.scope.namespaces-more" else "app.audit.scope.namespaces" end) else "app.audit.scope.none" end }'
+    expression: '${ (.namespaces // []) as $ns | if .accessFailed == true then "app.audit.scope.unreadable" elif .scope == "all" then "app.audit.scope.all" elif .scope == "namespaces" then (if ($ns | length) > 8 then "app.audit.scope.namespaces-more" else "app.audit.scope.namespaces" end) else "app.audit.scope.none" end }'
   - forPath: labelParams
     expression: '${ (.namespaces // []) as $ns | if .scope == "namespaces" then { count: ($ns | length), names: ($ns[0:8] | join(", ")), more: (($ns | length) - 8 | if . > 0 then . else 0 end) } else {} end }'
   - forPath: color

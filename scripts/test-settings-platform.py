@@ -1042,7 +1042,6 @@ _RID = "LogAttributes['krateo.audit.request_id']"
 _PH = "LogAttributes['krateo.audit.record_phase']"
 _AK = "if(LogAttributes['krateo.audit.affected_user.uid'] != '', LogAttributes['krateo.audit.affected_user.uid'], LogAttributes['krateo.audit.affected_user.name'])"
 # Which records count (portal#1058), written out here independently of the chart's define.
-POP = POP + (f" AND (ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit/action') OR {_RID} = '' OR {_PH} != 'intent' OR ({_RID} NOT IN (SELECT {_RID} FROM krateo_audit WHERE ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit/action') AND {_PH} = 'result' AND {_RID} != '' AND Timestamp > now() - INTERVAL 30 DAY) AND (startsWith(LogAttributes['krateo.action'], 'group.') OR {_RID} NOT IN (SELECT {_RID} FROM krateo_audit WHERE ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit/action') AND {_PH} = 'intent' AND startsWith(LogAttributes['krateo.action'], 'group.') AND {_RID} != '' AND Timestamp > now() - INTERVAL 30 DAY))))")
 _EV = "LogAttributes['krateo.audit.source_event.id']"
 # The identity provider's sign-in the platform's own sign-in already shows, written out independently of the chart (test-audit-page.py's IDP_SHOWN).
 _IDP = 'github.com/krateo-platformops/identity-lifecycle/audit/idp'
@@ -1053,12 +1052,20 @@ _OC = ("if(LogAttributes['krateo.audit.record_phase'] = 'intent', 'started', "
 _ACT = "LogAttributes['krateo.action']"
 _AUTHN_ACTS = "'authn.login.oidc', 'authn.login.basic', 'authn.login.ldap', 'authn.login.oauth', 'authn.stepup.oidc'"
 _AUTHN = 'github.com/krateo-platformops/authn/audit'
-_IDP_SHOWN = (f"(ScopeName != '{_IDP}' OR {_ACT} != 'idp.signin' OR {_OC} != 'success' OR {_H} = '' OR {_C} = '' OR ({_T}, {_H}, {_C}, {_R}, {_EV}) "
-              f"NOT IN (SELECT tms, hh, cc, rr, ee FROM (SELECT tms, hh, cc, rr, ee, (sc = '{_IDP}' AND act = 'idp.signin' AND oc = 'success') AS is_idp, "
-              f"max(sc = '{_AUTHN}' AND act IN ({_AUTHN_ACTS}) AND oc = 'success') OVER (PARTITION BY hh, cc ORDER BY tms RANGE BETWEEN 60000 PRECEDING AND 600000 FOLLOWING) AS has_authn "
-              f"FROM (SELECT {_T} AS tms, ScopeName AS sc, {_ACT} AS act, {_OC} AS oc, {_H} AS hh, {_C} AS cc, {_R} AS rr, {_EV} AS ee FROM krateo_audit "
-              f"WHERE ScopeName IN ('{_IDP}', '{_AUTHN}') AND {_ACT} IN ('idp.signin', {_AUTHN_ACTS}) AND {_H} != '' AND {_C} != '' "
-              "AND Timestamp > now() - INTERVAL 30 DAY - INTERVAL 1 MINUTE)) WHERE is_idp = 1 AND has_authn = 1))")
+# ONE PASS reads both lookups (the results and group intents of an id, the sign-ins the platform already shows) in one scalar of three arrays, written out here
+# independently of the chart (audit.sql.links, as test-audit-page.py's LINKS).
+_PAIRED = "'github.com/krateo-platformops/identity-lifecycle/audit/action'"
+_LINKS = ("(SELECT groupArrayArray(res_ids), groupArrayArray(gint_ids), groupArrayArray(hidden) FROM (SELECT hh, cc, groupArrayIf(rid, is_res) AS res_ids, groupArrayIf(rid, is_gint) AS gint_ids, groupArrayIf(tuple(tms, rr, ee), is_idp) AS idps, groupArrayIf(tms, is_authn) AS atimes, "
+          "arrayMap(i -> sipHash128(i.1, hh, cc, i.2, i.3), arrayFilter(i -> arrayExists(x -> x >= i.1 - 60000 AND x <= i.1 + 600000, atimes), idps)) AS hidden FROM (SELECT tms, hh, cc, rr, ee, rid, "
+          f"(sc = '{_IDP}' AND act = 'idp.signin' AND oc = 'success') AS is_idp, (sc = '{_AUTHN}' AND act IN ({_AUTHN_ACTS}) AND oc = 'success') AS is_authn, (sc IN ({_PAIRED}) AND ph = 'result') AS is_res, "
+          f"(sc IN ({_PAIRED}) AND ph = 'intent' AND startsWith(act, 'group.')) AS is_gint FROM (SELECT {_T} AS tms, ScopeName AS sc, {_ACT} AS act, {_OC} AS oc, {_H} AS hh, {_C} AS cc, {_R} AS rr, {_EV} AS ee, {_RID} AS rid, {_PH} AS ph "
+          f"FROM krateo_audit WHERE Timestamp > now() - INTERVAL 30 DAY - INTERVAL 1 MINUTE AND ((ScopeName IN ('{_IDP}', '{_AUTHN}') AND {_ACT} IN ('idp.signin', {_AUTHN_ACTS}) AND {_H} != '' AND {_C} != '') "
+          f"OR (ScopeName IN ({_PAIRED}) AND {_RID} != '' AND Timestamp > now() - INTERVAL 30 DAY AND ({_PH} = 'result' OR ({_PH} = 'intent' AND startsWith({_ACT}, 'group.'))))))) GROUP BY hh, cc))")
+# Which records count (portal#1058) and the sign-in the platform already shows (test-audit-page.py's COUNTED and IDP_SHOWN).
+POP = POP + (f" AND (ScopeName NOT IN ({_PAIRED}) OR {_RID} = '' OR {_PH} != 'intent' OR ({_RID} NOT IN (SELECT arrayJoin(tupleElement({_LINKS}, 1))) "
+             f"AND (startsWith(LogAttributes['krateo.action'], 'group.') OR {_RID} NOT IN (SELECT arrayJoin(tupleElement({_LINKS}, 2))))))")
+_IDP_SHOWN = (f"(ScopeName != '{_IDP}' OR {_ACT} != 'idp.signin' OR {_OC} != 'success' OR {_H} = '' OR {_C} = '' OR "
+              f"sipHash128({_T}, {_H}, {_C}, {_R}, {_EV}) NOT IN (SELECT arrayJoin(tupleElement({_LINKS}, 3))))")
 POP = POP + " AND " + _IDP_SHOWN
 _DK = (f"if({_RID} != '', concat({_RID}, '|', {_PH}, '|', LogAttributes['krateo.action'], '|', {_AK}), "
        f"if({_EV} != '', concat('idp|', {_R}, '|', {_EV}, '|', LogAttributes['krateo.action']), '')), if({_RID} != '' OR {_EV} != '', 0, _part_index), if({_RID} != '' OR {_EV} != '', 0, _part_offset)")
@@ -1129,7 +1136,7 @@ def check_the_audit_sql_is_the_latest_successful_write_of_the_object():
                " AND Timestamp > now() - INTERVAL 30 DAY AND NOT " + DRY +
                f" AND LogAttributes['k8s.namespace.name'] = '{NS}' AND LogAttributes['k8s.resource.name'] = '{name}'"
                f" AND LogAttributes['k8s.resource.resource'] = '{res}' AND LogAttributes['outcome'] = 'success'"
-               " AND LogAttributes['http.request.method'] IN ('POST', 'PATCH', 'PUT', 'DELETE') AND LogAttributes['krateo.action'] != 'export'"
+               " AND (LogAttributes['http.request.method'] IN ('POST', 'PATCH', 'PUT', 'DELETE') OR LogAttributes['krateo.audit.verb'] IN ('create', 'update', 'patch', 'delete', 'deletecollection', 'post', 'put')) AND LogAttributes['krateo.action'] != 'export'"
                " ORDER BY Timestamp DESC LIMIT 1 FORMAT JSON")
     return f
 

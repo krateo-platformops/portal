@@ -1,0 +1,2 @@
+{{/* The read the share form and "Finish sharing" make again right before they write (frontend readFirst): the definition is in _share-fresh-read.tpl (share.freshRead). */}}
+{{ include "share.freshRead" (dict "ctx" $ "name" "access-fresh-read") }}

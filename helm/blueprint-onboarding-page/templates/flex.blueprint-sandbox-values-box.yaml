@@ -1,0 +1,91 @@
+{{/* The values panel of the Sandbox step (S1 to S5, and S10 for a viewer who may not change them): one column of the status alert, the missing inputs or the values the test will use, what only the chart's file can give, the other way (the file), the buttons and
+where the values are kept. Nothing is drawn when the chart needs nothing and nothing is saved (`sandboxValues.status` is none) or the chart could not be read (unknown): the Sandbox step is then as it was. It reads blueprint-sandbox-values because the chart's
+inputs come from the render service's inspect answer; the card places it only when no run is in flight, so nothing that follows a run live depends on it. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-values-box
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-sandbox-values
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - alerts
+    - descriptions
+    - paragraphs
+    - flexes
+    vertical: true
+    align: stretch
+    gap: middle
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ (.sandboxValues // {}) as $v | ($v.status // "none") as $s | if $s == "none" or $s == "unknown" then [] else [ { resourceRefId: (if $s == "read-refused" then "blueprint-sandbox-values-refused" else "blueprint-sandbox-values-status" end) } ] + (if ($s | IN("needs", "needs-file", "needs-no-runner")) then [ { resourceRefId: "blueprint-sandbox-values-missing" } ] elif $s == "read-refused" then [] else [ { resourceRefId: "blueprint-sandbox-values-used" } ] + (if (($v.used.more // 0) > 0) then [ { resourceRefId: "blueprint-sandbox-values-more" } ] else [] end) end) + (if (($v.locked // []) | map(select(.required != true)) | length) > 0 then [ { resourceRefId: "blueprint-sandbox-values-locked" } ] else [] end) + [ { resourceRefId: "blueprint-sandbox-values-buttons" } ] + (if $v.can.write != true and $s != "read-refused" then [ { resourceRefId: "blueprint-sandbox-values-note" } ] else [] end) + (if $v.runnerReads == true then [ { resourceRefId: "blueprint-sandbox-values-policy" } ] else [] end) + (if $s == "needs" then [ { resourceRefId: "blueprint-sandbox-values-file" } ] else [] end) end }'
+  resourcesRefs:
+    items:
+    - id: blueprint-sandbox-values-status
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-values-status
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: blueprint-sandbox-values-refused
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-values-refused
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: blueprint-sandbox-values-more
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-values-more
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: blueprint-sandbox-values-missing
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-values-missing
+      namespace: {{ $.Values.namespace }}
+      resource: descriptions
+      verb: GET
+    - id: blueprint-sandbox-values-locked
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-values-locked
+      namespace: {{ $.Values.namespace }}
+      resource: descriptions
+      verb: GET
+    - id: blueprint-sandbox-values-used
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-values-used
+      namespace: {{ $.Values.namespace }}
+      resource: descriptions
+      verb: GET
+    - id: blueprint-sandbox-values-file
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-values-file
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: blueprint-sandbox-values-buttons
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-values-buttons
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: blueprint-sandbox-values-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-values-note
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: blueprint-sandbox-values-policy
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-values-policy
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET

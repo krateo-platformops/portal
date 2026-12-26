@@ -35,7 +35,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ (.range // "24h") as $r | (if $r=="1h" then "1%20HOUR" elif $r=="24h" then "24%20HOUR" elif $r=="7d" then "7%20DAY" else "24%20HOUR" end) as $iv | "/?wait_end_of_query=1&query=SELECT%20ServiceName%20AS%20service%2C%20substring%28coalesce%28nullIf%28JSONExtractString%28Body%2C%27msg%27%29%2C%27%27%29%2C%20nullIf%28Body%2C%27%27%29%2C%20%27unlabeled%20error%27%29%2C1%2C160%29%20AS%20msg%2C%20count%28%29%20AS%20occurrences%2C%20formatDateTime%28max%28Timestamp%29%2C%20%27%25Y-%25m-%25dT%25H%3A%25i%3A%25SZ%27%29%20AS%20last_ts%20FROM%20otel_logs%20WHERE%20lower%28JSONExtractString%28Body%2C%27level%27%29%29%3D%27error%27%20AND%20TimestampTime%20%3E%20now%28%29%20-%20INTERVAL%20" + $iv + "%20GROUP%20BY%20service%2C%20msg%20ORDER%20BY%20occurrences%20DESC%20LIMIT%2040%20FORMAT%20JSON" }'
+      path: '${ (.range // "24h") as $r | (if $r=="1h" then "1%20HOUR" elif $r=="6h" then "6%20HOUR" elif $r=="24h" then "24%20HOUR" elif $r=="7d" then "7%20DAY" else "24%20HOUR" end) as $iv | "/?wait_end_of_query=1&query=SELECT%20ServiceName%20AS%20service%2C%20substring%28coalesce%28nullIf%28JSONExtractString%28Body%2C%27msg%27%29%2C%27%27%29%2C%20nullIf%28Body%2C%27%27%29%2C%20%27unlabeled%20error%27%29%2C1%2C160%29%20AS%20msg%2C%20count%28%29%20AS%20occurrences%2C%20formatDateTime%28max%28Timestamp%29%2C%20%27%25Y-%25m-%25dT%25H%3A%25i%3A%25SZ%27%29%20AS%20last_ts%20FROM%20otel_logs%20WHERE%20lower%28JSONExtractString%28Body%2C%27level%27%29%29%3D%27error%27%20AND%20TimestampTime%20%3E%20now%28%29%20-%20INTERVAL%20" + $iv + "%20GROUP%20BY%20service%2C%20msg%20ORDER%20BY%20occurrences%20DESC%20LIMIT%2040%20FORMAT%20JSON" }'
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -45,7 +45,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ (.range // "24h") as $r | (if $r=="1h" then "1%20HOUR" elif $r=="24h" then "24%20HOUR" elif $r=="7d" then "7%20DAY" else "24%20HOUR" end) as $iv | "/?wait_end_of_query=1&query=SELECT%20count%28%29%20AS%20total%2C%20uniqExact%28%28ServiceName%2C%20substring%28coalesce%28nullIf%28JSONExtractString%28Body%2C%27msg%27%29%2C%27%27%29%2C%20nullIf%28Body%2C%27%27%29%2C%20%27unlabeled%20error%27%29%2C1%2C160%29%29%29%20AS%20distinct_problems%20FROM%20otel_logs%20WHERE%20lower%28JSONExtractString%28Body%2C%27level%27%29%29%3D%27error%27%20AND%20TimestampTime%20%3E%20now%28%29%20-%20INTERVAL%20" + $iv + "%20FORMAT%20JSON" }'
+      path: '${ (.range // "24h") as $r | (if $r=="1h" then "1%20HOUR" elif $r=="6h" then "6%20HOUR" elif $r=="24h" then "24%20HOUR" elif $r=="7d" then "7%20DAY" else "24%20HOUR" end) as $iv | "/?wait_end_of_query=1&query=SELECT%20count%28%29%20AS%20total%2C%20uniqExact%28%28ServiceName%2C%20substring%28coalesce%28nullIf%28JSONExtractString%28Body%2C%27msg%27%29%2C%27%27%29%2C%20nullIf%28Body%2C%27%27%29%2C%20%27unlabeled%20error%27%29%2C1%2C160%29%29%29%20AS%20distinct_problems%20FROM%20otel_logs%20WHERE%20lower%28JSONExtractString%28Body%2C%27level%27%29%29%3D%27error%27%20AND%20TimestampTime%20%3E%20now%28%29%20-%20INTERVAL%20" + $iv + "%20FORMAT%20JSON" }'
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -67,9 +67,8 @@ spec:
   {{/* with the filters the person has on it (range, tab, the log and trace filters, projects) and an */}}
   {{/* ?ask seed, @uri-encoded once. Worded per case: the most frequent errors (top 8, numbered), a */}}
   {{/* clean window, or a read that failed — never the clean claim on a failure. The window named is */}}
-  {{/* the one the SQL above READ: it knows 1h, 24h and 7d, and reads anything else (the page's 6h */}}
-  {{/* chip included) as 24 hours, so a 6h prompt says "24 hours" rather than claim a window it did */}}
-  {{/* not look at. */}}
+  {{/* the one the SQL above READ: it knows 1h, 6h, 24h and 7d, and reads anything else as 24 hours, so */}}
+  {{/* a prompt never claims a window it did not look at. */}}
   {{/* THE TELEMETRY TAB (the A4 dashboard layout) reads this too: its figures (`stats`: error lines,
        distinct problems, services erroring — each red, the colour of an ERROR line — and the window
        the SQL read, neutral; a failed read is "" captioned "could not be read", orange; every `route` is "": metrics of an error-only tab, no state filter),
@@ -91,7 +90,7 @@ spec:
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
     def stepRead($k; $e): ((.[$k] | type) == "object") and (.[$k].exception == null) and (.[$e] == null);
     ((.range // "24h") | tostring) as $r
-    | (if $r == "1h" then "hour" elif $r == "7d" then "7 days" else "24 hours" end) as $window
+    | (if $r == "1h" then "hour" elif $r == "6h" then "6 hours" elif $r == "7d" then "7 days" else "24 hours" end) as $window
     | (stepRead("digest"; "digestError") and stepRead("tot"; "totError") | not) as $failed
     # THE ERROR IS A LIST: snowplow appends every failure of a step to its errorKey (resolve.go
     # accumulateErrorKey), each item a message string or a Status-shaped object. The prompt quotes
@@ -141,7 +140,7 @@ spec:
        end) as $ask
     | ([ "range", "tab", "serviceName", "limit", "traceService", "traceUser", "traceStatus", "projects", "latencyBy", "status", "componentStatus", "q", "view" ]
        | map(. as $k | (($x[$k] // "") | tostring) as $v | select($v != "") | $k + "=" + ($v | @uri) + "&") | join("")) as $keep
-    | (if $r == "1h" then "1 h" elif $r == "7d" then "7 d" else "24 h" end) as $windowShort
+    | (if $r == "1h" then "1 h" elif $r == "6h" then "6 h" elif $r == "7d" then "7 d" else "24 h" end) as $windowShort
     # The figures count the platform, not the search: a search narrows the cards and the list, never the tiles or the health strip.
     | (((.tot | objects | .data) // [])[0].total // 0) as $totalAll
     | (((.tot | objects | .data) // [])[0].distinct_problems // 0) as $distinctAll
@@ -166,7 +165,7 @@ spec:
                                        | if ($iso | fromdateiso8601? // null) == null then "" else "last seen {ago:" + $iso + "}" end),
                                 seenIso: (((.last_ts // "") | tostring | .[0:19] + "Z") as $iso | if ($iso | fromdateiso8601? // null) == null then "" else $iso end) } ],
         {{/* The page's health strip: the error lines in the window, opening the Telemetry tab. */}}
-        health: ({ title: ("Errors · " + $windowShort), titleKey: "app.observability.health.errors-title", titleParams: { range: $windowShort } }
+        health: ({ title: ("Error lines in the logs · " + $windowShort), titleKey: "app.observability.health.error-lines-title", titleParams: { range: $windowShort } }
                  + (if $failed then { value: "", detail: "could not be read", detailKey: "app.observability.health.unread", tone: "unread", color: "orange", highlight: true, route: ($x | obsHref({}; "Telemetry")) }
                     else (({ value: ($totalAll | tostring), tone: "error", route: ($x | obsHref({}; "Telemetry")) }
                            + (if $topService != "" and $totalAll > 0 then { detail: ("most from " + $topService), detailKey: "app.observability.health.errors-top", detailParams: { service: $topService } }
@@ -183,7 +182,7 @@ spec:
                     else "No error was logged in the last " + $window + "." end),
         emptyKind: (if $failed then "failed-" + ([ .digestError, .totError ] | readCauseSlug)
                     elif $qRaw != "" and ($allRows | length) > 0 then "no-match"
-                    else "none-" + (if $r == "1h" or $r == "7d" then $r else "24h" end) end),
+                    else "none-" + (if $r == "1h" or $r == "6h" or $r == "7d" then $r else "24h" end) end),
         emptyParams: { q: $qRaw },
         failed: $failed,
         readError: $err,

@@ -37,13 +37,16 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   api:
-    {{/* The CRD itself. NOT continueOnError: no CRD means no policy kind on this cluster, and a form */}}
-    {{/* that cannot say which apiVersion it posts to must fail loudly rather than render. */}}
+    {{/* The CRD itself. continueOnError, because two different answers must not look alike: a 404 is the policy KIND not being served (the gateway is not installed here:
+         the page says so, the form has nothing to draw and Save stays off, no error), while a refusal or a failure is a read that did not work (the form says it could
+         not be built, Save stays off). A form with no CRD never guesses an apiVersion to post to: `crdState` below. */}}
     - name: crd
       path: /apis/apiextensions.k8s.io/v1/customresourcedefinitions/agentgatewaypolicies.agentgateway.dev
       verb: GET
       headers:
         - 'Accept: application/json'
+      continueOnError: true
+      errorKey: crdError
     {{/* Namespaces the caller may CREATE an AgentgatewayPolicy in — filtered by snowplow against the */}}
     {{/* real verb, so the Namespace select never offers somewhere the POST would 403. */}}
     - name: namespaces
@@ -130,6 +133,7 @@ spec:
     | (errText(.gatewaysError))  as $gwErr
     | (errText(.routesError))    as $rtErr
     | (errText(.servicesError))  as $svcErr
+    | ( if (.crdError // null) == null then "ok" elif notServed(.crdError) then "absent" else "unread" end ) as $crdState
     | ( [ .crd.spec.versions[]? | select(.served) | .name ] ) as $served
     | ( if ($served | index("v1alpha1")) then "v1alpha1" else ($served[0] // "v1alpha1") end ) as $ver
     | ( [ (.namespaces // [])[] ] | unique | sort ) as $nsOpts
@@ -239,11 +243,17 @@ spec:
       ] as $props
     | ["__policy_name__", "__policy_namespace__", "__role__", "__target__", "__block__"] as $required
     # Assembled as TEXT so the properties block never becomes a jq object — see the header.
-    | ( "{\"type\":\"object\",\"properties\":{"
+    | ( if $crdState != "ok" then "{\"type\":\"object\",\"properties\":{},\"required\":[]}" else ( "{\"type\":\"object\",\"properties\":{"
         + ( [ $props[] | ((.k | tojson) + ":" + (.v | tojson)) ] | join(",") )
-        + "},\"required\":" + ($required | tojson) + "}" ) as $schemaString
+        + "},\"required\":" + ($required | tojson) + "}" ) end ) as $schemaString
     | {
         schemaString: $schemaString,
+        # No form while the policy kind cannot be drawn, and a locked Save always says why, wherever the form is opened from: not served (the sentence of the page's own alert, as information) or its definition could not be read (a warning that says that, never "not installed").
+        submitDisabled: ($crdState != "ok"),
+        crdState: $crdState,
+        notices: (if $crdState == "unread" then [ { type: "warning", title: "The form cannot be built right now: the policy definition could not be read. Reload the page in a moment.", titleKey: "app.agents.policy-create.no-form" } ]
+                  elif $crdState == "absent" then [ { type: "info", title: "Gateway policies are not installed on this platform", titleKey: "app.agents.policy-kind-absent.title" } ]
+                  else [] end),
         propertiesToHide: [],
         initialValues: {},
         apiVersion: ("agentgateway.dev/" + $ver),

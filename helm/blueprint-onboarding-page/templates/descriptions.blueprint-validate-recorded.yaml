@@ -20,6 +20,6 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (.validation.recorded // {}) as $r | [ { label: "validated.version", value: $r.version }, { label: "validated.digest", value: $r.digest }, { label: "validated.at", value: (if ($r.at // "") != "" then "{moment:" + $r.at + "}" else "" end) }, { label: "validated.by", value: $r.by } ] }'
+    expression: '${ (.validation.recorded // {}) as $r | [ { label: "validated.version", value: ($r.version // "") }, { label: "validated.digest", value: ($r.digest // "") }, { label: "validated.at", value: (if ($r.at // "") != "" then "{moment:" + $r.at + "}" else "" end) }, { label: "validated.by", value: ($r.by // "") } ] }'
   resourcesRefs:
     items: []

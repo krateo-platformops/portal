@@ -19,16 +19,17 @@ spec:
     - flexes
     - markdowns
     items:
-    - label: Reasoning trace
+    - key: reasoning-trace
+      label: Reasoning trace
       labelKey: app.incidents.detail.reasoning-trace
       resourceRefId: incident-trace
   widgetDataTemplate:
     - forPath: items
       expression: >-
         ${ (.sections // {}) as $s
-        | (if ($s.trace // false) then [ { label: "Reasoning trace", labelKey: "app.incidents.detail.reasoning-trace", resourceRefId: "incident-trace" } ] else [] end)
-        + (if ($s.evidence // false) then [ { label: (.evidenceLabel // "Evidence"), labelKey: "app.incidents.detail.tab-evidence", labelParams: { count: (.evidenceCount // 0) }, resourceRefId: "incident-evidence" } ] else [] end)
-        + (if ($s.gaps // false) then [ { label: "Gaps & assumptions", labelKey: "app.incidents.detail.tab-gaps", resourceRefId: "incident-gaps" } ] else [] end) }
+        | (if ($s.trace // false) then [ { key: "reasoning-trace", label: "Reasoning trace", labelKey: "app.incidents.detail.reasoning-trace", resourceRefId: "incident-trace" } ] else [] end)
+        + (if ($s.evidence // false) then [ { key: "evidence", label: (.evidenceLabel // "Evidence"), labelKey: "app.incidents.detail.tab-evidence", labelParams: { count: (.evidenceCount // 0) }, resourceRefId: "incident-evidence" } ] else [] end)
+        + (if ($s.gaps // false) then [ { key: "gaps-assumptions", label: "Gaps & assumptions", labelKey: "app.incidents.detail.tab-gaps", resourceRefId: "incident-gaps" } ] else [] end) }
   resourcesRefs:
     items:
     - id: incident-trace

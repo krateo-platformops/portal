@@ -182,7 +182,7 @@ spec:
       dependsOn:
         name: sharedCompositions
         iterator: >-
-          {{- include "dashboard.firstTargets" . | nindent 10 }}
+          {{- include "dashboard.patchTargets" . | nindent 10 }}
       continueOnError: true
       errorKey: mayPatchFirstError
       access:
@@ -236,7 +236,13 @@ spec:
            then (.apiVersion // "") as $av | ((.kind // "") | sub("List$"; "")) as $k
                 | .items[] | objects | . + { apiVersion: (.apiVersion // $av), kind: (.kind // $k) }
            else . end ]) as $seen
-    | def sub_user: if type == "string" then gsub("<user>"; $u) else . end;
+    {{/* A COMPOSITION THE CALLER MAY ONLY READ IS NOT THEIRS TO COUNT. The guide speaks to the person who created and runs the composition ("You", "your first composition"), and a read cannot say who created it. So the
+         composition the caller's own access review (mayPatchFirst, one check per composition among the 50 newest) answered with a clear NO on `patch` is left out of every step of the guide (the default four and a parent step of the platform's own); the first-composition card still describes it, its Edit values greyed; no answer
+         (a failed stage, a composition beyond the 50 newest, a kind whose plural is unknown) leaves it in, as before. Reading is not changing: the person still reads it everywhere else. */}}
+    | ([ (.mayPatchFirst // empty) | [ . ] | flatten | .[] | objects | select(.allowed == false) | ((.group // "") + "|" + (.namespace // "") + "|" + (.name // "")) ]) as $noPatch
+    | def changeable($group; $ns; $name): (($noPatch | index($group + "|" + $ns + "|" + $name)) == null);
+      def objGroup: ((.apiVersion // "") | split("/") | if length == 2 then .[0] else "" end);
+      def sub_user: if type == "string" then gsub("<user>"; $u) else . end;
       def has_labels($want): . as $o | ($want // {}) | to_entries | all(.[]; (($o.metadata.labels // {})[.key]) == .value);
       def matches($w): . as $o
         | ($o.kind == $w.kind)
@@ -270,7 +276,7 @@ spec:
        | map(. as $s | kind_of($s) as $k | .doneWhen as $w
          | (if $k == "signin" then { done: ($u != ""), found: ($u != ""), objs: [] }
             elif $k == "parent" then
-              ([ $seen[] | select(matches($w)) ]) as $m
+              ([ $seen[] | select(matches($w)) | select(changeable(objGroup; (.metadata.namespace // ""); (.metadata.name // ""))) ]) as $m
               | (if ($w.condition // null) != null then ([ $m[] | select(cond($w.condition)) ]) else $m end) as $ok
               | { done: (($ok | length) > 0), found: (($m | length) > 0), objs: $m }
             elif $k == "access" then
@@ -313,26 +319,34 @@ spec:
         | if .rf == null then del(.rf) else . end)) as $out
     | ([ $rows[] | select(.kind == "signin" or .kind == "parent" or .kind == "access") ]) as $chk
     {{/* The definitions stage (`crds`) now names each served kind with its version and plural resource: a composition's plural is the entry for ITS kind and version (exact within the composition group), empty when none matches, so nothing ever builds a resource name from a guess. */}}
-    | ((.crds // []) | if type == "array" then . else [] end) as $served
+    {{/* THE KINDS THE PLURAL IS READ FROM: the definitions the caller may list (`crds`) and the kinds found by discovery (`sharedKinds`, which carry the kind). A person who may list no definition has an empty `crds`, and with it no plural for a composition they were only shared: no review of their right to change it, and "Change its values" stayed. */}}
+    | (((.crds // []) | if type == "array" then . else [] end) + (((.sharedKinds // []) | flatten) | map(select(type == "object" and (.kind // "") != "")))) as $served
     {{/* Only the person's own compositions: one in a platform Namespace (tenancy.platformNamespaces) is not their first, their newest, or their Ready one, and is not counted in `owned`
          (the same rule as dashboard-layout's `owned`; Health keeps counting all of them). */}}
     {{/* THE ADDRESS OF THE CARD'S DELETE: the version the composition is ON (its label), when that version is served for its kind (the `labelServed` discovery), else the version it was read at.
          See compositions.writeTarget, _composition-pick.tpl. */}}
     | ([ ((.labelServed // []) | if type == "array" then . else [] end)[] | objects | ((.servedVersion // "") + "/" + (.kind // "")) ]) as $lvServed
+    | ((.labelServedError // null) | (. != null and . != [] and . != "")) as $lvFailed
     | def writeAv: (.av // "") as $av | (.lv // "") as $l | (.kind // "") as $k
         | ($av | split("/")) as $p
         | if $l != "" and ($p | length) == 2 and $l != $p[1] and (($lvServed | index($l + "/" + $k)) != null) then ($p[0] + "/" + $l) else $av end;
+      {{/* The label's version was never checked because the discovery read FAILED: the address is a guess and the card's Delete is off (compositions.writeTarget `unknown`). */}}
+      def writeUnknown: (.av // "") as $av | (.lv // "") as $l | (.kind // "") as $k
+        | ($av | split("/")) as $p
+        | $lvFailed and $l != "" and ($p | length) == 2 and $l != $p[1] and (($lvServed | index($l + "/" + $k)) == null)
+          and ($l | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"));
     ([ ({{ include "portal.compositionRows" . }} | if type == "array" then . else [] end)[]
          | select(isPlatformNs(.ns) | not)
          | ({status: ((.st // {}) + {conditions: (.conditions // []), workloadHealthy: .wh})}) as $o
-         | { name: .name, ns: .ns, ts: (.ts // ""), kind: (.kind // ""), av: (.av // ""), writeAv: writeAv, plural: (((.kind // "") as $k | ((.av // "") | split("/") | .[1] // "") as $v | [ $served[] | objects | select(.kind == $k and .version == $v and $k != "" and $v != "") | .plural ] | first) // ""), href: ("/compositions/" + .ns + "/" + .name + (if ((.av // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end)),
+         | { name: .name, ns: .ns, ts: (.ts // ""), kind: (.kind // ""), av: (.av // ""), writeAv: writeAv, writeUnknown: writeUnknown, plural: (((.kind // "") as $k | ((.av // "") | split("/") | .[1] // "") as $v | [ $served[] | objects | select(.kind == $k and .version == $v and $k != "" and $v != "") | .plural ] | first) // ""), href: ("/compositions/" + .ns + "/" + .name + (if ((.av // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end)),
              ro: ($o | compositionRollout(null)), failure: (($o | compositionFailure) as $f | if $f == null then null else $f + { sentenceKey: (if $f.sentence == "" then "" else readyReasonKey((($o | readyCondition).status // ""); $f.reason) end), fields: (([ schemaFields($f.message), schemaFields($f.lastError) ] | add) | unique) } end),
              version: ((.av // "") | split("/") | .[1] // "" | ltrimstr("v") | gsub("-"; ".")),
              {{/* HOW LONG IT TOOK: from the composition's creation to the first time core-provider saw it Ready (status.firstReadyTime), in seconds; null when either is missing or unreadable, so the guide never says a time it was not given. */}}
              took: (try (if ((.st.firstReadyTime // "") != "") and ((.ts // "") != "") then ((.st.firstReadyTime | fromdateiso8601) - (.ts | fromdateiso8601)) else null end) catch null) } ]
-       | sort_by(.ts) | reverse) as $rolls
+       | sort_by(.ts) | reverse) as $rollsAll
+    | ([ $rollsAll[] | select(changeable(((.av // "") | split("/") | if length == 2 then .[0] else "" end); (.ns // ""); (.name // ""))) ]) as $rolls
     {{/* THE COMPOSITION THE GUIDE'S CARD IS ABOUT (the first-composition card, P1 and P2): the newest one that is Ready once any is, else the newest. */}}
-    | (([ $rolls[] | select(.ro.phase == "ready") ] | first) // ($rolls | first) // null) as $focus
+    | (([ $rollsAll[] | select(.ro.phase == "ready") ] | first) // ($rollsAll | first) // null) as $focus
     {{/* The caller's answers for the card's composition: the answer of the stage that names exactly it, true or false, and null when there is none. */}}
     | (def may($stage; $f): if $f == null then null else ([ (.[$stage] // empty) | [ . ] | flatten | .[] | objects | select(.name == $f.name and (.namespace // "") == $f.ns and .resource == $f.plural and (.allowed | type) == "boolean") | .allowed ] | first) end;
        { patch: may("mayPatchFirst"; $focus), delete: may("mayDeleteFirst"; $focus) }) as $may
@@ -340,9 +354,9 @@ spec:
         {{/* WHICH GUIDE: the platform team's (the platform's, with something to check) or the default four. A failed read of the compositions
              says so (compositionsFailed) and the page then never claims "no composition yet". */}}
         source: (if ($chk | length) > 0 then "acmp" else "default" end),
-        owned: ($rolls | length),
+        owned: ($rollsAll | length),
         {{/* The platform's namespaces unread (tenancy.platformStage) is a failed read too: the compositions of the unlabelled platform namespaces would count as the person's own, so no figure comes from it. */}}
-        compositionsFailed: ([ (.crdsError // empty), (.allCompositionsError // empty) ] + {{ include "portal.sharedReadErrors" . }}{{ if eq (include "tenancy.tenantsBy" .) "label" }} + [ (.platformCrdsError // empty), (.platformNsError // empty) ]{{ end }} | map(select(. != null and . != [] and . != "")) | length > 0),
+        compositionsFailed: ([ ({{ include "portal.compositionsRead" . }}).errors[] ]{{ if eq (include "tenancy.tenantsBy" .) "label" }} + [ (.platformCrdsError // empty), (.platformNsError // empty) ]{{ end }} | map(select(. != null and . != [] and . != "")) | length > 0),
         defaultGuide: guideSteps($rolls),
         first: ($focus | if . == null then null else . + { may: $may, card: (if .ro.phase == "failed" then "failed" elif .ro.phase == "ready" then "ready" elif (["submitted", "accepted", "installing", "converging"] | any(. == $focus.ro.phase)) then "creating" else null end) } end),
         steps: $out,

@@ -83,7 +83,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ (.capacity.rows // [])[] | { label: .label, value: .value } ] }'
+    expression: '${ [ (.capacity.rows // [])[] | { label: .label, labelKey: .labelKey, value: .value, valueKey: .valueKey, valueParams: .valueParams } ] }'
   resourcesRefs:
     items: []
 ---
@@ -104,8 +104,9 @@ spec:
     text: ""
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ (.capacity // {}) as $c | if $c.state == "failed" then "The quota could not be read: " + (($c.error // "") | rtrimstr(".")) + "." elif $c.state == "none" then "No quota limits this namespace." elif $c.state == "unlimited" then "No quota limits this namespace''s pods, CPU, memory or volumes." else "" end }'
+  {{/* The sentence is a catalog message chosen by the quota's state; The cause the read gave is not put in the sentence. Nothing is said for a state that has rows. */}}
+  - forPath: textKey
+    expression: '${ ({ failed: "app.dashboard.capacity.note-failed", none: "app.dashboard.capacity.note-none", unlimited: "app.dashboard.capacity.note-unlimited" }[(.capacity // {}).state // ""]) // "" }'
   - forPath: type
     expression: '${ if (.capacity.state // "") == "failed" then "warning" else "secondary" end }'
   resourcesRefs:

@@ -51,13 +51,13 @@ KX = ['projects', 'kind', 'status', 'owner', 'q', 'view', 'range', 'group']
 DRAWER = ['rowServer', 'rowNamespace']
 
 
-def agent(name, delegates=0, ready=True, owner='agentiko', description=None, bench=False, model='default-model-config'):
+def agent(name, delegates=0, ready=True, owner='agentiko', description=None, bench=False, model='default-model-config', created=None):
     tools = [{'type': 'Agent', 'agent': {'name': f'sub-{i}'}} for i in range(delegates)]
     tools.append({'type': 'McpServer', 'mcpServer': {'name': 'docs', 'toolNames': ['search', 'read']}})
     labels = {'krateo.io/composition-name': owner}
     if not bench:
         labels['krateo.io/composition-id'] = 'x'
-    return {'metadata': {'name': name, 'namespace': NS, 'labels': labels},
+    return {'metadata': dict({'name': name, 'namespace': NS, 'labels': labels}, **({'creationTimestamp': created} if created else {})),
             'spec': {'description': description or f'{name} does one job', 'declarative': {'modelConfig': model, 'tools': tools}},
             'status': {'conditions': [{'type': 'Ready', 'status': 'True' if ready else 'False'}, {'type': 'Accepted', 'status': 'True'}]}}
 
@@ -86,7 +86,7 @@ def policy(*hosts):
 
 
 AGENTS = [agent('agentiko', delegates=9), agent('frontend-agent', delegates=1), agent('k8s-agent'), agent('helm-agent', bench=True),
-          agent('nightly-review-agent', owner='nightly-review'), agent('broken-agent', ready=False)]
+          agent('nightly-review-agent', owner='nightly-review', created='2026-12-24T09:15:30Z'), agent('broken-agent', ready=False)]
 REGISTERED = [f'{a["metadata"]["name"]}.{NS}' for a in AGENTS if a['metadata']['name'] != 'nightly-review-agent']
 SERVERS = [server('docs'), server('clickhouse', tools=10), server('docs-search', accepted=False, tools=13, owner='—x')]
 MODELS = {'items': [{'metadata': {'name': 'default-model-config'}, 'spec': {'model': 'gemini'}}]}
@@ -297,6 +297,16 @@ def check_chips_and_cards():
     # The gateway holds nothing for it (no route, no Allow rule): it is waiting for registration, not faulty (AGT-1): its own group.
     expect(f, 'Awaiting registration: its own group, in words that say what to do', [(c['title'], c['tag'], c['tone'], c['tagKey']) for c in waiting],
            [('nightly-review-agent', 'Awaiting registration', 'wait', 'app.agents.card.tag-awaiting')])
+    # HOW LONG IT HAS WAITED: the card says it with the creation time as a token, the tile with the oldest of them
+    expect(f, 'an agent awaiting registration says how long it has waited: the card body is the sentence with its age', (waiting[0]['bodyKey'], waiting[0]['bodyParams'], waiting[0]['body'].startswith('Waiting for registration.')),
+           ('app.agents.card.fix-waiting-age', {'when': '{moment:2026-12-24T09:15:30Z}'}, True))
+    tile = [t for t in w('Listy', 'agents-stats', out)['dataSource'] if t.get('title') == 'Awaiting registration']
+    expect(f, 'the Awaiting registration tile says created when', [(t['detailKey'], t['detailParams']) for t in tile], [('app.agents.stat.awaiting-age', {'when': '{moment:2026-12-24T09:15:30Z}'})])
+    older = resolve({}, agents=AGENTS + [agent('first-waiting', created='2026-12-23T08:00:00Z')])
+    expect(f, 'with several waiting, the tile names the oldest', [t['detailParams'] for t in w('Listy', 'agents-stats', older)['dataSource'] if t.get('title') == 'Awaiting registration'], [{'when': '{moment:2026-12-23T08:00:00Z}'}])
+    nocr = resolve({'group': 'awaiting'}, agents=[x for x in AGENTS if x['metadata']['name'] != 'nightly-review-agent'] + [agent('nightly-review-agent', owner='nightly-review')])
+    expect(f, 'control, awaiting with no creation time: fix-waiting, no params', [(c['bodyKey'], c['bodyParams']) for c in nocr['cards']], [('app.agents.card.fix-waiting', {})])
+    expect(f, 'control, a registered agent keeps its own description (no key)', [c['bodyKey'] for c in resolve({'group': 'orchestrators'})['cards']], ['', ''])
     expect(f, 'the gateway gap in the footer is a key with the code', (waiting[0]['footKey'], waiting[0]['footParams']['gap']), ('app.agents.gateway.foot', 'unroutedNoAllow'))
     expect(f, 'the gap is named', waiting[0]['foot'], 'Gateway: not routed · no Allow rule · owner nightly-review')
     expect(f, 'a tool server card is inert: no page to open', (cards[1]['href'], cards[1]['cta'], cards[1]['kind']), ('', '', 'Tool server'))

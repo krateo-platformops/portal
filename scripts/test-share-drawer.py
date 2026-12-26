@@ -25,7 +25,7 @@ Usage: test-share-drawer.py. Needs helm and jq. Exit code = failed checks.
 if __name__ == '__main__':
     import _args
     _args.check(positionals=0)
-import copy, importlib.util, json, os, sys
+import copy, importlib.util, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
@@ -63,9 +63,20 @@ def drawer_ops(read):
     return tbi.jq(COMPS.expression('Form', 'composition-share', 'actions.rest[0].ops'), read)
 
 
-def written(chart, form, submitted, given=None):
-    """What the form writes for these answers: for each op that `when` lets through, one object per fan-out entry, every override evaluated."""
+def fresh_read(tokens):
+    """What the form's readFirst reads again (the RESTAction's answer) when every composition it names is still there as the page carried it."""
+    items = []
+    for t in tokens:
+        av, kind, _plural, ns, name, uid = t.split('|')
+        items.append({'name': name, 'ns': ns, 'kind': kind, 'uid': uid, 'apiVersion': av})
+    return {'fresh': {'status': {'items': items}}}
+
+
+def written(chart, form, submitted, given=None, tokens=None):
+    """What the form writes for these answers: for each op that `when` lets through, one object per fan-out entry, every override evaluated.
+    `.read` is the answer of the form's readFirst (the compositions named, read again); the drawer carries its composition in the ops, so it passes `tokens`."""
     out = []
+    read = fresh_read(tokens if tokens is not None else (submitted.get('compositions') or []))
     for op in (given if given is not None else ops(chart, form)):
         when = op.get('when')
         if when and not tbi.jq(when.strip()[2:-1], {'json': submitted}):
@@ -77,7 +88,7 @@ def written(chart, form, submitted, given=None):
             obj = {}
             for o in op.get('payloadToOverride', []):
                 v = o['value']
-                obj[o['name']] = tbi.jq(v.strip()[2:-1], {'json': data}) if isinstance(v, str) and v.strip().startswith('${') else v
+                obj[o['name']] = tbi.jq(v.strip()[2:-1], {'json': data, 'read': read}) if isinstance(v, str) and v.strip().startswith('${') else v
             out.append((op['resourceRefId'], op.get('payload'), obj))
     return out
 
@@ -108,11 +119,16 @@ def drawer_read(patch=False, delete=False, create=None, bindings='same', **more)
 # ---------------------------------------------------------------- 1. THE WRITES
 READ = drawer_read(create=True)            # what the server reads for the page of composition alpha in team-a
 SERVED = drawer_ops(READ)                  # the drawer's ops, as the form's template writes them from that read
+RF = READ.get('readFirst') or {}
+expect('the drawer reads the composition again: the RESTAction names its own chart\'s read, the composition of the page is in the checks', ('name=composition-fresh-read&' in RF['reads'][0]['path'], any('@@C@@' in json.dumps(x) for x in (RF['reads'], RF['mustHold'])), all(VALUE in c['that'] for c in RF['mustHold'][-1:])), (True, False, True))
+_there = {'read': {'fresh': {'status': {'gone': [], 'unread': [], 'items': [{'name': 'alpha', 'ns': 'team-a', 'kind': 'Widget', 'uid': 'uid-a', 'apiVersion': AV}]}}}}
+_again = {'read': {'fresh': {'status': {'gone': [], 'unread': [], 'items': [{'name': 'alpha', 'ns': 'team-a', 'kind': 'Widget', 'uid': 'uid-other', 'apiVersion': AV}]}}}}
+expect('the drawer\'s checks: it holds when the composition is as the page carried it; the last stops a composition created again; the third one that is gone', ([tbi.jq(c['that'].strip()[2:-1], dict(x, json={})) for x in (_there, _again) for c in RF['mustHold']], [tbi.jq(c['that'].strip()[2:-1], {'json': {}, 'read': {'fresh': {'status': {'gone': [{'name': 'alpha', 'ns': 'team-a', 'plural': 'widgets'}], 'unread': [], 'items': []}}}}) for c in RF['mustHold']]), ([True, True, True, True, True, True, True, False], [True, True, False, False]))
 for level in ('open', 'change', 'delete'):
     for person in ({'subjectKind': 'User', 'subjectName': 'grace'}, {'subjectKind': 'Group', 'group': 'ops~ops-a,ops-b~Operators'}):
         page = dict(person, scope='chosen', rights=level, kindRights='open', kind='', compositions=[VALUE])
         drawer = dict(person, rights=level)  # the drawer submits only the person (or group) and the level: no composition, scope, kind or kindRights
-        a, d = written(SETTINGS, 'access-share', page), written(COMPS, 'composition-share', drawer, SERVED)
+        a, d = written(SETTINGS, 'access-share', page), written(COMPS, 'composition-share', drawer, SERVED, [VALUE])
         expect(f'{level}/{person["subjectKind"]}: the drawer writes a Role and a RoleBinding', [x[0] for x in d], ['create-role', 'create-rolebinding'])
         expect(f'{level}/{person["subjectKind"]}: the drawer writes, object by object, what the Access page writes', d, a)
         role = d[0][2]
@@ -304,13 +320,17 @@ expect('CONTROL: a panel that drew the list without the right would show it here
 tbl = COMPS.expression('Table', 'composition-share-who', 'dataSource')
 rows = tbi.jq(tbl, {'rows': who(ROLES, [binding('r-kind')])['rows'], 'namespace': 'team-a', 'kind': 'Widget'})
 who_rows = who(ROLES, [binding('r-kind')])['rows']
-subject_cells = {r['subject']: next(c for c in cells if c['valueKey'] == 'subject') for r, cells in zip(who_rows, rows)}
-expect('table: two columns, the person or group and what they can do', {tuple(c['valueKey'] for c in cells)[:2] for cells in rows}, {('subject', 'rights')})
+subject_cells = {r['subject']: next(c for c in cells if c['valueKey'] == 'subjectCell') for r, cells in zip(who_rows, rows)}
+expect('table: two columns, the person or group and what they can do', {tuple(c['valueKey'] for c in cells)[:2] for cells in rows}, {('subjectCell', 'rights')})
 expect('table: a share that is not in effect says so under the name, with the Access page\'s wording and key', [(c.get('secondaryText'), c.get('secondaryTextKey'), c.get('secondaryVariant')) for n, c in subject_cells.items() if n == 'grace'], [('Not in effect', 'app.settings.access-shared.state-unfinished', 'tag')])
 expect('table: a whole-blueprint share in effect says so under the name, by the Access page\'s key', [(c.get('secondaryTextKey'), c.get('secondaryTextParams')) for n, c in subject_cells.items() if n == 'ops'], [('app.settings.access-shared.all-of-kind', {'kind': 'Widget', 'namespace': 'team-a'})])
+expect('table: a share whose binding is gone says it is for no one now and who it was for (key and params beside the English); one in effect keeps the plain name',
+       {n: (c.get('stringValue'), c.get('stringValueKey'), c.get('stringValueParams')) for n, c in subject_cells.items()},
+       {'grace': ('No one · was for grace', 'app.settings.access-shared.subject-not-in-effect', {'subject': 'grace'}), 'ops': ('ops', None, None)})
+expect('table: the plain subject cell stays the name, for the confirmations', [next(c for c in cells if c['valueKey'] == 'subject')['stringValue'] for cells in rows], ['grace', 'ops'])
 expect('table: no cell says "Shared"', [c for cells in rows for c in cells if 'Shared' in (c.get('stringValue') or '') or 'Shared' in (c.get('secondaryText') or '')], [])
 tw = COMPS.get('Table', 'composition-share-who')['spec']['widgetData']
-expect('table: the access stands under the name at phone width (never a column that scrolls out of sight)', [(c['valueKey'], c.get('stackBelow')) for c in COMPS.get('Table', 'composition-share-who')['spec']['widgetData']['columns']], [('subject', None), ('rights', 640)])
+expect('table: the access stands under the name at phone width (never a column that scrolls out of sight)', [(c['valueKey'], c.get('stackBelow')) for c in COMPS.get('Table', 'composition-share-who')['spec']['widgetData']['columns']], [('subjectCell', None), ('rights', 640)])
 expect('table: no sorting and no download for a handful of rows', (tw.get('exportable'), [c.get('sortable') for c in tw['columns']]), (False, [False, False]))
 form_schema = COMPS.expression('Form', 'composition-share', 'stringSchema')
 expect('form: every level carries its own description (the Form draws them as cards)', [form_schema.count(k) for k in ('level-open', 'level-change', 'level-delete')], [1, 1, 1])
@@ -323,10 +343,26 @@ DT = COMPS.get('Table', 'composition-share-who')['spec']
 
 
 expect('rows: the same row actions as the Access page (id, label, key, when shown, when greyed, why)', DT['widgetData']['rowActions'], ACC['widgetData']['rowActions'])
-expect('rows: the same writes, words and confirmations as the Access page, action by action', DT['widgetData']['actions'], ACC['widgetData']['actions'])
+# The two pages read again through their own RESTAction (one per chart, rendered from the same define): the name is the only difference allowed.
+same_name = lambda x: re.sub(r'namespace=[a-z0-9-]*', 'namespace=NS', json.dumps(x, sort_keys=True).replace('composition-fresh-read', 'access-fresh-read'))
+expect('rows: the same writes, words and confirmations as the Access page, action by action (the read-again names its own chart\'s RESTAction)', same_name(DT['widgetData']['actions']), same_name(ACC['widgetData']['actions']))
 expect('rows: the same three writes are declared', [(r['id'], r['verb'], r['resource']) for r in DT['resourcesRefs']['items']], [(r['id'], r['verb'], r['resource']) for r in ACC['resourcesRefs']['items']])
 expect('rows: three actions, stop, remove and finish', [a['actionId'] for a in DT['widgetData']['rowActions']], ['stop-sharing', 'remove-share', 'finish-sharing'])
 expect('rows: the exemption of the delete and create writes is declared like the Access page\'s', {k: v for k, v in COMPS.get('Table', 'composition-share-who')['metadata']['annotations'].items() if k.startswith('krateo.io/admin-write')}, {k: v for k, v in SETTINGS.get('Table', 'access-shared')['metadata']['annotations'].items() if k.startswith('krateo.io/admin-write')})
+
+# THE ORDER OF THE ACTIONS A ROW OFFERS, by what its cells say: a share in effect offers Stop sharing only; a share that is not in effect (its binding is gone, or the second write
+# failed) offers Remove FIRST and Finish sharing after it. (The Access page's table has the same actions: asserted equal above.)
+def offered(cells):
+    flags = {c['valueKey']: c.get('stringValue') for c in cells}
+    return [a['actionId'] for a in DT['widgetData']['rowActions'] if flags.get(a['visibleWhenKey']) == 'true']
+
+
+for r, cells in zip(who_rows, rows):
+    if r['subject'] == 'grace':
+        expect('rows: a share that is not in effect offers Remove first, then Finish sharing', (r['state'], offered(cells)), ('unfinished', ['remove-share', 'finish-sharing']))
+    elif r['state'] == 'shared':
+        expect('rows: a share in effect offers only Stop sharing', offered(cells), ['stop-sharing'])
+expect('CONTROL: the checker sees the order (reversing the declared actions would change it)', [a['actionId'] for a in reversed(DT['widgetData']['rowActions'])][:2], ['finish-sharing', 'remove-share'])
 
 
 def who2(roles, bindings, **answers):

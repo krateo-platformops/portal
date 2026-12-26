@@ -16,7 +16,7 @@
      THE QUERY, decoded (<access> as in audit-records):
        SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope,
          LogAttributes['user.name'] AS usr, LogAttributes['krateo.action'] AS act,
-         LogAttributes['http.request.method'] AS method, LogAttributes['k8s.resource.resource'] AS res,
+         LogAttributes['http.request.method'] AS method, LogAttributes['krateo.audit.verb'] AS verb, LogAttributes['k8s.resource.resource'] AS res,
          LogAttributes['k8s.resource.kind'] AS kind, LogAttributes['k8s.resource.group'] AS grp,
          LogAttributes['k8s.resource.name'] AS name, LogAttributes['k8s.namespace.name'] AS ns,
          LogAttributes['outcome'] AS outcome, LogAttributes['server.address'] AS server,
@@ -62,7 +62,7 @@
 {{- $filters := include "audit.sql.filters" . -}}
 {{- $pop := include "audit.sql.population" (dict "c" . "iv" "$iv") -}}
 {{- $dry := include "audit.sql.dryRun" . -}}
-{{- $select := "SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, LogAttributes['k8s.resource.resource'] AS res, LogAttributes['k8s.resource.kind'] AS kind, LogAttributes['k8s.resource.group'] AS grp, LogAttributes['k8s.resource.name'] AS name, LogAttributes['k8s.namespace.name'] AS ns, LogAttributes['outcome'] AS outcome, LogAttributes['server.address'] AS server, count() OVER () AS matched FROM krateo_audit WHERE " -}}
+{{- $select := "SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, LogAttributes['krateo.audit.verb'] AS verb, LogAttributes['k8s.resource.resource'] AS res, LogAttributes['k8s.resource.kind'] AS kind, LogAttributes['k8s.resource.group'] AS grp, LogAttributes['k8s.resource.name'] AS name, LogAttributes['k8s.namespace.name'] AS ns, LogAttributes['outcome'] AS outcome, LogAttributes['server.address'] AS server, count() OVER () AS matched FROM krateo_audit WHERE " -}}
 {{- /* The /audit iterator reads ?range and the three chip filters; the Dashboard has none of them, so
        this one fixes the window at 7 days, the namespace and user filters empty and the outcome to
        "success" (only writes that happened), and keeps the access rule. */ -}}
@@ -119,7 +119,7 @@ spec:
     {{/* A selection with nothing valid in it made no call on purpose: that is an empty week, not a failed read. */}}
     | ({{ $selection }} | .ok) as $selOk
     | [ ((.recent | objects | .data) // [])[]
-        | { tsMs: (.ts_ms | num), scope: (.scope // ""), user: (.usr // ""), action: (.act // ""), method: (.method // ""),
+        | { tsMs: (.ts_ms | num), scope: (.scope // ""), user: (.usr // ""), action: (.act // ""), method: (.method // ""), verb: (.verb // ""),
             resource: (.res // ""), kind: (.kind // ""), group: (.grp // ""), name: ((.name // "") | if . == "-" then "" else . end),
             namespace: (.ns // ""), outcome: (.outcome // ""), code: "", server: (.server // ""),
             matched: (.matched | num) }

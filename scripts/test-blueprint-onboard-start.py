@@ -61,6 +61,10 @@ def expr(doc, path):
 
 def main():
     docs = render()
+    ev = docs[('Paragraph', 'blueprint-start-gives-evidence')]['spec']['widgetData']
+    check('the start page says where a test level comes from and that Krateo certified is only the platform\'s list to give: not earned by installing or testing here',
+          ('earned automatically' in ev['text'], "platform's list of tested versions" in ev['text'], 'installing or testing here does not earn it' in ev['text'], ev['textKey']),
+          (False, True, True, 'app.blueprint-onboarding.start.gives-evidence'))
     ra = docs[('RESTAction', 'blueprint-onboard-render')]   # the state with the render-service POSTs: the render answers these cases feed are read here (the GET-only one deletes them)
     stages = {s['name']: s for s in ra['spec']['api']}
     inst = lambda n, url='oci://ghcr.io/o/charts/x', v='1.0.0', ready='True': {'name': n, 'namespace': 'krateo-system', 'created': '2026-12-01T00:00:00Z', 'url': url, 'version': v, 'repo': '', 'ready': ready}
@@ -107,7 +111,7 @@ def main():
             res['archiveDigest'] = digest
         return jq(ra['spec']['filter'], dict(ex, url=url, username='a', resolve=res, **more))
     st = reg('sha256:' + HEX)
-    check('registering a repo chart: named by the last segment, resolved, pinned by the archive digest, no repo in the pin', (st['state'], st['name'], st['pin']), ('resolved', 'web', {'url': URL, 'version': '1.0.0', 'digest': 'sha256:' + HEX, 'usage': '', 'metering': ''}))
+    check('registering a repo chart: named by the last segment, resolved, pinned by the archive digest, no repo in the pin', (st['state'], st['name'], st['pin']), ('resolved', 'web', {'url': URL, 'version': '1.0.0', 'digest': 'sha256:' + HEX, 'metering': '', 'usage': '', 'gate': '', 'resource': '', 'groups': ''}))
     check('index.yaml publishes bare hex: the portal adds sha256: and lowercases', (reg(HEX)['pin']['digest'], reg(HEX.upper())['pin']['digest'], reg('SHA256:' + HEX.upper())['pin']['digest']), ('sha256:' + HEX, 'sha256:' + HEX, 'sha256:' + HEX))
     for why, d in (('wrong length', 'sha256:' + 'ab' * 31), ('another algorithm', 'sha512:' + HEX), ('not hex', 'sha256:' + 'zz' * 32), ('absent', None)):
         bd = reg(d)

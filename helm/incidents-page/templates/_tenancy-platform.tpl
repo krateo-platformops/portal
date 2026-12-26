@@ -1,4 +1,3 @@
-{{/* COPIED FROM helm/portal/templates/_tenancy-platform.tpl so incidents-page can include tenancy.platformPatterns and tenancy.platformDefs (a define lives in the chart that declares it). Keep it byte-identical below this header: scripts/test-copied-helpers.py. */}}
 {{/*
   tenancy.platformPatterns: the Namespaces that are the platform's, not a tenant's, as a JSON list of names and prefixes (a name ending in `*` is a prefix:
   `krateo-*` is every Namespace whose name starts with `krateo-`). Call it with the chart's context.
@@ -57,7 +56,7 @@ def projectsView($sel): ($sel | map(select(. != "~platform"))) as $n | (($sel | 
 
 {{/*
   tenancy.platformStage: the api steps a RESTAction carries when tenancy.tenantsBy=label (and none otherwise), so `~platform` can tell the platform's Namespaces
-  without the label. They are the namespace menu's own two steps (restaction.projects: the composition kinds the caller may list, then the Namespaces where the caller
+  without the label. They are the namespace menu's own steps (restaction.projects: the composition kinds the caller may list, the kinds the discovery names, then the Namespaces where the caller
   may list one of them, under the same userAccessFilter), so the page reads exactly what the menu offered, whoever the caller is: a person who may not list Namespaces
   cluster-wide but may read rows in one unlabelled Namespace gets that Namespace from `~platform` on every page. The second step keeps the names of those WITHOUT the
   tenant label (tenancy.label) as `.platformNs`. Indent it with nindent to the list's own indentation.
@@ -68,7 +67,7 @@ def projectsView($sel): ($sel | map(select(. != "~platform"))) as $n | (($sel | 
 
 {{/*
   tenancy.platformStageAfter: the same steps, for a RESTAction whose own step reads `.platformNs` (in its path, its iterator or its filter). Call it with
-  (list ctx "stepName"): the first step then waits for the step named, so the chain is stepName, platformCrds, platformNs, and the step that reads `.platformNs`
+  (list ctx "stepName"): the first step then waits for the step named, so the chain is stepName, platformCrds, platformSharedVersions, platformSharedKinds, platformNs, and the step that reads `.platformNs`
   lists `platformNs` as ITS dependsOn. snowplow runs the steps that depend on nothing first and the others as they become ready, so a step that reads `.platformNs`
   without waiting for it may run before it is there. Only the filter that closes a RESTAction runs after every step; a step must wait. An empty name is
   tenancy.platformStage.
@@ -94,19 +93,41 @@ def projectsView($sel): ($sel | map(select(. != "~platform"))) as $n | (($sel | 
   filter: "[.platformCrds.items[]? | select(.status.resource != null) | .status.resource] | unique"
   continueOnError: true
   errorKey: platformCrdsError
+{{/* The kinds a person may read without may-list on the blueprint (restaction.projects, stage sharedKinds): from the API server's discovery, as the caller. */}}
+- name: platformSharedVersions
+  dependsOn:
+    name: platformCrds
+  path: /apis/composition.krateo.io
+  verb: GET
+  headers:
+    - 'Accept: application/json'
+  filter: "[.platformSharedVersions.versions[]? | {version: .version}]"
+  continueOnError: true
+  errorKey: platformSharedVersionsError
+- name: platformSharedKinds
+  dependsOn:
+    name: platformSharedVersions
+    iterator: ".platformSharedVersions"
+  path: ${ "/apis/composition.krateo.io/" + .version }
+  verb: GET
+  headers:
+    - 'Accept: application/json'
+  filter: "(.platformSharedKinds // .) as $r | [$r.resources[]? | select((.name | test(\"/\")) | not) | {plural: .name, kind: .kind, version: ($r.groupVersion | split(\"/\")[1])}]"
+  continueOnError: true
+  errorKey: platformSharedKindsError
 - name: platformNs
   path: /api/v1/namespaces
   verb: GET
   headers:
     - 'Accept: application/json'
   dependsOn:
-    name: platformCrds
+    name: platformSharedKinds
   continueOnError: true
   errorKey: platformNsError
   userAccessFilter:
     verb: list
     group: composition.krateo.io
-    resourcesFrom: "[ (.platformCrds // [])[] ]"
+    resourcesFrom: "[ ((.platformCrds // []) + ((.platformSharedKinds // []) | flatten | map(.plural)))[] ] | unique"
     namespaceFrom: .metadata.name
   filter: '[ (.platformNs.items // [])[] | select(({{ include "tenancy.labelSelect" (dict "ctx" $ctx "default" "krateo.io/tenant=true") }}) | not) | .metadata.name ]'
 {{- end -}}

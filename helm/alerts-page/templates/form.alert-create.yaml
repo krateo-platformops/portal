@@ -133,6 +133,11 @@ spec:
   widgetDataTemplate:
     - forPath: stringSchema
       expression: '${ .stringSchema }'
+    {{/* Without the Alert schema there is nothing to fill in and a save would write an empty alert: locked, with the schema's own sentence. */}}
+    - forPath: submitDisabled
+      expression: '${ .schemaMissing != false }'
+    - forPath: disabled
+      expression: '${ .schemaMissing != false }'
     {{/* The services with telemetry in the last hour, offered on `where` without closing it: an */}}
     {{/* expression nobody catalogued still submits (portal#228). Built by alert-formdef. The */}}
     {{/* Form reads `suggestions` from frontend 1.8.18; the CRD declares it from frontend-crds */}}

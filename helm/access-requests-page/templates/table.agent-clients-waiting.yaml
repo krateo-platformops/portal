@@ -50,11 +50,17 @@ spec:
     - valueKey: clientId
       title: Client ID
       titleKey: app.access-requests.clients.column-client-id
-      sizeToContent: true
+      wrap: true
+      minWidth: 200
     - valueKey: name
       title: Name (as sent)
       titleKey: app.access-requests.clients.column-name
-      width: 200
+      wrap: true
+      minWidth: 130
+      stackBelow: 640
+    - valueKey: note
+      title: Note
+      titleKey: app.access-requests.clients.column-note
       stackBelow: 640
     - valueKey: callback
       title: Callback
@@ -64,14 +70,12 @@ spec:
     - valueKey: scopes
       title: Scopes
       titleKey: app.access-requests.clients.column-scopes
+      wrap: true
+      minWidth: 110
       stackBelow: 640
     - valueKey: registered
       title: Registered
       titleKey: app.access-requests.clients.column-registered
-      stackBelow: 640
-    - valueKey: note
-      title: Note
-      titleKey: app.access-requests.clients.column-note
       stackBelow: 640
     dataSource: []
     actions:
@@ -148,10 +152,10 @@ spec:
          [ (.waiting // [])[] | [
             cell("clientId"; .clientId),
             (cell("name"; .name | dash) + { tooltip: .name }),
+            note,
             cell("callback"; .callback | dash),
             cell("scopes"; .scopes | dash),
             (if .registeredAt == "" then cell("registered"; "—") else (cell("registered"; .registeredAt) + { format: "ago" }) end),
-            note,
             cell("requestName"; .requestName)
          ] ] }
   resourcesRefs:

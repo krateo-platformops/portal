@@ -5,6 +5,8 @@
        done      the recorded result (S4 passed, S5 passed install only, S6 to S8 failed with the reason as recorded and, where the mockup draws one, a gloss); Run again, and, after a pass, Continue to Approve
        expired   the request is gone and last-test does not name the run (S9)
        unread    the result could not be read: say so, and offer Check again
+     THE VALUES PANEL (blueprint-sandbox-values-box) and the gated Run box (blueprint-sandbox-run-gated) take the place of blueprint-sandbox-actions when no run is in flight (none, done, expired): they read blueprint-onboard-render, because what
+     the chart needs is in the inspect answer, and so are not pushed. While a run is requested or running, and when the result cannot be read, blueprint-sandbox-actions (blueprint-onboard-state) is placed and follows the run live.
      The buttons are the last item of the card body (blueprint-sandbox-actions, a Flex that wraps) and not the card footer: the footer does not wrap, and at 390px Run again with its line and Continue to Approve did not fit side by side and were cut.
      Only the latest result is shown. One primary button per card: Run (or Run again after a failure), or Continue to Approve after a pass. */}}
 kind: Card
@@ -33,7 +35,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ ((((.sandbox.phase // "none") as $p | if $p == "none" then [ { resourceRefId: "blueprint-sandbox-intro" } ] + (if .sandbox.notAllowed == true then [ { resourceRefId: "blueprint-sandbox-notallowed" } ] else [] end) + [ { resourceRefId: "blueprint-sandbox-sends" } ] elif ($p == "unread" or $p == "unavailable") then [ { resourceRefId: "blueprint-sandbox-result" } ] elif $p == "done" and .sandbox.kind == "failed" and (.sandbox.reason // "") != "" then [ { resourceRefId: "blueprint-sandbox-failed" } ] + (if (.sandbox.gloss // "") != "" then [ { resourceRefId: "blueprint-sandbox-gloss" } ] else [] end) + [ { resourceRefId: "blueprint-sandbox-facts" } ] else (if .sandbox.alert == null then [] else [ { resourceRefId: "blueprint-sandbox-result" } ] end) + (if .sandbox.passedNote == true then [ { resourceRefId: "blueprint-sandbox-deleted" } ] else [] end) + [ { resourceRefId: "blueprint-sandbox-facts" } ] end)) + [ { resourceRefId: "blueprint-sandbox-actions" } ]) as $it | (if .prereq != null and (((.sandbox.phase // "none") | IN("none", "expired")) and (.sandbox.notAllowed != true) or ((.sandbox.phase // "none") == "done" and (.sandbox.kind == "failed" or (.prereq.state | IN("notmet", "notfound"))))) then [ { resourceRefId: "blueprint-sandbox-prereq-block" } ] else [] end) as $pre | ($it[0:-1] + $pre + $it[-1:]) }'
+    expression: '${ ((((.sandbox.phase // "none") as $p | if $p == "none" then [ { resourceRefId: "blueprint-sandbox-intro" } ] + (if .sandbox.notAllowed == true then [ { resourceRefId: "blueprint-sandbox-notallowed" } ] else [] end) + [ { resourceRefId: "blueprint-sandbox-sends" } ] elif ($p == "unread" or $p == "unavailable") then [ { resourceRefId: "blueprint-sandbox-result" } ] elif $p == "done" and .sandbox.kind == "failed" and (.sandbox.reason // "") != "" then [ { resourceRefId: "blueprint-sandbox-failed" } ] + (if (.sandbox.gloss // "") != "" then [ { resourceRefId: "blueprint-sandbox-gloss" } ] else [] end) + [ { resourceRefId: "blueprint-sandbox-facts" } ] else (if .sandbox.alert == null then [] else [ { resourceRefId: "blueprint-sandbox-result" } ] end) + (if .sandbox.passedNote == true then [ { resourceRefId: "blueprint-sandbox-deleted" } ] else [] end) + [ { resourceRefId: "blueprint-sandbox-facts" } ] end)) as $b | (if .prereq != null and (((.sandbox.phase // "none") | IN("none", "expired")) and (.sandbox.notAllowed != true) or ((.sandbox.phase // "none") == "done" and (.sandbox.kind == "failed" or (.prereq.state | IN("notmet", "notfound"))))) then [ { resourceRefId: "blueprint-sandbox-prereq-block" } ] else [] end) as $pre | ((.sandbox.phase // "none") as $q | if ($q | IN("none", "done", "expired")) then [ { resourceRefId: "blueprint-sandbox-values-box" } ] + $pre + [ { resourceRefId: "blueprint-sandbox-run-gated" } ] + (if .sandbox.next == true then [ { resourceRefId: "blueprint-sandbox-continue-box" } ] else [] end) else [ { resourceRefId: "blueprint-sandbox-actions" } ] end) as $t | ($b + $t)) }'
   resourcesRefs:
     items:
     - id: blueprint-sandbox-prereq-block
@@ -99,6 +101,24 @@ spec:
     - id: blueprint-sandbox-run-box
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: blueprint-sandbox-run-box
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: blueprint-sandbox-values-box
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-values-box
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: blueprint-sandbox-continue-box
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-continue-box
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
+      verb: GET
+    - id: blueprint-sandbox-run-gated
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-run-gated
       namespace: {{ $.Values.namespace }}
       resource: flexes
       verb: GET

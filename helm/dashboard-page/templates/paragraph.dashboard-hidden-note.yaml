@@ -22,7 +22,10 @@ spec:
     text: ""
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ if (.hidden // 0) == 0 then "" else (.hidden | tostring) + (if .hidden == 1 then " section is hidden." else " sections are hidden." end) + " " + (if .hidden == 1 then "It is" else "They are" end) + " still kept up to date." end }'
+  {{/* The sentence is a catalog message with the count in it (singular and plural); nothing is said while no section is hidden. The static text above stays empty on purpose. */}}
+  - forPath: textKey
+    expression: '${ if (.hidden // 0) == 0 then "" else "app.dashboard.hidden-note.text" end }'
+  - forPath: textParams
+    expression: '${ { hidden: (.hidden // 0) } }'
   resourcesRefs:
     items: []
