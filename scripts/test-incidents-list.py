@@ -140,7 +140,7 @@ def responses(**over):
     return r
 
 
-def resolve(resp, extras, read=None, all_ns=False):
+def resolve(resp, extras, read=None, all_ns=False, answer='stage'):
     """incidents-list over `resp`: a step's response, or a list of errors (as snowplow accumulates
     them under the errorKey) for a failed call."""
     ra = CH.get('RESTAction', 'incidents-list')
@@ -155,7 +155,13 @@ def resolve(resp, extras, read=None, all_ns=False):
     if read is None:
         inc = resp.get('incidents')
         read = sorted({(i.get('metadata') or {}).get('namespace') for i in (inc.get('items', []) if isinstance(inc, dict) else []) if (i.get('metadata') or {}).get('namespace')})
-    data['listAll'] = {'allowed': bool(all_ns)}   # may the caller list incidents cluster-wide (the access stage's answer)
+    # may the caller list incidents cluster-wide (the access stage's answer); answer='none' = the stage gave no answer, 'error' = it failed
+    if answer in ('empty-list', 'empty-object', 'no-allowed'):
+        data['listAll'] = {'empty-list': [], 'empty-object': {}, 'no-allowed': [{'status': 'x'}]}[answer]
+    elif answer == 'stage':
+        data['listAll'] = {'allowed': bool(all_ns)}
+    elif answer == 'error':
+        data['listAllError'] = ['boom']
     if read == 'ERROR':
         data['readNamespacesError'] = ['forbidden']
     else:
@@ -174,6 +180,11 @@ def ask(href):
 def expect(f, what, got, want):
     if got != want:
         f.append(f'{what}: got {got!r}, want {want!r}')
+
+
+def empty_said(wd):
+    """The key an empty-state Paragraph names and its range, which the catalog message turns into a sentence."""
+    return (wd['textKey'], (wd.get('textParams') or {}).get('range', ''))
 
 
 def widget_data(kind, name, out, extras=None):
@@ -240,7 +251,7 @@ def check_status_param():
            'firing with no incident (Pod restarts). Tell me whether anything here needs attention — grounded in the evidence on this page.')
     expect(f, 'empty state: the line in place of the cards', items_of('Card', 'incidents-list-card', out, {'status': 'closed'}),
            ['incidents-status-chips', 'incidents-empty'])
-    expect(f, 'empty state: the line says the range', widget_data('Paragraph', 'incidents-empty', out)['text'], 'No incident closed in the last 7 days.')
+    expect(f, 'empty state: the line says the range', empty_said(widget_data('Paragraph', 'incidents-empty', out)), ('app.incidents.empty.closed', '7d'))
     out = resolve(responses(), {'status': 'foo', 'projects': 'krateo-system'})
     href, prompt = ask(out['askHref'])
     expect(f, 'not a state: no rows, no chip active', (out['rows'], [c['active'] for c in out['chips']]), ([], [False] * 5))
@@ -253,12 +264,41 @@ def check_status_param():
 
 def check_empty_and_failed():
     f = []
-    out = resolve(responses(incidents={'items': []}), {})
+    out = resolve(responses(incidents={'items': []}), {}, all_ns=True)   # a caller who may list incidents everywhere and sees none: a really quiet platform
     _, prompt = ask(out['askHref'])
     expect(f, 'no incidents, an alert firing', prompt,
            'There are no incidents on this platform, and 3 alerts firing with no incident (API latency p95, Pod '
            'crashloop, Pod restarts). Tell me which alert to investigate first and why — grounded in the evidence on this page.')
-    expect(f, 'no incidents: the line', widget_data('Paragraph', 'incidents-empty', out)['text'], 'There are no incidents.')
+    expect(f, 'no incidents: the line', empty_said(widget_data('Paragraph', 'incidents-empty', out)), ('app.incidents.empty.none', '7d'))
+    # NOTHING SHARED IS NOT A QUIET PLATFORM (walk, 28 Dec): the namespaces the caller may list incidents in were read and there are none, cluster-wide is no, and no row came back.
+    nope = resolve(responses(incidents={'items': []}), {}, read=[])
+    expect(f, 'nothing shared: no chip carries a count (a 0 would claim a quiet platform)', [(c['label'], c['count']) for c in nope['chips']], [('All', None), ('Open', None)])
+    expect(f, 'nothing shared: every figure says it could not be read', [(s['title'], s['value'], s['detail']) for s in nope['stats']][:1], [('Open', '', 'could not be read')])
+    for st in ({}, {'status': 'closed'}):
+        o = resolve(responses(incidents={'items': []}), st, read=[])
+        expect(f, f'nothing shared {st or "(default)"}: the body is the refused-read alert (read-failed title, denied body), never "There are no incidents."',
+               (items_of('Card', 'incidents-list-card', o), (widget_data('Alert', 'incidents-no-access', o)['titleKey'], widget_data('Alert', 'incidents-no-access', o)['descriptionKey']), widget_data('Alert', 'incidents-no-access', o).get('actions')),
+               (['incidents-status-chips', 'incidents-no-access'], ('app.incidents.read-failed.title', 'app.incidents.read-failed.denied'), None))
+        expect(f, f'nothing shared {st or "(default)"}: the charts are not drawn', 'incidents-charts' in items_of('Flex', 'page-incidents', o), False)
+    # NO ANSWER IS NOT "NONE": empty, nowhere to list, and the cluster-wide question unanswered (missing or failed) = a failed read (its sentence, its Retry), never a 0.
+    for label, ans in (('the cluster-wide question got no answer', 'none'), ('the cluster-wide question failed', 'error'),
+                       ('the answer is []', 'empty-list'), ('the answer is {}', 'empty-object'), ('the answer has no allowed', 'no-allowed')):
+        o = resolve(responses(incidents={'items': []}), {}, read=[], answer=ans)
+        al = widget_data('Alert', 'incidents-read-failed', o)
+        expect(f, f'{label}: the failed-read state (alert with Retry), not "none" and not "not visible"; the page has no chart',
+               (o['failed'], items_of('Card', 'incidents-list-card', o), [a['resourceRefId'] for a in al['actions']], 'incidents-charts' in items_of('Flex', 'page-incidents', o), o['noAccess']),
+               (True, ['incidents-read-failed'], ['incidents-retry'], True, False))
+    rows_ok = resolve(responses(), {}, read=[], answer='none')
+    expect(f, 'at least one row: the rows, whatever the access question says', rows_ok['failed'], False)
+    really_empty = resolve(responses(incidents={'items': []}), {}, all_ns=True)
+    expect(f, 'allowed and empty: stays "There are no incidents.", charts as before',
+           (items_of('Card', 'incidents-list-card', really_empty), 'incidents-charts' in items_of('Flex', 'page-incidents', really_empty)),
+           (['incidents-status-chips', 'incidents-empty'], True))
+    failed5 = resolve(responses(incidents=['dial tcp: i/o timeout']), {}, read=[])
+    expect(f, 'a failed read (5xx) says it could not be read, not "not visible"', items_of('Card', 'incidents-list-card', failed5), ['incidents-read-failed'])
+    for label, kw in (('the namespaces could not be read', {'read': 'ERROR'}), ('a namespace is shared', {'read': ['krateo-system']}), ('cluster-wide', {'all_ns': True})):
+        o = resolve(responses(incidents={'items': []}), {}, **kw)
+        expect(f, f'{label}: the zero stays a zero', [c['count'] for c in o['chips'] if c['label'] == 'All'], [0])
     expect(f, 'no incidents: Open alone, a 0 and not a dash; the figures with nothing to say are not drawn', [(s['title'], s['value']) for s in out['stats']], [('Open', '0')])
     expect(f, 'no incidents: every figure neutral and plain, a 0 never red or orange',
            [(s['color'], s['highlight']) for s in out['stats']], [('', False)])
@@ -505,7 +545,7 @@ def check_search():
     expect(f, 'Ask Agentiko keeps it and says so', (href, prompt.endswith(' These are only the incidents matching the search "ORDERS".')),
            ('/incidents?q=ORDERS', True))
     none = resolve(responses(), {'q': 'zzz'})
-    expect(f, 'nothing matches: said', widget_data('Paragraph', 'incidents-empty', none, {'q': 'zzz'})['text'], 'No incident matches "zzz".')
+    expect(f, 'nothing matches: said', (widget_data('Paragraph', 'incidents-empty', none, {'q': 'zzz'})['textKey'], widget_data('Paragraph', 'incidents-empty', none, {'q': 'zzz'})['textParams']['q']), ('app.incidents.empty.no-match', 'zzz'))
     expect(f, 'nothing matches: the prompt says it, not "no incidents"', ask(none['askHref'])[1].startswith('No incident matches the search "zzz"; 5 incidents do not'), True)
     expect(f, 'the awaiting alerts are not searched', [a['name'] for a in none['awaiting']], [a['name'] for a in resolve(responses(), {})['awaiting']])
     return f
@@ -612,6 +652,83 @@ def check_cards_and_table():
     first = {c['valueKey']: c.get('stringValue') for c in table['dataSource'][0]}
     expect(f, 'the table row', (first['title'], first['category'], first['target'], first['state']), ('A', 'Permission', 'fireworksapps/fw-prod', 'Open'))
     expect(f, 'the state pill names its word by key', [(c['stringValue'], c.get('stringValueKey')) for c in table['dataSource'][0] if c['valueKey'] == 'state'], [('Open', 'app.incidents.state-word.open')])
+    return f
+
+
+def check_open_incident_of_an_alert_that_is_over_is_gray():
+    """Decision of 24 Dec: an Open incident is gray once its alert is over (the word stays "Open"), red only while the alert is active. An alert that
+    could not be read, one that no longer exists, one that is not evaluated or paused, and an incident with no alert are not "over": red."""
+    f = []
+    def al(state, evaluated=True, paused=False):
+        a = alert('a', 'A', state=state, paused=paused)
+        if evaluated:
+            a['status']['hyperdxAlertId'] = 'h1'
+        return a
+    def tone(alerts, alert_name='a', failed=False):
+        resp = {'incidents': {'items': [incident('i1', 'Open', ago(30), alert=alert_name)]}, 'alerts': ['boom'] if failed else {'items': alerts}}
+        out = resolve(resp, {'status': 'open'})
+        row = out['rows'][0]
+        return (row['state'], row['stateTone'])
+    cases = [('alert OK, evaluated', tone([al('OK')]), ('Open', 'OpenOver')),
+             ('alert firing', tone([al('ALERT')]), ('Open', 'Open')),
+             ('alert pending', tone([al('PENDING')]), ('Open', 'Open')),
+             ('alert OK but not evaluated', tone([al('OK', evaluated=False)]), ('Open', 'Open')),
+             ('alert OK but paused', tone([al('OK', paused=True)]), ('Open', 'Open')),
+             ('the alert no longer exists', tone([]), ('Open', 'Open')),
+             ('the alerts could not be read', tone([], failed=True), ('Open', 'Open')),
+             ('an incident with no alert', tone([al('OK')], alert_name=None), ('Open', 'Open'))]
+    for label, got, want in cases:
+        expect(f, 'Open incident, ' + label + ': the word stays, the tone says gray or red', got, want)
+    # the other states keep their own colour whatever the alert does
+    res = resolve({'incidents': {'items': [incident('v1', 'Verifying', ago(30), alert='a'), incident('r1', 'Resolved', ago(30), alert='a', resolved=ago(2))]}, 'alerts': {'items': [al('OK')]}}, {'status': 'all'})
+    expect(f, 'Verifying and Resolved are not touched', sorted((r['state'], r['stateTone']) for r in res['rows']), [('Resolved', 'Resolved'), ('Verifying', 'Verifying')])
+    # the counts do not change with the colour
+    c_over = resolve({'incidents': {'items': [incident('i1', 'Open', ago(30), alert='a')]}, 'alerts': {'items': [al('OK')]}}, {'status': 'open'})['counts']
+    c_red = resolve({'incidents': {'items': [incident('i1', 'Open', ago(30), alert='a')]}, 'alerts': {'items': [al('ALERT')]}}, {'status': 'open'})['counts']
+    expect(f, 'the filter counts are the same, over or firing', c_over, c_red)
+    # the line that says WHY: back to OK (with the time the alert carries), still firing, and nothing for an alert not read, not evaluated, paused or gone
+    def line(alerts, alert_name='a', failed=False, state='Open'):
+        resp = {'incidents': {'items': [incident('i1', state, ago(30), alert=alert_name)]}, 'alerts': ['boom'] if failed else {'items': alerts}}
+        row = resolve(resp, {'status': 'all'})['rows'][0]
+        return (row['alertLineKey'], row['alertLine'], row['alertLineParams']['when'] != '')
+    ok_t = al('OK'); ok_t['status']['okSince'] = '2026-12-24T03:00:00Z'
+    ok_s = al('OK'); ok_s['status']['stateSince'] = '2026-12-24T04:00:00Z'
+    expect(f, 'alert back to OK with okSince: the sentence with the time', line([ok_t]), ('app.incidents.cards.alert-over', 'Alert back to OK {when} · waiting for a person', True))
+    expect(f, 'alert back to OK, only stateSince: the time is that', line([ok_s])[0:1] + line([ok_s])[2:], ('app.incidents.cards.alert-over', True))
+    expect(f, 'alert back to OK, no time at all: the sentence without a time, none made up', line([al('OK')]), ('app.incidents.cards.alert-over-nowhen', 'Alert back to OK · waiting for a person', False))
+    expect(f, 'alert still firing', line([al('ALERT')]), ('app.incidents.cards.alert-firing', 'Alert still firing', False))
+    for label, got in (('pending', line([al('PENDING')])), ('not evaluated', line([al('OK', evaluated=False)])), ('paused', line([al('OK', paused=True)])), ('gone', line([])),
+                       ('unreadable', line([], failed=True)), ('no alert', line([al('OK')], alert_name=None)), ('Verifying, not Open', line([al('OK')], state='Verifying'))):
+        expect(f, 'no line for an alert ' + label, got[:2], ('', ''))
+    # the TABLE's cell is the short text; a dash (no text) only where none is planned, and where the alert could not be READ it says so
+    def cell(alerts, alert_name='a', failed=False, state='Open'):
+        resp = {'incidents': {'items': [incident('i1', state, ago(30), alert=alert_name)]}, 'alerts': ['boom'] if failed else {'items': alerts}}
+        row = resolve(resp, {'status': 'all'})['rows'][0]
+        return (row['alertCellKey'], row['alertCell'])
+    expect(f, 'table cell: back to OK with a time', cell([ok_t]), ('app.incidents.table.alert-over', 'Back to OK {when}'))
+    expect(f, 'table cell: back to OK without a time', cell([al('OK')]), ('app.incidents.table.alert-over-nowhen', 'Back to OK'))
+    expect(f, 'table cell: still firing', cell([al('ALERT')]), ('app.incidents.table.alert-firing', 'Still firing'))
+    expect(f, 'table cell: the alert could not be read says so', cell([], failed=True), ('app.incidents.table.alert-unread', "Couldn’t be read"))
+    for label, got in (('pending', cell([al('PENDING')])), ('not evaluated', cell([al('OK', evaluated=False)])), ('paused', cell([al('OK', paused=True)])), ('gone', cell([])),
+                       ('no alert', cell([al('OK')], alert_name=None)), ('Verifying, not Open', cell([al('OK')], state='Verifying')), ('unreadable but no alert named', cell([], alert_name=None, failed=True))):
+        expect(f, 'table cell: no text (a dash) for an alert ' + label, got, ('', ''))
+    # the scope line never says "no namespace" above incidents it shows
+    rows_ns = incident('i9', 'Open', ago(30), alert='a'); rows_ns['metadata']['namespace'] = 'team-a'
+    sc = resolve({'incidents': {'items': [rows_ns]}, 'alerts': {'items': [al('OK')]}}, {'status': 'all'}, read=[])['scope']['kind']
+    sc0 = resolve({'incidents': {'items': []}, 'alerts': {'items': []}}, {'status': 'all'}, read=[])['scope']['kind']
+    expect(f, 'incidents shown and an empty namespace list: the scope is the namespaces of the incidents; with none at all it says none', (sc, sc0), ('one', 'empty'))
+    # the card and the table colour from the tone
+    cards = CH.get('Listy', 'incidents-cards')['spec']['widgetData']['itemTemplate']
+    expect(f, 'the card draws the alert line in its own slot (statusNote), keyed, not in the cause or the Affected line',
+           (cards['statusNote'], cards['statusNoteKeyField'], cards['statusNoteParamsField'], cards['description'], cards['descriptionNote']), ('{alertLine}', 'alertLineKey', 'alertLineParams', '{cause}', '{affectedNote}'))
+    tcols = {c['valueKey']: c for c in CH.get('Table', 'incidents-table')['spec']['widgetData']['columns']}
+    expect(f, 'the table has an Alert column; on a phone the five secondary columns stack under the title and the state stays a column of its own', (tcols['alert']['titleKey'], [(k, tcols[k].get('stackBelow')) for k in ('cause', 'category', 'target', 'alert', 'age')], tcols['state'].get('stackBelow'), tcols['title'].get('stackBelow')), ('app.incidents.table.column-alert', [(k, 520) for k in ('cause', 'category', 'target', 'alert', 'age')], None, None))
+    expect(f, 'the card: the tile (and so its tag) is coloured by the tone, OpenOver gray', (cards['color']['value'], cards['color']['map']['Open'], cards['color']['map']['OpenOver']), ('{stateTone}', 'red', 'gray'))
+    out = resolve({'incidents': {'items': [incident('i1', 'Open', ago(30), alert='a')]}, 'alerts': {'items': [al('OK')]}}, {'status': 'open', 'view': 'table'})
+    table = widget_data('Table', 'incidents-table', out, {'view': 'table'})
+    expect(f, 'the table: the state tag is gray and still says Open', [(c['stringValue'], c['color']) for c in table['dataSource'][0] if c['valueKey'] == 'state'], [('Open', 'gray')])
+    ac = [c for c in table['columns'] if c['valueKey'] == 'alert']
+    expect(f, 'the resolved table has the Alert column and its cell says the sentence by key', (len(ac), ac[0].get('stackBelow'), [(c.get('stringValueKey'), c.get('stringValue')) for c in table['dataSource'][0] if c['valueKey'] == 'alert']), (1, 520, [('app.incidents.table.alert-over-nowhen', 'Back to OK')]))
     return f
 
 
@@ -789,11 +906,11 @@ def check_resolved_in_range():
                   {'status': 'resolved'})  # only r3, 20 days ago
     expect(f, 'none resolved in the range: zero, the empty line says the range',
            ({s['title']: s['value'] for s in out['stats']}.get('Resolved', 'not drawn'), out['rows'], items_of('Card', 'incidents-list-card', out, {'status': 'resolved'}),
-            widget_data('Paragraph', 'incidents-empty', out, {'status': 'resolved'})['text']),
-           ('not drawn', [], ['incidents-status-chips', 'incidents-empty'], 'No incident resolved in the last 7 days.'))
+            empty_said(widget_data('Paragraph', 'incidents-empty', out, {'status': 'resolved'}))),
+           ('not drawn', [], ['incidents-status-chips', 'incidents-empty'], ('app.incidents.empty.resolved', '7d')))
+    out24 = resolve(responses(incidents={'items': TIMED[:5]}), {'status': 'resolved', 'range': '24h'})
     expect(f, '24h: the empty line follows the range',
-           widget_data('Paragraph', 'incidents-empty', resolve(responses(incidents={'items': TIMED[:5]}), {'status': 'resolved', 'range': '24h'}),
-                       {'status': 'resolved', 'range': '24h'})['text'], 'No incident resolved in the last 24 hours.')
+           empty_said(widget_data('Paragraph', 'incidents-empty', out24, {'status': 'resolved', 'range': '24h'})), ('app.incidents.empty.resolved', '24h'))
     _, prompt = ask(out['askHref'])
     expect(f, 'none resolved in the range: the prompt says so', prompt,
            'No incident was resolved in the last 7 days; my 7 incidents are in other states or resolved before that, with '
@@ -857,7 +974,7 @@ def check_tile_routes():
            [(t, chip.get(t, '/incidents?projects=krateo-system&status=open&range=30d&view=table')) for t in ('Open', 'Analyzing', 'Verifying', 'Resolved')] + [('Time to resolve', '')])
     expect(f, 'Open is the Summary default, not the Full list one: it is named in the table view, the rest kept', out['stats'][0]['route'],
            '/incidents?projects=krateo-system&status=open&range=30d&view=table&q=a%20b')
-    zero = resolve(responses(incidents={'items': []}), {})
+    zero = resolve(responses(incidents={'items': []}), {}, all_ns=True)
     expect(f, 'a zero Open figure still routes (the others are not drawn at 0)', [s['route'] for s in zero['stats']], ['/incidents'])
     failed = resolve(responses(incidents=['dial tcp: i/o timeout']), ex)
     expect(f, 'a failed read is not clickable', [s['route'] for s in failed['stats']], [''] * 5)
@@ -983,7 +1100,7 @@ def check_admin_reads_every_namespace():
 
 
 CHECKS = [check_tenant_reads_its_namespace_only, check_admin_reads_every_namespace, check_default_is_open, check_full_list_shows_all, check_no_model_analysis, check_status_param, check_empty_and_failed, check_figures_and_charts, check_resolved_in_range, check_closed_in_range, check_tile_routes, check_routes,
-          check_search, check_layout, check_cards_and_table, check_ordinal, check_awaiting, check_severity_is_text_and_absent_when_unknown, check_columns_without_values_are_absent, check_display_names, check_filter_keys]
+          check_search, check_layout, check_cards_and_table, check_ordinal, check_awaiting, check_severity_is_text_and_absent_when_unknown, check_open_incident_of_an_alert_that_is_over_is_gray, check_columns_without_values_are_absent, check_display_names, check_filter_keys]
 
 
 def main():

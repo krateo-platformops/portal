@@ -21,9 +21,11 @@ spec:
     - resourceRefId: review-proposal-earlier-table
   widgetDataTemplate:
     - forPath: extraKey
-      expression: '${ "app.reviews.proposal-earlier.count" }'
+      expression: '${ if (.earlierUnread // false) then "app.reviews.proposal-earlier.unread" else "app.reviews.proposal-earlier.count" end }'
     - forPath: extraParams
-      expression: '${ { count: ((.earlierRows // []) | length) } }'
+      expression: '${ if (.earlierUnread // false) then {} else { count: ((.earlierRows // []) | length) } end }'
+    - forPath: items
+      expression: '${ if (.earlierUnread // false) then [] else [ { resourceRefId: "review-proposal-earlier-table" } ] end }'
   resourcesRefs:
     items:
     - id: review-proposal-earlier-table

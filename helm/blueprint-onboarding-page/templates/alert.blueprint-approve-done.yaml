@@ -19,9 +19,9 @@ spec:
     tag: Approved here
     tagKey: app.blueprint-onboarding.approve.level
     description: {{ include "portal.tenancyText" (list $ "Approved. Next, expose it to tenants." "Approved. Next, expose it to organizations.") | quote }}
-    descriptionKey: {{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.approve.done-description") }}
+    descriptionKey: {{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.approve.done-sentence") }}
   widgetDataTemplate:
   - forPath: descriptionParams
-    expression: '${ (.approval.approvedRecord // {}) as $r | { by: ($r.by // ""), version: ($r.version // ""), digest: ($r.digest // ""), metering: ($r.metering // "") } }'
+    expression: '${ (.approval.approvedRecord // {}) as $r | { by: ($r.by // ""), version: ($r.version // ""), digest: (($r.digest // "") | if test("^sha256:[0-9a-f]{12,}$") then .[0:11] + "…" + .[-4:] else . end), kind: ($r.metering // "" | if . == "adapter" or . == "host" then . else "other" end), metering: ($r.metering // "") } }'
   resourcesRefs:
     items: []

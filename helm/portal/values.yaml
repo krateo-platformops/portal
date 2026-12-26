@@ -113,17 +113,29 @@ marketplace:
   # @schema
   configMapName: blueprints-catalog-index
   # @schema
-  # description: With source=configmap, the blueprint RESTActions also read the live blueprints index (https://krateo-blueprints.github.io/charts/blueprints/index.yaml, through the blueprints-endpoint Secret) and add every chart a blueprint repository's release published there (krateo.io/source-repo annotation) whose name the ConfigMap does not carry, so a newly published blueprint gets its card without a new catalog release. Unreachable, it adds nothing. Unset means on; false keeps the marketplace to the ConfigMap and does not render the Secret (no runtime dependency on the external host).
+  # description: With source=configmap, the Marketplace also lists every chart a blueprint repository's release published on the live blueprints index (<blueprintsServerUrl>/charts/blueprints/index.yaml, krateo.io/source-repo annotation). The catalog fetcher (CronJob and first-fill Job marketplace-catalog-parts) reads that index, merges it with the catalog ConfigMap and keeps the result in the <configMapName>-charts-N parts, which the blueprint RESTActions read. When the index cannot be read, the old list stays and the status object <configMapName>-status says so (result, reason, failedSince). Unset means on; false keeps the marketplace to the catalog ConfigMap, with nothing asked outside the cluster.
   # type: boolean
   # @schema
   liveIndex: true
+  # THE CATALOG CHANNEL'S NETWORK (the built-in fetcher, marketplace-catalog-parts): besides DNS and the API server, its pods may open the port of the blueprints address below
+  # (443 for https), and by default port 6443, to every address outside the blocked ranges. That includes addresses INSIDE the cluster and private
+  # ranges: nothing but the ports limit where it may go. The cloud metadata addresses are always blocked. To keep it away from private ranges or the cluster's
+  # own network, list them in marketplace.registries.blockedCidrs (the registries fetcher shares that list). The fetch follows redirects up to five times, to
+  # https only. With the default marketplace.registries.apiServerEgress nothing needs
+  # setting for an API server on 443 or 6443 (kubeadm and kind: 6443); another port is set with apiServerEgress port and apiServerPorts, or the run fails after 90 s
+  # saying so.
+  # @schema
+  # description: The host of the krateo-blueprints Helm repos (no path, no trailing slash). The fetcher reads the blueprints channel's index at <this>/charts/blueprints/index.yaml and every chart it adds installs from that base. Empty means https://krateo-blueprints.github.io. Set it to a mirror inside an installation that reaches the host only by a proxy or a copy.
+  # type: string
+  # @schema
+  blueprintsServerUrl: ""
   # @schema
   # description: Registries the Marketplace reads besides the built-in one. One MarketplaceRegistry object per registry (Settings > Marketplace), fetched by a Job that records the result.
   # type: object
   # @schema
   registries:
     # @schema
-    # description: Render the MarketplaceRegistry and RegistryProbe kinds, the fetcher CronJob, its RBAC and the aggregated index ConfigMap.
+    # description: Render the ADDITIONAL registries: the MarketplaceRegistry and RegistryProbe kinds, their fetcher CronJob, RBAC, guards and aggregated index ConfigMap. This switch does NOT govern the built-in catalog: its parts, fetcher, Role and network rule render whether it is on or off (and below Kubernetes 1.30, where registries refuse to render).
     # type: boolean
     # @schema
     enabled: true
@@ -206,7 +218,7 @@ marketplace:
     # @schema
     apiServerCidrs: []
     # @schema
-    # description: How the fetcher's network policy lets it reach the Kubernetes API server. address (the default): by address, through apiServerCidrs or the open rule. port: by port only, to any address (apiServerPorts), for a cluster whose network treats the API server's address as the node itself, where no address rule ever matches it and the fetcher's results are never written.
+    # description: How the fetcher's network policy lets it reach the Kubernetes API server. address (the default): by address, through apiServerCidrs or the open rule. port: by port only, to any address (apiServerPorts), for a cluster whose network treats the API server's address as the node itself, where no address rule ever matches it and the fetcher's results are never written. With the default the catalog channel's pods may reach ports 443 and 6443 (the metadata addresses always excluded), which covers the API server of kind, kubeadm and managed clusters; an API server on another port needs port with apiServerPorts, or the catalog run fails after 90 s and its log names the address and port it did not reach.
     # type: string
     # enum: [address, port]
     # @schema

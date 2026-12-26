@@ -32,7 +32,7 @@ def syncTarget:
 | (pickItem([ {{ include "compositions.foundRows" . }}[]? | select(.metadata.name == $n and .metadata.namespace == $ns)
               | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace,
                  paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
-             (.apiVersion // ""); (.kind // "")) | map(.v)[0]) as $d
+             (.apiVersion // ""); hintKind) | map(.v)[0]) as $d
 | if $d == null then []
   else ([ ((.crds // []) + (.namedkind // []))[]? | select(.group == ($d.apiVersion | split("/")[0]) and .kind == $d.kind) ][0].plural // "") as $p
        | if $p == "" then [] else [ { plural: $p, namespace: $d.metadata.namespace, name: $d.metadata.name } ] end end;

@@ -88,7 +88,7 @@ spec:
           | (pickItem([ {{ include "compositions.foundRows" . }}[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false))
                         | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace,
                            paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
-                      (.apiVersion // ""); (.kind // "")) | map(.v)[0].kind // "") as $k
+                      (.apiVersion // ""); hintKind) | map(.v)[0].kind // "") as $k
           | [ .crds[]? | select((try ($k != "" and .kind == $k) catch false)) ]
       path: ${ "/api/v1/namespaces/" + .cdNamespace + "/configmaps/" + .plural + "-" + .version + "-jsonschema-configmap" }
       verb: GET
@@ -107,7 +107,7 @@ spec:
     | (pickItem([ {{ include "compositions.foundRows" . }}[]? | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false))
                   | {av: (.apiVersion // ""), k: (.kind // ""), n: .metadata.name, ns: .metadata.namespace,
                      paths: [ (.status.managed // [])[]? | .path? | strings ], v: .} ];
-                (.apiVersion // ""); (.kind // "")) | map(.v)[0] // {}) as $d
+                (.apiVersion // ""); hintKind) | map(.v)[0] // {}) as $d
     | (((.jsonschema // {}) | if type == "object" then .data else {} end) // {}) as $data
     | ((if ($data | type) == "object" then $data["values.schema.json"] else null end) // null) as $raw
     | routeSchema($raw; .openapi; ($d.apiVersion // ""); ($d.kind // "")) as $route

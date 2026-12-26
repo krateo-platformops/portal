@@ -82,7 +82,10 @@ spec:
       - { value: Merged, label: Merged, labelKey: app.builders.state.merged }
       - { value: Closed, label: Closed, labelKey: app.builders.state.closed }
       - { value: Registered, label: Registered, labelKey: app.builders.state.registered }
-      - { value: {{ $b.review }}, label: {{ $b.review }}, {{- if eq $key "blueprint" }} labelKey: app.builders.state.review {{- end }} }
+      - { value: {{ $b.review }}, label: {{ $b.review }}, labelKey: {{ if eq $key "blueprint" }}app.builders.state.review{{ else }}app.builders.state.change-request-open{{ end }} }
+      {{- if eq $key "controller" }}
+      - { value: Ready, label: Ready, labelKey: app.builders.state.controller-ready }
+      {{- end }}
     legendPosition: right
     height: 180
     data: []

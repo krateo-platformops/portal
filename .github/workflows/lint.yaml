@@ -145,6 +145,13 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-keyextras.py
 
+      # A text a widget computes from an English sentence has a catalog key beside it, or is listed with its reason in scripts/fixtures/computed-english-allow.json.
+      - name: Computed English texts carry a catalog key
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-computed-english.py
+
       # A page asks for its widgets one round at a time (a container's answer names its children); every level of nesting is one more round that waits for the one
       # before it. The budget (scripts/render-depth-budget.json) is the depth each page root and each named branch has today; a page that grows a round fails, and the
       # test runs the lint over a chart of its own so that it is known to fail.
@@ -169,6 +176,15 @@ jobs:
       # It needs sh, curl, jq and yq (all on the runner image).
       - name: registry fetcher script
         run: python3 scripts/test-registry-fetch.py
+
+      # The built-in catalog kept in parts by the fetcher: one list of names (read right, write right, fetcher, dashboard), the merge,
+      # a second run that writes nothing, a failed fetch that keeps the last good parts, air-gapped, too large, a changed address.
+      - name: catalog parts
+        run: python3 scripts/test-catalog-parts.py
+
+      # No RESTAction that reads the catalog asks the outside world while a person waits (the old catalogLive stage).
+      - name: no outside stage in the catalog readers
+        run: python3 scripts/lint-no-outside-stage.py
 
       # The fetcher's Kyverno policies, network fence and grants, rendered with helm (the CEL itself is proved on kind in the PR).
       - name: registry fetcher Kyverno parts
@@ -429,6 +445,13 @@ jobs:
       - name: Frontend secret-field rules
         run: npm ci --prefix scripts/frontend-secretjq --no-audit --no-fund
 
+      # No Form with a secret field carries an override the browser refuses to send (Reset password did).
+      - name: Secret forms send their overrides
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-secret-overrides.py
+
       - name: Widgets must be admitted by the frontend-crds at each chart's declared floor
         run: |
           set -euo pipefail
@@ -584,6 +607,12 @@ jobs:
             python3 scripts/lint-chart-keys.py --catalog "$RUNNER_TEMP/catalog" "$(basename "$fixture" .json)"
           done
 
+      - name: A chart named with no fixture is answered, not crashed on
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-lint-chart-keys-nofixture.py
+
       # --write on an unchanged tree must change no fixture: one that it would rewrite was edited by hand or merged with an entry twice.
       - name: Chart key fixtures are what --write produces
         run: |
@@ -697,6 +726,8 @@ jobs:
           python3 scripts/test-controller-builder.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           # Every Form notice carries a type the Form CRD lists: snowplow refuses the whole form otherwise.
           python3 scripts/test-form-notice-types.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+          # Every closed list (enum, maxLength, pattern, required, known keys) of a widget holds for what its widgetDataTemplate emits.
+          python3 scripts/test-widget-closed-lists.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           # The three builder pages as dashboards (mockup A4): each row's lifecycle state, the
           # chips, the figures, the cards and the charts, over the overview RESTActions' own jq.
           python3 scripts/test-builders-overview.py --crds "$RUNNER_TEMP/crds/frontend-crds"
@@ -811,6 +842,10 @@ jobs:
           python3 scripts/test-access-share.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           # Who gave a share: the Kyverno stamp on the labelled Roles and RoleBindings (render checks; the run is proved on kind).
           python3 scripts/test-share-created-by.py
+          # The shared list's warning by class of read, the table and the rows for each read, each guard broken once (plain jq).
+          python3 scripts/test-access-shared-unread.py
+          python3 scripts/test-catalog-step-unread.py
+          python3 scripts/test-rights-unread.py
           python3 scripts/test-no-secret-reads.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           # The user list keeps working where the telemetry store is not installed: the ClickHouse stage runs last, is skipped only on a positive empty
           # answer of the store's Service, and the page's filter does not need its entry; the four right probes are `access` stages.
@@ -1031,6 +1066,12 @@ jobs:
           grep '^version:' "$RUNNER_TEMP/crds/frontend-crds/Chart.yaml"
           python3 scripts/test-groups-page.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           python3 scripts/test-groups-page.py --floor
+      - name: Edit forms wait until the current values are read (six forms, five charts)
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-edit-forms-refuse-unread.py
+          python3 scripts/lint-edit-forms-unread.py
 
   # The /clusters root over the chart's own jq (the chips, the figures, Why, the namespace rule, the empty,
   # unreadable and partial-permission sentences), with every widget it resolves validated against
@@ -1093,6 +1134,19 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v5 @ 2026-11-23
         with:
           python-version: "3.12"
+      # test-blueprint-sandbox-values compiles the page's jq, and the programs its form sends to /jq, with snowplow's own compiler
+      # (a def that used keys_unsorted passed every local jq and failed in snowplow).
+      - name: Fetch the snowplow the installer pins
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/snowplow-path.py --checkout "$RUNNER_TEMP/snowplow"
+          echo "SNOWPLOW_SRC=$RUNNER_TEMP/snowplow" >> "$GITHUB_ENV"
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v5 @ 2026-11-23
+        with:
+          go-version-file: ${{ runner.temp }}/snowplow/go/snowplow/go.mod
+          cache: false
       - name: Blueprint onboarding, step 1, over the chart's own jq, evaluated
         run: |
           set -euo pipefail
@@ -1102,7 +1156,10 @@ jobs:
           python3 scripts/test-blueprint-reject.py
           python3 scripts/test-blueprint-new-version.py
           python3 scripts/test-blueprint-waiting-confirm.py
+          python3 scripts/test-confirmation-change-keys.py
+          python3 scripts/lint-tab-keys.py
           python3 scripts/test-blueprint-onboard-start.py
+          python3 scripts/test-blueprint-sandbox-values.py
           python3 scripts/test-onboard-prereq.py
 
   # /blueprints/onboard, step 4 (Approve) over the chart's own jq: one update writes the five approved.* keys (metering explicit, host when the chart
@@ -1131,6 +1188,10 @@ jobs:
           nproc
           python3 scripts/ci/run-side-by-side.py \
             "Blueprint onboarding, step 4: test-blueprint-approve" "python3 scripts/test-blueprint-approve.py" \
+            "Blueprint onboarding: every record write carries the version it read: test-record-write-version" "python3 scripts/test-record-write-version.py" \
+            "Blueprint onboarding: the rail's sandbox step is green only for a passed test of this digest, and the Approve sentences are keyed: test-onboarding-rail-test" "python3 scripts/test-onboarding-rail-test.py" \
+            "Blueprint onboarding: the rail ticks a step the page is not on only for evidence, on every step: test-onboarding-rail-done" "python3 scripts/test-onboarding-rail-done.py" \
+            "Blueprint onboarding: a new version while a version of another person is undecided (rule 62): test-newversion-pending" "python3 scripts/test-newversion-pending.py" \
             "Blueprint onboarding, step 4: test-blueprint-usage" "python3 scripts/test-blueprint-usage.py" \
             "Blueprint onboarding, step 3 (Sandbox test) and the Approve gate: test-blueprint-sandbox" "python3 scripts/test-blueprint-sandbox.py" \
             "Blueprint onboarding, step 3: test-onboarding-label-keys" "python3 scripts/test-onboarding-label-keys.py" \
@@ -1362,6 +1423,7 @@ jobs:
           jq --version
           python3 scripts/lint-jq-syntax.py
           python3 scripts/test-lint-jq-syntax.py
+          python3 scripts/lint-no-vendor-word.py
 
 
   # No tracked file names a person: the repository is public. Comments record the date and the decision reference,
@@ -1554,6 +1616,21 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-events-routes.py
 
+      # "No events recorded" is said only after the feed was read: a failed events call, a lookup that failed and an id that never resolved are
+      # "could not be read" (with the cause class), not an empty feed.
+      - name: Composition events say "could not be read" when the feed was not read
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-events-read-states.py
+
+      # The incidents strip of the composition page keeps one "could not be read" row after a failed read; it used to disappear, which read as "no incidents".
+      - name: Composition incidents strip says "could not be read" after a failed read
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-incidents-unread.py
+
       # Ready=Unknown must not render as progress. Same job for the same reason as its neighbours:
       # it needs helm and jq, and runs the chart's own jq rather than a copy.
       - name: Composition resources readiness, over the chart's own jq
@@ -1622,6 +1699,13 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-editdef.py
 
+      # A widget's template says something its CRD admits when the answer has nothing in the field (an object for a payload, a string for a key).
+      - name: Widgets valid when the data is absent
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-widgets-valid-when-data-absent.py
+
       # The composition Values tab's typed list (composition-values) and the upgrade signal's widgets (composition detail redesign A1).
       - name: Composition detail values list and upgrade signal, over the chart's own jq
         run: |
@@ -1631,6 +1715,7 @@ jobs:
           python3 scripts/test-composition-upgrade.py
           python3 scripts/test-composition-detail-notes.py
           python3 scripts/test-detail-presence.py
+          python3 scripts/test-compositions-create-locked.py
           python3 scripts/test-composition-created-by.py
           python3 scripts/test-composition-graph.py
           python3 scripts/test-composition-resources-shared.py
@@ -1719,6 +1804,12 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-tenancy-label.py
           python3 scripts/test-tenancy-label.py --controls
+
+      # The declared gate's strings against the guard's own examples (blueprint-rollout gate-examples.json), byte for byte.
+      - name: Blueprint gate strings match the guard's examples
+        run: |
+          set -euo pipefail
+          python3 scripts/test-blueprint-gate.py
 
       # The shell's docs links ConfigMap and the Agentiko licence access RESTAction.
       - name: Shell docs links and licence access, over the chart's own jq
@@ -1950,6 +2041,8 @@ jobs:
           python3 scripts/test-marketplace-entry.py
           python3 scripts/test-marketplace-where.py
           python3 scripts/test-marketplace-evidence.py
+          python3 scripts/test-marketplace-approval-reads.py
+          python3 scripts/test-marketplace-levels.py
           python3 scripts/test-marketplace-cluster-prereq.py
       # The Marketplace install form says what installing does, lists the prerequisites the chart declares
       # (as declared, not checked) and says a refusal in one sentence. Runs the chart's own jq.
@@ -2031,6 +2124,7 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-link-kind.py
+          python3 scripts/test-composition-link-hints.py
 
       # A write to a composition never changes the version it is on: the address of Pause, Delete, Sync now and the edit form is the version
       # the composition's own label names (when served), not the one the page read it through. Over the chart's own jq.
@@ -2039,6 +2133,14 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-write-version.py
+
+      # Did the page read the compositions? One value (portal.compositionsRead) for the list, the dashboard, the cluster pages, the resource page,
+      # reconciliation and search: a failed by-name read is "could not read" (or a partial list), never "none". Over the chart's own jq.
+      - name: Compositions read as one value, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-compositions-read.py
 
       # The edit form of a person who holds a composition by name only: the schema comes from the cluster's OpenAPI, which marks no secret, so every
       # free text is hidden (schema and value), lists and maps of text are left out, and no text value is in the RESTAction's answer. Over the chart's own jq.
@@ -2064,6 +2166,21 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-listed-once.py
+
+      # A picker lists each composition once: a kind served at several versions answers a list at every one of them, so a read per version
+      # offered the same application once per version. Run over real answers of an API server (scripts/fixtures/served-versions).
+      - name: A picker lists each composition once, over real answers
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-choices-once.py
+
+      # The composition page lists the service desk requests raised for it, found by the composition's uid; the composition is read as the caller.
+      - name: Composition requests card, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-composition-requests.py
 
       # A tenant who cannot list the nested kind's CompositionDefinition still reaches its page from a link that names the kind.
       - name: Composition kind discovery for a caller who cannot list its definition, over the chart's own jq
@@ -2258,6 +2375,46 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           jq --version
           python3 scripts/test-detail-merge-one-entry.py
+
+      # The tenant names of the Namespaces read (tenancy.ownerNamesDef) search each list once: x4 the Namespaces, x4 the time, in snowplow's own jq,
+      # with a square control that must read red; the old and the new answers are compared when the base tree is given (not in CI).
+      - name: The tenant names grow about linearly
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-owner-names-scale.py
+
+      # The composition's resource graph (compositions.graphDefs) reads each list once: x2 the resources, at most x2.5 the time, in snowplow's own jq, with a square control that
+      # must read red; the old and the new drawings are compared when the base tree is given (not in CI).
+      - name: The resource graph grows about linearly
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-graph-scale.py
+
+      # The share RESTActions search each list once: the time of the final filter and of the iterators grows about linearly with the number of
+      # shares and of compositions (x4 the size, x4 the time), measured in snowplow's own jq, with a control that is square and must read red.
+      - name: The share lists grow about linearly
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-share-scale.py
+
+      # The share forms and "Finish sharing" read the composition again as the button is pressed (frontend readFirst): the RESTAction they name is a plain read,
+      # the version rule picks what the definitions allow, the two checks stop a composition that is gone or was created again, and the reference comes from that
+      # read. Snowplow's own jq, with a control (a RESTAction with a POST step must be found).
+      - name: The share writes take their reference from a fresh read
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-share-fresh-read.py
+
+      # The share forms ask their fields in the promised order, in the text of the schema (a schema built as an object comes out alphabetical: tojson sorts the keys).
+      - name: The share forms ask their fields in order
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-share-field-order.py
 
   # The root-pages overviews (slices 1 and 3a) and the filter helper every filtered
   # overview page shares. portal.facets: the copies of _facets.tpl are byte-identical and its counts,
@@ -2454,6 +2611,9 @@ jobs:
           python3 scripts/test-alert-incident-presence.py
           # The alert page links to the composition it is about, by the incident page's rule, only for a caller who may read it.
           python3 scripts/test-alert-composition-link.py
+          # The Alerts list links each alert to its service, by the same rule, with one check per distinct composition; the page is as it was when none has one.
+          python3 scripts/test-alerts-service-link.py
+          python3 scripts/test-alert-pending-since.py
           python3 scripts/test-alerts-empty-state.py
           python3 scripts/test-alerts-create-preview.py
           python3 scripts/test-alert-detail-facts.py
@@ -2627,7 +2787,7 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
           jq --version
-          python3 scripts/test-audit-page.py --floor
+          python3 scripts/test-audit-page.py --floor --clickhouse
 
   # The Controller Builder's preview (controller-render-draft) answers with blueprint-render-draft's
   # `objects`/`error`, so the frontend's verdict handling reads it unchanged. Every way it can go —

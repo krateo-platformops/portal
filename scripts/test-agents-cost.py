@@ -447,8 +447,8 @@ def check_call_identity_text():
 # the gateway span's ids.
 BASE = 1700000000
 # 26.8-alpine, the multi-arch index digest, through Google's Docker Hub mirror (shared runners get 429 from Docker Hub).
-# CI pulls exactly this; CLICKHOUSE_IMAGE overrides it locally.
-CLICKHOUSE_IMAGE = 'mirror.gcr.io/clickhouse/clickhouse-server@sha256:f5443f9ffa48f0154cdd50cab39fed732201762574a27f04f1f564bbba81832d'
+# CI pulls exactly this (scripts/_clickhouse_image.py, shared with test-audit-page.py); CLICKHOUSE_IMAGE overrides it locally.
+from _clickhouse_image import CLICKHOUSE_IMAGE  # noqa: E402
 TABLES = (
     "CREATE TABLE otel_logs (Timestamp DateTime64(9), TraceId String, SpanId String, ScopeName String, ServiceName String, "
     "LogAttributes Map(String, String)) ENGINE = Memory;\n"

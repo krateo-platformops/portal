@@ -15,14 +15,15 @@ spec:
     name: obs-alerts
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: ""
+    text: There are no alerts.
+    textKey: app.alerts.empty.none
     type: secondary
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ (if .failed then (if .readSlug == "denied" then "You can’t read the alerts. Ask an administrator for access." else "The alerts can’t be read right now." end) elif (.q // "") != "" and (.total // 0) == 0 then "No alert matches \"" + .q + "\"." elif .status == "open-incidents" and (.incidentsFailed // false) then "The incidents could not be read, so which alerts have an unresolved incident is unknown." elif .status == "all" then "There are no alerts." else ({ alert: ("Nothing is firing: all " + ((.total // 0) | tostring) + " alerts are quiet."), "not-evaluated": "Every alert is evaluated.", pending: "No alert is pending.", ok: "No alert is OK.", "open-incidents": "No alert has an unresolved incident." }[.status] // "No alert is in this state.") end) }'
-  {{/* A failed read's text is a catalog key the RESTAction chooses (readSlug: refused or not); the other one-line texts stay literal. */}}
+  {{/* The text is a catalog key: a failed read's key comes from the RESTAction (readSlug: refused or not), the other sentences are chosen here from the state with a literal map; the search and the count ride as params. */}}
   - forPath: textKey
-    expression: '${ .emptyKey // "" }'
+    expression: '${ if (.emptyKey // "") != "" then .emptyKey elif (.q // "") != "" and (.total // 0) == 0 then "app.alerts.empty.no-match" elif .status == "open-incidents" and (.incidentsFailed // false) then "app.alerts.empty.incidents-unread" elif .status == "all" or (.total // 0) == 0 then "app.alerts.empty.none" else ({ alert: "app.alerts.empty.quiet", "not-evaluated": "app.alerts.empty.all-evaluated", pending: "app.alerts.empty.none-pending", ok: "app.alerts.empty.none-ok", "open-incidents": "app.alerts.empty.none-with-incident" }[.status] // "app.alerts.empty.other-state") end }'
+  - forPath: textParams
+    expression: '${ { q: (.q // ""), total: (.total // 0) } }'
   - forPath: type
     expression: '${ if .failed or (.status == "open-incidents" and (.incidentsFailed // false)) then "warning" else "secondary" end }'
   resourcesRefs:

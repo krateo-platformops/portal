@@ -30,6 +30,9 @@ spec:
       verb: GET
       headers:
         - 'Accept: application/json'
+      {{/* A blueprint that is not installed answers 404: that is content (`missing`: the page says so and leads back to Blueprints), not a failed resolve that takes the whole page down. */}}
+      continueOnError: true
+      errorKey: compdefError
     {{/* Raw values.schema.json (authoring order intact) from the per-version jsonschema */}}
     {{/* ConfigMap the core-provider/cdc publishes: <resource>-<version>-jsonschema-configmap */}}
     {{/* (resource = the plural from the compdef status; version = the apiVersion's v-segment). */}}
@@ -134,7 +137,7 @@ spec:
       {{/* OBJECTS, not names: the form names each namespace as the namespace menu does (annotation */}}
       {{/* krateo.io/display-name, else label krateo.io/tenant-user, else the namespace itself). */}}
       {{/* With tenancy.tenantsBy=label each object also says whether it is the platform's (it lacks the tenant label); the main filter reads it as .platformNs. */}}
-      filter: '[.namespaces.items[] | { ns: .metadata.name, name: ((.metadata.annotations // {})["krateo.io/display-name"] // (.metadata.labels // {})["krateo.io/tenant-user"] // "") }{{ if eq (include "tenancy.tenantsBy" .) "label" }} + { platform: (({{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant=true") }}) | not) }{{ end }}]'
+      filter: '[.namespaces.items[]? | { ns: .metadata.name, name: ((.metadata.annotations // {})["krateo.io/display-name"] // (.metadata.labels // {})["krateo.io/tenant-user"] // "") }{{ if eq (include "tenancy.tenantsBy" .) "label" }} + { platform: (({{ include "tenancy.labelSelect" (dict "ctx" . "default" "krateo.io/tenant=true") }}) | not) }{{ end }}]'
   {{/* The returned schemaSpec is the CRD's spec schema with two RESERVED-KEY identity fields */}}
   {{/* PREPENDED: `__composition_name__` (the user-entered instance name) + `__composition_namespace__` */}}
   {{/* (the BLUEPRINT namespace where the CompositionDefinition lives / the RDC controller watches — */}}
@@ -220,7 +223,8 @@ spec:
     # A READ THAT FAILED IS NOT "STILL BEING REGISTERED": when neither source resolved and a read of the schema ConfigMap or of the
     # CRD failed for a reason other than "not there" (a refusal, a timeout, an error), the form says it could not be read (a refusal says
     # the role cannot read it). Both "not there" (404) keeps the registering sentence: the kind is not generated yet.
-    | ([ (.jsonschemaError // null), (.crdError // null) ] | map(select(. != null and . != []))) as $readErrs
+    | ((((.compdef // {}) | if type == "object" then length else 0 end) == 0) and ((.compdefError // null) != null) and ((.compdefError | readCauseKind) == "notfound")) as $missing
+    | ([ (.compdefError // null), (.jsonschemaError // null), (.crdError // null) ] | map(select(. != null and . != []))) as $readErrs
     | (if ($readErrs | length) > 0 and (($readErrs | readCauseKind) != "notfound") then ($readErrs | readCauseKind) else "" end) as $unreadCause
     | if ($cdApiVersion | contains("/") | not)
          or ((.compdef.status.resource // "") == "")
@@ -242,6 +246,7 @@ spec:
             propertiesToHide: [],
             initialValues: { __owner: $ownerKey },
             optionRefs: [],
+            missing: $missing,
             apiVersion: "", kind: "", resource: "", createNamespace: "", notices: [] }
       else
     ($cdApiVersion | split("/")[1]) as $ver
@@ -293,7 +298,7 @@ spec:
     | ((.compdef.spec.chart.repo // "") as $dbp | (.compdef.spec.chart.version // "") as $dcur
        | ((.operators.entries[$dbp]? // []) | map(objects)) as $ov | (([ $ov[] | select(.version == $dcur) ] | first) // $ov[0] // null)) as $opEntry
     | ([ (.defCrds // []) | (if type == "array" then . else [.] end) | flatten | .[] | objects | select((.metadata? // null) != null) | select(any((.status.conditions // [])[]?; .type == "Established" and .status == "True")) | .metadata.name ]) as $defsFound
-    | definitionsLock($opEntry; (.operators // {}); $defsFound; (.defCrdsError // null)) as $defs
+    | (if .operators == null then { state: "unchecked", lock: false, pack: "", packId: "", names: [] } else definitionsLock($opEntry; (.operators // {}); $defsFound; (.defCrdsError // null)) end) as $defs
     # A FIXED NAMESPACE THE CALLER MAY NOT CREATE IN is said as that, not as "no namespace": the caller may well create elsewhere. The list above is read already filtered by the caller's right over the namespaces that exist, so a namespace missing from it is one the caller may not create in (the operator page checks that it exists before it sends the person here).
     | ($fixedNs != "" and $noNs) as $fixedDenied
         # `default` only when there is one: a null default on an enum with no values is not a value.
@@ -507,6 +512,7 @@ spec:
         # True when the caller may create in no namespace: the Form then disables its submit (form.blueprint-create).
         noNamespace: $noNs,
         definitions: $defs,
+        missing: false,
         notice: "",
         propertiesToHide: $hidden,
         initialValues: { __owner: $draftKey },

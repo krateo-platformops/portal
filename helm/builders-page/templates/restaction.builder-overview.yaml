@@ -66,6 +66,7 @@ spec:
          | .value | select(readCauseKind != "notfound") ]) as $bad
     | ($bad | errCause) as $readErr
     | ($bad | errCause) as $readCause
+    | ($bad | readCauseSlug) as $readCauseSlug
     | ($readErr != "") as $unread
     | (
     {{- include "builders.myDraftsFilter" $ | nindent 4 }}
@@ -91,11 +92,11 @@ spec:
         review: "fa-code-pull-request", merged: "fa-code-merge", live: "fa-circle-check", unread: "fa-circle-question", closed: "fa-circle-xmark" } as $icons
     | $cfg.colors as $colors
     | {"Resume": "app.builders.step.resume", "Publish": "app.builders.step.publish", "Install": "app.builders.step.install", "See why": "app.builders.step.see-why", "Open change request": "app.builders.step.open-change-request", "Onboard": "app.builders.step.onboard", "Open blueprint": "app.builders.step.open-blueprint", "Open": "app.builders.step.open"} as $CTK
-    | {"Failed": "app.builders.state.failed", "Needs a step": "app.builders.state.action", "To onboard": "app.builders.state.onboard", "Ready to publish": "app.builders.state.ready", "Draft": "app.builders.state.draft", "In review": "app.builders.state.review", "Merged": "app.builders.state.merged", "Not readable": "app.builders.state.not-readable", "Closed": "app.builders.state.closed", "Registered": "app.builders.state.registered", "To install": "app.builders.state.to-install", "Closed · install if merged": "app.builders.state.closed-install-if-merged", "Publish failed": "app.builders.state.publish-failed", "Reconciling": "app.builders.state.reconciling", "Pushed": "app.builders.state.pushed", "Publishing": "app.builders.state.publishing", "Needs attention": "app.builders.state.attention", "All": "app.builders.state.all"} as $LK
+    | {"Failed": "app.builders.state.failed", "Needs a step": "app.builders.state.action", "To onboard": "app.builders.state.onboard", "Ready to publish": "app.builders.state.ready", "Draft": "app.builders.state.draft", "In review": "app.builders.state.review", "Merged": "app.builders.state.merged", "Not readable": "app.builders.state.not-readable", "Closed": "app.builders.state.closed", "Registered": "app.builders.state.registered", "To install": "app.builders.state.to-install", "Closed · install if merged": "app.builders.state.closed-install-if-merged", "Publish failed": "app.builders.state.publish-failed", "Reconciling": "app.builders.state.reconciling", "Pushed": "app.builders.state.pushed", "Publishing": "app.builders.state.publishing", "Needs attention": "app.builders.state.attention", "All": "app.builders.state.all", "Merged · next step": "app.builders.state.merged-next-step", "Closed · merge not reported": "app.builders.state.closed-merge-unknown", "Ready": "app.builders.state.controller-ready", "Change request open": "app.builders.state.change-request-open"} as $LK
     | {"Previewed with your permissions. Open it to publish the change request.": "app.builders.row.desc-draft-ready", "Not previewed yet. Resume it, then preview it against this cluster.": "app.builders.row.desc-draft-new", "The publish failed before a change request was opened. Open it to see which file was refused.": "app.builders.row.desc-publish-failed", "Closed, and the provider does not report whether it merged. If it did, install it so it shows on the Blueprints page.": "app.builders.row.desc-closed-install", "Merged. Install it, so it shows on the Blueprints page.": "app.builders.row.desc-merged-install", "{{ include "portal.tenancyText" (list $ "Registered, and not approved here yet. Onboard it: validate and test it, approve it, then expose it to tenants." "Registered, and not approved here yet. Onboard it: validate and test it, approve it, then expose it to organizations.") }}": "{{ include "portal.tenancyKey" (list $ "app.builders.row.desc-to-onboard") }}", "Registered.": "app.builders.row.desc-live", "Registered, and in the marketplace.": "app.builders.row.desc-live-market", "Registered. Approved here.": "app.builders.row.desc-live-approved", "Registered, and in the marketplace. Approved here.": "app.builders.row.desc-live-market-approved", "Merged. Its CompositionDefinition exists and core-provider is still reconciling it.": "app.builders.row.desc-reconciling", "Merged.": "app.builders.row.desc-merged", "Closed without merging.": "app.builders.row.desc-closed", "The branch is pushed. The change request opens next.": "app.builders.row.desc-pushed", "Committing the files.": "app.builders.row.desc-publishing", "Waiting for a review.": "app.builders.row.desc-review"} as $DK
     | {"Krateo certified": "app.builders.path.certified", "Approved here": "app.builders.path.approved", "Onboarding": "app.builders.path.onboarding", "Registered": "app.builders.path.registered", "Community": "app.builders.path.community"} as $PK
-    | {"Failed": "app.builders.state.failed", "Needs a step": "app.builders.state.action", "To onboard": "app.builders.state.onboard", "Ready to publish": "app.builders.state.ready", "Draft": "app.builders.state.draft", "In review": "app.builders.state.review", "Merged": "app.builders.state.merged", "Not readable": "app.builders.state.not-readable", "Closed": "app.builders.state.closed", "Registered": "app.builders.state.registered", "To install": "app.builders.state.to-install", "Closed · install if merged": "app.builders.state.closed-install-if-merged", "Publish failed": "app.builders.state.publish-failed", "Reconciling": "app.builders.state.reconciling", "Pushed": "app.builders.state.pushed", "Publishing": "app.builders.state.publishing", "Needs attention": "app.builders.state.attention", "All": "app.builders.state.all", "Drafts": "app.builders.tile.drafts", "Change request open": "app.builders.tile.review-open"} as $TK
-    | {"the publish failed": "app.builders.tile.caption-publish-failed", "registered, not approved here": "app.builders.tile.caption-not-approved", "merged, installed, not approved": "app.builders.tile.caption-onboard"} as $CK
+    | {"Failed": "app.builders.state.failed", "Needs a step": "app.builders.state.action", "To onboard": "app.builders.state.onboard", "Ready to publish": "app.builders.state.ready", "Draft": "app.builders.state.draft", "In review": "app.builders.state.review", "Merged": "app.builders.state.merged", "Not readable": "app.builders.state.not-readable", "Closed": "app.builders.state.closed", "Registered": "app.builders.state.registered", "To install": "app.builders.state.to-install", "Closed · install if merged": "app.builders.state.closed-install-if-merged", "Publish failed": "app.builders.state.publish-failed", "Reconciling": "app.builders.state.reconciling", "Pushed": "app.builders.state.pushed", "Publishing": "app.builders.state.publishing", "Needs attention": "app.builders.state.attention", "All": "app.builders.state.all", "Drafts": "app.builders.tile.drafts", "Change request open": "app.builders.tile.review-open", "Ready": "app.builders.state.controller-ready"} as $TK
+    | {"the publish failed": "app.builders.tile.caption-publish-failed", "registered, not approved here": "app.builders.tile.caption-not-approved", "merged, installed, not approved": "app.builders.tile.caption-onboard", "no change request opened": "app.builders.tile.caption-no-change-request", "tag a release, then install": "app.builders.tile.caption-tag-install", "a definition or the publish failed": "app.builders.tile.caption-def-or-publish-failed", "register, install or credentials": "app.builders.tile.caption-register-install-credentials"} as $CK
     | now as $now
     # THE VIEW: the Summary (""), the Full list ("table"), or one the builder adds (builders.overviews
     # views: the Controller Builder's RestDefinitions). The figures and the state chips belong to the
@@ -303,13 +304,15 @@ spec:
         if $c == "oldest" then (if $oldestReview == null then "none open" else "oldest open {age:" + ($oldestReview | todate) + "}" end)
         elif $c == "readyDrafts" then n($counts.ready; "ready to publish"; "ready to publish")
         elif $c == "merged" then n($mergedIn; "merged"; "merged") + " in " + $rangeText
-        elif $c == "approved" then (if $recsKnown then n([ $rows[] | select(.bucket == "live" and .approved == true) ] | length; "Approved here"; "Approved here") else "could not be read" end)
+        elif $c == "approved" then (if $recsKnown then n([ $rows[] | select(.bucket == "live" and .approved == true) ] | length; "Approved here"; "Approved here") else "Approved here: could not be read" end)
         elif $c == "kinds" then "serving every kind they define"
         else $c end;
       def captionKey($c):
         if $c == "oldest" then (if $oldestReview == null then { captionKey: "app.builders.tile.caption-none-open", captionParams: {} } else { captionKey: "app.builders.tile.caption-oldest", captionParams: { when: ("{age:" + ($oldestReview | todate) + "}") } } end)
         elif $c == "readyDrafts" then { captionKey: "app.builders.tile.caption-ready-drafts", captionParams: { count: $counts.ready } }
-        elif $c == "approved" then (if $recsKnown then { captionKey: "app.builders.tile.caption-approved", captionParams: { count: ([ $rows[] | select(.bucket == "live" and .approved == true) ] | length) } } else { captionKey: "app.builders.tile.caption-unread", captionParams: {} } end)
+        elif $c == "approved" then (if $recsKnown then { captionKey: "app.builders.tile.caption-approved", captionParams: { count: ([ $rows[] | select(.bucket == "live" and .approved == true) ] | length) } } else { captionKey: "app.builders.tile.caption-approved-unread", captionParams: {} } end)
+        elif $c == "merged" then { captionKey: "app.builders.tile.caption-merged", captionParams: { count: $mergedIn, range: $range } }
+        elif $c == "kinds" then { captionKey: "app.builders.tile.caption-serving-all-kinds", captionParams: {} }
         else { captionKey: ($CK[$c] // ""), captionParams: {} } end;
       .
     | {
@@ -372,6 +375,16 @@ spec:
                     elif $q != "" and $counts.all == 0 then "Nothing matches \"" + $qRaw + "\". Clear the search to see everything."
                     elif $counts.all == 0 then "Nothing has been built with the " + $cfg.title + " yet, and you have no draft. Start one with the button above: it is saved as you work."
                     elif $state == "attention" then "Nothing needs you: no failed publish, no step waiting, no draft. All shows every " + $cfg.noun + "."
-                    else "No " + $cfg.noun + " is in this state." end)
+                    else "No " + $cfg.noun + " is in this state." end),
+        {{/* The same sentences as catalog keys, with the values they name: {builder} is the page's proper name, {noun} picks the word
+             (the catalog says page, blueprint, or controller for anything else), and the cause is one of the three the sentence has
+             words for (denied, unreachable, other), never the jq text above. */}}
+        emptyKey: (if ($stateValid | not) then "app.builders.empty.bad-state"
+                   elif $unread and $counts.all == 0 then "app.builders.empty.unread"
+                   elif $q != "" and $counts.all == 0 then "app.builders.empty.no-match"
+                   elif $counts.all == 0 then "app.builders.empty.none-yet"
+                   elif $state == "attention" then "app.builders.empty.attention"
+                   else "app.builders.empty.none-in-state" end),
+        emptyParams: { builder: $cfg.title, noun: $cfg.noun, q: $qRaw, cause: ($readCauseSlug | if . == "unexpected" then "other" else . end) }
       }
 {{- end }}

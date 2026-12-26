@@ -119,8 +119,8 @@ def cond(type_, status, reason, message=''):
     return {'type': type_, 'status': status, 'reason': reason, 'message': message}
 
 
-def run_cards(program, conditions_list):
-    items = [{'metadata': {'name': f'cd{i}', 'namespace': 'ns'}, 'spec': {'chart': {'version': '1.0.0'}},
+def run_cards(program, conditions_list, items=None):
+    items = items if items is not None else [{'metadata': {'name': f'cd{i}', 'namespace': 'ns'}, 'spec': {'chart': {'version': '1.0.0'}},
               'status': ({'conditions': c} if c is not None else {})} for i, c in enumerate(conditions_list)]
     with tempfile.NamedTemporaryFile('w', suffix='.jq', delete=False) as fh:
         fh.write(program)
@@ -184,6 +184,28 @@ def check_cards(program, snap):
         if have != (state, color, reason):
             out.append(f'card, {label}: got {have}, want {(state, color, reason)}')
     return out
+
+
+def check_waking(program):
+    """A blueprint whose controller is waking up can be used: the card says `waking` only for Ready False/Creating with ControllerActive True,
+    scale-to-zero on and the kind generated; never for a first installation, a controller that is not running, or a blueprint without the field."""
+    ca = lambda status, reason: cond('ControllerActive', status, reason)
+    creating = [cond('Ready', 'False', 'Creating', 'x'), SYNCED_OK, ca('True', 'Running')]
+    notrun = [cond('Ready', 'False', 'ControllerNotRunning', 'x'), SYNCED_OK, ca('True', 'Running')]
+    resting = [cond('Ready', 'True', 'ScaledToZero'), SYNCED_OK, ca('False', 'ScaledToZero')]
+
+    def item(name, conds, scale=None, api='composition.krateo.io/v1-0-0'):
+        spec = {'chart': {'version': '1.0.0'}}
+        if scale is not None:
+            spec['controller'] = {'scaleToZero': scale}
+        return {'metadata': {'name': name, 'namespace': 'ns'}, 'spec': spec, 'status': {'apiVersion': api, 'conditions': conds}}
+    cases = [('waking', item('waking', creating, True), True, 'installing'), ('first installation', item('first', creating, True, api=''), False, 'installing'),
+             ('no field', item('plain', creating), False, 'installing'), ('declared false', item('off', creating, False), False, 'installing'),
+             ('not running after two minutes', item('lost', notrun, True), False, 'failed'), ('resting', item('rest', resting, True), False, 'ready'),
+             ('no controller answer', item('noca', creating[:2], True), False, 'installing')]
+    got = run_cards(program, None, [c[1] for c in cases])
+    return [f'waking, {label}: got {(card.get("waking"), card.get("readyState"))}, want {(want, state)}'
+            for (label, _, want, state), card in zip(cases, got) if (card.get('waking'), card.get('readyState')) != (want, state)]
 
 
 ACTIONS = os.path.join(REPO, 'helm', 'portal', 'templates', '_reason-actions.tpl')
@@ -319,7 +341,7 @@ def main():
     with open(ACTIONS, encoding='utf-8') as fh:
         actions_text = fh.read()
     doc = gen.load_tables(json_dir)[gen.CD]
-    failures = check_defs(snap, *read_defs(defs_text)) + check_cards(program, snap) + check_teardown(doc, actions_text) + check_alert_keys(doc, actions_text)
+    failures = check_defs(snap, *read_defs(defs_text)) + check_cards(program, snap) + check_waking(program) + check_teardown(doc, actions_text) + check_alert_keys(doc, actions_text)
     for f in failures:
         print(f'[FAIL] {f}')
     if not failures:

@@ -1,0 +1,23 @@
+{{/* The heading of the Critical actions table: a Table draws no title of its own. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-gate-title
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: Critical actions
+    textKey: app.blueprint-onboarding.approve.gate-title-count
+    strong: true
+  widgetDataTemplate:
+  - forPath: textParams
+    expression: '${ { count: ((.approval.declaredGate.actions // []) | length) } }'
+  resourcesRefs:
+    items: []

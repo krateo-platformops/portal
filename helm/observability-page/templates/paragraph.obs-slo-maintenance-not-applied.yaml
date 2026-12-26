@@ -15,9 +15,9 @@ spec:
   - forPath: text
     expression: '${ .maintenance.notApplied.text // "" }'
   - forPath: textKey
-    expression: '${ .maintenance.notApplied.textKey }'
+    expression: '${ (.maintenance.notApplied.textKey // "") }'
   - forPath: textParams
-    expression: '${ .maintenance.notApplied.textParams }'
+    expression: '${ (.maintenance.notApplied.textParams // {}) }'
   apiRef:
     name: obs-slo
     namespace: {{ $.Values.namespace }}

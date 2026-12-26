@@ -20,7 +20,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name, namespace, apiVersion, kind]
+  keyExtras: [name, namespace, apiVersion, kind, plural]
   apiRef:
     name: composition-events
     namespace: {{ $.Values.namespace }}
@@ -48,6 +48,8 @@ spec:
       {{/* title, its latest message under it (the object is this page's own composition, so it is not repeated). */}}
       ellipsis: true
       primaryText: '{title}'
+      {{/* A row that carries `titleKey` (the "none" and "could not be read" rows) is written in the viewer's language from the catalog. */}}
+      primaryTextKeyField: titleKey
       subPrimaryText: '{detail}'
       {{/* The time is a token the browser writes in the viewer's zone ("3 minutes ago"), on the right of the row as the canvas draws it, not a line beneath. */}}
       secondaryText: '{when}'
@@ -59,6 +61,9 @@ spec:
     {{/* ts "" → formatRelativeTime passes it through blank). .namespace / .compositionId are */}}
     {{/* RA-echoed, so the message is built server-side, nothing guessed. */}}
     - forPath: dataSource
-      expression: '${ (.list // []) as $evts | if ($evts | length) == 0 then [ { title: "No events recorded for this composition", detail: "", titleKey: "app.compositions.events.none", type: "Empty", ts: "", when: "", route: "" } ] else ($evts | map({ message: (.message // ""), reason: (.reason // ""), type: (if (.type // "") == "Warning" then "Warning" else "Normal" end), ref: ((.involvedObject.kind // "") + "/" + (.involvedObject.name // "")), ts: (.lastTimestamp // .firstTimestamp // .eventTime // ""), route: (.route // "") }) | group_by([.reason, .ref]) | map((sort_by(.ts) | last) as $l | { title: ($l.reason + (if length > 1 then " ×" + (length | tostring) else "" end)), detail: $l.message, type: $l.type, ts: $l.ts, when: (if ($l.ts | length) > 0 then "{ago:" + $l.ts + "}" else "" end), route: $l.route }) | sort_by(.ts) | reverse | .[:5]) end }'
+      expression: '${ (.list // []) as $evts | if (.state // "ok") == "unread" then [ { title: ({ "app.compositions.events.unread-denied": "The events could not be read (access was denied).", "app.compositions.events.unread-unreachable": "The events could not be read (the source did not answer).", "app.compositions.events.unread-unexpected": "The events could not be read (an unexpected error)." }[.unreadKey // ""] // "The events could not be read right now."), detail: "", titleKey: (.unreadKey // "app.compositions.events.unread"), type: "Empty", ts: "", when: "", route: "" } ] elif ($evts | length) == 0 then [ { title: "No events recorded for this composition", detail: "", titleKey: "app.compositions.events.none", type: "Empty", ts: "", when: "", route: "" } ] else ($evts | map({ message: (.message // ""), reason: (.reason // ""), type: (if (.type // "") == "Warning" then "Warning" else "Normal" end), ref: ((.involvedObject.kind // "") + "/" + (.involvedObject.name // "")), ts: (.lastTimestamp // .firstTimestamp // .eventTime // ""), route: (.route // "") }) | group_by([.reason, .ref]) | map((sort_by(.ts) | last) as $l | { title: ($l.reason + (if length > 1 then " ×" + (length | tostring) else "" end)), detail: $l.message, type: $l.type, ts: $l.ts, when: (if ($l.ts | length) > 0 then "{ago:" + $l.ts + "}" else "" end), route: $l.route }) | sort_by(.ts) | reverse | .[:5]) end }'
+    {{/* One line each only for real events, whose whole text is in the tooltip. The sentence of the synthetic row (no events, or could not be read) says something and must wrap: at 390 px there is no hover. */}}
+    - forPath: itemTemplate.ellipsis
+      expression: '${ ((.state // "ok") == "ok") and (((.list // []) | length) > 0) }'
   resourcesRefs:
     items: []

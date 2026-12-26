@@ -1,0 +1,16 @@
+{{/* One calm line in the record drawer when a read behind it failed (the moments or the people of a change): the facts that could not be read are left out, and without this line the record would look complete. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-record-unread
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, auditSignins, recTime, recUser, recAction, recRawAction, recResource, recResourceBase, recResourceServer, recMemberGroup, recName, recNamespace, recOutcome, recCode, recGroup, recDenial, recStatus, recMethod, recGrant, recApprover, recIdpClient, recIdpCred, recIdpFields, recIdpBroker, recIdpAccount, recSubresource, recIncomplete, recRid, recPhase, recTraceKept, recTraceId]
+  widgetData:
+    text: Some details of this record couldn’t be read.
+    textKey: app.audit.drawer.details-unread
+    type: secondary
+  resourcesRefs:
+    items: []

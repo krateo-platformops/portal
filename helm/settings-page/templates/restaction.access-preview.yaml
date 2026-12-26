@@ -109,6 +109,8 @@ spec:
         { capability: {{ $c.label | quote }},
           capabilityKey: {{ printf "app.settings.preview.cap-%s" ($c.key | kebabcase) | quote }},
           scope: {{ if $c.cluster }}"cluster"{{ else }}$ns{{ end }},
+          {{/* A check that was not answered (its own SubjectAccessReview failed) is `evaluated: false`: the table says "Unavailable" for that row, never "No access". */}}
+          evaluated: ((.sar_{{ $c.key }}.evaluated) // false),
           allowed: ((.sar_{{ $c.key }}.allowed) // false) }
         {{- end }}
       ]

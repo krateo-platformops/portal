@@ -1,0 +1,25 @@
+{{/* The Change values button when the form cannot be used (the viewer is not an approver, the platform's sandbox does not read saved values, or the chart has no input the form can draw): present, disabled, named as the enabled one; the reason is the line
+under it (blueprint-sandbox-values-note). Never hidden. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-values-change-off
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  widgetData:
+    label: Change values
+    labelKey: app.blueprint-onboarding.sandbox-values.change
+    type: default
+    icon: fa-pen
+    disabled: true
+    clickActionId: none
+    actions:
+      navigate:
+        - id: none
+          type: navigate
+          path: /blueprints/onboard
+  resourcesRefs:
+    items: []

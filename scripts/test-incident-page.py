@@ -147,8 +147,7 @@ def check_chips(chart):
     out, w = page(incident(), 'chips', EARLIER + LATER, alert(), chart)
     expect(f, 'chips: alert link, state, since, ordinal; no composition',
            ids(w['incident-detail-chips']['items']),
-           ['incident-alert-link', 'incident-alert-state', 'incident-fact-sep-0', 'incident-alert-oksince', 'incident-fact-sep-1', 'incident-alert-ordinal',
-            'incident-fact-sep-2', 'incident-started'])
+           ['incident-alert-link', 'incident-alert-state', 'incident-alert-oksince', 'incident-alert-ordinal', 'incident-started'])
     unknown = alert()
     unknown['status'] = {'hyperdxAlertId': 'hdx-1'}
     out, w = page(incident(), 'unknown alert state', EARLIER + LATER, unknown, chart)
@@ -156,6 +155,9 @@ def check_chips(chart):
     expect(f, 'ordinal counts earlier incidents only', w['incident-alert-ordinal']['text'], '4th incident from this alert')
     out, w = page(incident(), 'first', LATER, alert(), chart)
     expect(f, 'the first one', w['incident-alert-ordinal']['text'], 'First incident from this alert')
+    expect(f, 'no separator widget between the facts: a widget of its own was left at a line end when the line wrapped', [i for i in ids(w['incident-detail-chips']['items']) if 'sep' in i], [])
+    expect(f, 'the facts are set apart by a large gap, and the plain-text ones are in the small size of the Next step line',
+           (w['incident-detail-chips'].get('gap'), [w[n].get('size') for n in ('incident-alert-ordinal', 'incident-started')]), ('large', ['small', 'small']))
     for k in ('ref', 'refRoute'):
         if k in out:
             f.append(f'incident-detail still emits {k}')
@@ -169,7 +171,7 @@ def check_chips_in_the_viewers_language(chart):
     f = []
     out, w = page(incident(), 'gone', EARLIER + LATER, None, chart)
     expect(f, 'alert gone: the statement, no state tag, no link', ids(w['incident-detail-chips']['items']),
-           ['incident-alert-text', 'incident-fact-sep-0', 'incident-alert-ordinal', 'incident-fact-sep-1', 'incident-started'])
+           ['incident-alert-text', 'incident-alert-ordinal', 'incident-started'])
     t = w['incident-alert-text']
     expect(f, 'alert gone: one sentence with its name, by key',
            (t['text'], t['textKey'], t['textParams']),
@@ -337,7 +339,7 @@ def check_evidence(chart):
            [('5', 'alerts', ALERT, NS, f'/resources/{NS}/observability.krateo.io/v1alpha1/alerts/{ALERT}'),
             ('6', 'Pod', CH, NS, f'/resources/{NS}/core/v1/pods/{CH}'),
             ('7', 'Node', NODE, '—', f'/resources/cluster/core/v1/nodes/{NODE}'),
-            ('8', 'krateoobservabilities', 'krateo-observability', NS, f'/compositions/{NS}/krateo-observability')])
+            ('8', 'krateoobservabilities', 'krateo-observability', NS, f'/compositions/{NS}/krateo-observability?apiVersion=composition.krateo.io%2Fv0-1-45&plural=krateoobservabilities')])
     expect(f, 'trace cites the numbers shown, sorted, duplicates and out-of-range dropped',
            [s['content'].rpartition(' · ')[2] if ' · Evidence ' in s['content'] else '' for s in w['incident-trace']['items']],
            ['Evidence 5', 'Evidence 1, 2', '', 'Evidence 4, 6, 7'])
@@ -369,7 +371,7 @@ def check_object_refs(chart):
     cases = [('object', 'apps/v1/deployments/shop/web', ('Deployment', 'web', 'shop', '/resources/shop/apps/v1/deployments/web')),
              ('object', 'v1/nodes/node-1', ('Node', 'node-1', '—', '/resources/cluster/core/v1/nodes/node-1')),
              ('object', 'composition.krateo.io/v0-1-45/krateoobservabilities/krateo-system/krateo-observability',
-              ('krateoobservabilities', 'krateo-observability', 'krateo-system', '/compositions/krateo-system/krateo-observability')),
+              ('krateoobservabilities', 'krateo-observability', 'krateo-system', '/compositions/krateo-system/krateo-observability?apiVersion=composition.krateo.io%2Fv0-1-45&plural=krateoobservabilities')),
              ('object', 'kubectl get deployments.apps web -n shop', None),
              ('object', 'installer/chart/files/component-pins.yaml:4880', None),
              ('object', 'observability.krateo.io/Alert/krateo-system/sre-pod-crashloop', None),

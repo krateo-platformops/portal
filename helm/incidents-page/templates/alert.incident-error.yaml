@@ -1,5 +1,6 @@
-{{/* A failed root-cause analysis: the incident stays Open with status.error set and no scripts. */}}
-{{/* The page shows the error here, verbatim, and Close stays available. */}}
+{{/* A failed root-cause analysis. alert-provider closes the incident itself after a first (or a person's) analysis without a usable fix, */}}
+{{/* so the sentence depends on the state (incident-detail .failedKind: closed | open); a Closed-by-a-person or Resolved incident has no notice. */}}
+{{/* The provider's own error text is a row of the details, never in this sentence. */}}
 kind: Alert
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -19,7 +20,9 @@ spec:
     showIcon: true
     description: ''
   widgetDataTemplate:
-  - forPath: description
-    expression: '${ (.errorText // "") + " — no fix was proposed. Close the incident; while the alert still fires, a later firing opens a new incident with a fresh analysis, unless another open one describes the same problem." }'
+    - forPath: description
+      expression: '${ .failedText // "" }'
+    - forPath: descriptionKey
+      expression: '${ .failedTextKey // "" }'
   resourcesRefs:
     items: []

@@ -37,6 +37,14 @@ spec:
         successMessage: Submitted
         successMessageKey: app.blueprint-onboarding.newversion.submitted
         errorMessage: '${ {{ include "blueprint.guardRefusal" . }}  }'
+        errorMessageCases:
+        - status: '409'
+          when: '${ (.response.message // "") | test("the object has been modified") }'
+          key: app.blueprint-onboarding.record.changed
+        - when: '${ (.response.message // "") | test("\\[rule 62\\]$") }'
+          key: app.blueprint-onboarding.newversion.pending-refused
+        onErrorSetExtras:
+          lostRace: changed
         payload: {}
         payloadToOverride:
         - { name: 'data["chart.at"]', value: '${ now | todate }' }
@@ -46,7 +54,7 @@ spec:
   - forPath: submitDisabled
     expression: '${ (.update.submit // null) == null }'
   - forPath: actions.rest[0].payload
-    expression: '${ { data: (.update.submit // {}) } }'
+    expression: '${ { data: (.update.submit // {}) } + {{ include "blueprint.rvMeta" . }} }'
   - forPath: actions.rest[0].onSuccessNavigateTo
     expression: '${ "/blueprints/onboard?name=" + .name + "&step=approve" }'
   resourcesRefs:

@@ -175,7 +175,7 @@ def main():
     table = get(docs, 'Table', 'obs-alerts')['spec']
     if 'severity' not in [c['valueKey'] for c in table['widgetData']['columns']]:
         f.append('no Severity column')
-    cells = jq(template(table['widgetDataTemplate'][0]['expression']), {'rows': [dict(row(sev), name='a', routeNs='n', routeName='a'), dict(row(alert(specs[0])), name='b', routeNs='n', routeName='b')]})
+    cells = jq(template(next(t for t in table['widgetDataTemplate'] if t['forPath'] == 'dataSource')['expression']), {'rows': [dict(row(sev), name='a', routeNs='n', routeName='a'), dict(row(alert(specs[0])), name='b', routeNs='n', routeName='b')]})
     got = [next(c for c in r if c['valueKey'] == 'severity') for r in cells]
     if (got[0].get('kind'), got[0].get('stringValue'), got[0].get('color')) != ('tag', 'High', 'orange') or got[1].get('stringValue') != '—':
         f.append(f'the severity cells: {got}')
@@ -207,6 +207,23 @@ def main():
     got = jq(tags, {'stateLabel': 'OK', 'stateColor': 'green', 'paused': True})
     if len(got) != 2 or got[1].get('labelKey') != 'app.alerts.detail.tag-paused':
         f.append(f'the Paused pill: {got}')
+
+    # A person who may not read the alert gets no state pill and no Edit, Pause or Delete; one who may keeps them.
+    for who, probe, shown in [('refused', {'mayGet': {'allowed': False}}, False), ('allowed', {'mayGet': {'allowed': True}}, True)]:
+        refused_page = jq(detail, {'name': 'a1', 'namespace': 'team-a', 'alert': {} if not shown else alert({'threshold': 5, 'interval': '5m'}), 'incidents': {'items': []},
+                                   'mayCreate': {'allowed': True}, 'mayUpdate': {'allowed': True}, 'mayDelete': {'allowed': True}, **probe})
+        pills = jq(tags, refused_page)
+        if bool(pills) != shown or refused_page.get('canUpdate') != shown or refused_page.get('canDelete') != shown:
+            f.append(f'a caller who is {who} on the alert: pills {pills}, canUpdate {refused_page.get("canUpdate")}, canDelete {refused_page.get("canDelete")}')
+    # The severity word is a catalog key, as in the alerts list.
+    sev_page = page(alert({'threshold': 5, 'interval': '5m', 'severity': 'High'}))
+    sev = next((x for x in sev_page.get('facts', []) if x['label'] == 'Severity'), {})
+    if sev.get('valueKey') != 'app.incidents.severity.high' or sev.get('value') != 'High':
+        f.append(f'the Severity fact: {sev}')
+    sev_row = row(alert({'threshold': 5, 'interval': '5m', 'severity': 'High'}))
+    cell_expr = get(docs, 'Table', 'obs-alerts')['spec']['widgetDataTemplate']
+    if 'app.incidents.severity.high' not in json.dumps(cell_expr):
+        f.append('the alerts list severity tag has no stringValueKey')
 
     # Firing with no incident opened: what to do next follows what the caller may read (the provider's logs are an administrator's), each in its own widget.
     firing = alert({'threshold': 5, 'interval': '5m'}, {'state': 'ALERT', 'conditions': [{'type': 'OpensIncidents', 'status': 'True'}]})

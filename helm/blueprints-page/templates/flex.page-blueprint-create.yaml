@@ -42,12 +42,18 @@ spec:
       - resourceRefId: create-form-card
   widgetDataTemplate:
     - forPath: items
-      expression: '${ [ { resourceRefId: "blueprint-create-page-header" }, { resourceRefId: "create-wizard" } ] + (if (.definitions.lock // false) == true then [ { resourceRefId: "alert-blueprint-create-definitions" } ] else [] end) + [ { resourceRefId: "create-form-card" } ] }'
+      expression: '${ if (.missing // false) == true then [ { resourceRefId: "blueprint-create-page-header" }, { resourceRefId: "blueprint-create-missing" } ] else [ { resourceRefId: "blueprint-create-page-header" }, { resourceRefId: "create-wizard" } ] + (if (.definitions.lock // false) == true then [ { resourceRefId: "alert-blueprint-create-definitions" } ] else [] end) + [ { resourceRefId: "create-form-card" } ] end }'
   resourcesRefs:
     items:
       - id: alert-blueprint-create-definitions
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: alert-blueprint-create-definitions
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
+      - id: blueprint-create-missing
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-create-missing
         namespace: {{ $.Values.namespace }}
         resource: alerts
         verb: GET

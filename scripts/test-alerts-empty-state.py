@@ -107,8 +107,8 @@ def main():
     chips = 'alerts-status-chips'
     cases = [
         ('no alert at all', dict(failed=False, total=0, matched=0, q='', mayCreate=True), ['alerts-empty-intro', 'alerts-empty-actions', 'alerts-empty-services']),
-        ('no alert at all, a caller who may not create (a tenant): no intro or service list, New alert drawn disabled', dict(failed=False, total=0, matched=0, q='', mayCreate=False), ['alerts-empty', 'alerts-empty-new']),
-        ('no alert at all, the create probe unanswered', dict(failed=False, total=0, matched=0, q=''), ['alerts-empty', 'alerts-empty-new']),
+        ('no alert at all, a caller who may not create (a tenant): no intro or service list, and no second New alert (the header draws it, greyed, with its reason)', dict(failed=False, total=0, matched=0, q='', mayCreate=False), ['alerts-empty']),
+        ('no alert at all, the create probe unanswered', dict(failed=False, total=0, matched=0, q=''), ['alerts-empty']),
         ('no alert matches the search', dict(failed=False, total=3, matched=0, q='zzz'), [chips, 'alerts-empty']),
         ('the read failed', dict(failed=True, total=0, matched=0, q=''), ['alerts-empty']),
         ('none in this state', dict(failed=False, total=4, matched=0, q=''), [chips, 'alerts-empty']),

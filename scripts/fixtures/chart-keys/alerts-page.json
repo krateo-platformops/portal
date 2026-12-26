@@ -9,6 +9,9 @@
     "Paragraph/alerts-empty text"
   ],
   "emitted": {
+    "Form/alert-edit notices": [
+      "app.shared.edit.values-unread"
+    ],
     "Listy/alerts-cards dataSource": [
       "app.alerts.cards.signal-in",
       "app.alerts.signal.log-value",
@@ -55,11 +58,26 @@
       "app.alerts.incidents.no",
       "app.alerts.incidents.no-until",
       "app.alerts.incidents.yes",
+      "app.incidents.cause.analyzing",
+      "app.incidents.cause.failed",
+      "app.incidents.cause.human",
+      "app.incidents.cause.no-agent",
+      "app.incidents.severity.critical",
+      "app.incidents.severity.high",
+      "app.incidents.severity.low",
+      "app.incidents.severity.medium",
       "app.incidents.state-word.analyzing",
       "app.incidents.state-word.closed",
       "app.incidents.state-word.open",
       "app.incidents.state-word.resolved",
       "app.incidents.state-word.verifying"
+    ],
+    "RESTAction/alert-editdef": [
+      "app.alerts.create.schema-missing-help",
+      "app.alerts.create.schema-missing-help-denied",
+      "app.alerts.create.schema-missing-help-notfound",
+      "app.alerts.create.schema-missing-help-other",
+      "app.alerts.create.schema-missing-title"
     ],
     "RESTAction/alert-formdef": [
       "app.alerts.create.aggregation-help",
@@ -80,6 +98,11 @@
       "app.alerts.create.namespace-title",
       "app.alerts.create.runbook-help",
       "app.alerts.create.runbook-title",
+      "app.alerts.create.schema-missing-help",
+      "app.alerts.create.schema-missing-help-denied",
+      "app.alerts.create.schema-missing-help-notfound",
+      "app.alerts.create.schema-missing-help-other",
+      "app.alerts.create.schema-missing-title",
       "app.alerts.create.severity-help",
       "app.alerts.create.severity-title",
       "app.alerts.create.threshold-help",
@@ -103,7 +126,9 @@
     ],
     "RESTAction/obs-alerts": [
       "app.alerts.cards.foot",
+      "app.alerts.cards.foot-pending",
       "app.alerts.cards.list",
+      "app.alerts.cards.open-service",
       "app.alerts.cards.range-24h",
       "app.alerts.cards.range-30d",
       "app.alerts.cards.range-7d",
@@ -135,6 +160,15 @@
       "app.alerts.stats.title-open-incidents",
       "app.alerts.stats.title-pending"
     ],
+    "Table/obs-alerts columns": [
+      "app.alerts.table.column-alert",
+      "app.alerts.table.column-composition",
+      "app.alerts.table.column-every",
+      "app.alerts.table.column-fires-when",
+      "app.alerts.table.column-incidents",
+      "app.alerts.table.column-severity",
+      "app.alerts.table.column-state"
+    ],
     "Table/obs-alerts dataSource": [
       "app.alerts.detail.fires-when",
       "app.alerts.detail.tag-paused",
@@ -143,7 +177,11 @@
       "app.alerts.state.firing",
       "app.alerts.state.not-evaluated-one",
       "app.alerts.state.ok",
-      "app.alerts.state.pending"
+      "app.alerts.state.pending",
+      "app.incidents.severity.critical",
+      "app.incidents.severity.high",
+      "app.incidents.severity.low",
+      "app.incidents.severity.medium"
     ],
     "Tabs/alert-detail-tabs items": [
       "app.alerts.detail.tab-incidents",
@@ -165,6 +203,13 @@
     "Alert/alert-detail-no-incident-logs": {
       "description": "app.alerts.detail.no-incident-check-logs",
       "title": "app.alerts.detail.no-incident-title"
+    },
+    "Alert/alert-detail-run-warning": {
+      "description": [
+        "app.alerts.detail.not-running-why",
+        "app.alerts.detail.not-running-why-error"
+      ],
+      "title": "app.alerts.detail.not-running"
     },
     "Alert/alert-detail-signal-note": {
       "description": [],
@@ -328,7 +373,17 @@
       "text": []
     },
     "Paragraph/alerts-empty": {
-      "text": []
+      "text": [
+        "app.alerts.empty.all-evaluated",
+        "app.alerts.empty.incidents-unread",
+        "app.alerts.empty.no-match",
+        "app.alerts.empty.none",
+        "app.alerts.empty.none-ok",
+        "app.alerts.empty.none-pending",
+        "app.alerts.empty.none-with-incident",
+        "app.alerts.empty.other-state",
+        "app.alerts.empty.quiet"
+      ]
     },
     "Paragraph/alerts-empty-intro": {
       "text": "app.alerts.empty.intro"
@@ -375,5 +430,8 @@
       "items[0].label": "app.alerts.detail.tab-manifest"
     }
   },
-  "keyPrefix": "app.alerts."
+  "keyPrefix": "app.alerts.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

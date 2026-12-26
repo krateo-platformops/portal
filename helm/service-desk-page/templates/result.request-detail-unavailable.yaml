@@ -17,12 +17,23 @@ spec:
   widgetData:
     status: warning
     title: This request could not be read
+    # A sentence that holds in every state (the key picks the exact one); a frontend without the keys shows this, never a blank card.
+    subTitle: This request can’t be shown. That doesn’t mean it doesn’t exist. Tell an administrator.
   widgetDataTemplate:
     - forPath: status
       expression: '${ .unavailable.status // "warning" }'
-    - forPath: title
-      expression: '${ if (.unavailable.title // "") != "" then .unavailable.title else "This request could not be read" end }'
-    - forPath: subTitle
-      expression: '${ .unavailable.subTitle // "" }'
+    {{/* Named by catalog key, one literal per key (lint-chart-keys). */}}
+    - forPath: titleKey
+      expression: >-
+        ${ { "absent": "app.service-desk.unavailable-absent.title", "denied": "app.service-desk.request-unavailable-denied.title",
+             "missing": "app.service-desk.request-unavailable-missing.title", "failed": "app.service-desk.request-unavailable-failed.title",
+             "failed-empty": "app.service-desk.request-unavailable-failed.title" }[.unavailable.kind // ""] // "" }
+    - forPath: subTitleKey
+      expression: >-
+        ${ { "absent": "app.service-desk.unavailable-absent.body", "denied": "app.service-desk.request-unavailable-denied.body",
+             "missing": "app.service-desk.request-unavailable-missing.body", "failed": "app.service-desk.request-unavailable-failed.body",
+             "failed-empty": "app.service-desk.request-unavailable-failed.body-empty" }[.unavailable.kind // ""] // "" }
+    - forPath: subTitleParams
+      expression: '${ .unavailable.params // {} }'
   resourcesRefs:
     items: []

@@ -11,6 +11,7 @@ metadata:
 spec:
   keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
   widgetData:
+    fitContent: true
     allowedResources: []
     bordered: false
     size: small
@@ -18,19 +19,27 @@ spec:
     - valueKey: objective
       title: Objective
       titleKey: app.observability.columns.objective
+      wrap: true
+      minWidth: 100
     - valueKey: target
       title: Target
       titleKey: app.observability.columns.target
+      stackBelow: 520
+      sizeToContent: true
     - valueKey: p95
       title: p95 falls in
       titleKey: app.observability.columns.p95-falls-in
+      width: 190
+      wrap: true
     - valueKey: samples
       title: Samples
       titleKey: app.observability.columns.samples
+      stackBelow: 520
+      sizeToContent: true
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ [ (.latency // [])[] | [ {valueKey:"objective",kind:"jsonSchemaType",type:"string",stringValue:.objective,stringValueKey:.objectiveKey}, {valueKey:"target",kind:"jsonSchemaType",type:"string",stringValue:.target,color:"gray"}, ({valueKey:"p95",kind:"jsonSchemaType",type:"string",stringValue:(.p95 + (if .state == "above" then " · above target" elif .state == "atTarget" then " · at the target, cannot tell" else "" end)),stringValueKey:"app.observability.slo-p95.cell",stringValueParams:((.p95Params // {kind:"none"}) + {state:(.state // "")})} + (if .state == "above" then {color:"orange"} elif .state == "met" then {} else {color:"gray"} end)), {valueKey:"samples",kind:"jsonSchemaType",type:"string",stringValue:(if .n == null then "—" else (.n | tostring) end),stringValueKey:(if .n == null then "" else "app.observability.slo-samples.count" end),stringValueParams:(if .n == null then {} else {n:.n} end),color:"gray"} ] ] }'
+    expression: '${ [ (.latency // [])[] | [ {valueKey:"objective",kind:"jsonSchemaType",type:"string",stringValue:.objective,stringValueKey:.objectiveKey}, {valueKey:"target",kind:"jsonSchemaType",type:"string",stringValue:.target,color:"gray"}, ({valueKey:"p95",kind:"jsonSchemaType",type:"string",stringValue:(.p95 + (if .state == "above" then " · above target" elif .state == "atTarget" then " · at the target, cannot tell" else "" end)),stringValueKey:(if .state == "fewSamples" then "app.observability.samples.too-few" else "app.observability.slo-p95.cell" end),stringValueParams:(if .state == "fewSamples" then {count:.n} else ((.p95Params // {kind:"none"}) + {state:(.state // "")}) end)} + (if .state == "above" then {color:"orange"} elif .state == "met" then {} else {color:"gray"} end)), {valueKey:"samples",kind:"jsonSchemaType",type:"string",stringValue:(if .n == null then "—" else (.n | tostring) end),stringValueKey:(if .n == null then "" else "app.observability.slo-samples.count" end),stringValueParams:(if .n == null then {} else {n:.n} end),color:"gray"} ] ] }'
   apiRef:
     name: obs-slo
     namespace: {{ $.Values.namespace }}

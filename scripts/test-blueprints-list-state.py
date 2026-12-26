@@ -129,7 +129,9 @@ def main():
     check('some read and no review grant: still the list', state(['a'], mayList=ans('list', False))['state'], 'list')
     check('some read, an error: still the list', state(['a'], [{'code': 500}])['state'], 'list')
     check('may install follows the caller\u0027s access review', (state([])['mayInstall'], state([], may=DENY)['mayInstall']), (True, False))
-    check('a review with no answer does not offer the Marketplace', (state([], may=NOANSWER)['mayInstall'], state([], may=None)['mayInstall'], state([], may=[None])['mayInstall']), (False, False, False))
+    # THE RULE: no answer leaves the control usable and only a clear "no" takes it away. A review that could not be read is not a "no": the Marketplace offer stays and the
+    # server decides; "ask an administrator" is said only to somebody the review refused. (This pinned the opposite until 25 Dec 2026.)
+    check('a review with no answer still offers the Marketplace (only a clear no takes it away)', (state([], may=NOANSWER)['mayInstall'], state([], may=None)['mayInstall'], state([], may=[None])['mayInstall']), (True, True, True))
 
     # SIDE BY SIDE with the review this replaced (a POST of a SelfSubjectAccessReview, whose stage filter made {allowed, evaluated} and whose RESTAction filter read it):
     # the same three callers, answered by the old filter and by the access stage, must reach the same state and the same may-install. OLD_* are the removed lines, verbatim.
@@ -143,10 +145,10 @@ def main():
     for who, create, lst in (('an administrator', True, True), ('a tenant who may list but not install', False, True), ('somebody with no rights', False, False)):
         check(f'{who}: the access stages reach the answer the review did',
               new(create, lst), old({'allowed': create}, {'allowed': lst}))
-    # CONTROL: the old filter, fed an unreadable review (no status), does not allow either; the new one, fed no answer, does not allow and does not refuse.
-    check('control: an unreadable review (old) and an unanswered stage (new) both allow nothing and refuse nothing',
+    # CONTROL: the old filter, fed an unreadable review (no status), allowed nothing; the new one, fed no answer, refuses nothing and keeps the offer (only a clear no takes it away).
+    check('control: an unreadable review: the old filter allowed nothing, the new one refuses nothing and keeps the offer',
           (old(None, None), (lambda s: {'listDenied': s['state'] == 'refused', 'mayInstall': s['mayInstall']})(state([], may=NOANSWER, mayList=NOANSWER))),
-          ({'listDenied': False, 'mayInstall': False}, {'listDenied': False, 'mayInstall': False}))
+          ({'listDenied': False, 'mayInstall': False}, {'listDenied': False, 'mayInstall': True}))
     # the stage itself: no POST, no payload, an access block that asks the caller's own create and list on compositiondefinitions in the release namespace
     stages = {a['name']: a for a in docs[('RESTAction', 'blueprints-list-state')]['spec']['api']}
     check('the two reviews are access stages: no verb, path, payload or headers', [sorted(k for k in stages[n] if k in ('verb', 'path', 'payload', 'headers')) for n in ('mayInstall', 'mayList')], [[], []])
@@ -156,6 +158,9 @@ def main():
 
     page = docs[('Flex', 'page-blueprints')]
     items = lambda s: [i['resourceRefId'] for i in jq(expr(page, 'items'), s)]
+    chip = jq(expr(docs[('Listy', 'blueprints-active-search')], 'dataSource'), {'q': ' zzz '})
+    check('the active-search chip is the catalog message (Search: {q}, Cerca: {q}), not a literal', [(c['label'], c['labelKey'], c['labelParams']) for c in chip], [('Search: zzz', 'app.shared.filters.search', {'q': 'zzz'})])
+    check('CONTROL no search, no chip', jq(expr(docs[('Listy', 'blueprints-active-search')], 'dataSource'), {'q': ''}), [])
     check('list: the page as before', items(state(['a'])), ['blueprints-page-header', 'blueprints-onboard-banner', 'blueprints-filterbar', 'blueprints-active-search', 'blueprints-results'])
     check('empty for someone who may install: sentence and the Marketplace', items(state([])), ['blueprints-page-header', 'blueprints-empty-state', 'blueprints-empty-action'])
     check('empty for anyone else: the sentence only (the header already has Ask Agentiko)', items(state([], may=DENY)), ['blueprints-page-header', 'blueprints-empty-state'])
@@ -199,6 +204,13 @@ def main():
         {'metadata': {'name': 'bad', 'namespace': 'n'}, 'version': '1', 'readyState': 'failed', 'readyReason': 'x'},
         {'metadata': {'name': 'wait', 'namespace': 'n'}, 'version': '1', 'readyState': 'installing'}]})
     check('tiles: Create only when Ready', [(r['name'], r['creatable'], r['notCreatable']) for r in rows], [('ok', 'true', 'false'), ('bad', 'false', 'true'), ('wait', 'false', 'true')])
+    wrows = jq(expr(grid, 'dataSource'), {'cards': [
+        {'metadata': {'name': 'wake', 'namespace': 'n'}, 'version': '1', 'readyState': 'installing', 'readyCode': 'Creating', 'readyCodeStatus': 'False', 'waking': True},
+        {'metadata': {'name': 'wait', 'namespace': 'n'}, 'version': '1', 'readyState': 'installing', 'readyCode': 'Creating', 'readyCodeStatus': 'False', 'waking': False}]})
+    flags_w = ['nrChart', 'nrController', 'nrInstalling', 'nrUnobserved', 'nrPaused', 'nrOther']
+    check('tiles: a blueprint whose controller is waking up can be used (Create on, no Not-ready action); one that is still being set up stays Not ready',
+          {r['name']: (r['creatable'], r['notCreatable'], [f for f in flags_w if r[f] == 'true']) for r in wrows},
+          {'wake': ('true', 'false', []), 'wait': ('false', 'true', ['nrInstalling'])})
     acts = grid['spec']['widgetData']['itemTemplate']['rowActions']
     chip = jq(expr(grid, 'dataSource'), {'cards': [
         {'metadata': {'name': 'a', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'origin': 'added', 'cert': 'approved', 'stage': 'Stage 3 · All tenants'},
@@ -215,7 +227,7 @@ def main():
     check('tile outcome sentence: first kind and how many more, keyed with params (BP-2)', [(r['description'], r['descriptionKey'], r['descriptionParams']) for r in out_rows],
           [('Creates SQLInstance + 9 more kinds', 'app.blueprints.tile.creates-more', {'kind': 'SQLInstance', 'count': 9}),
            ('Creates Deployment', 'app.blueprints.tile.creates-one', {'kind': 'Deployment', 'count': 0}),
-           ('provisions · Shop', 'app.blueprints.wizard.provisions', {'kind': 'Shop'})])
+           ('Creates Shop', 'app.blueprints.tile.creates-one', {'kind': 'Shop'})])
     sent = jq(expr(grid, 'dataSource'), {'cards': [
         {'metadata': {'name': 'a', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'createsFirst': 'SQLInstance', 'createsMore': 9, 'catalogDescription': 'A managed PostgreSQL instance with a database.'},
         {'metadata': {'name': 'b', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'createsFirst': 'Deployment', 'createsMore': 0, 'catalogDescription': ''}]})
@@ -231,7 +243,7 @@ def main():
         {'metadata': {'name': 'd', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'createsFirst': '', 'provisions': 'Shop', 'catalogDescription': ''}]})
     check('tile: a catalog sentence and no createsFirst: the sentence is the description, the key is empty, no second line; CONTROL without a sentence the provisions fallback is keyed',
           [(r['description'], r['descriptionKey'], r['creates']) for r in own],
-          [('Our own sentence.', '', ''), ('provisions · Shop', 'app.blueprints.wizard.provisions', '')])
+          [('Our own sentence.', '', ''), ('Creates Shop', 'app.blueprints.tile.creates-one', '')])
     tpl = grid['spec']['widgetData']['itemTemplate']
     check('the template wires the second line and the keys of the description', (tpl.get('descriptionNote'), tpl.get('descriptionNoteKeyField'), tpl.get('descriptionNoteParamsField'), tpl.get('descriptionKeyField'), tpl.get('descriptionParamsField')),
           ('{creates}', 'createsKey', 'createsParams', 'descriptionKey', 'descriptionParams'))

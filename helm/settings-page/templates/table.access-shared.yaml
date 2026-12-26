@@ -33,7 +33,7 @@ spec:
       stackBelow: 640
       title: Namespace
       titleKey: app.settings.grants-columns.namespace
-    - valueKey: subject
+    - valueKey: subjectCell
       minWidth: 160
       wrap: true
       {{/* Who it is shared with is the point of the row: at phone width it joins the stacked lines, never sits in a column to the right that scrolls out of sight. */}}
@@ -138,11 +138,14 @@ spec:
             - name: metadata.annotations
               value: '${ {"krateo.io/subject-kind":.json.subjectKind,"krateo.io/subject-name":.json.subjectName,"krateo.io/subject-names":.json.subjectNames} }'
             - name: metadata.ownerReferences
-              value: '${ [{"apiVersion":.json.ownerApiVersion,"kind":.json.kind,"name":.json.composition,"uid":.json.ownerUid}] }'
+              value: '${ .json as $j | ([ (.read.fresh.status.items // [])[] | select(.name == $j.composition and .ns == $j.namespace and .kind == $j.kind) ] | first // {}) as $f | [{"apiVersion":$f.apiVersion,"kind":$j.kind,"name":$j.composition,"uid":$f.uid}] }'
             - name: roleRef
               value: '${ {"apiGroup":"rbac.authorization.k8s.io","kind":"Role","name":.json.name} }'
             - name: subjects
               value: '${ .json.subjectKind as $k | [(.json.subjectNames | split(","))[] | {"apiGroup":"rbac.authorization.k8s.io","kind":$k,"name":.}] }'
+          {{/* The composition is read again as the button is pressed: the reference this write carries is the one it has now, and if it is gone or was created again nothing is written (share.readFirst). */}}
+          readFirst:
+{{- include "share.readFirst" (dict "ctx" $ "name" "access-fresh-read" "picks" "[ [.json.ownerApiVersion, .json.kind, .json.ownerPlural, .json.namespace, .json.composition, .json.ownerUid] | join(\"|\") ]") | nindent 12 }}
           confirmation:
             title: Finish sharing {composition} with {subject}?
             titleKey: app.settings.access-shared.finish-title
@@ -202,6 +205,8 @@ spec:
           {valueKey:"levelText",kind:"jsonSchemaType",type:"string",stringValue:(if .rights == "delete" then "can open, change and delete" elif .rights == "change" then "can open and change" else "can open" end)},
           {valueKey:"created",kind:"jsonSchemaType",type:"string",stringValue:(.created // ""),format:"ago"},
           {valueKey:"subject",kind:"jsonSchemaType",type:"string",stringValue:(.subjectLabel // .subjectName // "")},
+          {{/* The cell says who the share is FOR; `subject` stays the plain name for the confirmations. A share whose binding is gone is for no one now: the cell says so and names who it was for, so it is not read as an existing access. Only rows of a list that was READ get here (an unread list has no rows). */}}
+          (if .state == "shared" then {valueKey:"subjectCell",kind:"jsonSchemaType",type:"string",stringValue:(.subjectLabel // .subjectName // "")} else {valueKey:"subjectCell",kind:"jsonSchemaType",type:"string",stringValue:("No one · was for " + (.subjectLabel // .subjectName // "")),stringValueKey:"app.settings.access-shared.subject-not-in-effect",stringValueParams:{subject:(.subjectLabel // .subjectName // "")}} end),
           {valueKey:"subjectName",kind:"jsonSchemaType",type:"string",stringValue:(.subjectName // "")},
           {valueKey:"subjectNames",kind:"jsonSchemaType",type:"string",stringValue:(.subjectNames // "")},
           {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")},
@@ -211,6 +216,7 @@ spec:
           {valueKey:"kind",kind:"jsonSchemaType",type:"string",stringValue:(.kind // "")},
           {valueKey:"ownerApiVersion",kind:"jsonSchemaType",type:"string",stringValue:(.ownerApiVersion // "")},
           {valueKey:"ownerUid",kind:"jsonSchemaType",type:"string",stringValue:(.ownerUid // "")},
+          {valueKey:"ownerPlural",kind:"jsonSchemaType",type:"string",stringValue:(.ownerPlural // "")},
           {valueKey:"isShared",kind:"jsonSchemaType",type:"string",stringValue:(if .state == "shared" then "true" else "false" end)},
           {valueKey:"isFinishable",kind:"jsonSchemaType",type:"string",stringValue:(if .state != "shared" and (.scope // "composition") != "kind" then "true" else "false" end)},
           {valueKey:"isUnfinished",kind:"jsonSchemaType",type:"string",stringValue:(if .state == "shared" then "false" else "true" end)},

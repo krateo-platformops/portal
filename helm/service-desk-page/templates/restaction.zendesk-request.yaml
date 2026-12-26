@@ -200,7 +200,7 @@ spec:
          { show: true, kind: "filing", type: "info", title: "Reload in a moment to see its request number",
            description: "Your request is saved, and the service desk hasn’t received it yet. When it has, its request number and status appear here." }
        elif $state == "filed" and ($v.zendeskStatus // "") == "pending" then
-         {{/* Zendesk's own word, and who it waits for: the requester Zendesk records is the organisation's support account. */}}
+         {{/* Who the support team waits for: the requester on record is the organisation's support account. */}}
          { show: true, kind: "pending", type: "warning", title: "The support team is waiting for a reply",
            {{/* Whether replies can be read here depends on the replies kind being served, so the sentence says which. */}}
            params: { replies: (if $c_replies.state == "unserved" then "unserved" elif $canReply then "sendable" else "served" end) },
@@ -324,14 +324,15 @@ spec:
                  description: ("The service desk last changed it on " + ($v.updated | stamp)) }
              else empty end) ]
           else [] end),
-        unavailable: (if $found then { status: "info", title: "", subTitle: "" }
-                      elif $absent then { status: "info", title: "Service desk requests aren’t served on this cluster",
-                                          subTitle: "The portal can’t find the ZendeskRequest kind ({{ include "servicedesk.zendeskRequestAPIVersion" . }}). An administrator installs the Zendesk provider." }
-                      elif $denied then { status: "warning", title: "You can’t read this request",
-                                          subTitle: ("Your access to service desk requests in " + $ns + " could not be confirmed. Ask an administrator.") }
-                      elif $missing then { status: "info", title: "This request isn’t here",
-                                           subTitle: ("There is no service desk request " + $n + " in " + $ns + ". It may have been deleted from the portal, which never removes it from the service desk.") }
-                      else { status: "warning", title: "This request could not be read",
-                             subTitle: (if $err != "" then ("The read failed: " + $cause + ".") else "The read returned nothing the page could use." end) } end),
+        {{/* `kind` names the sentence for the catalog (the Result widget maps it to its keys); `params` fill its placeholders. The English beside it is what a frontend without the keys shows. */}}
+        unavailable: (if $found then { kind: "", status: "info", title: "", subTitle: "", params: {} }
+                      elif $absent then { kind: "absent", status: "info", title: "Requests can’t be raised on this platform",
+                                          subTitle: "No service desk is connected to this platform. Ask your platform administrator to connect one, or use the support address your organization gave you.", params: {} }
+                      elif $denied then { kind: "denied", status: "warning", title: "You can’t read this request",
+                                          subTitle: ("Your access to service desk requests in " + $ns + " could not be confirmed. Ask an administrator."), params: { namespace: $ns } }
+                      elif $missing then { kind: "missing", status: "info", title: "This request isn’t here",
+                                           subTitle: ("There is no service desk request " + $n + " in " + $ns + ". It may have been deleted from the portal, which never removes it from the service desk."), params: { name: $n, namespace: $ns } }
+                      else { kind: (if $err != "" then "failed" else "failed-empty" end), status: "warning", title: "This request could not be read",
+                             subTitle: (if $err != "" then ("The read failed: " + $cause + ".") else "The read returned nothing the page could use." end), params: { reason: ((.requestError // null) | readCauseKind) } } end),
         askHref: (if $n == "" or $ns == "" then "/service-desk" else ("/service-desk/" + ($ns | @uri) + "/" + ($n | @uri) + "?ask=" + ($prompt | @uri)) end)
       }

@@ -1,0 +1,119 @@
+{{/* The drawer's Form of the sandbox test values, built at run time from the chart's own schema (`sandboxValues.form.schema`: _sandbox-values.tpl): required inputs first, the rest folded, as the blueprint create form draws a schema. A credential and an input the form cannot
+draw are not fields; the page names them. SAVE: one write of the ConfigMap in _sandbox-values-contract.tpl as the caller, the key `values.yaml` holding the form's values as JSON. The first save is a POST; a later one is a merge PATCH carrying the resourceVersion that was read (so the role that already lets admins write the records, create and patch, is enough), so a save
+made meanwhile by someone else is a 409, never overwritten. WHAT IS SAVED is only what differs from the chart: the form opens on the chart's own values (its defaults merged with its sandbox-values.yaml, `form.base`, with the typed values over them) and the payload
+keeps the leaves that are not equal to `form.base` (a map key by key, a list as a whole), so a default that a new version changes is not frozen as typed. The page writes no annotation: who, when and the hash are stamped by the platform. The write is the caller's: RBAC and the
+platform's guard (shape, credentials, size) refuse a caller who may not, and each refusal is said by its code. The data and the metadata are built here, not typed: `.json` is the form's values. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-values-form
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-sandbox-values
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    submitActionId: save
+    schema: {}
+    notice: They stay when a new version is registered. Changing or clearing them after a passed test makes that pass stop counting. Never type a password or token; give the name of a Secret instead.
+    noticeKey: app.blueprint-onboarding.sandbox-values.form-notice-short
+    buttonConfig:
+      primary:
+        label: Save values
+        labelKey: app.blueprint-onboarding.sandbox-values.save
+    actions:
+      rest:
+      - id: save
+        type: rest
+        resourceRefId: save-values
+        headers:
+        - 'Content-Type: application/json'
+        successMessage: Test values saved
+        successMessageKey: app.blueprint-onboarding.sandbox-values.saved-toast
+        errorMessage: The test values could not be saved. Try again.
+        errorMessageKey: app.blueprint-onboarding.sandbox-values.save-failed
+        errorMessageCases:
+        - when: '${ ((.response | tostring) | contains("{{ include "blueprint-onboarding.sv.codePrefix" . }}credential]")) }'
+          key: app.blueprint-onboarding.sandbox-values.error-credential
+          fallback: A value looks like a password or token. Use the name of a Secret or a stand-in value.
+        - when: '${ ((.response | tostring) | contains("{{ include "blueprint-onboarding.sv.codePrefix" . }}oversize]")) }'
+          key: app.blueprint-onboarding.sandbox-values.error-oversize
+          params:
+            limit: {{ include "blueprint-onboarding.sv.maxBytes" . }}
+          fallback: The values are over the size the platform keeps ({limit} bytes). Give the rest in the chart's sandbox-values.yaml.
+        - when: '${ ((.response | tostring) | contains("{{ include "blueprint-onboarding.sv.codePrefix" . }}not-plain-yaml]")) }'
+          key: app.blueprint-onboarding.sandbox-values.error-not-plain-yaml
+          fallback: These values use a YAML feature the platform does not accept (an anchor, an alias, a tag, a complex key, or a quote left open). Put the text in double quotes and save again.
+        - when: '${ ((.response | tostring) | contains("{{ include "blueprint-onboarding.sv.codePrefix" . }}not-a-map]")) }'
+          key: app.blueprint-onboarding.sandbox-values.error-not-yaml
+          fallback: The platform could not read these values. Check them and save again.
+        - when: '${ ((.response | tostring) | contains("{{ include "blueprint-onboarding.sv.codePrefix" . }}too-deep]")) }'
+          key: app.blueprint-onboarding.sandbox-values.error-too-deep
+          fallback: The values are nested too deeply. Flatten them or give them in the chart's sandbox-values.yaml.
+        - when: '${ ((.response | tostring) | contains("{{ include "blueprint-onboarding.sv.codePrefix" . }}no-record]")) }'
+          key: app.blueprint-onboarding.sandbox-values.error-no-record
+          fallback: This blueprint has no onboarding record, so values cannot be kept for it.
+        - when: '${ ((.response | tostring) | contains("{{ include "blueprint-onboarding.sv.codePrefix" . }}not-approver]")) }'
+          key: app.blueprint-onboarding.sandbox-values.error-forbidden
+          fallback: You are not allowed to change the saved values.
+        - when: '${ ((.response | tostring) | contains("{{ include "blueprint-onboarding.sv.codePrefix" . }}name]")) }'
+          key: app.blueprint-onboarding.sandbox-values.error-shape
+          fallback: The platform refused the request as malformed. Look at the step again and try again.
+        - when: '${ ((.response | tostring) | contains("{{ include "blueprint-onboarding.sv.codePrefix" . }}shape]")) }'
+          key: app.blueprint-onboarding.sandbox-values.error-shape
+          fallback: The platform refused the request as malformed. Look at the step again and try again.
+        - when: '${ ((.response | tostring) | contains("{{ include "blueprint-onboarding.sv.codePrefix" . }}stamp-forged]")) }'
+          key: app.blueprint-onboarding.sandbox-values.error-shape
+          fallback: The platform refused the request as malformed. Look at the step again and try again.
+        - status: "409"
+          key: app.blueprint-onboarding.sandbox-values.error-changed
+          fallback: Someone else saved values meanwhile. What you typed is still here. Close and open the form to see theirs.
+        - status: "403"
+          when: '${ ((.response | tostring) | contains("krateo:step-up-required") | not) }'
+          key: app.blueprint-onboarding.sandbox-values.error-forbidden
+          fallback: You are not allowed to change the saved values.
+        - status: "422"
+          when: '${ ((.response | tostring) | contains("krateo:step-up-required") | not) }'
+          key: app.blueprint-onboarding.sandbox-values.error-invalid
+          fallback: The platform refused these values. Check them and save again.
+        loading:
+          display: true
+        payload: {}
+        payloadToOverride: []
+  widgetDataTemplate:
+  - forPath: schema
+    expression: '${ .sandboxValues.form.schema // {} }'
+  - forPath: initialValues
+    expression: '${ .sandboxValues.form.initial // {} }'
+  - forPath: submitDisabled
+    expression: '${ .sandboxValues.can.write != true }'
+  - forPath: actions.rest[0].onSuccessNavigateTo
+    expression: '${ "/blueprints/onboard?name=" + (.name | @uri) + "&step=sandbox" }'
+  - forPath: actions.rest[0].headers
+    expression: '${ [ if .sandboxValues.write.exists == true then "Content-Type: application/merge-patch+json" else "Content-Type: application/json" end ] }'
+  - forPath: actions.rest[0].payloadToOverride
+    expression: '${ (.sandboxValues.write // {}) as $w | (.sandboxValues.form.base // {}) as $b | "def df($b): if . == $b then empty elif (type == \"object\" and ($b | type) == \"object\") then (. as $o | ([ $o | keys[] as $k | ($o[$k] | df($b[$k])) as $d | { key: $k, value: $d } ] | from_entries) | if . == {} then empty else . end) else . end;" as $df | [ { name: "apiVersion", value: "v1" }, { name: "kind", value: "ConfigMap" }, { name: "metadata", value: ("${ " + ({ name: $w.name, namespace: $w.namespace } + (if ($w.exists == true and ($w.resourceVersion // "") != "") then { resourceVersion: $w.resourceVersion } else {} end) | tojson) + " }") }, { name: "data", value: ("${ " + $df + " { \"{{ include "blueprint-onboarding.sv.key" . }}\": ((.json // {}) | (df(" + ($b | tojson) + ") // {}) | tojson) } }") } ] }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+  - iterator: '${ [ select(.sandboxValues.can.write == true and (.username // "") != "" and .sandboxValues.write.exists != true) ] }'
+    template:
+      id: save-values
+      apiVersion: v1
+      resource: configmaps
+      namespace: {{ include "blueprint-onboarding.sv.ns" . }}
+      name: ${ "{{ include "blueprint-onboarding.sv.prefix" . }}" + .name }
+      verb: POST
+  - iterator: '${ [ select(.sandboxValues.can.write == true and (.username // "") != "" and .sandboxValues.write.exists == true) ] }'
+    template:
+      id: save-values
+      apiVersion: v1
+      resource: configmaps
+      namespace: {{ include "blueprint-onboarding.sv.ns" . }}
+      name: ${ "{{ include "blueprint-onboarding.sv.prefix" . }}" + .name }
+      verb: PATCH

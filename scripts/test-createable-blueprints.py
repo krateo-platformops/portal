@@ -82,7 +82,7 @@ if not DOCS:
 RA = next(d for d in DOCS if d['kind'] == 'RESTAction' and d['metadata']['name'] == 'createable-blueprints')
 STAGES = {s['name']: s for s in RA['spec']['api']}
 ORDER = [s['name'] for s in RA['spec']['api']]
-check('stage order', ORDER, (['catalog', 'layoutCm'] if DASH else ['catalog']) + ['compdefs', 'namespaces', 'clusterAccess', 'nsAccess'])
+check('stage order', ORDER, (['catalog', 'layoutCm'] if DASH else ['catalog']) + ['compdefs', 'namespaces', 'clusterAccess', 'nsAccess'] + ([] if DASH else ['mayList']))
 for n in ('clusterAccess', 'nsAccess'):
     a = STAGES[n]['access']
     check(f'{n} asks create on composition.krateo.io', [a['verb'], a['group']], ['create', 'composition.krateo.io'])
@@ -99,7 +99,7 @@ def cd(name, resource='', ns='blueprints', repo=None, url='https://charts.exampl
             'spec': {'chart': {'repo': name if repo is None else repo, 'url': url, 'version': version}}, 'status': status}
 
 
-def run(cds, namespaces, grants, catalog=None, compdefs_error=False, catalog_error=False, layout=None, access_error=None):
+def run(cds, namespaces, grants, catalog=None, compdefs_error=False, catalog_error=False, layout=None, access_error=None, may_list=None):
     """Plays the stages in order. grants: set of (resource, namespace); namespace '' is cluster scope."""
     asked = []
     dict_ = {}
@@ -144,6 +144,11 @@ def run(cds, namespaces, grants, catalog=None, compdefs_error=False, catalog_err
         dict_['nsAccessError'] = [err]
     else:
         dict_['nsAccess'] = answer('nsAccess', it)
+    # may_list: the caller's own review of `list` on blueprints in the release namespace ('allowed' / 'denied' / 'failed'); None = the stage is not in this chart's RESTAction
+    if may_list in ('allowed', 'denied'):
+        dict_['mayList'] = [{'verb': 'list', 'group': 'core.krateo.io', 'resource': 'compositiondefinitions', 'namespace': 'krateo-system', 'name': '', 'allowed': may_list == 'allowed'}]
+    elif may_list == 'failed':
+        dict_['mayListError'] = [err]
     return jq(RA['spec']['filter'], dict_)[0], asked
 
 
@@ -186,6 +191,20 @@ check('noNamespace: no per-namespace question when there is no namespace', [a fo
 # none: the list was read and is empty
 res, _ = run([], NSS, set(), CATALOG)
 check('none: flags', [res['none'], res['noNamespace'], res['readFailed'], res['blueprints']], [True, False, False, []])
+
+# an EMPTY list is not always "none" (the compdefs read is a userAccessFilter stage: a person who may list no blueprint gets 200 and an empty list, no error)
+if not DASH:
+    check('mayList asks list on compositiondefinitions in the release namespace (the default one under helm template), as the caller (an access stage)', [STAGES['mayList']['access']['verb'], STAGES['mayList']['access']['group'], STAGES['mayList']['access']['resource'], STAGES['mayList']['access']['namespace'], 'path' in STAGES['mayList']], ['list', 'core.krateo.io', 'compositiondefinitions', 'default', False])
+    res, _ = run([], NSS, set(), CATALOG, may_list='denied')
+    check('empty list + a clear no on list: denied, not none, not a failed read', [res['denied'], res['none'], res['readFailed'], res['noNamespace'], res['blueprints']], [True, False, False, False, []])
+    res, _ = run([], NSS, set(), CATALOG, may_list='allowed')
+    check('control: empty list + may list (nothing installed): none, not denied', [res['denied'], res['none']], [False, True])
+    res, _ = run([], NSS, set(), CATALOG, may_list='failed')
+    check('control: empty list + the review itself failed: not known, so none as before and nothing claimed', [res['denied'], res['none']], [False, True])
+    res, _ = run(CDS, NSS, {('webs', 'team-a')}, CATALOG, may_list='denied')
+    check('control: blueprints visible through a grant in another namespace, the release-namespace review says no: offered, not denied', ([b['name'] for b in res['blueprints']], res['denied'], res['none']), (['web'], False, False))
+    res, _ = run([], NSS, set(), CATALOG, compdefs_error=True, may_list='denied')
+    check('control: a failed list read stays readFailed whatever the review says', [res['readFailed'], res['denied'], res['none']], [True, False, False])
 
 # a failed read is not "none"
 res, _ = run([], NSS, set(), CATALOG, compdefs_error=True)

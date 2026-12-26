@@ -15,9 +15,19 @@
                 RoleBinding exists) or unfinished (the Role is there, the binding is not: a share that stopped half way, or a binding somebody deleted on purpose; the page says "Not in effect").
      .deniedCreateRole, .shared[].cannotRemove   what the caller may not do, from the caller's own RBAC (access stages). */}}
 {{/* THE STATE OF A SHARE is computed in one place: a Role is "shared" when a RoleBinding of the same namespace names it, otherwise "unfinished". The Access page list (share.api) and the
-     list in a composition's page (share.who) both call this one jq definition, with the RoleBindings the caller may list and the Role's row. */}}
+     list in a composition's page (share.who) both call these jq definitions.
+     EACH LIST IS SEARCHED ONCE. A filter that searches a list for every row of another list grows with the product of the two: with about 6,900 shares the form took 82 s of jq and
+     snowplow answered "context deadline exceeded". The lists are read into ONE object each, by `from_entries` (native, linear; a `reduce` that sets one key at a time copies the
+     whole object at every key in snowplow's gojq and is square again), and the rows read the object. A KEY IS THE JSON TEXT OF AN ARRAY ([namespace, name]), so two names cannot
+     collide whatever characters they hold. test-share-scale.py turns red when a program grows faster than about linearly. */}}
 {{- define "share.stateDef" -}}
-def shareState($bindings; $r): (if ([ $bindings[] | select(.namespace == $r.namespace and .roleName == $r.name) ] | length) > 0 then "shared" else "unfinished" end);
+def shareBoundRole($bindings): [ $bindings[] | {key: ([.namespace, .roleName] | tojson), value: true} ] | from_entries;
+def shareBoundName($bindings): [ $bindings | group_by([.namespace, .name] | tojson)[] | {key: (.[0] | [.namespace, .name] | tojson), value: map(.roleName)} ] | from_entries;
+def shareState($boundRole; $r): (if $boundRole[([$r.namespace, $r.name] | tojson)] == true then "shared" else "unfinished" end);
+def shareElsewhere($boundName; $r): (([ ($boundName[([$r.namespace, $r.name] | tojson)] // [])[] | select(. != $r.name) ] | length) > 0);
+def shareDenied($deniedNs): [ $deniedNs[] | {key: tojson, value: true} ] | from_entries;
+def shareKinds($k): $k | reverse | map(objects | {key: ([.kind, .version] | tojson), value: .}) | from_entries;
+def shareKind($kBy; $c): $kBy[([$c.kind, ($c.av | split("/")[1])] | tojson)];
 {{- end -}}
 {{/* THE SHARE RESTACTION, ONE DEFINITION (dict: ctx, name, fixed). The Access page renders it as "access-share" (every composition the caller may list, the labelled
      Roles and RoleBindings, the removal rights); the copy in the compositions page (COPIED FROM, byte-identical) renders it as "composition-share" with `fixed`: the
@@ -89,7 +99,9 @@ spec:
   - name: allCompositions
     dependsOn:
       name: kinds
-      iterator: '(((.crds // []) + ((.kinds // []) | flatten | map({plural, version}))) | unique)'
+      {{/* ONE LIST PER KIND, not one per served version: a kind served at several versions answers a list at every one of them with every stored object (conversion None), so
+           a read per version offered each composition once per version. The kind is read at its highest SERVED version by numbers (v0-2-170 after v0-2-99), as the other composition lists do: the version comes from discovery whenever it lists the kind, and from a definition's status only when it does not (a definition that is ahead of what is served, during an update, would be read at a version that answers 404). */}}
+      iterator: 'def hi: sort_by(((.version // "") | ltrimstr("v") | split("-") | map(tonumber? // 0))) | last; (.crds // []) as $c | ((.kinds // []) | flatten | map({plural, version})) as $k | ([ ($c + $k)[] | .plural ] | unique) | map(. as $p | ([ $k[] | select(.plural == $p) ]) as $kp | (if ($kp | length) > 0 then $kp else [ $c[] | select(.plural == $p) ] end) | hi)'
     path: ${ "/apis/composition.krateo.io/" + .version + "/" + .plural }
     verb: GET
     headers:
@@ -174,7 +186,7 @@ spec:
   - name: mayGet
     dependsOn:
       name: allCompositions
-      iterator: &compIter '. as $d | [ (($d.allCompositions // []) | flatten)[] | . as $c | ((($d.kinds // []) | flatten) | map(select(.kind == $c.kind and .version == ($c.av | split("/")[1]))) | first) as $m | select($m != null) | {resource: $m.plural, namespace: $c.ns, name: $c.name} ] | .[0:500]'
+      iterator: &compIter '. as $d | ((($d.kinds // []) | flatten) | reverse | map(objects | {key: ([.kind, .version] | tojson), value: .}) | from_entries) as $kBy | [ (($d.allCompositions // []) | flatten)[] | . as $c | $kBy[([$c.kind, ($c.av | split("/")[1])] | tojson)] as $m | select($m != null) | {resource: $m.plural, namespace: $c.ns, name: $c.name} ] | .[0:500]'
     continueOnError: true
     errorKey: mayGetError
     access:
@@ -213,7 +225,7 @@ spec:
   - name: mayKindList
     dependsOn:
       name: allCompositions
-      iterator: &kindIter '. as $d | [ (($d.allCompositions // []) | flatten)[] | . as $c | ((($d.kinds // []) | flatten) | map(select(.kind == $c.kind and .version == ($c.av | split("/")[1]))) | first) as $m | select($m != null) | {resource: $m.plural, namespace: $c.ns} ] | unique | .[0:200]'
+      iterator: &kindIter '. as $d | ((($d.kinds // []) | flatten) | reverse | map(objects | {key: ([.kind, .version] | tojson), value: .}) | from_entries) as $kBy | [ (($d.allCompositions // []) | flatten)[] | . as $c | $kBy[([$c.kind, ($c.av | split("/")[1])] | tojson)] as $m | select($m != null) | {resource: $m.plural, namespace: $c.ns} ] | unique | .[0:200]'
     continueOnError: true
     errorKey: mayKindListError
     access:
@@ -268,7 +280,8 @@ spec:
       namespace: ${ .namespace }
 {{- end }}
   filter: >
-    {{ include "share.stateDef" $ctx }}
+    {{- include "portal.readFailureDefs" $ctx | nindent 4 }}
+    {{- include "share.stateDef" $ctx | nindent 4 }}
 {{- if $fixed }}
     (if (.namespace // "") != "" then .namespace else {{ $ctx.Release.Namespace | quote }} end) as $ns
 {{- else }}
@@ -281,11 +294,21 @@ spec:
     | ([]) as $roles
     | ([]) as $bindings
     | ([]) as $deniedNs
+    | ([]) as $errs
+    | (false) as $unread
 {{- else }}
+    {{/* A LIST THAT COULD NOT BE READ IS NOT "NOTHING SHARED". The Roles and the RoleBindings are two reads; the state of a share needs both (a failed RoleBinding read would make every share read "Not in effect"), so
+         either failing leaves no rows and says so (`sharedUnread`, with the class of the failure). A 404 on a list (the kind is not served) is a real empty list. */}}
+    | ([ .sharedRolesError, .sharedBindingsError ] | map(select(. != null and . != [] and . != ""))) as $errs
+    | (($errs | length) > 0 and (notServed($errs | flatten) | not)) as $unread
     | ([ ((.sharedRoles // []) | if type == "array" then . else [.] end)[] | objects ]) as $roles
     | ([ ((.sharedBindings // []) | if type == "array" then . else [.] end)[] | objects ]) as $bindings
     | ([ ((.mayRemove // []), (.mayRemoveBinding // [])) | [ . ] | flatten | .[] | objects | select(has("allowed") and .allowed != true) | .namespace ]) as $deniedNs
 {{- end }}
+    | (shareBoundRole($bindings)) as $boundRole
+    | (shareBoundName($bindings)) as $boundName
+    | (shareDenied($deniedNs)) as $deniedBy
+    | (shareKinds($k)) as $kBy
     | def held($v): reduce ([ ($v // []) | [ . ] | flatten | .[] | objects | select(has("allowed")) ][]) as $a ({}; .[$a.namespace + "/" + $a.resource + "/" + $a.name] = ($a.allowed == true));
       held(.mayGet) as $hGet | held(.mayPatch) as $hPatch | held(.mayDelete) as $hDelete
     | def heldKind($v): reduce ([ ($v // []) | [ . ] | flatten | .[] | objects | select(has("allowed")) ][]) as $a ({}; .[$a.namespace + "/" + $a.resource] = ($a.allowed == true));
@@ -293,6 +316,7 @@ spec:
     | (try ((.groupsCm.groups // "") | fromjson) catch null) as $map
 {{- if $fixed }}
     | ({{ include "share.ops" (dict "ctx" $ctx "fixed" true "inert" false) | fromYamlArray | toJson }}) as $ops
+    | ({{ include "share.readFirst" (dict "ctx" $ctx "name" "composition-fresh-read" "picks" "@@C@@") | fromYaml | toJson }}) as $rf
 {{- end }}
     | {
 {{- if not $fixed }}
@@ -308,37 +332,40 @@ spec:
                  elif yes(.mayReadGroups) and yes(.isClusterAdmin) then {mode: "free", options: []}
                  else {mode: "person", options: []} end),
       options: ([ ((.allCompositions // []) | flatten)[] | . as $c
-                  | ([ $k[] | select(.kind == $c.kind and .version == ($c.av | split("/")[1])) ] | first) as $m
+                  | shareKind($kBy; $c) as $m
                   | select($m != null)
                   | ($c.ns + "/" + $m.plural + "/" + $c.name) as $key
                   | { label: $c.name, description: ($c.kind + " · " + $c.ns), value: ($c.av + "|" + $c.kind + "|" + $m.plural + "|" + $c.ns + "|" + $c.name + "|" + $c.uid),
                       level: (if ($hGet[$key] == false) then "none" elif ($hPatch[$key] == true and $hDelete[$key] == true) then "delete" elif ($hPatch[$key] == true) then "change" else "open" end) } ]
                 | sort_by(.label) | .[0:500]),
-      levels: (([ ((.allCompositions // []) | flatten)[] | . as $c | (([ $k[] | select(.kind == $c.kind and .version == ($c.av | split("/")[1])) ] | first)) as $m | select($m != null) | ($c.ns + "/" + $m.plural + "/" + $c.name) as $key | select($hGet[$key] != false) | {p: ($hPatch[$key] == true), d: ($hPatch[$key] == true and $hDelete[$key] == true)} ]) as $h | ["open"] + (if ($h | map(.p) | any) then ["change"] else [] end) + (if ($h | map(.d) | any) then ["delete"] else [] end)),
+      levels: (([ ((.allCompositions // []) | flatten)[] | . as $c | shareKind($kBy; $c) as $m | select($m != null) | ($c.ns + "/" + $m.plural + "/" + $c.name) as $key | select($hGet[$key] != false) | {p: ($hPatch[$key] == true), d: ($hPatch[$key] == true and $hDelete[$key] == true)} ]) as $h | ["open"] + (if ($h | map(.p) | any) then ["change"] else [] end) + (if ($h | map(.d) | any) then ["delete"] else [] end)),
       kindOptions: ([ ((.allCompositions // []) | flatten)[] | . as $c
-                      | ([ $k[] | select(.kind == $c.kind and .version == ($c.av | split("/")[1])) ] | first) as $m
+                      | shareKind($kBy; $c) as $m
                       | select($m != null)
                       | ($c.ns + "/" + $m.plural) as $key
                       | select($kList[$key] != false)
                       | { label: $c.kind, description: $c.ns, value: ($c.av + "|" + $c.kind + "|" + $m.plural + "|" + $c.ns),
                           level: (if ($kPatch[$key] == true and $kDelete[$key] == true) then "delete" elif ($kPatch[$key] == true) then "change" else "open" end) } ]
                     | unique_by(.value) | sort_by(.label, .description) | .[0:200]),
-      kindLevels: (([ ((.allCompositions // []) | flatten)[] | . as $c | (([ $k[] | select(.kind == $c.kind and .version == ($c.av | split("/")[1])) ] | first)) as $m | select($m != null) | ($c.ns + "/" + $m.plural) as $key | select($kList[$key] != false) | {p: ($kPatch[$key] == true), d: ($kPatch[$key] == true and $kDelete[$key] == true)} ]) as $h | ["open"] + (if ($h | map(.p) | any) then ["change"] else [] end) + (if ($h | map(.d) | any) then ["delete"] else [] end)),
-      shared: ([ $roles[] | . as $r
+      kindLevels: (([ ((.allCompositions // []) | flatten)[] | . as $c | shareKind($kBy; $c) as $m | select($m != null) | ($c.ns + "/" + $m.plural) as $key | select($kList[$key] != false) | {p: ($kPatch[$key] == true), d: ($kPatch[$key] == true and $kDelete[$key] == true)} ]) as $h | ["open"] + (if ($h | map(.p) | any) then ["change"] else [] end) + (if ($h | map(.d) | any) then ["delete"] else [] end)),
+      sharedUnread: $unread,
+      sharedUnreadCause: (if $unread then ($errs | readCauseSlug) else "" end),
+      shared: ([ $roles[] | select($unread | not) | . as $r
                  | { name: $r.name, namespace: $r.namespace, created: $r.created, scope: $r.scope, kind: (if $r.scope == "kind" then $r.scopeKind else ($r.owner.kind // "") end), composition: ($r.owner.name // ""),
-                     ownerApiVersion: ($r.owner.apiVersion // ""), ownerUid: ($r.owner.uid // ""),
+                     ownerApiVersion: ($r.owner.apiVersion // ""), ownerUid: ($r.owner.uid // ""), ownerPlural: ($r.plural // ""),
                      subjectKind: $r.subjectKind, subjectName: $r.subjectName,
                      subjectLabel: (if $r.subjectKind == "Group" then ((($map | if type == "array" then . else [] end) | map(select((.id | tostring) == $r.subjectName)) | first | .label) // $r.subjectName) else $r.subjectName end), subjectNames: $r.subjectNames, subject: $r.subject,
                      rights: (if ($r.verbs | index("delete")) != null then "delete" elif ($r.verbs | index("patch")) != null then "change" else "open" end),
-                     state: shareState($bindings; $r),
-                     bindingElsewhere: ([ $bindings[] | select(.namespace == $r.namespace and .name == $r.name and .roleName != $r.name) ] | length > 0),
-                     cannotRemove: ($deniedNs | index($r.namespace) != null) } ]
+                     state: shareState($boundRole; $r),
+                     bindingElsewhere: shareElsewhere($boundName; $r),
+                     cannotRemove: ($deniedBy[($r.namespace | tojson)] == true) } ]
                | sort_by(.namespace, .composition))
     }
 {{- if $fixed }}
     | . as $o | (($o.options // []) | .[0]) as $one
     | $o + { compositionName: ($one.label // ""),
-             ops: (if $one == null then [] else ($ops | walk(if type == "string" then gsub("@@C@@"; ($one.value | tojson)) else . end)) end) }
+             ops: (if $one == null then [] else ($ops | walk(if type == "string" then gsub("@@C@@"; ($one.value | tojson)) else . end)) end),
+             readFirst: (if $one == null then null else ($rf | walk(if type == "string" then gsub("@@C@@"; ("[" + ($one.value | tojson) + "]")) else . end)) end) }
 {{- end }}
 {{- end -}}
 
@@ -427,25 +454,27 @@ spec:
       resource: rolebindings
       namespace: ${ .namespace }
   filter: >
-    {{ include "share.stateDef" $ctx }}
+    {{- include "share.stateDef" $ctx | nindent 4 }}
     (.namespace // "") as $ns | (.kind // "") as $kind | (.name // "") as $n
     | ([ ((.sharedRoles // []) | if type == "array" then . else [.] end)[] | objects ]) as $roles
     | ([ ((.sharedBindings // []) | if type == "array" then . else [.] end)[] | objects ]) as $bindings
+    | (shareBoundRole($bindings)) as $boundRole
+    | (shareBoundName($bindings)) as $boundName
     | def yes($p): ([ ($p // []) | [ . ] | flatten | .[] | objects | select(has("allowed")) ] | .[0]) as $r | ($r != null and $r.allowed == true);
       ([ ((.mayRemove // []), (.mayRemoveBinding // [])) | [ . ] | flatten | .[] | objects | select(has("allowed")) | select(.allowed != true) ] | length > 0) as $cannotRemove
       | ([ ((.mayCreateRole // []), (.mayCreateRoleBinding // [])) | [ . ] | flatten | .[] | objects | select(has("allowed")) | select(.allowed != true) ] | length > 0) as $deniedCreate
-      | { readable: (yes(.mayListRoles) and yes(.mayListBindings)),
+      | { readable: (yes(.mayListRoles) and yes(.mayListBindings) and $kind != ""),
         deniedCreateRole: $deniedCreate,
         rows: ([ $roles[] | select(.namespace == $ns)
                  | select((.scope == "kind" and .scopeKind == $kind) or (.scope != "kind" and (.owner.kind // "") == $kind and (.owner.name // "") == $n))
                  | . as $r
                  | { subject: (if .subjectKind == "Group" then .subjectName else .subjectName end), subjectKind: .subjectKind, scope: .scope, created: .created,
                      name: .name, namespace: .namespace, composition: (.owner.name // ""), kind: (if .scope == "kind" then .scopeKind else (.owner.kind // "") end),
-                     ownerApiVersion: (.owner.apiVersion // ""), ownerUid: (.owner.uid // ""), slug: .subject, subjectName: .subjectName, subjectNames: .subjectNames,
-                     bindingElsewhere: ([ $bindings[] | select(.namespace == $r.namespace and .name == $r.name and .roleName != $r.name) ] | length > 0),
+                     ownerApiVersion: (.owner.apiVersion // ""), ownerUid: (.owner.uid // ""), ownerPlural: (.plural // ""), slug: .subject, subjectName: .subjectName, subjectNames: .subjectNames,
+                     bindingElsewhere: shareElsewhere($boundName; $r),
                      cannotRemove: $cannotRemove,
                      rights: (if (.verbs | index("delete")) != null then "delete" elif (.verbs | index("patch")) != null then "change" else "open" end),
-                     state: shareState($bindings; $r) } ]
+                     state: shareState($boundRole; $r) } ]
                | sort_by(.subject)) }
 {{- end -}}
 
@@ -477,6 +506,7 @@ spec:
             owner: (((.metadata.ownerReferences // [])[0]) // {}),
             scope: (((.metadata.annotations // {})["krateo.io/shared-scope"]) // "composition"),
             scopeKind: (((.metadata.annotations // {})["krateo.io/shared-kind"]) // ""),
+            plural: ((((.rules // [])[0].resources // [])[0]) // ""),
             verbs: ([ (.rules // [])[] | (.verbs // [])[] ] | unique) } ]
   - name: sharedBindings
     path: /apis/rbac.authorization.k8s.io/v1/rolebindings?labelSelector=krateo.io%2Fshared-composition%3Dtrue

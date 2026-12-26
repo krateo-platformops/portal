@@ -18,7 +18,8 @@ spec:
       iconVariant: inline
       icon: '{icon}'
       {{/* The True/False word sits beside the name, not in the row's right-hand column: a right-hand pill takes its own column and squeezes the message to a third of the card (and on a phone to a few words). */}}
-      primaryText: '{type} · {status}'
+      {{/* Since when it has been in this state rides in the same line, as a {date:<ISO>} token the browser writes as a relative time with the full date on hover (portal#551): `head` is "Type · True · <since>", the since part left out when the object has none. */}}
+      primaryText: '{head}'
       subPrimaryText: '{desc}'
       color:
         value: '{tone}'

@@ -1,3 +1,4 @@
+{{/* A caller who may list compositions nowhere (noAccess) sees no number on a chip, as on a failed read: a 0 would claim nothing exists. */}}
 {{/* Compositions SCOPE facet chips (My workloads / Platform / Everything) — the list DEFAULTS to */}}
 {{/* the user's workload compositions; the installer-managed platform machinery (authn, snowplow, */}}
 {{/* CDC controllers, agents, …) sits behind the Platform chip instead of drowning the rows a */}}
@@ -27,6 +28,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ ((.scope // "workloads") | tostring) as $sel | (.scopeCounts // {}) as $counts | (.scopeHrefs // {}) as $h | [{key: "workloads", label: "My workloads", labelKey: "app.compositions.scope.chip-workloads"}, {key: "platform", label: "Platform", labelKey: "app.compositions.scope.chip-platform"}, {key: "all", label: "Everything", labelKey: "app.compositions.scope.chip-all"}] | map({label: .label, labelKey: .labelKey, count: ($counts[.key] // 0), active: (.key == $sel), route: ($h[.key] // ("/compositions?scope=" + .key))}) }'
+      expression: '${ ((.failed // false) or (.noAccess // false)) as $f | ((.scope // "workloads") | tostring) as $sel | (.scopeCounts // {}) as $counts | (.scopeHrefs // {}) as $h | [{key: "workloads", label: "My workloads", labelKey: "app.compositions.scope.chip-workloads"}, {key: "platform", label: "Platform", labelKey: "app.compositions.scope.chip-platform"}, {key: "all", label: "Everything", labelKey: "app.compositions.scope.chip-all"}] | map({label: .label, labelKey: .labelKey, count: (if $f then "" else ($counts[.key] // 0) end), active: (.key == $sel), route: ($h[.key] // ("/compositions?scope=" + .key))}) }'
   resourcesRefs:
     items: []

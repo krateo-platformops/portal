@@ -65,7 +65,7 @@ ABSENT = object()
 # Rendering and evaluation
 # ---------------------------------------------------------------------------------------------
 
-def render(chart_dir, sets=()):
+def render(chart_dir, sets=(), extra=()):
     with tempfile.TemporaryDirectory() as tmp:
         staged = os.path.join(tmp, 'chart')
         shutil.copytree(chart_dir, staged)
@@ -73,7 +73,7 @@ def render(chart_dir, sets=()):
         text = open(meta, encoding='utf-8').read()
         open(meta, 'w', encoding='utf-8').write(
             text.replace('CHART_VERSION', '0.0.0-dev').replace('APP_VERSION', '0.0.0-dev'))
-        proc = subprocess.run(['helm', 'template', 'portal', staged, '--namespace', NS] + [a for s in sets for a in ('--set', s)],
+        proc = subprocess.run(['helm', 'template', 'portal', staged, '--namespace', NS] + [a for s in sets for a in ('--set', s)] + list(extra),
                               capture_output=True, text=True, check=False)
         if proc.returncode != 0:
             raise SystemExit(f'helm template failed:\n{proc.stderr.strip()}')
@@ -158,7 +158,10 @@ def one_clock(env='TEST_NOW'):
     return _ONE_CLOCK
 
 
-def jq(program, data):
+NO_OUTPUT = object()   # a widgetDataTemplate expression that yields nothing: snowplow >= 1.12.84 makes no assignment
+
+
+def jq(program, data, empty_ok=False):
     if CLOCK is not None:
         program = pin_clock(program, CLOCK)
     with tempfile.NamedTemporaryFile('w', suffix='.jq', delete=False) as fh:
@@ -172,7 +175,12 @@ def jq(program, data):
         os.unlink(path)
     if proc.returncode != 0:
         raise RuntimeError(f'{JQ} failed: {proc.stderr.strip()}')
+    if empty_ok and not proc.stdout.strip():
+        return NO_OUTPUT
     return json.loads(proc.stdout)
+
+
+from _liveparts import LIVE_BASE, live_as_parts, part_of  # noqa: E402,F401  (the fixtures' live index as the parts the fetcher keeps)
 
 
 def resolve(chart, name, responses, extras):
@@ -180,6 +188,7 @@ def resolve(chart, name, responses, extras):
     response, or to the string ERROR for a failed call; a step with no entry was not served."""
     ra = chart.get('RESTAction', name)
     data = copy.deepcopy(extras)
+    responses = live_as_parts(responses)
     for step in ra['spec'].get('api') or []:  # a RESTAction that only reshapes the request's own extras has no steps
         step_name = step['name']
         if step_name not in responses:
@@ -196,11 +205,11 @@ def resolve(chart, name, responses, extras):
     return jq(ra['spec']['filter'], data)
 
 
-def widget(chart, kind, name, path, ra_output, extras):
+def widget(chart, kind, name, path, ra_output, extras, empty_ok=False):
     """A widget expression over its RA's output, with the extras merged in underneath."""
     data = dict(extras)
     data.update(ra_output if isinstance(ra_output, dict) else {})
-    return jq(chart.expression(kind, name, path), data)
+    return jq(chart.expression(kind, name, path), data, empty_ok)
 
 
 # Every widget a check resolved, as snowplow would serve it: validated against its CRD with --crds.
@@ -223,8 +232,10 @@ def resolved_widget(chart, kind, name, ra_output, extras, label):
     validates — recorded for the CRD check."""
     doc = copy.deepcopy(chart.get(kind, name))
     for entry in doc['spec'].get('widgetDataTemplate') or []:
-        set_path(doc['spec'].setdefault('widgetData', {}), entry['forPath'],
-                 widget(chart, kind, name, entry['forPath'], ra_output, extras))
+        value = widget(chart, kind, name, entry['forPath'], ra_output, extras, empty_ok=True)
+        if value is NO_OUTPUT:      # no output, no assignment: the key stays absent (snowplow >= 1.12.84)
+            continue
+        set_path(doc['spec'].setdefault('widgetData', {}), entry['forPath'], value)
     RESOLVED.append((label, doc))
     return doc
 
@@ -671,21 +682,19 @@ def check_live_index_ownership_ignores_owner_case(chart):
     https://github.com/krateo-blueprints/. GitHub owner names are case-insensitive, and the
     frontend's builders write `sources` with the owner as the person typed it, so
     https://github.com/Krateo-Blueprints/x is the same repository and must count. The trailing
-    slash stays in the test: krateo-blueprints-evil is a different owner. Pinned in every
-    _catalog.tpl copy, and end to end through the install header the marketplace-page copy renders."""
+    slash stays in the test: krateo-blueprints-evil is a different owner. Pinned in the
+    fetcher's `owned` rule, and end to end through the install header the marketplace-page copy renders."""
     f = []
-    if not any(p.replace(os.sep, '/').endswith('helm/portal/templates/_catalog.tpl') for p in CATALOG_TPLS):
-        f.append(f'found no helm/portal/templates/_catalog.tpl among {CATALOG_TPLS}')
     entries = [e for _, e, _ in OWNERSHIP_CASES]
-    for path in CATALOG_TPLS:
-        where = os.path.relpath(path, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-        defs = re.findall(r'^def withLiveOwned:.*$', open(path, encoding='utf-8').read(), re.M)
-        if len(defs) != 1:
-            f.append(f'{where}: expected one `def withLiveOwned:` line, found {len(defs)}')
-            continue
-        got = jq(defs[0] + '\n[ .[] | withLiveOwned ]', entries)
+    # the ownership rule lives in the catalog parts fetcher now (a live chart is taken only if a krateo-blueprints repository published it)
+    fetcher = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'helm', 'portal', 'files', 'registries', 'registry-fetch.sh')
+    defs = re.findall(r'^\s*def owned:.*$', open(fetcher, encoding='utf-8').read(), re.M)
+    if len(defs) != 1:
+        f.append(f'registry-fetch.sh: expected one `def owned:` line, found {len(defs)}')
+    else:
+        got = jq(defs[0].strip() + '\n[ .[] | owned ]', entries)
         for (label, _, want), g in zip(OWNERSHIP_CASES, got):
-            expect(f, f'{where}: withLiveOwned ({label})', g, want)
+            expect(f, f'registry-fetch.sh: owned ({label})', g, want)
     snap = {'x': [{'name': 'x', 'version': '0.2.0'}]}
     base = responses(prs('closed'))
     for label, entry, owned in OWNERSHIP_CASES:
@@ -1534,13 +1543,17 @@ def check_unowned_drafts_are_the_legacy_roots(chart):
         expect(f, f'{label}: no rows', resolve(chart, 'unowned-drafts', resp, {})['items'], [])
 
     card = resolved_widget(chart, 'Card', 'unowned-drafts-card', out, {}, 'unowned-drafts-card (three)')['spec']['widgetData']
-    expect(f, 'card: how many, over which days', card['extra'], '3 drafts · 16–24 Sep')
-    for label, roots, says in (('none', [], 'none left'),
-                               ('one', [items[3]], '1 draft · 16 Sep'),
-                               ('across months', [items[3], flex('page-old', '2026-08-30T08:00:00Z')], '2 drafts · 30 Aug – 16 Sep')):
+    def said(w):
+        return (w.get('extraKey'), w.get('extraParams'))
+    expect(f, 'card: how many, over which days (a catalog key, the days as date tokens)', said(card),
+           ('app.builders.unowned.count-range', {'count': 3, 'from': '{date:2026-09-16T10:05:00Z}', 'to': '{date:2026-09-24T18:49:00Z}'}))
+    for label, roots, says in (('none', [], ('app.builders.unowned.none-left', {'count': 0})),
+                               ('one', [items[3]], ('app.builders.unowned.count-day', {'count': 1, 'day': '{date:2026-09-16T10:05:00Z}'})),
+                               ('across months', [items[3], flex('page-old', '2026-08-30T08:00:00Z')],
+                                ('app.builders.unowned.count-range', {'count': 2, 'from': '{date:2026-08-30T08:00:00Z}', 'to': '{date:2026-09-16T10:05:00Z}'}))):
         got = resolved_widget(chart, 'Card', 'unowned-drafts-card', resolve(chart, 'unowned-drafts', {'roots': {'items': roots}}, {}), {},
-                              f'unowned-drafts-card ({label})')['spec']['widgetData']['extra']
-        expect(f, f'card, {label}: {says}', got, says)
+                              f'unowned-drafts-card ({label})')['spec']['widgetData']
+        expect(f, f'card, {label}: {says[0]}', said(got), says)
     for label, ra_out in (('three', out), ('prewarm', resolve(chart, 'unowned-drafts', {}, {}))):
         doc = resolved_widget(chart, 'Listy', 'unowned-drafts', ra_out, {}, f'unowned-drafts ({label})')
         listy_placeholders_resolve(f, chart, 'unowned-drafts', doc['spec']['widgetData']['dataSource'], label)

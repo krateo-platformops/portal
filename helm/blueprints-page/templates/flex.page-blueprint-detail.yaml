@@ -64,7 +64,7 @@ spec:
         + (if (.definitions.lock // false) == true then [ { resourceRefId: "alert-blueprint-detail-definitions" } ] else [] end)
         + (if (.typeCheckAlert // null) != null then [ { resourceRefId: "alert-blueprint-detail-type-check" } ] else [] end)
         + (if (.chartImagesAlert // null) != null then [ { resourceRefId: "alert-blueprint-detail-chart-images" } ] else [] end)
-        + (if (.schemaDefaults // null) == null then [] elif (.schemaDefaults.rowsFold // null) != null then [ { resourceRefId: "alert-blueprint-detail-defaults-folded" } ] else [ { resourceRefId: "alert-blueprint-detail-defaults" } ] end)
+        + (if (.schemaDefaults // null) == null then [] else [ { resourceRefId: "alert-blueprint-detail-defaults" } ] end)
         + [ { resourceRefId: "card-blueprint-detail-verdict" } ]
         + [ { resourceRefId: "blueprint-detail-grid" } ]
         + (if (((.to // "") != "") and ((.to // "") != (.currentVersion // ""))) then [ { resourceRefId: "card-blueprint-detail-impact" } ] else [] end) end }
@@ -117,12 +117,6 @@ spec:
       - id: alert-blueprint-detail-defaults
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: alert-blueprint-detail-defaults
-        namespace: {{ $.Values.namespace }}
-        resource: alerts
-        verb: GET
-      - id: alert-blueprint-detail-defaults-folded
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: alert-blueprint-detail-defaults-folded
         namespace: {{ $.Values.namespace }}
         resource: alerts
         verb: GET

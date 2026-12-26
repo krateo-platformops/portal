@@ -1,4 +1,4 @@
-{{/* The facts line under the incident title (plain text like the Next step line, separated by " · "), all from incident-detail: */}}
+{{/* The facts line under the incident title (plain text like the Next step line; no separator widget between them: a separator is a widget of its own, so on a wrapping line it was left at a line end), all from incident-detail: */}}
 {{/* · the alert that opened the incident, a link to /alerts/{ns}/{name} (spec.alertRef, exact), */}}
 {{/*   or inert text when the Alert no longer exists; */}}
 {{/* · its live state (OK / ALERT / PENDING; none when the alert is gone, which the text chip says); */}}
@@ -23,7 +23,7 @@ spec:
     - tags
     - buttons
     - paragraphs
-    gap: small
+    gap: large
     align: center
     wrap: true
     items:
@@ -41,8 +41,7 @@ spec:
              (if (.analyzedLabel // "") != "" then "incident-analyzed" else empty end) ] as $facts
         | (if (.alertStateLabel // "") != "" then [ { resourceRefId: "incident-alert-state" } ] else [] end) as $state
         | [ $facts | to_entries[]
-            | (if .key > 0 then [ { resourceRefId: ("incident-fact-sep-" + ((.key - 1) | tostring)) } ] else [] end)
-              + [ { resourceRefId: .value } ]
+            | [ { resourceRefId: .value } ]
               + (if .key == 0 then $state else [] end) ]
         | add // [] }
   resourcesRefs:
@@ -92,36 +91,6 @@ spec:
     - id: incident-alert-ordinal
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incident-alert-ordinal
-      namespace: {{ $.Values.namespace }}
-      resource: paragraphs
-      verb: GET
-    - id: incident-fact-sep-0
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: incident-fact-sep-0
-      namespace: {{ $.Values.namespace }}
-      resource: paragraphs
-      verb: GET
-    - id: incident-fact-sep-1
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: incident-fact-sep-1
-      namespace: {{ $.Values.namespace }}
-      resource: paragraphs
-      verb: GET
-    - id: incident-fact-sep-2
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: incident-fact-sep-2
-      namespace: {{ $.Values.namespace }}
-      resource: paragraphs
-      verb: GET
-    - id: incident-fact-sep-3
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: incident-fact-sep-3
-      namespace: {{ $.Values.namespace }}
-      resource: paragraphs
-      verb: GET
-    - id: incident-fact-sep-4
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: incident-fact-sep-4
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET

@@ -155,6 +155,8 @@ spec:
                   | ("/resources/{{ $.Release.Namespace }}/" + $s[0] + "/" + $s[1] + "/" + $s[2] + "/" + $o)
                 end) } ]
           | sort_by(.ts) | reverse | .[0:20]),
+        {{/* The pods could not be read: the Pods card says so in place of an empty table (an empty table says "none run", which was not read). */}}
+        podsFailed: ((.podsError // null) != null),
         eventsFailed: ((.eventsError // null) != null),
         {{/* The catalog message of the page's one-line texts, as data: the subtitle takes one of three sentences (the creation time is left out while it is unknown) and the events-empty note one of two. */}}
         eventsNoteKey: (if ((.eventsError // null) != null) then "app.observability.component.events-failed" else "app.observability.component.events-empty" end),

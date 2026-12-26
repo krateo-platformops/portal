@@ -23,6 +23,8 @@ metadata:
   name: dashboard-customize-form
   namespace: {{ $.Values.namespace }}
   annotations:
+    krateo.io/edit-unread-exempt: "yes"
+    krateo.io/edit-unread-exempt-reason: "the buttons that open this form are locked while the layout is not available, so the form is never opened on a failed read"
     "krateo.io/verbose": "true"
     "krateo.io/api-ref-on-error": "template"
 spec:

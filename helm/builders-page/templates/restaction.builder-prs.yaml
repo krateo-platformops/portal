@@ -226,6 +226,11 @@
                       then (if $end == "merged" then "Tag a release, then install" else "If merged: tag a release, then install" end)
                       elif $end == "merged" then "Install" else "Install if merged" end)
                 else "" end),
+         nextKey: (if $register
+                   then (if (($p0.builder) // "") == "page"
+                         then (if $end == "merged" then "app.builders.changes.tag-then-install" else "app.builders.changes.if-merged-tag-then-install" end)
+                         elif $end == "merged" then "app.builders.step.install" else "" end)
+                   else "" end),
          pr: (if $prNum > 0 then ("#" + ($prNum | tostring)) else "" end),
          created: ($p0.created // ""),
          mergedAt: (if $end == "merged" then (($pr.mergedAt) // "") else "" end),

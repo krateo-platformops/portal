@@ -103,8 +103,10 @@ def rec(version='1.4.2', digest=D1, by=SUBMITTER, metering=None, validated='SAME
     return {'apiVersion': 'v1', 'kind': 'ConfigMap', 'metadata': {'name': f'blueprint-record-{NAME}', 'namespace': RECORDS}, 'data': d}
 
 
-def state(record='DEFAULT', rollout='DEFAULT', settings='DEFAULT', username=VIEWER, groups=('admins',), errors=None, step='approve', name=NAME):
+def state(record='DEFAULT', rollout='DEFAULT', settings='DEFAULT', username=VIEWER, groups=('admins',), errors=None, step='approve', name=NAME, may=True):
     d = dict(errors or {})
+    # mayDecide: the access stage asking whether the caller may PATCH the onboarding records (what an approver can do); no answer or a refusal means the rejecter's name is not given
+    d['mayDecide'] = {'allowed': True, 'evaluated': True} if may is True else ({'allowed': False, 'evaluated': True} if may is False else may)
     d['name'] = name
     d['step'] = step
     if username is not None:
@@ -123,7 +125,7 @@ def state(record='DEFAULT', rollout='DEFAULT', settings='DEFAULT', username=VIEW
     return jq(RA['spec']['filter'], d)
 
 
-LONG = ['The validated version and digest are the submitted ones', "You're a rollout approver, and you didn't submit this version"]
+LONG = ['The validated version and digest are the submitted ones', "You're a rollout approver, and you didn't submit this version", 'A sandbox test passed on this digest']
 
 
 def view(s):
@@ -135,13 +137,14 @@ def main():
     # --- every precondition state, in the guard's order (rules 16, 17, 18)
     s = state()
     check('all pass: the approve view, enabled, nothing to say', view(s), ('approve', True, ''))
-    check('all pass: the three checks the mockup draws, all met', [(r['label'], r['ok']) for r in s['approval']['rows']], [(t, True) for t in LONG])
+    check('all pass: the checks the button depends on, all met (the sandbox test has its own row)', [(r['label'], r['ok']) for r in s['approval']['rows']], [(t, True) for t in LONG])
     check('all pass: what is being approved', (s['approval']['version'], s['approval']['digest'], s['approval']['meteringText'], s['approval']['test']),
           ('1.4.2', D1, 'Krateo meters its containers', 'Passed on sha256:7f3c…7f3c at {moment:2026-12-05T09:41:00Z}'))
 
     s = state(username=SUBMITTER)
     check('viewer = chart.by: disabled, "You submitted this version."', view(s), ('approve', False, 'You submitted this version. A second admin approves it.'))
-    check('  the rows stop at the first unmet check', [(r['label'], r['ok']) for r in s['approval']['rows']], [('You submitted this version. A second admin approves it.', False)])
+    check('  the checks stop at the first unmet one, the sandbox test row stays (a passed test: green)', [(r['label'], r['ok']) for r in s['approval']['rows']], [('You submitted this version. A second admin approves it.', False), ('A sandbox test passed on this digest', True)])
+    check('  no test yet: the list shows both, the missing author AND the missing test (the box above says no passed test)', [(r['labelKey'].rsplit('.', 1)[1], r['ok']) for r in state(username=SUBMITTER, rollout={})['approval']['rows']], [('check-submitter-self', False), ('beside-none', False)])
     check('the comparison is exact: another case of the same name is another person', view(state(username='Ada'))[1], True)
 
     s = state(record=rec(by=None))
@@ -150,7 +153,7 @@ def main():
 
     s = state(record=rec(version='1.4.3', digest=D2, validated=('1.4.2', D1)))
     check('validated != chart (another version): disabled, names the version', view(s), ('approve', False, "1.4.3 hasn't been validated yet. Validate it, run the test, then approve."))
-    check('  the checks above it are met, this is the first unmet', [r['ok'] for r in s['approval']['rows']], [True, False])
+    check('  the checks above it are met, this is the first unmet, and the test passed another digest', [r['ok'] for r in s['approval']['rows']], [True, False, False])
     check('validated != chart (same version, another digest: the tag moved)', view(state(record=rec(validated=('1.4.2', D2))))[1:], (False, "1.4.2 hasn't been validated yet. Validate it, run the test, then approve."))
     check('validated.digest = chart.digest but the version differs', view(state(record=rec(validated=('1.4.1', D1))))[1], False)
     check('never validated', view(state(record=rec(validated=None)))[1], False)
@@ -158,7 +161,7 @@ def main():
     NOTEST = ''  # the sandbox gate is the gate alert's, not a check's: the checks' reason stays empty
     s = state(rollout={f'{NAME}.last-test': 'Failed;run1;2026-12-05T09:41:00Z', f'{NAME}.tested-digest': D1})
     check('test not passed (Failed): disabled', view(s), ('approve', False, NOTEST))
-    check('  validated and submitter are met above it', [r['ok'] for r in s['approval']['rows']], [True, True])
+    check('  validated and submitter are met above it, the sandbox test row is the one that is not', [r['ok'] for r in s['approval']['rows']], [True, True, False])
     check('no rollout ConfigMap (a 404): the component is not installed, Approve is disabled', view(state(rollout=None, errors={'rolloutError': [{'code': 404, 'message': 'not found'}]}))[1:], (False, NOTEST))
     check('last-test must START with Passed', view(state(rollout={**PASSED, f'{NAME}.last-test': 'NotPassed;run1;x'}))[1], False)
     check('a Pass with no tested-digest is not a Pass of this digest', view(state(rollout={f'{NAME}.last-test': 'Passed;run1;x'}))[1], False)
@@ -220,7 +223,7 @@ def main():
     check('the facts say what you are approving', facts['spec']['widgetData']['title'], 'What you are approving')
     chk = DOCS[('Listy', 'blueprint-approve-checks')]
     check('the checks draw a mark per row, and say what stays approved', [(i['text'], i['icon']) for i in tpl(chk, state(record=rec(version='1.4.3', digest=D2, validated=None, approved={'approved.by': 'x', 'approved.at': 't', 'approved.version': '1.4.2', 'approved.digest': D1, 'approved.metering': 'host'})), 'dataSource')],
-          [("You didn't submit this version", 'fa-check'), ("1.4.3 hasn't been validated yet. Validate it, run the test, then approve.", 'fa-xmark'), ('1.4.2 stays approved until 1.4.3 is.', '')])
+          [("You didn't submit this version", 'fa-check'), ("1.4.3 hasn't been validated yet. Validate it, run the test, then approve.", 'fa-xmark'), ('The passing test is for an older digest.', 'fa-xmark'), ('Version 1.4.2 stays approved until 1.4.3 is approved.', '')])
     again = DOCS[('Button', 'blueprint-approve-again')]
     aref = again['spec']['resourcesRefs']['items'][0]
     check('Check again re-reads the state and writes nothing', (aref['verb'], aref['name'], aref['resource']), ('GET', 'blueprint-onboard-state', 'restactions'))
@@ -296,12 +299,17 @@ def main():
            [i for i in ('blueprint-approve-continue-expose', 'blueprint-approve-done', 'blueprint-approve-summary') if any(r['id'] == i for r in card['spec']['resourcesRefs']['items'])]),
           (['primary'], []))
     done = DOCS[('Alert', 'blueprint-approve-done')]
-    check('  the sentence: its key and the values it names, and the level tag', (tpl(done, s, 'descriptionParams'), done['spec']['widgetData']['descriptionKey'], done['spec']['widgetData']['tagKey'], done['spec']['widgetData']['title']), ({'by': 'grace', 'version': '1.4.2', 'digest': D1, 'metering': 'host'}, 'app.blueprint-onboarding.approve.done-description', 'app.blueprint-onboarding.approve.level', 'Approved'))
+    check('  the sentence: its key and the values it names (the digest in short form, as in the summary below), and the level tag', (tpl(done, s, 'descriptionParams'), done['spec']['widgetData']['descriptionKey'], done['spec']['widgetData']['tagKey'], done['spec']['widgetData']['title']), ({'by': 'grace', 'version': '1.4.2', 'digest': D1[:11] + '…' + D1[-4:], 'kind': 'host', 'metering': 'host'}, 'app.blueprint-onboarding.approve.done-sentence', 'app.blueprint-onboarding.approve.level', 'Approved'))
     summ = DOCS[('Descriptions', 'blueprint-approve-summary')]
-    check('  by, at, version, digest, metering', [(i['label'], i['value']) for i in tpl(summ, s, 'items')],
-          [('Approved by', VIEWER), ('Approved at', '{moment:2026-12-05T10:02:00Z}'), ('Version', '1.4.2'), ('Digest', D1), ('Metering', 'host'), ('Contract', 'Not opted in'), ('Last sandbox test', 'Passed on sha256:7f3c…7f3c at {moment:2026-12-05T09:41:00Z}')])
+    check('  by, at, version, digest (short form, as the step before), metering (as the step before), contract, last test', [(i['label'], i['value']) for i in tpl(summ, s, 'items')],
+          [('Approved by', VIEWER), ('Approved at', '{moment:2026-12-05T10:02:00Z}'), ('Version', '1.4.2'), ('Digest', D1[:11] + '…' + D1[-4:]), ('Metering', 'Krateo meters its containers'), ('Contract', 'Not opted in'), ('Last sandbox test', 'Passed on sha256:7f3c…7f3c at {moment:2026-12-05T09:41:00Z}')])
+    check('  the summary says Metering, Contract and Last sandbox test by catalog key, the same keys as the step before (Italian is never English)', [(i['label'], i.get('valueKey')) for i in tpl(summ, s, 'items') if i['label'] in ('Metering', 'Contract', 'Last sandbox test')],
+          [('Metering', 'app.blueprint-onboarding.value.metering-host'), ('Contract', 'app.blueprint-onboarding.contract.state-none'), ('Last sandbox test', 'app.blueprint-onboarding.value.test-passed-at')])
+    for mt, kd in (('adapter', 'adapter'), ('host', 'host'), ('custom', 'other'), ('', 'other')):
+        got = tpl(done, {'approval': {'approvedRecord': {'by': 'g', 'version': '1', 'digest': 'd', 'metering': mt}}}, 'descriptionParams')
+        check(f'  the sentence names the metering by kind (record says {mt!r}): kind {kd}, and the raw value for the word "other"', (got['kind'], got['metering']), (kd, mt))
     check('  Continue to Expose opens step 5', tpl(DOCS[('Button', 'blueprint-approve-continue-expose')], s, 'actions.navigate[0].path'), '/blueprints/onboard?name=openstack-vm&step=expose')
-    check('approved at another version: this version is a new approval, and the old one stays', (lambda a: (a['view'], a['stays']))(state(record=rec(version='1.4.3', digest=D2, validated=('1.4.3', D2), approved=ok))['approval']), ('approve', '1.4.2 stays approved until 1.4.3 is.'))
+    check('approved at another version: this version is a new approval, and the old one stays', (lambda a: (a['view'], a['stays']))(state(record=rec(version='1.4.3', digest=D2, validated=('1.4.3', D2), approved=ok))['approval']), ('approve', 'Version 1.4.2 stays approved until 1.4.3 is approved.'))
     check('approved at this version but another digest: not approved', state(record=rec(approved={**ok, 'approved.digest': D2}))['approval']['approved'], False)
     check('approved with another metering than the chart\'s now: not approved (billing follows what was approved)', state(record=rec(metering='adapter', approved=ok))['approval']['approved'], False)
     check('approved.metering absent counts as host on both sides', state(record=rec(approved={k: v for k, v in ok.items() if k != 'approved.metering'}))['approval']['approved'], True)

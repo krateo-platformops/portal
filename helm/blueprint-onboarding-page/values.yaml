@@ -19,6 +19,12 @@ readerGroups:
 recordsNamespace: krateo-blueprint-records
 
 # @schema
+# description: Where the values typed for a sandbox test are kept can be set.
+# type: string
+# @schema
+sandboxValuesNamespace: ""
+
+# @schema
 # description: The namespace of the read-only ConfigMap `blueprint-rollout-settings` (key `approverGroups`) that the blueprint-rollout chart publishes and the Approve step reads. Must match that chart's `settingsNamespace`. No schema default: the chart default lives in values.yaml.
 # type: string
 # @schema

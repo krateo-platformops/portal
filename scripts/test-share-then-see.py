@@ -158,7 +158,7 @@ def seen_in_pages(roles, universe=ALL):
             mark({'name': it['title'], 'ns': it['place']}, 'search')
             expect(f'search: {it["title"]} has a link to its page', it.get('link', '').startswith(f'/compositions/{it["place"]}/{it["title"]}'), True)
     # the dashboard's own layout filter: what the person owns decides the first visit
-    dash = tbi.jq('def sha256: .; ' + ra(DASH, 'dashboard-layout')['filter'], {'username': 'grace', 'layoutCm': None, 'crds': [], 'allCompositions': [], 'sharedCompositions': rs})
+    dash = tbi.jq('def sha256: .; ' + ra(DASH, 'dashboard-layout')['filter'], {'username': 'grace', 'layoutCm': None, 'crds': [], 'allCompositions': [], 'sharedCompositions': rs, 'admin': [{'allowed': False}]})
     out['dashboard_owned'] = dash.get('owned')
     out['dashboard_first_visit'] = dash.get('firstVisit')
     for r in tbi.jq(ROWS['dashboard-page'], {'allCompositions': [], 'sharedCompositions': rs}) or []:

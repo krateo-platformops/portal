@@ -26,7 +26,9 @@ spec:
       errorKey: incidentsError
   {{/* Literal `|` block: a jq `#` comment in a folded block would swallow the code after it. */}}
   filter: |
-    (.name // "") as $n
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
+    ((.incidentsError // null) | errCause != "") as $failed
+    | (.name // "") as $n
     | (.namespace // "") as $ns
     | [ ((.incidents.items) // [])[]
         | (.status.state // "Analyzing") as $state
@@ -48,4 +50,4 @@ spec:
       # Exception-only (P14): a Resolved or Closed incident is the healthy state, so the strip
       # lists only the active ones (Analyzing, Open, Verifying). The rest are counted, and the strip's footer links to them.
       | ([ .[] | select(.state != "Resolved" and .state != "Closed") ]) as $active
-      | { rows: $active, activeCount: ($active | length), resolvedCount: ((length) - ($active | length)) }
+      | { failed: $failed, rows: $active, activeCount: ($active | length), resolvedCount: ((length) - ($active | length)) }

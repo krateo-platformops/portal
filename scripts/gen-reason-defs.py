@@ -17,7 +17,10 @@ This script writes, from the JSON at CORE_PROVIDER_REF:
                                                 `def readyFalseConverging: {...};` map in
                                                 portal.readyReasonDefs: the Ready entries with
                                                 status False and verdict converging, each mapped to
-                                                its pill label (PILL_LABELS, the portal's own words);
+                                                its pill label (PILL_LABELS, the portal's own words),
+                                                and the `def compDisplay: {...};` map: core-provider's
+                                                `display` of every composition condition that is not
+                                                Ready, by "Condition/Status/Reason";
   helm/portal/templates/_cd-ready-reasons.tpl   the `def cdReadyVerdict: {...};` map in
                                                 portal.cdReadyDefs: every Ready reason to its verdict;
   helm/portal/templates/_reason-actions.tpl     the whole of portal.reasonActionsDefs: each
@@ -118,7 +121,10 @@ import _fetch
 # Then moved to the release tag 2.13.183 (24736cb4): only go.mod and go.sum differ from that commit, the reasons are unchanged.
 # Then moved to eeb26c7d166ed8af3ca01e76e7eef8b40632ab4a (core-provider main, merged 22 Dec 17:35; NOT tagged yet): the condition KindFromOneChart and
 # the `display` field (none, info, warning, error) on every reason, in one commit. 2.13.185 is the planned release: re-pin to the tag 2.13.185 when it's cut.
-CORE_PROVIDER_REF = 'eeb26c7d166ed8af3ca01e76e7eef8b40632ab4a'
+# Then moved to 34505ebfd09c09dce960c4ad1f8fffd152bdb836, the merge commit of core-provider PR #1051 (published with 2.13.189): it adds the condition FieldsDeclared and a `display`
+# (none, info, warning, error) to the 35 rows of ready-reasons.json whose condition is not Ready, which compDisplay is generated from. Both JSON files are byte-identical to the
+# ones at the PR head 849cea1027c79d91f2dd9a6e80d697edfba72fe8 this was built against, so the generated files do not change.
+CORE_PROVIDER_REF = '34505ebfd09c09dce960c4ad1f8fffd152bdb836'
 RAW = 'https://raw.githubusercontent.com/krateo-platformops/core-provider/{ref}/docs/{name}.json'
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -197,6 +203,7 @@ READY_SPAN = re.compile(r'def readyFalseConverging: \{[^}]*\};')
 FAILED_SPAN = re.compile(r'def readyFalseFailed: \[[^\]]*\];')
 UNEVALUATED_SPAN = re.compile(r'def readyUnevaluated: \[[^\]]*\];')
 UNKNOWN_SPAN = re.compile(r'def readyUnknownHealthy: \[[^\]]*\]; def readyUnknownConverging: \[[^\]]*\]; def readyUnknownFailed: \[[^\]]*\];')
+COMP_DISPLAY_SPAN = re.compile(r'def compDisplay: \{[^}]*\};')
 CD_SPAN = re.compile(r'def cdReadyVerdict: \{[^}]*\}; def cdDisplay: \{[^}]*\};')
 
 _spec = importlib.util.spec_from_file_location('copied_helpers', os.path.join(HERE, 'test-copied-helpers.py'))
@@ -369,6 +376,22 @@ def cd_display(doc):
         if e['display'] not in DISPLAYS:
             raise ValueError(f'{e["condition"]}/{e["status"]}/{e["reason"]}: display {e["display"]!r} is none of {DISPLAYS}')
         out[f'{e["condition"]}/{e["status"]}/{e["reason"]}'] = e['display']
+    return out
+
+
+def comp_display(doc):
+    """compDisplay, in the table's order: {"Condition/Status/Reason": display} for every row of the composition table whose condition is not Ready and that carries a `display`
+    (core-provider's field: none, info, warning, error). A row with no reason (ApiResolved False) is keyed with an empty one, as the page reads it. A row without a display is left out."""
+    out = {}
+    for e in doc['reasons']:
+        if e['condition'] == 'Ready' or 'display' not in e:
+            continue
+        if e['display'] not in DISPLAYS:
+            raise ValueError(f'{e["condition"]}/{e["status"]}/{e.get("reason")}: display {e["display"]!r} is none of {DISPLAYS}')
+        key = f'{e["condition"]}/{e["status"]}/{e.get("reason") or ""}'
+        if key in out and out[key] != e['display']:
+            raise ValueError(f'{key} has two displays ({out[key]}, {e["display"]}): the page keys by condition, status and reason')
+        out[key] = e['display']
     return out
 
 
@@ -570,7 +593,8 @@ def copies_of(root, source_rel):
 def render(root, tables):
     """{absolute path: content this script writes}."""
     sources = {
-        READY_TPL: replace_span(replace_span(replace_span(replace_span(read(os.path.join(root, READY_TPL)), READY_SPAN,
+        READY_TPL: replace_span(replace_span(replace_span(replace_span(replace_span(read(os.path.join(root, READY_TPL)), COMP_DISPLAY_SPAN,
+                                f'def compDisplay: {jq(comp_display(tables[COMPOSITION]))};', READY_TPL), READY_SPAN,
                                 f'def readyFalseConverging: {jq(ready_false_converging(tables[COMPOSITION]))};', READY_TPL),
                                 FAILED_SPAN, f'def readyFalseFailed: {jq(ready_false_failed(tables[COMPOSITION]))};', READY_TPL),
                                 UNEVALUATED_SPAN, f'def readyUnevaluated: {jq(ready_unevaluated(tables[COMPOSITION]))};', READY_TPL),
@@ -644,6 +668,7 @@ def controls(root, tables):
              ('a hand-edited readyUnknownHealthy', READY_TPL, 'def readyUnknownHealthy: [', 'def readyUnknownHealthy: ["HandEdited", '),
              ('a hand-edited readyFalseConverging', READY_TPL, 'def readyFalseConverging: {', 'def readyFalseConverging: {"HandEdited": "Pending", '),
              ('a hand-edited cdReadyVerdict', CD_TPL, 'def cdReadyVerdict: {', 'def cdReadyVerdict: {"HandEdited": "failed", '),
+             ('a hand-edited compDisplay', READY_TPL, 'def compDisplay: {', 'def compDisplay: {"HandEdited/False/X": "error", '),
              ('a hand-edited cdDisplay', CD_TPL, 'def cdDisplay: {', 'def cdDisplay: {"HandEdited/False/X": "error"')]
     copy = next(iter(copies_of(root, READY_TPL)), None)
     if copy:

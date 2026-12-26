@@ -21,7 +21,7 @@ spec:
     - resourceRefId: compositions-by-kind-card
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "compositions-by-kind-card" } ] + (if ((.longest // []) | length) > 0 then [ { resourceRefId: "compositions-longest-card" } ] else [] end) }'
+    expression: '${ (if (.failed // false) then [] else [ { resourceRefId: "compositions-by-kind-card" } ] end) + (if ((.longest // []) | length) > 0 then [ { resourceRefId: "compositions-longest-card" } ] else [] end) }'
   resourcesRefs:
     items:
     - id: compositions-by-kind-card

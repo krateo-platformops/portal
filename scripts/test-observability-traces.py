@@ -947,11 +947,10 @@ def check_page_ask_agentiko_reads_the_digest(c, with_console):
     expect(p, 'clean: the prompt', ask_of(clean['askHref']),
            ('/observability?range=1h&tab=Telemetry', 'My platform logged no errors in the last hour. Check reconciliation, performance and '
             'resource usage on this page and tell me whether anything needs attention.'))
-    # The 6h chip exists on the page but the digest's SQL reads it as 24 hours: the prompt names the
-    # window that was READ, and the link still keeps the chip.
+    # The digest's SQL reads the 6h chip as 6 hours: the prompt names the window that was READ, and the link keeps the chip.
     _, _, six = resolve(c, 'obs-error-log-digest', {'range': '6h', 'tab': 'Telemetry'},
                         {'digest': ch([]), 'tot': ch([{'total': '0', 'distinct_problems': '0'}])})
-    expect(p, '6h: the window read', ask_of(six['askHref'])[1].startswith('My platform logged no errors in the last 24 hours.'), True)
+    expect(p, '6h: the window read', ask_of(six['askHref'])[1].startswith('My platform logged no errors in the last 6 hours.'), True)
     expect(p, '6h: the chip kept', ask_of(six['askHref'])[0], '/observability?range=6h&tab=Telemetry')
 
     # A FAILED READ IS NOT A CLEAN ESTATE. Both steps unanswered, then each one alone.

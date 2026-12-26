@@ -1,0 +1,14 @@
+{{/* The sentence under an incident whose analysis is running and has produced nothing yet (incident-detail .sections.proseAnalyzing). */}}
+kind: Markdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: incident-prose-analyzing
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    markdown: '_Analysis in progress: the root cause will appear here when it completes._'
+    markdownKey: app.incidents.detail.analyzing
+  resourcesRefs:
+    items: []

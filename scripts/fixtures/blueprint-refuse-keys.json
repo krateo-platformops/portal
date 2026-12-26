@@ -1,0 +1,341 @@
+{
+  "app.blueprint-onboarding.refuse.title-metering": {
+    "params": [],
+    "en": "The chart declares a metering that is not valid",
+    "it": "Il chart dichiara un metering non valido"
+  },
+  "app.blueprint-onboarding.refuse.title-usage": {
+    "params": [],
+    "en": "The chart declares a usage that is not valid",
+    "it": "Il chart dichiara un usage non valido"
+  },
+  "app.blueprint-onboarding.refuse.metering-annotation": {
+    "params": [],
+    "en": "The chart’s krateo.io/metering annotation must be adapter or host.",
+    "it": "L’annotation krateo.io/metering del chart deve essere adapter o host."
+  },
+  "app.blueprint-onboarding.refuse.usage-metrics-not-list": {
+    "params": [],
+    "en": "The chart’s usage.metrics must be a list of meters.",
+    "it": "usage.metrics del chart deve essere un elenco di meter."
+  },
+  "app.blueprint-onboarding.refuse.usage-meter-not-object": {
+    "params": [
+      "n"
+    ],
+    "en": "Usage meter {n} must be an object with a name, a unit and a kind.",
+    "it": "Il meter {n} di usage deve essere un oggetto con name, unit e kind."
+  },
+  "app.blueprint-onboarding.refuse.usage-name-required": {
+    "params": [
+      "n",
+      "name",
+      "named"
+    ],
+    "en": "Usage meter {n}{named, select, yes { ({name})} other {}}: name is required.",
+    "it": "Meter {n} di usage{named, select, yes { ({name})} other {}}: name è obbligatorio."
+  },
+  "app.blueprint-onboarding.refuse.usage-name-format": {
+    "params": [
+      "n",
+      "name",
+      "named"
+    ],
+    "en": "Usage meter {n}{named, select, yes { ({name})} other {}}: name must be lowercase letters and digits, joined by . or _.",
+    "it": "Meter {n} di usage{named, select, yes { ({name})} other {}}: name deve contenere lettere minuscole e cifre, unite da . o _."
+  },
+  "app.blueprint-onboarding.refuse.usage-unit-required": {
+    "params": [
+      "n",
+      "name",
+      "named"
+    ],
+    "en": "Usage meter {n}{named, select, yes { ({name})} other {}}: unit is required.",
+    "it": "Meter {n} di usage{named, select, yes { ({name})} other {}}: unit è obbligatorio."
+  },
+  "app.blueprint-onboarding.refuse.usage-kind-invalid": {
+    "params": [
+      "n",
+      "name",
+      "named"
+    ],
+    "en": "Usage meter {n}{named, select, yes { ({name})} other {}}: kind must be gauge, capacity or counter.",
+    "it": "Meter {n} di usage{named, select, yes { ({name})} other {}}: kind deve essere gauge, capacity o counter."
+  },
+  "app.blueprint-onboarding.refuse.usage-none": {
+    "params": [],
+    "en": "Usage has no meters. Declare at least 1, or remove usage.",
+    "it": "Usage non ha meter. Dichiarane almeno 1, oppure rimuovi usage."
+  },
+  "app.blueprint-onboarding.refuse.usage-too-many": {
+    "params": [
+      "count"
+    ],
+    "en": "Usage has {count, plural, one {# meter} other {# meters}}. The most allowed is 200.",
+    "it": "Usage ha {count, plural, one {# meter} other {# meter}}. Il massimo consentito è 200."
+  },
+  "app.blueprint-onboarding.refuse.usage-name-too-long": {
+    "params": [
+      "n",
+      "name",
+      "named"
+    ],
+    "en": "Usage meter {n}{named, select, yes { ({name})} other {}}: name must be at most 128 characters.",
+    "it": "Meter {n} di usage{named, select, yes { ({name})} other {}}: name può avere al massimo 128 caratteri."
+  },
+  "app.blueprint-onboarding.refuse.usage-unit-format": {
+    "params": [
+      "n",
+      "name",
+      "named",
+      "chars"
+    ],
+    "en": "Usage meter {n}{named, select, yes { ({name})} other {}}: unit must be 1 to 32 characters: letters, digits and {chars}.",
+    "it": "Meter {n} di usage{named, select, yes { ({name})} other {}}: unit deve avere da 1 a 32 caratteri: lettere, cifre e {chars}."
+  },
+  "app.blueprint-onboarding.refuse.usage-name-twice": {
+    "params": [
+      "first",
+      "n",
+      "name"
+    ],
+    "en": "Usage meters {first} and {n} are both named {name}. Each name can appear once.",
+    "it": "I meter {first} e {n} di usage hanno lo stesso name {name}. Ogni name può comparire una sola volta."
+  },
+  "app.blueprint-onboarding.refuse.usage-both-contracts": {
+    "params": [],
+    "en": "The chart has both blueprintContract and serviceContract. Keep blueprintContract (serviceContract is the older contract).",
+    "it": "Il chart ha sia blueprintContract sia serviceContract. Tieni blueprintContract (serviceContract è il contratto precedente)."
+  },
+  "app.blueprint-onboarding.refuse.gate-service-old": {
+    "params": [],
+    "en": "The chart service did not report the blueprint’s resource or the CRDs the chart ships (an older version), so the gate can’t be checked. A chart without a gate is not affected.",
+    "it": "Il servizio dei chart non ha indicato la resource del blueprint né le CRD incluse nel chart (è una versione precedente), quindi il gate non può essere verificato. Un chart senza gate non è interessato."
+  },
+  "app.blueprint-onboarding.refuse.gate-resource-format": {
+    "params": [
+      "resource"
+    ],
+    "en": "The chart service named the blueprint resource “{resource}”, which isn’t lowercase letters and digits, 63 at most.",
+    "it": "Il servizio dei chart ha indicato la resource “{resource}” del blueprint, che non è fatta di lettere minuscole e cifre, al massimo 63."
+  },
+  "app.blueprint-onboarding.refuse.gate-groups-count": {
+    "params": [
+      "count"
+    ],
+    "en": "The chart ships CRDs in {count} group/plural pairs. The most a gate allows is 100.",
+    "it": "Il chart include CRD in {count} coppie group/plural. Un gate ne ammette al massimo 100."
+  },
+  "app.blueprint-onboarding.refuse.gate-capabilities-count": {
+    "params": [
+      "count"
+    ],
+    "en": "The chart declares {count} gated capabilities. The most allowed is 50.",
+    "it": "Il chart dichiara {count} capability con gate. Il massimo consentito è 50."
+  },
+  "app.blueprint-onboarding.refuse.gate-capability-unnamed": {
+    "params": [],
+    "en": "A capability of the gate has no name.",
+    "it": "Una capability del gate non ha nome."
+  },
+  "app.blueprint-onboarding.refuse.gate-label": {
+    "params": [
+      "capability"
+    ],
+    "en": "Capability “{capability}”: the label of the gate must be 1 to 160 characters, without a double quote, a backslash, a semicolon or a line break.",
+    "it": "Capability “{capability}”: la label del gate deve avere da 1 a 160 caratteri, senza virgolette doppie, backslash, punto e virgola o a capo."
+  },
+  "app.blueprint-onboarding.refuse.gate-operations-count": {
+    "params": [
+      "capability"
+    ],
+    "en": "Capability “{capability}”: the gate must name 1 to 50 operations.",
+    "it": "Capability “{capability}”: il gate deve indicare da 1 a 50 operazioni."
+  },
+  "app.blueprint-onboarding.refuse.gate-operation-twice": {
+    "params": [
+      "capability"
+    ],
+    "en": "Capability “{capability}”: the gate names one operation twice.",
+    "it": "Capability “{capability}”: il gate indica due volte la stessa operazione."
+  },
+  "app.blueprint-onboarding.refuse.gate-covers-count": {
+    "params": [
+      "capability"
+    ],
+    "en": "Capability “{capability}”: the capability needs 1 to 100 rules, so that the gate can be checked against what it grants.",
+    "it": "Capability “{capability}”: la capability richiede da 1 a 100 regole, così che il gate possa essere verificato rispetto a ciò che concede."
+  },
+  "app.blueprint-onboarding.refuse.gate-forbidden": {
+    "params": [
+      "capability",
+      "operation"
+    ],
+    "en": "Capability “{capability}”: a gate cannot name the core group, rbac.authorization.k8s.io, admissionregistration.k8s.io, apiextensions.k8s.io, or a * in a group or resource ({operation}).",
+    "it": "Capability “{capability}”: un gate non può indicare il gruppo core, rbac.authorization.k8s.io, admissionregistration.k8s.io, apiextensions.k8s.io, né un * in un gruppo o in una resource ({operation})."
+  },
+  "app.blueprint-onboarding.refuse.gate-verbs-count": {
+    "params": [
+      "capability",
+      "operation"
+    ],
+    "en": "Capability “{capability}”: the verbs of {operation} must be 1 to 6, none twice.",
+    "it": "Capability “{capability}”: i verbi di {operation} devono essere da 1 a 6, senza ripetizioni."
+  },
+  "app.blueprint-onboarding.refuse.gate-verbs-illegal": {
+    "params": [
+      "capability",
+      "operation"
+    ],
+    "en": "Capability “{capability}”: a gate can name only the verbs create, update, patch, delete, deletecollection and connect ({operation}).",
+    "it": "Capability “{capability}”: un gate può indicare solo i verbi create, update, patch, delete, deletecollection e connect ({operation})."
+  },
+  "app.blueprint-onboarding.refuse.gate-outside": {
+    "params": [
+      "capability",
+      "operation",
+      "resource"
+    ],
+    "en": "Capability “{capability}”: the gate names {operation}, which is neither its own kind (composition.krateo.io/{resource}) nor a CRD the chart ships.",
+    "it": "Capability “{capability}”: il gate indica {operation}, che non è né il kind proprio di questo blueprint (composition.krateo.io/{resource}) né una CRD inclusa nel chart."
+  },
+  "app.blueprint-onboarding.refuse.gate-uncovered": {
+    "params": [
+      "capability",
+      "operation",
+      "verb"
+    ],
+    "en": "Capability “{capability}”: the gate refuses {verb} on {operation}, but the capability does not grant it, so the gate could never apply.",
+    "it": "Capability “{capability}”: il gate rifiuta {verb} su {operation}, ma la capability non lo concede, quindi il gate non potrebbe mai applicarsi."
+  },
+  "app.blueprint-onboarding.approve.usage-line-added": {
+    "params": [
+      "line"
+    ],
+    "en": "Added: {line}",
+    "it": "Aggiunto: {line}"
+  },
+  "app.blueprint-onboarding.approve.usage-line-removed": {
+    "params": [
+      "line"
+    ],
+    "en": "Removed: {line}",
+    "it": "Rimosso: {line}"
+  },
+  "app.blueprint-onboarding.approve.usage-line-changed-unit": {
+    "params": [
+      "name",
+      "unitFrom",
+      "unitTo"
+    ],
+    "en": "Changed: {name}: unit was {unitFrom}, now {unitTo}",
+    "it": "Modificato: {name}: unit era {unitFrom}, ora è {unitTo}"
+  },
+  "app.blueprint-onboarding.approve.usage-line-changed-kind": {
+    "params": [
+      "name",
+      "kindFrom",
+      "kindTo"
+    ],
+    "en": "Changed: {name}: kind was {kindFrom}, now {kindTo}",
+    "it": "Modificato: {name}: kind era {kindFrom}, ora è {kindTo}"
+  },
+  "app.blueprint-onboarding.approve.usage-line-changed-both": {
+    "params": [
+      "name",
+      "unitFrom",
+      "unitTo",
+      "kindFrom",
+      "kindTo"
+    ],
+    "en": "Changed: {name}: unit was {unitFrom}, now {unitTo}; kind was {kindFrom}, now {kindTo}",
+    "it": "Modificato: {name}: unit era {unitFrom}, ora è {unitTo}; kind era {kindFrom}, ora è {kindTo}"
+  },
+  "app.blueprint-onboarding.approve.gate-line-added": {
+    "params": [
+      "capability",
+      "label",
+      "level",
+      "refuses",
+      "grants"
+    ],
+    "en": "Added: {capability} · {label} · needs {level} · refuses {refuses} · its rules grant {grants}",
+    "it": "Aggiunta: {capability} · {label} · richiede {level} · rifiuta {refuses} · le sue regole concedono {grants}"
+  },
+  "app.blueprint-onboarding.approve.gate-line-removed": {
+    "params": [
+      "capability",
+      "label",
+      "level",
+      "refuses",
+      "grants"
+    ],
+    "en": "Removed: {capability} · {label} · needs {level} · refuses {refuses} · its rules grant {grants}",
+    "it": "Rimossa: {capability} · {label} · richiede {level} · rifiuta {refuses} · le sue regole concedono {grants}"
+  },
+  "app.blueprint-onboarding.approve.gate-line-changed": {
+    "params": [
+      "capability",
+      "label",
+      "level",
+      "refuses",
+      "grants"
+    ],
+    "en": "Changed: {capability} · {label} · needs {level} · refuses {refuses} · its rules grant {grants}",
+    "it": "Modificata: {capability} · {label} · richiede {level} · rifiuta {refuses} · le sue regole concedono {grants}"
+  },
+  "app.blueprint-onboarding.approve.gate-added-note": {
+    "params": [],
+    "en": "A new action the platform asks a stronger sign-in for.",
+    "it": "Una nuova azione per cui la piattaforma chiede un accesso più forte."
+  },
+  "app.blueprint-onboarding.approve.gate-removed-note": {
+    "params": [],
+    "en": "Weakened: this action no longer asks a stronger sign-in.",
+    "it": "Indebolita: questa azione non richiede più un accesso più forte."
+  },
+  "app.blueprint-onboarding.approve.gate-changed-before": {
+    "params": [
+      "level",
+      "refuses",
+      "grants"
+    ],
+    "en": "Before: needs {level}, refuses {refuses}, its rules grant {grants}",
+    "it": "Prima: richiedeva {level}, rifiutava {refuses}, le sue regole concedevano {grants}"
+  },
+  "app.blueprint-onboarding.approve.gate-changed-weaker": {
+    "params": [
+      "level",
+      "refuses",
+      "grants"
+    ],
+    "en": "Weakened: it refuses fewer actions than before. Before: needs {level}, refuses {refuses}, its rules grant {grants}",
+    "it": "Indebolita: rifiuta meno azioni di prima. Prima: richiedeva {level}, rifiutava {refuses}, le sue regole concedevano {grants}"
+  },
+  "app.blueprint-onboarding.approve.diff-note-approve": {
+    "params": [],
+    "en": "You are approving the full list in the Usage row, not only the changes.",
+    "it": "Stai approvando l’intero elenco nella riga Usage, non solo le modifiche."
+  },
+  "app.blueprint-onboarding.approve.diff-note-waiting": {
+    "params": [
+      "stays",
+      "approved",
+      "current"
+    ],
+    "en": "{stays, select, same {The current approval of {approved} stays in force until this resubmission is approved. } later {{approved} stays approved until {current} is. } other {}}Approving covers the full list in the Usage row, not only the changes.",
+    "it": "{stays, select, same {L’approvazione attuale di {approved} resta in vigore finché questo nuovo invio non viene approvato. } later {{approved} resta approvata finché non lo è {current}. } other {}}L’approvazione riguarda l’intero elenco nella riga Usage, non solo le modifiche."
+  },
+  "app.blueprint-onboarding.refuse.title-cannot-register": {
+    "params": [],
+    "en": "This chart cannot be registered",
+    "it": "Questo chart non può essere registrato"
+  },
+  "app.blueprint-onboarding.refuse.gate-level-ask-admin": {
+    "params": [
+      "level"
+    ],
+    "en": "It needs a confirmation at level {level}, which is not set up on this platform. Ask an administrator to set it up.",
+    "it": "Richiede una conferma di livello {level}, che su questa piattaforma non è configurata. Chiedi a un amministratore di configurarla."
+  }
+}

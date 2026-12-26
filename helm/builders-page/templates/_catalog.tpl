@@ -37,7 +37,7 @@
   reads `.<name>.data[...]`), but after `fromjson` the parsed index is the bare value — so a plain
   `<fromjson> | <postFilter>` would leave the caller's `.<name>.entries` looking at nothing. Wrapping
   the result back under the step name restores the envelope the caller is written against:
-    configmap : filter: '{<name>: (.<name>.data["<index>-index.json"] | fromjson)} | <postFilter>'
+    configmap : filter: '(<parsed index, or null>) as $indexRead | if $indexRead == null then null else {<name>: $indexRead} | <postFilter> end'
     external  : filter: '<postFilter>'        (the step output is already the parsed index)
   Omit postFilter and the behaviour is exactly as before.
 
@@ -74,9 +74,9 @@
   headers:
     - 'Accept: application/json'
 {{- if $post }}
-  filter: '{{ "{" }}{{ $name }}: (.{{ $name }}.data["{{ $index }}-index.json"] | fromjson){{ "}" }} | {{ $post }}'
+  filter: '(.{{ $name }}.data["{{ $index }}-index.json"]? | if type == "string" then (try fromjson catch null) else null end) as $indexRead | if $indexRead == null then null else {{ "{" }}{{ $name }}: $indexRead{{ "}" }} | {{ $post }} end'
 {{- else }}
-  filter: '.{{ $name }}.data["{{ $index }}-index.json"] | fromjson'
+  filter: '(.{{ $name }}.data["{{ $index }}-index.json"]? | if type == "string" then (try fromjson catch null) else null end)'
 {{- end }}
 {{- end }}
   continueOnError: true
@@ -84,18 +84,40 @@
 {{- end -}}
 
 {{/*
-  portal.blueprintsServerUrl — the host of the krateo-blueprints Helm repos. The blueprints-endpoint
-  Secret carries it as server-url; portal.catalogLiveDefs names the blueprints channel under it as the
-  repo an index-only card installs from. One definition, so the two cannot point at different hosts.
+  portal.blueprintsServerUrl — the host of the krateo-blueprints Helm repos (marketplace.blueprintsServerUrl, else the public one). The
+  registry fetcher reads the blueprints channel under it and stamps it as the repo an index-only card installs from (repoBase); the
+  blueprints-endpoint Secret (source=external only) carries it as server-url. One definition, so they cannot point at different hosts.
 */}}
 {{- define "portal.blueprintsServerUrl" -}}
-https://krateo-blueprints.github.io
+{{- ((.Values.marketplace | default dict).blueprintsServerUrl | default "https://krateo-blueprints.github.io") | trimSuffix "/" -}}
 {{- end -}}
 
 {{/*
-  portal.catalogLiveEnabled — "true" when the blueprint RESTActions also read the LIVE blueprints index
-  (marketplace.liveIndex, on unless set to false). Never with source=external: there the catalog step
-  already IS the live index. Empty otherwise, so it reads as a template condition.
+  THE PARTS of the built-in catalog (the registry fetcher writes them, the RESTActions and the Role read them). ONE list of names, so the
+  three places cannot drift: portal.catalogPartNames is what rbac.catalog-index-read.yaml names in resourceNames, what the fetcher gets
+  in CATALOG_PART_NAMES and what a RESTAction path is built from. The count is FIXED (eight), not a value: a chart goes to the part
+  catalogPartOf(name), so changing the count would move charts between objects, and the Role would have to follow.
+    <configMapName>-charts-0 .. -charts-7   the charts, newest version in full, older ones as {version, digest, repoBase}
+    <configMapName>-status                  what the last run did, and the `creates` of every version
+  portal.catalogPartJq is the jq text of the rule that puts a chart in a part. The fetcher runs it in jq and the readers in gojq: the
+  same text, both ways (scripts/test-catalog-parts.py checks every real chart name on both).
+*/}}
+{{- define "portal.catalogPartCount" -}}8{{- end -}}
+{{- define "portal.catalogPartNames" -}}
+{{- $base := ((.Values.marketplace | default dict).configMapName | default "blueprints-catalog-index") -}}
+{{- range $i := until (include "portal.catalogPartCount" . | int) }}
+- {{ printf "%s-charts-%d" $base $i }}
+{{- end }}
+- {{ printf "%s-status" $base }}
+{{- end -}}
+{{- define "portal.catalogPartJq" -}}
+def catalogPartOf($n; $count): (reduce ($n | explode[]) as $c (7; (. * 31 + $c) % 1000003)) % $count;
+{{- end -}}
+
+{{/*
+  portal.catalogLiveEnabled — "true" when the blueprint RESTActions also read the built-in catalog's PARTS (the live blueprints index
+  merged by the registry fetcher; marketplace.liveIndex, on unless set to false: off is the air-gapped reading, the catalog ConfigMap alone).
+  Never with source=external: there the catalog step already IS the live index. Empty otherwise, so it reads as a template condition.
 */}}
 {{- define "portal.catalogLiveEnabled" -}}
 {{- $mp := .Values.marketplace | default dict -}}
@@ -105,72 +127,76 @@ true
 {{- end -}}
 
 {{/*
-  portal.catalogLiveStep — the `catalogLive` api step: the LIVE blueprints channel index,
-  <server-url>/charts/blueprints/index.yaml, through the blueprints-endpoint Secret (endpointRef; the
-  RESTAction never reads the Secret, snowplow resolves the Endpoint). A blueprint the Blueprint Builder
-  publishes is merged into that index by its repository's release (krateo-blueprints/builder-scaffold
-  -> krateo-blueprints/charts publish-chart.yaml), and the ConfigMap only learns of it when the
-  marketplace-catalog chart is released again. Reading the live index as well is what lets the card
-  appear on its own. continueOnError: offline, air-gapped or rate-limited, the step is empty and the
-  marketplace is exactly the ConfigMap's. Renders nothing when portal.catalogLiveEnabled is empty.
+  portal.catalogLiveStep — the `catalogLive0` .. `catalogLive7` api steps: the eight PARTS of the built-in catalog the registry fetcher keeps
+  (portal.catalogPartNames), each a bare-path GET of one ConfigMap BY NAME as the signed-in person, chained one after the other (a later step
+  that reads what they declare waits for the last: portal.catalogBeforeRegistries). Nothing outside the cluster is asked: the fetcher merged the
+  live blueprints index with the catalog ConfigMap once, so a request reads a few hundred KB of JSON and fetches nothing. Each step's filter is
+  tolerant: an object with no `index.json` key (never fetched) is null, never a failed step. snowplow stores a step's filter output UNDER THE STEP'S NAME, so it is the bare value (proved on kind: a filter that wraps it in {name: ..} leaves `.name.name`). continueOnError, with errorKey catalogLive<K>Error
+  (a part that cannot be read says so: `liveErr` in portal.catalogLiveDefs). Renders nothing when portal.catalogLiveEnabled is empty
+  (marketplace.liveIndex false, or source=external): the catalog ConfigMap alone is then the catalog, as before.
 
-  args: the root context ($), or a dict {ctx, after}: `after` names a step this one waits for (by name only).
+  args: the root context ($), or a dict {ctx, after}: `after` names a step the first one waits for (by name only).
 */}}
 {{- define "portal.catalogLiveStep" -}}
 {{- $ctx := . -}}{{- $after := "" -}}
 {{- if hasKey . "ctx" -}}{{- $ctx = .ctx -}}{{- $after = (.after | default "") -}}{{- end -}}
 {{- if include "portal.catalogLiveEnabled" $ctx -}}
-- name: catalogLive
+{{- $names := include "portal.catalogPartNames" $ctx | fromYamlArray -}}
+{{- range $i := until (include "portal.catalogPartCount" $ctx | int) }}
+- name: catalogLive{{ $i }}
 {{- if $after }}
   dependsOn:
     name: {{ $after }}
 {{- end }}
-  endpointRef:
-    name: blueprints-endpoint
-    namespace: {{ $ctx.Release.Namespace }}
-  path: /charts/blueprints/index.yaml
+  path: /api/v1/namespaces/{{ $ctx.Release.Namespace }}/configmaps/{{ index $names $i }}
   verb: GET
   headers:
-    - 'Accept: application/x-yaml, text/yaml, application/json'
+    - 'Accept: application/json'
+  filter: '(.catalogLive{{ $i }}.data["index.json"]? | if type == "string" then (try fromjson catch null) else null end)'
   continueOnError: true
-  errorKey: catalogLiveError
+  errorKey: catalogLive{{ $i }}Error
+{{- $after = printf "catalogLive%d" $i }}
+{{- end }}
+{{/* What the fetcher's last run did: liveUnfetched (portal.catalogLiveDefs) reads it, so that a list not yet read is never counted as an empty one. */}}
+- name: catalogStatus
+  dependsOn:
+    name: {{ $after }}
+  path: /api/v1/namespaces/{{ $ctx.Release.Namespace }}/configmaps/{{ last $names }}
+  verb: GET
+  headers:
+    - 'Accept: application/json'
+  filter: '(.catalogStatus.data["status.json"]? | if type == "string" then (try fromjson catch null) else null end)'
+  continueOnError: true
+  errorKey: catalogStatusError
 {{- end }}
 {{- end -}}
 
 {{/*
-  portal.catalogLiveDefs — jq defs for the head of a blueprint RESTAction's filter that has the
-  catalogLive step beside its catalog step. Emits defs only (each ends in `;`) and no comments, so it
-  sits in a literal (|) or a folded (>) filter alike.
+  portal.catalogLiveDefs — jq defs for the head of a blueprint RESTAction's filter that has the catalogLive0..7 steps beside its catalog step.
+  Emits defs only (each ends in `;`) and no comments, so it sits in a literal (|) or a folded (>) filter alike.
 
-    withLive   the input with .catalog.entries merged with every live-index chart that a krateo-blueprints
-               repository published: its newest version's `sources` lists
-               https://github.com/krateo-blueprints/<repo>, which PUBLISHING.md requires of every chart,
-               or it carries krateo.io/source-repo, which builder-scaffold repos commit. The owner is
-               compared case-insensitively, as GitHub resolves it: the builders write `sources` with the
-               owner as the person typed it, so Krateo-Blueprints/<repo> is the same repository. The
-               prefix keeps its trailing slash, so krateo-blueprints-evil/<repo> is not. THE LIVE INDEX
-               LEADS (decided 2026-11-07): for a name both carry, the live versions come first and the
-               catalog's versions the live index lacks stay below them, newest first by version. So a
-               publish shows on the next read, and the catalog is the fallback for offline or air-gapped
-               installs and for names the live index does not have. A live chart with neither signal
-               adds nothing, which keeps out the platform's own charts (portal, installer, ...; their
-               sources are krateo-platformops repos) and any same-named chart from elsewhere. Each
-               live version carries repoBase, the channel's base URL, because the publisher stores the
-               tarball in a GitHub release, not beside index.yaml, and core-provider fetches
-               <chart.url>/index.yaml. With no catalogLive step (disabled, or source=external) or an
-               unreadable one, the catalog is unchanged.
+    liveOf     {entries} — the eight parts' entries together (a chart is in ONE part, so the union loses nothing): the built-in catalog as the fetcher
+               built it, the live index first and the snapshot's other versions below, each newest version carrying only what a reader uses,
+               repoBase on the live ones. An unread or never-fetched part adds nothing.
+    liveErr    the first read failure of a part, or null.
+    liveUnfetched  true while no good list was ever written (no status, a first fill that could not fetch, or no part ever
+               filled): the snapshot's entries stay, and nothing may then be called absent or counted as none. False where the parts are not read at all.
+    withLive   the input with .catalog.entries = the catalog ConfigMap's entries overlaid by liveOf's (a name in both: the part's). With every
+               part unread or never fetched the catalog is unchanged: the ConfigMap alone, as before the first fetch.
+    withLiveVer  the sort key of a version.
 */}}
+{{- define "portal.catalogLiveOfDef" -}}
+def liveOf: { entries: ((reduce (({{ range $i := until (include "portal.catalogPartCount" . | int) }}{{ if $i }}, {{ end }}.catalogLive{{ $i }}{{ end }}) | objects | (.entries // {}) | if type == "object" then . else {} end) as $e ({}; . + $e)) | with_entries(.value |= (if type == "array" and (.[0] | type) == "object" and (.[0].repoBase // null) != null then (.[0].repoBase as $rb | map(if type == "object" then (.repoBase //= $rb) else . end)) else . end))) };
+{{- end -}}
 {{- define "portal.catalogLiveDefs" -}}
-def withLiveVer: (tostring | sub("^v"; "") | split("-")[0] | split(".") | map(tonumber? // 0));
-def withLiveOwned: (type == "object") and ((((.annotations // {})["krateo.io/source-repo"] // "") | tostring) != "" or any(((.sources // []) | if type == "array" then .[] else empty end); tostring | ascii_downcase | startswith("https://github.com/krateo-blueprints/")));
+def withLiveVer: (tostring | sub("^v"; "") | (split("-")[0] // "") | split(".") | map(tonumber? // 0));
+{{ include "portal.catalogLiveOfDef" . }}
+def liveErr: ({{ range $i := until (include "portal.catalogPartCount" . | int) }}.catalogLive{{ $i }}Error // {{ end }}null);
 def withLive:
-  (((.catalogLive // {}) | if type == "object" then (.entries // {}) else {} end) | if type == "object" then . else {} end) as $live
+  (liveOf.entries) as $live
   | (((.catalog // {}) | if type == "object" then . else {} end)) as $cat
   | (($cat.entries // {}) | if type == "object" then . else {} end) as $cur
-  | ($live | with_entries(select(((.value | type) == "array") and ((.value[0] // null) | withLiveOwned)) | .value |= map(select(type == "object") | . + {repoBase: "{{ include "portal.blueprintsServerUrl" . }}/charts/blueprints"}))) as $add
-  | .catalog = ($cat | .entries = ($cur + ($add | with_entries(.key as $k | .value as $lv
-      | .value = (($lv + ((($cur[$k] // []) | if type == "array" then . else [] end) | map(select(type == "object") | select(.version as $v | ($lv | any(.[]; .version == $v)) | not))))
-                  | sort_by(.version | withLiveVer) | reverse))))) ;
+  | .catalog = ($cat | .entries = ($cur + $live)) ;
 {{- end -}}
 
 {{/*
@@ -219,13 +245,13 @@ def withLive:
   The catalog sources a page reads (catalog, catalogLive, registryIndex, operators) are independent fetches, and the steps that read what they
   declare (the prerequisites of a blueprint) must find all of them: the order is stated, not left to the queue. A page chains them with
   name-only dependsOn, and the step that starts the prerequisite checks waits for the last:
-    portal.catalogBeforeRegistries   the step the registries wait for: catalogLive when it is read, else catalog;
-    portal.catalogSourcesLast        the last of catalog, catalogLive and registryIndex that the page reads (the `operators` step, when the
+    portal.catalogBeforeRegistries   the step the registries wait for: catalogLive7 (the last part) when the parts are read, else catalog;
+    portal.catalogSourcesLast        the last of catalog, catalogLive0..7 and registryIndex that the page reads (the `operators` step, when the
                                      page reads it, waits for this one and is the last).
   args: the root context ($)
 */}}
 {{- define "portal.catalogBeforeRegistries" -}}
-{{- if include "portal.catalogLiveEnabled" . -}}catalogLive{{- else -}}catalog{{- end -}}
+{{- if include "portal.catalogLiveEnabled" . -}}catalogLive{{ sub (include "portal.catalogPartCount" . | int) 1 }}{{- else -}}catalog{{- end -}}
 {{- end -}}
 {{- define "portal.catalogSourcesLast" -}}
 {{- if include "portal.registriesEnabled" . -}}registryIndex{{- else -}}{{ include "portal.catalogBeforeRegistries" . }}{{- end -}}
@@ -275,3 +301,7 @@ def withRegistries:
   | .registries = $acc.per
   | .registriesUnreadable = ((.registryIndexError // null) != null) ;
 {{- end -}}
+{{/* liveUnfetched, on its own: only a filter that asks for it includes it, so no other step names catalogStatus without waiting for it. */}}
+{{- define "portal.catalogUnfetchedDef" }}
+def liveUnfetched: {{ if include "portal.catalogLiveEnabled" . }}((.catalogStatus | objects) // {} | .result != "OK" and .source != "live") or ([ {{ range $i := until (include "portal.catalogPartCount" . | int) }}{{ if $i }}, {{ end }}.catalogLive{{ $i }}{{ end }} ] | all(. == null)){{ else }}false{{ end }};
+{{- end }}

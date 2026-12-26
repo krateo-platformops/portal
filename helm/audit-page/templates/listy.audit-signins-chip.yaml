@@ -1,0 +1,28 @@
+{{/* The button "All sign-in records" of /audit, one chip under the outcome chips, off by default. The identity provider writes its own record of a sign-in and
+     the platform writes one too; the page shows the platform's and leaves the provider's out when both stand for the same sign-in (audit.sql.idpShown). With the chip
+     on (?auditSignins=all) both are in: the list, the figures, the side charts and the export, which re-reads the table's own read. Its route keeps every other filter,
+     the view and the search (audit.href) and flips only this one. One text for on and off: the chip is filled when on. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-signins-chip
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, auditSignins]
+  apiRef:
+    name: audit-facets
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    itemTemplate:
+      rowVariant: chip
+      primaryText: '{label}'
+      navigateTo: '{route}'
+    dataSource: []
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ {{ include "audit.href" . }} . as $x | (((.auditSignins // "") | tostring) == "all") as $on | [ { label: "All sign-in records", labelKey: "app.audit.records.all-sign-ins", active: $on, route: ($x | auditHref({auditSignins: (if $on then "" else "all" end)})) } ] }'
+  resourcesRefs:
+    items: []

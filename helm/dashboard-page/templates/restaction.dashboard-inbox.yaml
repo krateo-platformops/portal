@@ -34,15 +34,15 @@
      controller can read, which is permanent and nobody's defect (compositions-list's `assessable`).
      A composition's class is its state, the one every page reads (portal.compositionStateDefs,
      copied into this chart). What needs someone is what needs attention there
-     (compositionNeedsAttention: NotReady, Degraded, Drift) and what is not
-     Ready yet (Pending). A paused composition is neither (decided 2026-11-25): it reports Ready=True
+     (compositionNeedsAttention: NotReady, Degraded, Drift). One still being
+     created (Pending) is not a problem (it is the Creating tile of the health card). A paused composition is none (decided 2026-11-25): it reports Ready=True
      on purpose, it is never Ready (portal #530) and never needs attention, so it is counted apart
      and named among what is fine. READY is the shared state healthy only: a drifting composition
      reports Ready=True but is not Ready (decided 2026-11-25); it is in Open issues (it needs
      attention) and the calm line names it apart.
      THE NOT READY TILE'S COLOUR is computed here (`notReadyTone`): "bad" (red) when one counted
      composition has failed (NotReady, which includes Ready=Unknown/ChildrenForbidden: portal#719), "warn" (orange) when every counted one is
-     Degraded (either kind) or converging (Pending), and
+     Degraded (either kind), and
      "" at zero.
 
      CAPACITY IN USE is read only when ?projects names exactly one namespace: that namespace's
@@ -123,6 +123,41 @@ spec:
       filter: '[.incidents.items[]? | {name: (.metadata.name // ""), ns: (.metadata.namespace // "{{ $.Release.Namespace }}"), state: (.status.state // "Analyzing"), alert: ((.metadata.labels // {})["observability.krateo.io/alert"] // .spec.alertRef.name // ""), at: (.spec.triggeredAt // .metadata.creationTimestamp // "")}]'
       continueOnError: true
       errorKey: incidentsError
+    {{/* WHERE THE CALLER MAY LIST INCIDENTS, AND ALERTS (as incidents-list and obs-alerts read it): the namespaces they may list them in. The page gate says the caller may open the page, not that the
+         list returns anything for them: a person who may list none of either got "0" and "0 of 0", which claims a quiet platform over something they cannot see. A source whose read answered and holds no
+         namespace is left out (its page is not theirs to read); a failed read leaves it counted as before. */}}
+    - name: incidentNamespaces
+      dependsOn:
+        name: gateIncidents
+        iterator: '.gateIncidents // []'
+      path: /api/v1/namespaces
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      userAccessFilter:
+        verb: list
+        group: observability.krateo.io
+        resourcesFrom: '["incidents"]'
+        namespaceFrom: .metadata.name
+      filter: '[ .incidentNamespaces.items[]? | .metadata.name ]'
+      continueOnError: true
+      errorKey: incidentNamespacesError
+    - name: alertNamespaces
+      dependsOn:
+        name: gateAlerts
+        iterator: '.gateAlerts // []'
+      path: /api/v1/namespaces
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      userAccessFilter:
+        verb: list
+        group: observability.krateo.io
+        resourcesFrom: '["alerts"]'
+        namespaceFrom: .metadata.name
+      filter: '[ .alertNamespaces.items[]? | .metadata.name ]'
+      continueOnError: true
+      errorKey: alertNamespacesError
     - name: alerts
       dependsOn:
         name: gateAlerts
@@ -408,8 +443,10 @@ spec:
     | ([ (.targets // [])[] | select(type == "object") | { name, ns: (.namespace // ""), conn: (.conn // "") } ]) as $tgsAll
     | ([ {{ include "portal.compositionRows" $ }}[] | select(type == "object") | select(inScope) | . + { at: compositionPlace($cdsAll; $tgsAll) } | . + {class: (if .at.untrusted then "unknown" else cclass end)} ]) as $comps
     | ([ (.definitions // [])[] | select(type == "object") | select(inScope) ]) as $defs
-    # WHAT NEEDS SOMEONE: needs attention (the shared set, never paused) or is not Ready yet.
-    | ([ $comps[] | select((.class | compositionNeedsAttention) or .class == "pending") ]) as $needs
+    # WHAT NEEDS SOMEONE: needs attention (the shared set, never paused). A composition still being created (pending) is not a
+    # problem and is counted nowhere here: the tile, the card, its names, its link and the prompt all count what the
+    # Compositions list counts as Not ready (the Creating tile of the health card holds the others).
+    | ([ $comps[] | select(.class | compositionNeedsAttention) ]) as $needs
     | ([ $needs[] | select(.class != "drift") ]) as $notReady
     | ([ $needs[] | select(.class == "drift") ]) as $drift
     | ([ $comps[] | select(.class == "paused") ]) as $paused
@@ -460,27 +497,43 @@ spec:
          | if $qErr != "" or $quotas == null then
              { namespace: $capNs, state: "failed", error: (if $qErr != "" then $qErr else "no answer" end), rows: [] }
            else
-             ([ { key: "pods", label: "Pods", names: ["pods"], unit: "count" },
-                { key: "cpu", label: "CPU", names: ["requests.cpu", "cpu"], unit: "cores" },
-                { key: "memory", label: "Memory", names: ["requests.memory", "memory"], unit: "bytes" },
-                { key: "volumes", label: "Volumes (PVCs)", names: ["persistentvolumeclaims"], unit: "count" } ]
+             ([ { key: "pods", label: "Pods", labelKey: "app.dashboard.capacity.row-pods", names: ["pods"], unit: "count" },
+                { key: "cpu", label: "CPU", labelKey: "app.dashboard.capacity.row-cpu", names: ["requests.cpu", "cpu"], unit: "cores" },
+                { key: "memory", label: "Memory", labelKey: "app.dashboard.capacity.row-memory", names: ["requests.memory", "memory"], unit: "bytes" },
+                { key: "volumes", label: "Volumes (PVCs)", labelKey: "app.dashboard.capacity.row-volumes", names: ["persistentvolumeclaims"], unit: "count" } ]
               | map(. as $r
                     | ([ $quotas[] as $q | $r.names[] as $k
                          | (($q.hard // {})[$k] | quantity) as $h | select($h != null)
-                         | { quota: $q.name, hard: $h, used: (($q.used // {})[$k] | quantity) } ]
+                         | { quota: $q.name, hard: $h, hardText: (($q.hard // {})[$k] | tostring), used: (($q.used // {})[$k] | quantity) } ]
                        | sort_by(.hard, -(.used // 0)) | .[0]) as $t
                     | select($t != null)
-                    | { key: $r.key, label: $r.label, quota: $t.quota, used: $t.used, hard: $t.hard,
-                        value: (if $r.unit == "cores" then
-                                  (if $t.used == null then "—" else ($t.used | coresText) end) + " of " + ($t.hard | coresText)
-                                  + (if $t.hard == 1 then " core" else " cores" end)
-                                elif $r.unit == "bytes" then
-                                  ($t.hard | bytesUnit) as $hu
-                                  | (if $t.used == null then "—" elif $t.used == 0 then "0 " + $hu[0] else ($t.used | bytesIn($t.used | bytesUnit)) end)
-                                    + " of " + ($t.hard | bytesIn($hu))
-                                else
-                                  (if $t.used == null then "—" else ($t.used | tostring) end) + " of " + ($t.hard | tostring)
-                                end) })) as $capRows
+                    | (if $r.unit == "cores" then
+                         { value: ((if $t.used == null then "—" else ($t.used | coresText) end) + " of " + ($t.hard | coresText)
+                                   + (if $t.hard == 1 then " core" else " cores" end)),
+                           valueKey: (if $t.used == null then "app.dashboard.capacity.value-cores-used-unknown" else "app.dashboard.capacity.value-cores" end),
+                           valueParams: ({ hard: ($t.hard * 1000 | round) } + (if $t.used == null then {} else { used: ($t.used * 1000 | round) } end)) }
+                       elif $r.unit == "bytes" then
+                         ($t.hard | bytesUnit) as $hu
+                         | (if $t.used == null or $t.used == 0 then $hu else ($t.used | bytesUnit) end) as $uu
+                         | { value: ((if $t.used == null then "—" elif $t.used == 0 then "0 " + $hu[0] else ($t.used | bytesIn($uu)) end)
+                                     + " of " + ($t.hard | bytesIn($hu))),
+                             valueKey: (if $t.used == null then "app.dashboard.capacity.value-bytes-used-unknown" else "app.dashboard.capacity.value-bytes" end),
+                             valueParams: ({ hard: ((($t.hard / $hu[1]) | rnd(10)) * 10 | round), hardUnit: $hu[0] }
+                                           + (if $t.used == null then {} else { used: ((($t.used / $uu[1]) | rnd(10)) * 10 | round), usedUnit: $uu[0] } end)) }
+                       else
+                         # A count is written as the quota wrote it: plain digits stay plain (1000 is not turned into 1k), a suffix stays (1G, 10k); only a spelling with no suffix and no plain digits (an exponent) is written in the limit's unit. Both figures reach the catalog text as strings.
+                         ($t.hardText | test("^[0-9]+$")) as $plain | ($t.hardText | test("^[0-9.]+[kMGTPE]$")) as $suffixed
+                         | (if $plain then ["", 1] else ($t.hard | countUnit) end) as $cu
+                         | (if $t.used == null then "—" elif $plain then ($t.used | tostring) else ($t.used | countPlainOrIn($cu)) end) as $usedText
+                         | (if $plain or $suffixed then $t.hardText else ($t.hard | countIn($cu)) end) as $limitText
+                         | (($plain | not) and $t.used != null and $cu[1] != 1 and $t.used >= $cu[1] and ((($t.used / $cu[1]) | rnd(10)) * $cu[1]) == $t.used) as $usedScaled
+                         | { value: ($usedText + " of " + $limitText),
+                             valueKey: (if $t.used == null then "app.dashboard.capacity.value-count-text-used-unknown" elif $usedScaled then "app.dashboard.capacity.value-count-scaled" else "app.dashboard.capacity.value-count-text" end),
+                             valueParams: ({ limit: $limitText }
+                                           + (if $t.used == null then {} elif $usedScaled then { used: (($t.used / $cu[1]) | rnd(10)), usedUnit: $cu[0] } else { used: $usedText } end)) }
+                       end) as $v
+                    | { key: $r.key, label: $r.label, labelKey: $r.labelKey, quota: $t.quota, used: $t.used, hard: $t.hard,
+                        value: $v.value, valueKey: $v.valueKey, valueParams: $v.valueParams })) as $capRows
              | { namespace: $capNs, error: "", rows: $capRows,
                  state: (if ($capRows | length) > 0 then "rows" elif ($quotas | length) == 0 then "none" else "unlimited" end) }
            end
@@ -563,18 +616,24 @@ spec:
         names: [ $badT[] | .name ],
         tone: (if any(($clusterRows + $bpRows + $groupRows)[]; .tone == "bad") then "bad" elif (($clusterRows + $bpRows + $groupRows) | length) > 0 then "warn" else "" end),
         rows: ($clusterRows + $bpRows + $groupRows) } as $cls
-    | [ { key: "incidents", label: "Incidents", on: ((((.gateIncidents // []) | length) > 0) and (notServed(.incidentsError) | not)), err: errText(.incidentsError),
+    {{/* A GATE THAT FAILED (neither [true] nor a refusal or "not there") is a source that could not be checked: it is shown as failed, not left out as a page the caller may not open. */}}
+    | def gateUnread($e): if $e == null then "" else (($e | readCauseKind) as $k | if ($k == "denied" or $k == "notfound") then "" else ($e | errCause) end) end;
+      def errJoin($l): ($l | map(select(. != "")) | unique | join("; "));
+      {{/* WHERE THE CALLER MAY LIST was not read and nothing came back: a 0 would claim a quiet platform, so the source is a failed read (rows that did come back prove the caller can list, and need no sentence). */}}
+      def nsUnread($e; $rows): if ($e != null and $e != [] and ($rows | length) == 0) then ($e | errCause) else "" end;
+      def listsSome($ns; $err): if ($err != null and $err != []) then true elif ($ns | type) == "array" then ($ns | length) > 0 else true end;
+      [ { key: "incidents", label: "Incidents", on: (((((.gateIncidents // []) | length) > 0) or (gateUnread(.gateIncidentsError) != "")) and (notServed(.incidentsError) | not) and (listsSome(.incidentNamespaces; .incidentNamespacesError))), err: errJoin([ errText(.incidentsError), gateUnread(.gateIncidentsError), nsUnread(.incidentNamespacesError; (.incidents // [])) ]),
           items: $inc.open, href: page("/incidents"; "status=open") },
-        { key: "alerts", label: "Alerts", on: ((((.gateAlerts // []) | length) > 0) and (notServed(.alertsError) | not)), err: errText(.alertsError),
+        { key: "alerts", label: "Alerts", on: (((((.gateAlerts // []) | length) > 0) or (gateUnread(.gateAlertsError) != "")) and (notServed(.alertsError) | not) and (listsSome(.alertNamespaces; .alertNamespacesError))), err: errJoin([ errText(.alertsError), gateUnread(.gateAlertsError), nsUnread(.alertNamespacesError; (.alerts // [])) ]),
           items: $alt.firing, href: page("/alerts"; "status=alert") },
-        { key: "agents", label: "Agents", on: ((((.gateAgents // []) | length) > 0) and (notServed(.agentsError) | not)), err: errText(.agentsError),
+        { key: "agents", label: "Agents", on: (((((.gateAgents // []) | length) > 0) or (gateUnread(.gateAgentsError) != "")) and (notServed(.agentsError) | not)), err: errJoin([ errText(.agentsError), gateUnread(.gateAgentsError) ]),
           items: (($agt.gaps | length) + ($agt.notAccepted | length) + (if $agtCaveat then 1 else 0 end)), href: page("/agents"; "") },
-        { key: "reviews", label: "Platform review", on: ((((.gateReviews // []) | length) > 0) and (notServed(.proposalsError) | not)), err: errText(.proposalsError),
+        { key: "reviews", label: "Platform review", on: (((((.gateReviews // []) | length) > 0) or (gateUnread(.gateReviewsError) != "")) and (notServed(.proposalsError) | not)), err: errJoin([ errText(.proposalsError), gateUnread(.gateReviewsError) ]),
           items: $rev.waiting, href: page("/reviews"; "") },
-        { key: "compositions", label: "Compositions", on: ((((.gateCompositions // []) | length) > 0) and (notServed(.crdsError) | not)),
-          err: ([ errText(.crdsError), errText(.allCompositionsError) ] | map(select(. != "")) | unique | join("; ")),
+        { key: "compositions", label: "Compositions", on: (((((.gateCompositions // []) | length) > 0) or (gateUnread(.gateCompositionsError) != "")) and (notServed(.crdsError) | not)),
+          err: errJoin([ errText(.crdsError), errText(.allCompositionsError), gateUnread(.gateCompositionsError) ]),
           items: ($cmp.notReady + $cmp.drift), href: page("/compositions"; "") },
-        { key: "clusters", label: "Clusters", on: ((((.gateClusters // []) | length) > 0) and (notServed(.targetsError) | not) and (errText(.targetsError) != "" or $cls.total > 0 or ($pprob | length) > 0 or $cls.blueprints > 0)), err: errText(.targetsError),
+        { key: "clusters", label: "Clusters", on: (((((.gateClusters // []) | length) > 0) or (gateUnread(.gateClustersError) != "")) and (notServed(.targetsError) | not) and (errText(.targetsError) != "" or gateUnread(.gateClustersError) != "" or $cls.total > 0 or ($pprob | length) > 0 or $cls.blueprints > 0)), err: errJoin([ errText(.targetsError), gateUnread(.gateClustersError) ]),
           items: ($cls.rows | length), href: page("/clusters"; "") } ] as $all
     | [ $all[] | select(.on) | . + {failed: (.err != "")} ] as $src
     # ── the facet ──────────────────────────────────────────────────────────────────────────────

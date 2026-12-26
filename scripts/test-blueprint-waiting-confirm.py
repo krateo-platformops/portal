@@ -3,7 +3,7 @@
 confirmation says it, in one sentence, and only when a record exists and exactly this version is its (unapproved) submission. No record, nothing: a platform without approvals is not told about it.
 
 WHAT IT PINS
-  - the one rule, `waitingApproval($rd; $version)`, stands byte for byte in marketplace-page (_approved.tpl) and blueprints-page (_waiting.tpl);
+  - the one rule, `waitingApproval($rd; $version)`, stands byte for byte in marketplace-page (_approved.tpl) and blueprints-page (_approved.tpl, a COPIED FROM copy of the marketplace file);
   - the rule over the cases: no record, another version, approved at this digest (oci and https), approved at an older digest, never approved;
   - Update: the Versions card and the header place the WAITING variant of the button (with the confirmation, by key, with the version) only when state `latestWaiting` is true, the plain one otherwise (which has none);
   - Install: the form picks `submit-waiting` (the plain write plus the confirmation) only for a plain install of a waiting version; a projected one keeps its own.
@@ -24,7 +24,7 @@ def define(chart, f):
     s = open(os.path.join(REPO, 'helm', chart, 'templates', f)).read()
     m = re.search(r'\{\{- define "portal\.waitingApprovalDefs" -\}\}(.*?)\{\{- end -\}\}', s, re.S)
     return m.group(1)
-A, B = define('marketplace-page', '_approved.tpl'), define('blueprints-page', '_waiting.tpl')
+A, B = define('marketplace-page', '_approved.tpl'), define('blueprints-page', '_approved.tpl')
 check('the rule is the same text in both charts', A, B)
 
 def jq(program, data):

@@ -30,11 +30,11 @@ spec:
       - resourceRefId: blueprint-detail-create
       - resourceRefId: blueprint-detail-more
   {{/* Update to the newest version sits before Create while the catalog lists one and the caller may patch. Onboarding is not here: its button is in the certification
-       evidence, under what is missing (card-blueprint-detail-evidence). Create is always drawn: a gated action is shown disabled with its reason (blueprint-detail-create: the controller is not running,
+       evidence, under what is missing (card-blueprint-detail-evidence). Create is drawn whenever the blueprint is there (a blueprint that is gone, refused or not known has Ask Agentiko only: nothing to create from, no menu): a gated action is shown disabled with its reason (blueprint-detail-create: the controller is not running,
        the platform could not serve the blueprint, or it is still setting it up). */}}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ [ { resourceRefId: "blueprint-detail-ask-agentiko" } ] + (if (.updateAvailable // false) and (.may.update != false) and ((.definitionAlert // null) == null) then [ { resourceRefId: (if (.latestWaiting // false) then "blueprint-detail-update-header-waiting" else "blueprint-detail-update-header" end) } ] else [] end) + [ { resourceRefId: "blueprint-detail-create" } ] + [ { resourceRefId: "blueprint-detail-more" } ] }'
+      expression: '${ if (.presence // "present") != "present" then [ { resourceRefId: "blueprint-detail-ask-agentiko" } ] else [ { resourceRefId: "blueprint-detail-ask-agentiko" } ] + (if (.updateAvailable // false) and (.may.update != false) and ((.definitionAlert // null) == null) then [ { resourceRefId: (if (.latestWaiting // false) then "blueprint-detail-update-header-waiting" else "blueprint-detail-update-header" end) } ] else [] end) + [ { resourceRefId: "blueprint-detail-create" } ] + [ { resourceRefId: "blueprint-detail-more" } ] end }'
   resourcesRefs:
     items:
       - id: blueprint-detail-ask-agentiko

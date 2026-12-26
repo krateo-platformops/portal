@@ -121,6 +121,8 @@ spec:
     | ((.index | objects | .data) // {}) as $idx
     | ([ (.portal | if type == "array" then .[0] else . end) | objects ] | first // {}) as $p
     | (if $p.liveIndex == false then false else true end) as $live
+    {{/* The portal composition read failing says nothing about live fetch: the default "on" would be a guess. */}}
+    | (((.portalDefError // null) != null) or ((.portalError // null) != null)) as $portalUnread
     | ((.cds | if type == "array" then . else null end)) as $cds
     | ((.cdsError // null) != null or $cds == null) as $cdsUnread
     | ((.compsError // null) != null) as $compsUnread
@@ -140,7 +142,8 @@ spec:
         | { listed: ([ $e | to_entries[] | select(((.value[0].annotations // {})["{{ $m.listedAnnotation }}"] // "") == "{{ $m.listedValue }}") ] | length) });
       {
         liveIndex: $live,
-        fetchingNoteKey: (if $live then "app.settings.registries.fetching-on" else "app.settings.registries.fetching-off" end),
+        portalUnread: $portalUnread,
+        fetchingNoteKey: (if $portalUnread then "app.settings.registries.fetching-unknown" elif $live then "app.settings.registries.fetching-on" else "app.settings.registries.fetching-off" end),
         credentialsEnabled: (((($p.registries // {}).credentialsNamespace) // "") != ""),
         regsUnread: ((.regsError // null) != null),
         countKey: (if ((.regsError // null) != null) then "app.settings.registries.count-unread" else "app.settings.registries.count" end),

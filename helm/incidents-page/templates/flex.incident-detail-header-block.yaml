@@ -29,7 +29,8 @@ spec:
       expression: >-
         ${ [ { resourceRefId: "incident-detail-chips" } ]
         + (if (.nextStepKey // "") != "" then [ { resourceRefId: ("incident-next-step-" + .nextStepKey) } ] else [] end)
-        + (if ((.metaItems // []) | length) > 0 then [ { resourceRefId: "incident-meta-desc" } ] else [] end) }
+        + (if ((.metaItems // []) | length) > 0 then [ { resourceRefId: "incident-meta-desc" } ] else [] end)
+        + (if ((.errorItems // []) | length) > 0 then [ { resourceRefId: "incident-error-desc" } ] else [] end) }
   resourcesRefs:
     items:
     - id: incident-next-step-analyzing
@@ -74,6 +75,12 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: markdowns
       verb: GET
+    - id: incident-next-step-analysis-failed
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-next-step-analysis-failed
+      namespace: {{ $.Values.namespace }}
+      resource: markdowns
+      verb: GET
     - id: incident-next-step-verifying
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incident-next-step-verifying
@@ -95,6 +102,12 @@ spec:
     - id: incident-meta-desc
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: incident-meta-desc
+      namespace: {{ $.Values.namespace }}
+      resource: descriptions
+      verb: GET
+    - id: incident-error-desc
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: incident-error-desc
       namespace: {{ $.Values.namespace }}
       resource: descriptions
       verb: GET

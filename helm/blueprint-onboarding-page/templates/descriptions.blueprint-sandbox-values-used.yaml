@@ -1,0 +1,26 @@
+{{/* The values the test will use (S4): the ones typed in the portal and the ones the chart's own sandbox-values.yaml gives, each with where it comes from, then one line for the rest (the chart's defaults). The first rows say who saved them and
+when (the ConfigMap's own last-write time, an age the browser writes) and for which version. A value is shown as text cut at 60 characters; a credential never reaches this list (it is not a form field and is removed from what is read). */}}
+kind: Descriptions
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-values-used
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-sandbox-values
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Values the test will use
+    titleKey: app.blueprint-onboarding.sandbox-values.used-title
+    variant: form
+    column: 4
+    items: []
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ ((.sandboxValues.used // {}) as $u | ([ ($u.items // [])[] | { label: .path, labelKey: "app.blueprint-onboarding.sandbox-values.row-path", labelParams: { path: .path }, value: .value, note: (if .source == "typed" then "Typed here" else "From the chart’s sandbox-values.yaml" end), noteKey: (if .source == "typed" then "app.blueprint-onboarding.sandbox-values.source-typed" else "app.blueprint-onboarding.sandbox-values.source-file" end) } ])) | map(with_entries(select(.value != ""))) }'
+  resourcesRefs:
+    items: []

@@ -15,8 +15,11 @@ spec:
     showIcon: true
     title: The rollout can't be raised yet
     titleKey: app.blueprint-onboarding.expose.why-title
+    description: Pass a sandbox test of the approved version first (step 3).
+    descriptionKey: app.blueprint-onboarding.expose.why-test
   widgetDataTemplate:
-  - forPath: description
-    expression: '${ .why // "" }'
+  {{/* The sentence is a catalog key chosen from the reason the RESTAction names; the English line above is the one for the commonest reason, shown only when no key matches. */}}
+  - forPath: descriptionKey
+    expression: '${ { unread: "app.blueprint-onboarding.expose.why-unread", approve: "app.blueprint-onboarding.expose.why-approve", test: "app.blueprint-onboarding.expose.why-test" }[.whyReason // ""] // "app.blueprint-onboarding.expose.why-test" }'
   resourcesRefs:
     items: []

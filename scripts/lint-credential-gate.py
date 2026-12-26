@@ -49,13 +49,6 @@ EXCEPTIONS = {
 }
 # (chart, RESTAction, step) -> why this one stage needs no gate. For data that is the same for every caller and is not a person's.
 STAGE_EXCEPTIONS = {
-    ('blueprints-page', 'blueprint-detail', 'catalogLive'): 'reads the blueprint catalog index, the same for every caller (public chart repository content)',
-    ('compositions-page', 'composition-detail-catalog', 'catalogLive'): 'reads the blueprint catalog index, the same for every caller (public chart repository content)',
-    ('dashboard-page', 'dashboard-first-creates', 'catalogLive'): 'reads the blueprint catalog index, the same for every caller (public chart repository content)',
-    ('marketplace-page', 'blueprint-install-formdef', 'catalogLive'): 'reads the blueprint catalog index, the same for every caller (public chart repository content)',
-    ('marketplace-page', 'blueprint-install-origin', 'catalogLive'): 'reads the blueprint catalog index, the same for every caller (public chart repository content)',
-    ('marketplace-page', 'blueprints-catalog', 'catalogLive'): 'reads the blueprint catalog index, the same for every caller (public chart repository content)',
-    ('marketplace-page', 'marketplace-detail', 'catalogLive'): 'reads the blueprint catalog index, the same for every caller (public chart repository content)',
     ('portal', 'blueprint-render', 'render'): 'renders the chart the caller sends in the request and stores or reads nothing of anyone',
 }
 PLAIN_WARNING = 'whoever is listed here sees'

@@ -1,0 +1,18 @@
+{{/* The values panel when the saved values could not be read (`sandboxValues.status` is read-refused, _sandbox-values.tpl): one warning whose title is the sentence and nothing else, because the person cannot check what they cannot read. Static: no apiRef, nothing computed. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-values-refused
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* Static, and it reads no URL parameter, yet every parameter of the page reaches every widget on it: the page's filter keys are declared so snowplow's cache guard keys this widget like its siblings (lint-keyextras). */}}
+  keyExtras: [name, run, step, url, version]
+  widgetData:
+    type: warning
+    showIcon: true
+    title: The values saved for the sandbox test could not be read, so they are not shown and cannot be changed from here. Ask someone who may read them.
+    titleKey: app.blueprint-onboarding.sandbox-values.read-refused
+  resourcesRefs:
+    items: []

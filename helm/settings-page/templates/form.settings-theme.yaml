@@ -24,6 +24,8 @@ metadata:
   name: settings-theme-form
   namespace: {{ $.Values.namespace }}
   annotations:
+    krateo.io/edit-unread-exempt: "yes"
+    krateo.io/edit-unread-exempt-reason: "the card that opens this form is replaced by a notice when the settings could not be read, so the form is never drawn on a failed read"
     "krateo.io/verbose": "true"
 spec:
   apiRef:
@@ -78,7 +80,7 @@ spec:
             okLabelKey: app.settings.theme-form.save
             changes:
 {{- range $s := $sections }}{{ range $f := $s.fields }}
-              - { name: {{ $f.name }}, label: {{ $f.label | quote }} }
+              - { name: {{ $f.name }}, label: {{ $f.label | quote }}, labelKey: "app.settings.theme-field.{{ $f.slug }}" }
 {{- end }}{{ end }}
         - id: save-update
           type: rest
@@ -102,7 +104,7 @@ spec:
             okLabelKey: app.settings.theme-form.save
             changes:
 {{- range $s := $sections }}{{ range $f := $s.fields }}
-              - { name: {{ $f.name }}, label: {{ $f.label | quote }} }
+              - { name: {{ $f.name }}, label: {{ $f.label | quote }}, labelKey: "app.settings.theme-field.{{ $f.slug }}" }
 {{- end }}{{ end }}
   widgetDataTemplate:
     {{/* What the form opens with: every field, the saved value or empty. */}}

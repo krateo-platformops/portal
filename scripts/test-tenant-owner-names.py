@@ -87,8 +87,9 @@ CASES = {
 for chart, ra, stepname in (('alerts-page', 'obs-alerts', 'readNamespaces'), ('incidents-page', 'incidents-list', 'readNamespaces')):
     f = step(chart, ra, stepname)
     if CONTROLS:
-        broken = f.replace('select($x.owner != "" and .owner == $x.owner and .own != "")', 'select(.ns == $x.ns and .own != "")')
-        check(f'control: nothing to break ({chart})', broken != f, True)
+        # The name is found ONCE per owner (a map built from the list, looked up by the owner); the control keys it by the Namespace instead, so a name is no longer shared.
+        broken = f.replace('map({key: .owner, value: .own})', 'map({key: .ns, value: .own})').replace('$first[$x.owner]', '$first[$x.ns]')
+        check(f'control: nothing to break ({chart})', broken.count('$first[$x.ns]') == 1 and broken.count('key: .ns, value: .own') == 1, True)
         got = {e['ns']: e['name'] for e in jq(broken, {'readNamespaces': {'items': CASES['only the second carries it'][0]}})}
         check(f'control: a per-Namespace name is caught ({chart})', got == CASES['only the second carries it'][1], False)
         continue

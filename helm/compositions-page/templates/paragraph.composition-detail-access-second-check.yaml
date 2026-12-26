@@ -1,0 +1,21 @@
+{{/* The mark of a console that asks for a second verification (status.urlRequiresAcr, any non-empty word; people never read the level). One calm
+     sentence under the address, drawn only where the address can be opened (access.secondCheck = open and the mark). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-access-second-check
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind, plural]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: Opening it asks for a second verification.
+    textKey: app.compositions.access.second-check
+    type: secondary
+    size: small
+  resourcesRefs:
+    items: []

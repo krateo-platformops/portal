@@ -1,0 +1,22 @@
+{{/* What "Your compositions" says in place of its list when the compositions could not be read (portal.compositionsRead): "No data" would say there are none. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: dashboard-returning-unread
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [projects, source, state, view]
+  apiRef:
+    name: dashboard-returning
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: Your compositions couldn’t be read, so none are listed here.
+    textKey: app.dashboard.returning.unread
+    type: warning
+  widgetDataTemplate:
+    - forPath: textParams
+      expression: '${ { cause: (.readSlug // "other") } }'
+  resourcesRefs:
+    items: []

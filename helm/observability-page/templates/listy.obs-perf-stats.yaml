@@ -1,0 +1,41 @@
+{{/* GUARDED by observability.reconcileTracing, matching the Reconciliation tab (col.obs-tab-reconciliation, row.obs-recon-side), which wraps */}}
+{{/* both the items entry and the resourcesRefs entry that reach this CR. Without the guard here */}}
+{{/* the CR rendered, applied and reconciled on every install while nothing could ever reach it. */}}
+{{- if (.Values.observability | default dict).reconcileTracing }}
+{{/* Reconcile-latency percentile strip: p50 / p95 / p99 side by side (exact, trace-derived), at the top of "Reconcile time"
+     (card.obs-phases-card), above the per-phase bars. Three tiles as the page's other figure tiles (title, figure, a small
+     line below), so the reason for a missing figure has its own line instead of riding on the figure.
+     EVERY percentile follows ONE rule (obs.samples): with no reconcile span in the range the figure is "—" and nothing
+     else; with fewer than 20 samples the figure is "—", in no colour, and the small line says "Too few samples: N" by key
+     (7 samples are as few for p99 as for p95: no red 900 ms). The figure is the WHOLE label of duration.label ("830 ms",
+     "1.2 s"); the colours are the old statistics' (p50 cyan, p95 orange = the slow tail, p99 red = the worst case). A failed
+     read is a dash; the card's own extra line says it could not be read. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: obs-perf-stats
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+    "krateo.io/external-cache-ttl-seconds": "20"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
+  keyExtras: [projects, range, tab, serviceName, limit, traceService, traceUser, traceStatus, latencyBy, status, componentStatus, q, view]
+  apiRef:
+    name: obs-reconcile-perf
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    itemTemplate:
+      rowVariant: statistic
+      primaryText: '{title}'
+      secondaryText: '{value}'
+      subPrimaryText: '{detail}'
+      color:
+        value: '{color}'
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ {{ include "duration.label" . }} {{ include "obs.samples" . }} ((.n // 0) | tonumber? // 0) as $c | (.failed // false) as $failed | . as $d | ($failed or $c == 0 or fewSamples($c)) as $dash | [ ([ { k: "p50", c: "cyan", title: "Reconcile p50", titleKey: "app.observability.perf.p50" }, { k: "p95", c: "orange", title: "Reconcile p95", titleKey: "app.observability.perf.p95" }, { k: "p99", c: "red", title: "Reconcile p99", titleKey: "app.observability.perf.p99" } ][] | . as $t | { title: $t.title, titleKey: $t.titleKey, value: (if $dash then "—" else ($d[$t.k] | durationLabel) end), color: (if $dash then "" else $t.c end) } + (if ($failed | not) and fewSamples($c) then { detail: ("Too few samples: " + ($c | tostring)), detailKey: "app.observability.samples.too-few", detailParams: { count: $c } } else {} end)) ] }'
+  resourcesRefs:
+    items: []
+{{- end }}

@@ -42,7 +42,10 @@ _cr = [l for l in template_line('helm/portal/templates/_composition-stages.tpl',
 ROWS_RE = re.compile(re.escape(_cr).replace(re.escape('{{ $listed }}'), r'(\w+)'))
 FOUND_ROWS = template_line('helm/portal/templates/_composition-pick.tpl', 'compositions.foundRows')
 # the errors of the discovery reads, carried only when nothing is listed (portal.sharedReadErrors); with nothing shared the discovery answers and the list is empty: no error
-SHARED_ERR = template_line('helm/portal/templates/_composition-stages.tpl', 'portal.sharedReadErrors')
+try:
+    SHARED_ERR = template_line('helm/portal/templates/_composition-stages.tpl', 'portal.sharedReadErrors')
+except AttributeError:  # retired: portal.compositionsRead (_compositions-read.tpl) is the one value every page reads; this tool compares a BASE_REF from before it
+    SHARED_ERR = None
 UID = ', uid: (.metadata.uid // "")'
 # TWO KNOWN, NAMED DELTAS in composition-editdef, normalised here and printed at the end, because they are behaviour, not text: the plural of the kind is also looked for in the kind the
 # link names, and the form's schema falls back to the apiserver's OpenAPI. Both act only where nothing else answered (no definition names the kind; no ConfigMap schema came).

@@ -84,6 +84,9 @@ def main():
     check('text by policy', [key(up()), key(up(policy='Automatic')), key(up(policy='Paused')), key(up(approved=True))],
           ['app.compositions.upgrade.manual-counted', 'app.compositions.upgrade.automatic', 'app.compositions.upgrade.paused', 'app.compositions.upgrade.approved'])
     check('text: a Manual approval with nothing counted (a failed or empty read) says no number', (key(up(moves=0)), key(dict(base, upgrade={'policy': 'Manual', 'behind': True}))), ('app.compositions.upgrade.manual',) * 2)
+    check('text: the fleet could not be read -> no count in a Manual approval, no progress in an approved one (the counts are unknown, not zero)',
+          (key(up(fleetRead=False)), key(up(approved=True, total=5, fleetRead=False)), key(up(approved=True, total=5, fleetRead=True)), key(up(approved=True, total=5))),
+          ('app.compositions.upgrade.manual', 'app.compositions.upgrade.approved', 'app.compositions.upgrade.approved-progress', 'app.compositions.upgrade.approved-progress'))
     check('text params carry the count', run(program(docs, 'Alert', ALERT, 'descriptionParams'), up()), {'installed': '1.3.0', 'target': '1.4.0', 'count': 3, 'done': 0, 'total': 0})
     # ONE PRIMARY PER PAGE: while the approval waits for a caller who can give it, the header's buttons are outlined; otherwise nothing changes.
     def btype(name, data, rollout_open=False):

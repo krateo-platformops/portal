@@ -21,17 +21,22 @@ TPL = 'templates/restaction.composition-events.yaml'
 CHART_DIR = next(p.parent.parent for p in (ROOT / 'helm').glob('*/' + TPL))
 
 
+def render_template(tpl: str) -> str:
+    """`helm template` of one template of the chart, from a COPY of the chart in its own temporary folder, with the
+    placeholder version replaced there. The repository is never written: tests that run at the same time (the
+    pinned-crds tracer runs them in a pool) would otherwise read a half-written Chart.yaml."""
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = Path(tmp) / CHART_DIR.name
+        shutil.copytree(CHART_DIR, copy)
+        chart = copy / 'Chart.yaml'
+        chart.write_text(chart.read_text(encoding='utf-8').replace('version: CHART_VERSION', 'version: 0.0.0-test'), encoding='utf-8')
+        return subprocess.run(['helm', 'template', 'portal', str(copy), '--namespace', 'krateo-system', '-s', tpl],
+                              capture_output=True, text=True, check=True).stdout
+
+
 def rendered_filter() -> str:
     """The final filter as the chart actually ships it (not the template source)."""
-    chart = CHART_DIR / 'Chart.yaml'
-    original = chart.read_text(encoding='utf-8')
-    chart.write_text(original.replace('version: CHART_VERSION', 'version: 0.0.0-test'), encoding='utf-8')
-    try:
-        out = subprocess.run(['helm', 'template', 'portal', str(CHART_DIR),
-                              '--namespace', 'krateo-system', '-s', TPL],
-                             capture_output=True, text=True, check=True).stdout
-    finally:
-        chart.write_text(original, encoding='utf-8')
+    out = render_template(TPL)
     import yaml
     return yaml.safe_load(out)['spec']['filter']
 

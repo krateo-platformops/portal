@@ -369,6 +369,15 @@
         "Paragraph/access-requests-none-waiting": {
           "text": "app.access-requests.empty.next-step-account"
         },
+        "Paragraph/agent-clients-none-decided": {
+          "text": "app.access-requests.clients.decided-empty"
+        },
+        "Paragraph/agent-clients-none-waiting": {
+          "text": "app.access-requests.clients.waiting-empty"
+        },
+        "Paragraph/agent-clients-observing": {
+          "text": "app.access-requests.clients.observing"
+        },
         "Segmented/access-requests-decided-filter": {
           "ariaLabel": "app.access-requests.decided.filter-aria",
           "options[0].label": "app.access-requests.decided.filter-all",
@@ -417,14 +426,15 @@
           "actions.rest[0].confirmation.title": "app.access-requests.clients.revoke-title",
           "actions.rest[0].successMessage": "app.access-requests.clients.revoked",
           "columns[0].title": "app.access-requests.clients.column-client-id",
-          "columns[1].title": "app.access-requests.clients.column-name",
-          "columns[2].title": "app.access-requests.table.column-decision",
-          "columns[3].title": "app.access-requests.table.column-status",
-          "columns[4].title": "app.access-requests.table.column-decided-by",
+          "columns[1].title": "app.access-requests.clients.column-client-id",
+          "columns[2].title": "app.access-requests.clients.column-name",
+          "columns[3].title": "app.access-requests.table.column-decision",
+          "columns[4].title": "app.access-requests.table.column-status",
           "columns[5].title": "app.access-requests.table.column-decided",
-          "columns[6].title": "app.access-requests.clients.column-revoked-by",
-          "columns[7].title": "app.access-requests.clients.column-revoked",
-          "columns[8].title": "app.access-requests.clients.column-note",
+          "columns[6].title": "app.access-requests.table.column-decided-by",
+          "columns[7].title": "app.access-requests.clients.column-revoked-by",
+          "columns[8].title": "app.access-requests.clients.column-revoked",
+          "columns[9].title": "app.access-requests.clients.column-note",
           "rowActions[0].label": "app.access-requests.clients.copy-client-id",
           "rowActions[1].disabledReason": "app.access-requests.clients.revoke-denied",
           "rowActions[1].label": "app.access-requests.clients.revoke"
@@ -440,10 +450,10 @@
           "actions.rest[1].successMessage": "app.access-requests.clients.rejected",
           "columns[0].title": "app.access-requests.clients.column-client-id",
           "columns[1].title": "app.access-requests.clients.column-name",
-          "columns[2].title": "app.access-requests.clients.column-callback",
-          "columns[3].title": "app.access-requests.clients.column-scopes",
-          "columns[4].title": "app.access-requests.clients.column-registered",
-          "columns[5].title": "app.access-requests.clients.column-note",
+          "columns[2].title": "app.access-requests.clients.column-note",
+          "columns[3].title": "app.access-requests.clients.column-callback",
+          "columns[4].title": "app.access-requests.clients.column-scopes",
+          "columns[5].title": "app.access-requests.clients.column-registered",
           "rowActions[0].label": "app.access-requests.clients.copy-client-id",
           "rowActions[1].label": "app.access-requests.actions.approve",
           "rowActions[2].label": "app.access-requests.actions.reject"

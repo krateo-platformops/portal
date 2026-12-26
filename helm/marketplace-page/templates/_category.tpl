@@ -17,6 +17,7 @@
   marketplaceCategory: input an index entry (annotations, keywords); output its category key, lower
   case ("database"), or "". marketplaceCategoryLabel: a key as it is printed ("Database"), "" for "".
   marketplaceCategories: the eight keys.
+  marketplaceNeedWord / marketplaceNeedKey / marketplaceNeedLabel: the "what you need" word of the chart (krateo.io/category as published: virtual-machine, environment, database ...), its catalog key and its printed label. The card's tag and the page's Category row both use them, so they say the same.
   Emits defs only, with no jq `#` comment, so it also works in a folded (`>`) filter.
 */}}
 {{- define "portal.marketplaceCategoryDefs" -}}
@@ -37,5 +38,8 @@ def marketplaceCategory:
     else (marketplaceCategoryKeywords as $t
           | first(((.keywords // []) | if type == "array" then .[] else empty end) | tostring | ascii_downcase | ($t[.] // empty)) // "")
     end;
+def marketplaceNeedWord: (((.annotations // {}) | if type == "object" then (.["krateo.io/category"] // "") else "" end) | tostring);
+def marketplaceNeedKey: ({ "virtual-machine": "app.marketplace.grid.need-virtual-machine", "kubernetes-cluster": "app.marketplace.grid.need-kubernetes-cluster", "database": "app.marketplace.grid.need-database", "storage": "app.marketplace.grid.need-storage", "network": "app.marketplace.grid.need-network", "environment": "app.marketplace.grid.need-environment", "identity": "app.marketplace.grid.need-identity" }[(marketplaceNeedWord | ascii_downcase)] // "");
+def marketplaceNeedLabel: (marketplaceNeedWord | gsub("-"; " ") | if . == "" then "" else (.[0:1] | ascii_upcase) + .[1:] end);
 def marketplaceCategoryLabel: if . == "" or . == null then "" else (.[0:1] | ascii_upcase) + .[1:] end;
 {{- end -}}

@@ -380,6 +380,13 @@ def check_air_gap_is_said():
         w = tbi.resolved_widget(CHART, 'Paragraph', 'settings-marketplace-fetching-note', out, {}, 'settings-marketplace-fetching-note')['spec']['widgetData']
         keys.append(w['textKey'])
     expect(f, 'live fetch on / off', keys, ['app.settings.registries.fetching-on', 'app.settings.registries.fetching-off'])
+    # The portal composition could not be read: live fetch is unknown, not "on" (the default is a guess), whether the definition or the composition read failed.
+    unk = []
+    for resp in ({'portalDef': 'ERROR'}, {'portalDef': PDEF, 'portal': 'ERROR'}):
+        out = tbi.resolve(CHART, RA, resp, {})
+        w = tbi.resolved_widget(CHART, 'Paragraph', 'settings-marketplace-fetching-note', out, {}, 'settings-marketplace-fetching-note')['spec']['widgetData']
+        unk.append((w['textKey'], w['text']))
+    expect(f, 'portal composition unread: the note says it could not be read, in both reads', unk, [('app.settings.registries.fetching-unknown', 'Whether live fetch is on could not be read.')] * 2)
     return f
 
 

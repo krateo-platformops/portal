@@ -31,6 +31,12 @@
       "app.service-desk.raise-priority-urgent.title",
       "app.service-desk.raise-priority.description",
       "app.service-desk.raise-priority.title",
+      "app.service-desk.raise-role-note.resource-administrator",
+      "app.service-desk.raise-role-note.resource-member",
+      "app.service-desk.raise-role-note.resource-reader",
+      "app.service-desk.raise-role-note.tenant-administrator",
+      "app.service-desk.raise-role-note.tenant-member",
+      "app.service-desk.raise-role-note.tenant-reader",
       "app.service-desk.raise-subject.description",
       "app.service-desk.raise-subject.title",
       "app.service-desk.raise-unavailable-failed.body",
@@ -87,7 +93,7 @@
       "app.service-desk.table.column-raised-by"
     ],
     "RESTAction/zendesk-requests": [
-      "app.service-desk.cards.line-all",
+      "app.service-desk.cards.line-number-first",
       "app.service-desk.chip-active.label",
       "app.service-desk.chip-all.label",
       "app.service-desk.chip-attention.label",
@@ -109,11 +115,11 @@
       "app.service-desk.stats-attention.caption",
       "app.service-desk.stats-attention.title",
       "app.service-desk.stats-opened.caption",
-      "app.service-desk.stats-opened.title",
       "app.service-desk.stats-pending-zendesk.title",
       "app.service-desk.stats-pending.caption",
+      "app.service-desk.stats-raised.title",
+      "app.service-desk.stats-solved-or-closed.title",
       "app.service-desk.stats-solved.caption",
-      "app.service-desk.stats-solved.title",
       "app.service-desk.status-attention.label",
       "app.service-desk.status-closed.label",
       "app.service-desk.status-filed.label",
@@ -152,6 +158,20 @@
         "app.service-desk.request-stalled.title",
         "app.service-desk.request-unreachable.title"
       ]
+    },
+    "Alert/service-desk-unreachable": {
+      "description": [
+        "app.service-desk.unreachable.many",
+        "app.service-desk.unreachable.one"
+      ],
+      "title": [
+        "app.service-desk.unreachable.title"
+      ]
+    },
+    "BarChart/service-desk-trend": {
+      "axis.y.title": "app.service-desk.trend.axis",
+      "legendLabels[0].label": "app.service-desk.stats-raised.title",
+      "legendLabels[1].label": "app.service-desk.stats-solved-or-closed.title"
     },
     "Button/request-ask-agentiko": {
       "label": "app.service-desk.request.ask-agentiko"
@@ -193,10 +213,13 @@
       "title": "app.service-desk.cards.list"
     },
     "Card/service-desk-trend-card": {
-      "title": "app.service-desk.cards.trend"
+      "extra": [
+        "app.service-desk.stats-opened.caption"
+      ],
+      "title": "app.service-desk.cards.trend-raised"
     },
     "Card/service-desk-waiting-card": {
-      "title": "app.service-desk.cards.waiting"
+      "title": "app.service-desk.cards.pending-zendesk"
     },
     "Form/request-new": {
       "actions.rest[0].confirmation.message": "app.service-desk.new.confirm-message",
@@ -258,7 +281,25 @@
       "text": "app.service-desk.replies-zendesk-only.text"
     },
     "Paragraph/service-desk-range-label": {
-      "text": "app.service-desk.toolbar.range-label"
+      "text": "app.service-desk.toolbar.range-label-raised"
+    },
+    "Paragraph/service-desk-waiting-note": {
+      "text": "app.service-desk.cards.pending-waiting-note"
+    },
+    "Result/request-detail-unavailable": {
+      "subTitle": [
+        "app.service-desk.request-unavailable-denied.body",
+        "app.service-desk.request-unavailable-failed.body",
+        "app.service-desk.request-unavailable-failed.body-empty",
+        "app.service-desk.request-unavailable-missing.body",
+        "app.service-desk.unavailable-absent.body"
+      ],
+      "title": [
+        "app.service-desk.request-unavailable-denied.title",
+        "app.service-desk.request-unavailable-failed.title",
+        "app.service-desk.request-unavailable-missing.title",
+        "app.service-desk.unavailable-absent.title"
+      ]
     },
     "Result/request-new-unavailable": {
       "subTitle": [],
@@ -295,7 +336,7 @@
       "subTitle": [
         "app.service-desk.unavailable-absent.body",
         "app.service-desk.unavailable-denied.body",
-        "app.service-desk.unavailable-failed.body"
+        "app.service-desk.unavailable-failed-reason.body"
       ],
       "title": [
         "app.service-desk.unavailable-absent.title",

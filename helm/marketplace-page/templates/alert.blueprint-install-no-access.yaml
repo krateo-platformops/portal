@@ -1,0 +1,19 @@
+{{/* The install page for a caller who may not read the CompositionDefinition definition the form is built from (restaction.blueprint-install-origin: the `mayReadCrd` access stage). One sentence in place of the prerequisites and the form, which would both fail on that read. It says only what was checked: that read, not the right to create a CompositionDefinition. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-install-no-access
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  widgetData:
+    type: warning
+    showIcon: true
+    title: The install form can’t be shown
+    titleKey: app.marketplace.install.no-access-title
+    description: Your account may not read what the install form is built from. Ask an administrator to install this blueprint or to give you access.
+    descriptionKey: app.marketplace.install.no-access
+  resourcesRefs:
+    items: []

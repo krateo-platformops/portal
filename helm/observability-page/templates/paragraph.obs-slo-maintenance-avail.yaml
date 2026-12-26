@@ -15,9 +15,9 @@ spec:
   - forPath: text
     expression: '${ .maintenance.avail.text // "" }'
   - forPath: textKey
-    expression: '${ .maintenance.avail.textKey }'
+    expression: '${ (.maintenance.avail.textKey // "") }'
   - forPath: textParams
-    expression: '${ .maintenance.avail.textParams }'
+    expression: '${ (.maintenance.avail.textParams // {}) }'
   apiRef:
     name: obs-slo
     namespace: {{ $.Values.namespace }}

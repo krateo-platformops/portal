@@ -31,6 +31,18 @@
       "minLength": 1,
       "type": "string"
     },
+    "onboarding": {
+      "description": "Where the blueprint onboarding records live: the ConfigMaps `blueprint-record-<name>`, created by the blueprint-rollout chart. The composition page reads them as the caller to say whether the blueprint a composition was built from is Approved here; a caller who may not read them sees nothing said, never a refusal. Must match the portal chart's `onboarding.recordsNamespace`. No schema default: the default lives here.",
+      "properties": {
+        "recordsNamespace": {
+          "description": "Namespace holding the blueprint-record-<name> ConfigMaps.",
+          "title": "recordsNamespace",
+          "type": "string"
+        }
+      },
+      "title": "onboarding",
+      "type": "object"
+    },
     "marketplace": {
       "title": "marketplace",
       "type": "object",

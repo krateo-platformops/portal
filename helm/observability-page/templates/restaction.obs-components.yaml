@@ -29,6 +29,16 @@ spec:
     {{/* CAN THE CALLER PATCH EACH DEPLOYMENT: one access review as the caller per Deployment (the `access` stage; no apiserver call
          of ours and no audit record), so a row's Restart and Scale are drawn disabled, with their reason, for a caller who may not
          change it. Fail closed: an unanswered review (patchAccessError) disables, never enables; the row says which it was (`patch`: allowed, denied, unknown). */}}
+    {{/* MAY THE CALLER LIST THE DEPLOYMENTS AT ALL: the list above is a userAccessFilter, so a caller who may list none gets 200 and an empty list, the same answer as a namespace with no Deployment, and the
+         tab said "0 / 0 Ready". An explicit "no" with nothing listed is a read that was refused, said as one (`failed`, "access was denied"); no answer claims nothing. */}}
+    - name: mayListDeployments
+      continueOnError: true
+      errorKey: mayListDeploymentsError
+      access:
+        verb: list
+        group: apps
+        resource: deployments
+        namespace: {{ $.Release.Namespace | quote }}
     - name: patchAccess
       dependsOn:
         name: deployments
@@ -91,9 +101,11 @@ spec:
     | ((($x.componentStatus // "") | tostring | ascii_downcase) | if . == "" then "all" else . end) as $sel
     | ((($x.view // "") | tostring) == "table") as $tableView
     | { ready: "Ready", notready: "Not ready", scaled: "Scaled to zero", all: "All" } as $names
-    | ((.deploymentsError // null) | errCause) as $err
-    | ((.deploymentsError // null) | readCause) as $cause
-    | [ .deployments.items[]? | del(.metadata.managedFields) ] as $deps
+    | def mayNot($v): (if ($v | type) == "array" then $v[0] else $v end) | if type == "object" then .allowed == false else false end;
+      [ .deployments.items[]? | del(.metadata.managedFields) ] as $deps
+    | (if ((.deploymentsError // null) == null) and ($deps | length) == 0 and mayNot(.mayListDeployments) then [ { code: 403, message: "forbidden" } ] else (.deploymentsError // null) end) as $depsErr
+    | ($depsErr | errCause) as $err
+    | ($depsErr | readCause) as $cause
     | ($err != "" and ($deps | length) == 0) as $failed
     | [ $deps[]
         | ((.spec.replicas // 1) | tonumber? // 1) as $want
@@ -204,7 +216,7 @@ spec:
                     elif $names[$sel] != null then "No component is " + ($names[$sel] | ascii_downcase) + "."
                     else "No component is in this state." end),
         {{/* The same sentence as a catalog KEY's name and its params, for the widget (emptyText stays the English literal). */}}
-        emptyKind: (if $failed then "failed-" + ((.deploymentsError // null) | readCauseSlug)
+        emptyKind: (if $failed then "failed-" + ($depsErr | readCauseSlug)
                     elif $qRaw != "" and ($base | length) == 0 then "no-match"
                     elif ($base | length) == 0 then "none"
                     elif $names[$sel] != null then "state"

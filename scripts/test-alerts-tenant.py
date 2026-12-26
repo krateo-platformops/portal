@@ -209,7 +209,7 @@ def check_empty_state_and_lists(chart):
     expect(f, 'obs-alerts, may create in a namespace: mayCreate true', ra({'createNamespaces': {'items': [{'metadata': {'name': 'team-a'}}]}})['mayCreate'], True)
     items = tbi.Chart(chart.docs).expression('Card', 'alerts-list-card', 'items')
     ids = lambda out: [i['resourceRefId'] for i in jq(items, out)]
-    expect(f, 'the empty card for a tenant: no intro, no service list; New alert is there (drawn disabled)', ids(dict(t, total=0, matched=0, failed=False, q='')), ['alerts-empty', 'alerts-empty-new'])
+    expect(f, 'the empty card for a tenant: no intro, no service list, and no second New alert (the header has it, drawn disabled)', ids(dict(t, total=0, matched=0, failed=False, q='')), ['alerts-empty'])
     dis = tbi.Chart(chart.docs).expression('Button', 'alerts-empty-new', 'disabled')
     expect(f, 'the empty card\'s New alert: disabled for a tenant, enabled for a creator', (jq(dis, t), jq(dis, ra({'createNamespaces': {'items': [{'metadata': {'name': 'team-a'}}]}}))), (True, False))
     # the lists carry no where or value, for anyone

@@ -153,6 +153,11 @@ spec:
       expression: '${ .schemaString }'
     - forPath: propertiesToHide
       expression: '${ .propertiesToHide }'
+    {{/* The form's definition could not be had (formdef `crdState`): Save is off, and when it is a failed read, not an absent kind, a notice says so. */}}
+    - forPath: submitDisabled
+      expression: '${ .submitDisabled // false }'
+    - forPath: notices
+      expression: '${ .notices // [] }'
     {{/* Resume: a saved draft (+ the __owner key) pre-fills the form. Form merges these over schema */}}
     {{/* defaults; __owner has no schema field so it stays unrendered. */}}
     - forPath: initialValues

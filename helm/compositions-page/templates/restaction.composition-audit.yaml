@@ -16,7 +16,7 @@
 
      THE QUERY, decoded:
        SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, LogAttributes['user.name'] AS usr,
-         LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method,
+         LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, LogAttributes['krateo.audit.verb'] AS verb,
          LogAttributes['k8s.resource.resource'] AS res, LogAttributes['k8s.resource.kind'] AS kind,
          LogAttributes['k8s.resource.group'] AS grp, LogAttributes['k8s.resource.name'] AS name,
          LogAttributes['k8s.namespace.name'] AS ns, LogAttributes['outcome'] AS outcome,
@@ -30,7 +30,7 @@
 {{- $pop := include "audit.sql.population" (dict "c" . "iv" "30%20DAY") -}}
 {{- $dk := include "audit.sql.dedupeKey" . -}}
 {{- $dry := include "audit.sql.dryRun" . -}}
-{{- $select := "SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, LogAttributes['user.name'] AS usr, LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, LogAttributes['k8s.resource.resource'] AS res, LogAttributes['k8s.resource.kind'] AS kind, LogAttributes['k8s.resource.group'] AS grp, LogAttributes['k8s.resource.name'] AS name, LogAttributes['k8s.namespace.name'] AS ns, LogAttributes['outcome'] AS outcome, LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server, count() OVER () AS matched FROM krateo_audit WHERE " -}}
+{{- $select := "SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, LogAttributes['user.name'] AS usr, LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, LogAttributes['krateo.audit.verb'] AS verb, LogAttributes['k8s.resource.resource'] AS res, LogAttributes['k8s.resource.kind'] AS kind, LogAttributes['k8s.resource.group'] AS grp, LogAttributes['k8s.resource.name'] AS name, LogAttributes['k8s.namespace.name'] AS ns, LogAttributes['outcome'] AS outcome, LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server, count() OVER () AS matched FROM krateo_audit WHERE " -}}
 {{- $iterator := printf "%s def okName: test(\"^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?$\"); [ ({n: ((.name // \"\") | tostring), ns: ((.namespace // \"\") | tostring)} + (%s)) | select((.n | okName) and (.ns | okNs)) | select(.all or (.ns as $ns | any(.acc[]; . == $ns))) ]" (include "audit.valid" .) (include "audit.access" .) -}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
@@ -68,7 +68,7 @@ spec:
     | ($ns | okNs) as $nsOk
     | ($nsOk and ($a.all or any($a.acc[]; . == $ns))) as $queried
     | [ ((.records | objects | .data) // [])[]
-        | { tsMs: (.ts_ms | num), user: (.usr // ""), action: (.act // ""), method: (.method // ""),
+        | { tsMs: (.ts_ms | num), user: (.usr // ""), action: (.act // ""), method: (.method // ""), verb: (.verb // ""),
             resource: (.res // ""), kind: (.kind // ""), group: (.grp // ""), name: (.name // ""),
             namespace: (.ns // ""), outcome: (.outcome // ""), code: ((.code // "") | tostring), server: (.server // ""),
             matched: (.matched | num) }

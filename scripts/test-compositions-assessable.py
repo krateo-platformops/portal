@@ -362,7 +362,7 @@ import re
 HELM = os.path.join(REPO, 'helm')
 STATE_FILES = ['restaction.compositions-list.yaml', 'list.blueprint-detail-compositions.yaml', 'listy.compositions-cards.yaml',
                'listy.compositions-longest.yaml', 'piechart.compositions-by-state.yaml', 'listy.obs-recon-cards.yaml',
-               'piechart.obs-recon-by-state.yaml', 'table.compositions-table.yaml', 'table.obs-recon-table.yaml',
+               'table.compositions-table.yaml', 'table.obs-recon-table.yaml',
                'restaction.obs-reconciliation.yaml', 'restaction.dashboard-inbox.yaml', '_composition-state.tpl']
 stale = []
 for root, _, files in os.walk(HELM):

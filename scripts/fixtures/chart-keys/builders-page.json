@@ -6,13 +6,53 @@
     "Card/controller-builder-ttm-card extra",
     "Card/portal-builder-trend-card extra",
     "Card/portal-builder-ttm-card extra",
+    "Card/unowned-drafts-card extra",
+    "Paragraph/blueprint-builder-empty text",
+    "Paragraph/controller-builder-empty text",
+    "Paragraph/portal-builder-empty text",
     "Table/kog-restdefinitions emptyText"
   ],
   "emitted": {
+    "Listy/blueprint-builder-active-search dataSource": [
+      "app.shared.filters.search"
+    ],
+    "Listy/controller-builder-active-search dataSource": [
+      "app.shared.filters.search"
+    ],
+    "Listy/my-drafts-blueprint dataSource": [
+      "app.builders.drafts.published-tag"
+    ],
+    "Listy/my-drafts-blueprint-published dataSource": [
+      "app.builders.drafts.published-meta",
+      "app.builders.drafts.published-tag"
+    ],
+    "Listy/my-drafts-controller dataSource": [
+      "app.builders.drafts.published-tag"
+    ],
+    "Listy/my-drafts-controller-published dataSource": [
+      "app.builders.drafts.published-meta",
+      "app.builders.drafts.published-tag"
+    ],
+    "Listy/my-drafts-page dataSource": [
+      "app.builders.drafts.published-tag"
+    ],
+    "Listy/my-drafts-page-published dataSource": [
+      "app.builders.drafts.published-meta",
+      "app.builders.drafts.published-tag"
+    ],
+    "Listy/portal-builder-active-search dataSource": [
+      "app.shared.filters.search"
+    ],
     "RESTAction/blueprint-builder-overview": [
       "app.builders.chart.range",
       "app.builders.chart.ttm-median",
       "app.builders.chart.ttm-none",
+      "app.builders.empty.attention",
+      "app.builders.empty.bad-state",
+      "app.builders.empty.no-match",
+      "app.builders.empty.none-in-state",
+      "app.builders.empty.none-yet",
+      "app.builders.empty.unread",
       "app.builders.path.approved",
       "app.builders.path.certified",
       "app.builders.path.community",
@@ -41,11 +81,15 @@
       "app.builders.state.action",
       "app.builders.state.all",
       "app.builders.state.attention",
+      "app.builders.state.change-request-open",
       "app.builders.state.closed",
       "app.builders.state.closed-install-if-merged",
+      "app.builders.state.closed-merge-unknown",
+      "app.builders.state.controller-ready",
       "app.builders.state.draft",
       "app.builders.state.failed",
       "app.builders.state.merged",
+      "app.builders.state.merged-next-step",
       "app.builders.state.not-readable",
       "app.builders.state.onboard",
       "app.builders.state.publish-failed",
@@ -65,17 +109,29 @@
       "app.builders.step.resume",
       "app.builders.step.see-why",
       "app.builders.tile.caption-approved",
+      "app.builders.tile.caption-approved-unread",
+      "app.builders.tile.caption-def-or-publish-failed",
+      "app.builders.tile.caption-merged",
+      "app.builders.tile.caption-no-change-request",
       "app.builders.tile.caption-none-open",
       "app.builders.tile.caption-not-approved",
       "app.builders.tile.caption-oldest",
       "app.builders.tile.caption-onboard",
       "app.builders.tile.caption-publish-failed",
       "app.builders.tile.caption-ready-drafts",
+      "app.builders.tile.caption-register-install-credentials",
+      "app.builders.tile.caption-serving-all-kinds",
+      "app.builders.tile.caption-tag-install",
       "app.builders.tile.caption-unread",
       "app.builders.tile.drafts",
       "app.builders.tile.review-open",
       "app.builders.view.full-list",
       "app.builders.view.summary"
+    ],
+    "RESTAction/builder-prs": [
+      "app.builders.changes.if-merged-tag-then-install",
+      "app.builders.changes.tag-then-install",
+      "app.builders.step.install"
     ],
     "RESTAction/controller-builder-deliverables": [
       "app.builders.state.change-request-open",
@@ -95,6 +151,12 @@
       "app.builders.chart.range",
       "app.builders.chart.ttm-median",
       "app.builders.chart.ttm-none",
+      "app.builders.empty.attention",
+      "app.builders.empty.bad-state",
+      "app.builders.empty.no-match",
+      "app.builders.empty.none-in-state",
+      "app.builders.empty.none-yet",
+      "app.builders.empty.unread",
       "app.builders.path.approved",
       "app.builders.path.certified",
       "app.builders.path.community",
@@ -126,11 +188,14 @@
       "app.builders.state.change-request-open",
       "app.builders.state.closed",
       "app.builders.state.closed-install-if-merged",
+      "app.builders.state.closed-merge-unknown",
       "app.builders.state.configure-credentials",
+      "app.builders.state.controller-ready",
       "app.builders.state.draft",
       "app.builders.state.failed",
       "app.builders.state.installed",
       "app.builders.state.merged",
+      "app.builders.state.merged-next-step",
       "app.builders.state.not-readable",
       "app.builders.state.onboard",
       "app.builders.state.publish-failed",
@@ -151,12 +216,19 @@
       "app.builders.step.resume",
       "app.builders.step.see-why",
       "app.builders.tile.caption-approved",
+      "app.builders.tile.caption-approved-unread",
+      "app.builders.tile.caption-def-or-publish-failed",
+      "app.builders.tile.caption-merged",
+      "app.builders.tile.caption-no-change-request",
       "app.builders.tile.caption-none-open",
       "app.builders.tile.caption-not-approved",
       "app.builders.tile.caption-oldest",
       "app.builders.tile.caption-onboard",
       "app.builders.tile.caption-publish-failed",
       "app.builders.tile.caption-ready-drafts",
+      "app.builders.tile.caption-register-install-credentials",
+      "app.builders.tile.caption-serving-all-kinds",
+      "app.builders.tile.caption-tag-install",
       "app.builders.tile.caption-unread",
       "app.builders.tile.drafts",
       "app.builders.tile.review-open",
@@ -167,9 +239,17 @@
       "app.builders.registry.unread"
     ],
     "RESTAction/portal-builder-overview": [
+      "app.builders.changes.if-merged-tag-then-install",
+      "app.builders.changes.tag-then-install",
       "app.builders.chart.range",
       "app.builders.chart.ttm-median",
       "app.builders.chart.ttm-none",
+      "app.builders.empty.attention",
+      "app.builders.empty.bad-state",
+      "app.builders.empty.no-match",
+      "app.builders.empty.none-in-state",
+      "app.builders.empty.none-yet",
+      "app.builders.empty.unread",
       "app.builders.path.approved",
       "app.builders.path.certified",
       "app.builders.path.community",
@@ -198,11 +278,15 @@
       "app.builders.state.action",
       "app.builders.state.all",
       "app.builders.state.attention",
+      "app.builders.state.change-request-open",
       "app.builders.state.closed",
       "app.builders.state.closed-install-if-merged",
+      "app.builders.state.closed-merge-unknown",
+      "app.builders.state.controller-ready",
       "app.builders.state.draft",
       "app.builders.state.failed",
       "app.builders.state.merged",
+      "app.builders.state.merged-next-step",
       "app.builders.state.not-readable",
       "app.builders.state.onboard",
       "app.builders.state.publish-failed",
@@ -222,17 +306,31 @@
       "app.builders.step.resume",
       "app.builders.step.see-why",
       "app.builders.tile.caption-approved",
+      "app.builders.tile.caption-approved-unread",
+      "app.builders.tile.caption-def-or-publish-failed",
+      "app.builders.tile.caption-merged",
+      "app.builders.tile.caption-no-change-request",
       "app.builders.tile.caption-none-open",
       "app.builders.tile.caption-not-approved",
       "app.builders.tile.caption-oldest",
       "app.builders.tile.caption-onboard",
       "app.builders.tile.caption-publish-failed",
       "app.builders.tile.caption-ready-drafts",
+      "app.builders.tile.caption-register-install-credentials",
+      "app.builders.tile.caption-serving-all-kinds",
+      "app.builders.tile.caption-tag-install",
       "app.builders.tile.caption-unread",
       "app.builders.tile.drafts",
       "app.builders.tile.review-open",
       "app.builders.view.full-list",
       "app.builders.view.summary"
+    ],
+    "RESTAction/unowned-drafts": [
+      "app.builders.unowned.count",
+      "app.builders.unowned.count-day",
+      "app.builders.unowned.count-range",
+      "app.builders.unowned.none-left",
+      "app.builders.unowned.unread"
     ],
     "Table/blueprint-builder-table dataSource": [
       "app.builders.state.to-publish"
@@ -306,6 +404,9 @@
     "Card/controller-builder-groups-card": {
       "title": "app.builders.controller.groups-title"
     },
+    "Card/controller-builder-list-card": {
+      "title": "app.builders.list.controllers-title"
+    },
     "Card/controller-builder-registry-card": {
       "title": "app.builders.controller.groups-title"
     },
@@ -330,6 +431,9 @@
     "Card/portal-builder-drafts-card": {
       "title": "app.builders.drafts.title"
     },
+    "Card/portal-builder-list-card": {
+      "title": "app.builders.list.pages-title"
+    },
     "Card/portal-builder-trend-card": {
       "extra": [],
       "title": "app.builders.chart.trend-title"
@@ -342,6 +446,7 @@
       "title": "app.builders.chart.waiting-title"
     },
     "Card/unowned-drafts-card": {
+      "extra": [],
       "headerLeft": "app.builders.unowned.subtitle",
       "title": "app.builders.unowned.title"
     },
@@ -471,6 +576,9 @@
     "Paragraph/blueprint-builder-deliverables-note": {
       "text": "app.builders.blueprint.deliverables-note"
     },
+    "Paragraph/blueprint-builder-empty": {
+      "text": []
+    },
     "Paragraph/blueprint-builder-good-contract": {
       "text": "app.builders.good.contract"
     },
@@ -486,6 +594,11 @@
     "Paragraph/blueprint-builder-good-ready": {
       "text": "app.builders.good.ready"
     },
+    "Paragraph/blueprint-builder-more": {
+      "text": [
+        "app.builders.more.all"
+      ]
+    },
     "Paragraph/blueprint-builder-published-label": {
       "text": "app.builders.drafts.published-label"
     },
@@ -498,6 +611,14 @@
     "Paragraph/controller-builder-deliverables-note": {
       "text": "app.builders.controller.deliverables-note"
     },
+    "Paragraph/controller-builder-empty": {
+      "text": []
+    },
+    "Paragraph/controller-builder-more": {
+      "text": [
+        "app.builders.more.all"
+      ]
+    },
     "Paragraph/controller-builder-published-label": {
       "text": "app.builders.drafts.published-label"
     },
@@ -506,6 +627,14 @@
     },
     "Paragraph/drafts-no-timer-note": {
       "text": "app.builders.drafts.no-timer"
+    },
+    "Paragraph/portal-builder-empty": {
+      "text": []
+    },
+    "Paragraph/portal-builder-more": {
+      "text": [
+        "app.builders.more.all"
+      ]
     },
     "Paragraph/portal-builder-published-label": {
       "text": "app.builders.drafts.published-label"
@@ -532,7 +661,9 @@
       "legendLabels[4].label": "app.builders.state.draft",
       "legendLabels[5].label": "app.builders.state.merged",
       "legendLabels[6].label": "app.builders.state.closed",
-      "legendLabels[7].label": "app.builders.state.registered"
+      "legendLabels[7].label": "app.builders.state.registered",
+      "legendLabels[8].label": "app.builders.state.change-request-open",
+      "legendLabels[9].label": "app.builders.state.controller-ready"
     },
     "PieChart/portal-builder-by-state": {
       "legendLabels[0].label": "app.builders.state.failed",
@@ -542,7 +673,8 @@
       "legendLabels[4].label": "app.builders.state.draft",
       "legendLabels[5].label": "app.builders.state.merged",
       "legendLabels[6].label": "app.builders.state.closed",
-      "legendLabels[7].label": "app.builders.state.registered"
+      "legendLabels[7].label": "app.builders.state.registered",
+      "legendLabels[8].label": "app.builders.state.change-request-open"
     },
     "Segmented/blueprint-builder-range": {
       "ariaLabel": "app.builders.range.aria"
@@ -641,5 +773,8 @@
       "columns[7].title": "app.builders.column.merged"
     }
   },
-  "keyPrefix": "app.builders."
+  "keyPrefix": "app.builders.",
+  "sharedPrefixes": [
+    "app.shared."
+  ]
 }

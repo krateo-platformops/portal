@@ -5,37 +5,37 @@
 namespace: krateo-public
 
 # @schema
-# description: The request form's per-installation legal copy: who processes the requester's details, for which service, under which privacy policy, and what the optional newsletter is. These name the OPERATOR of the installation, so they are values rather than chart text. By default the form says a generic sentence (translated, with `operator` and `service` filled in). An installation whose legal text must be verbatim sets, per label, a string (`processingConsent`, `newsletterConsent`: every language) or a map of locale to text (`processingConsentI18n`, `newsletterConsentI18n`): a non-empty map wins over its string, and a set text is shown as written. With identity-lifecycle's optional HubSpot copy on, the consent text it sends comes from its own setting `accessRequest.crm.hubspot.processingConsentText`, not from this form: set that to the same sentence the form shows.
+# description: The request form's per-installation legal copy: who processes the requester's details, for which service, under which privacy policy, and what the optional newsletter is. These name the OPERATOR of the installation, so they are values rather than chart text. By default the first tick says a sentence of its own, translated: that the person has read the privacy notice and understands how their details are used (the service's own text replaces it whenever the service sends one). An installation whose legal text must be verbatim sets, per label, a string (`processingConsent`, `newsletterConsent`: every language) or a map of locale to text (`processingConsentI18n`, `newsletterConsentI18n`): a non-empty map wins over its string, and a set text is shown as written. With identity-lifecycle's optional HubSpot copy on, the consent text it sends comes from its own setting `accessRequest.crm.hubspot.processingConsentText`, not from this form: set that to the same sentence the form shows.
 # type: object
 # @schema
 requestAccess:
   # @schema
-  # description: Who processes the requester's details (the data controller), as it reads inside the consent sentence: "I agree that <operator> processes the details in this form ...". A name. Empty (the default) says "the operator of this platform", translated in the visitor's language. Used only while `processingConsent` and `newsletterConsent` are not set.
+  # description: Who processes the requester's details (the data controller), as it reads inside the newsletter sentence: "Send me occasional news from <operator>. ...". A name. Empty (the default) says "the operator of this platform", translated in the visitor's language. Used only while `newsletterConsent` is not set. The first tick no longer names the operator.
   # type: string
   # @schema
   operator: ""
   # @schema
-  # description: What the requester is asking an account on, as it reads inside the consent sentence: "... my request for an account on <service>". Empty (the default) says "this platform", translated in the visitor's language. Used only while `processingConsent` is not set.
+  # description: Not used by the form any more: the first tick no longer names a service. Kept so that a values file that sets it stays valid.
   # type: string
   # @schema
   service: ""
   # @schema
-  # description: The label of the REQUIRED processing-consent checkbox, when the installation's legal text must be verbatim. Empty (the default) shows the generic sentence built from `operator` and `service`, in the visitor's language. A text set here is shown as written and is not translated. When it contains `privacyPolicy.text`, that phrase becomes the link. A single text for every language. Ignored while `processingConsentI18n` is set.
+  # description: The label of the REQUIRED processing-consent checkbox, when the installation's legal text must be verbatim. Empty (the default) shows the notice sentence ("I have read the privacy notice ..."), in the visitor's language. A text set here is shown as written and is not translated. When it contains `privacyPolicy.text`, that phrase becomes the link. A single text for every language. Ignored while `processingConsentI18n` is set. With a text of your own, give the address of your privacy notice too (requestAccess.privacyPolicy.url): without one, the text has no link.
   # type: string
   # @schema
   processingConsent: ""
   # @schema
-  # description: The processing-consent label per language, when the installation's legal text must be verbatim in each: an object of locale to text (for example `en` and `it`). The visitor's locale picks the entry, else `en`. When set (non-empty) it wins over `processingConsent`; they are not merged.
+  # description: The processing-consent label per language, when the installation's legal text must be verbatim in each: an object of locale to text (for example `en` and `it`). The visitor's locale picks the entry, else `en`. When set (non-empty) it wins over `processingConsent`; they are not merged. With a text of your own, give the address of your privacy notice too (requestAccess.privacyPolicy.url): without one, the text has no link.
   # type: object
   # @schema
   processingConsentI18n: {}
   # @schema
-  # description: The privacy policy linked from the processing-consent label.
+  # description: The privacy notice linked from the first tick's label.
   # type: object
   # @schema
   privacyPolicy:
     # @schema
-    # description: The phrase of the consent label that becomes the link (its first occurrence). The default, `privacy policy`, is the phrase of the generic sentence and is translated; any other phrase is shown as written. When the label does not contain it, the link follows the label.
+    # description: The phrase of the consent label that becomes the link (its first occurrence). The default, `privacy policy`, stands for the phrase of the notice sentence ("privacy notice") and is translated; any other phrase is shown as written. When the label does not contain it, the link follows the label.
     # type: string
     # @schema
     text: privacy policy
@@ -45,7 +45,7 @@ requestAccess:
     # @schema
     textI18n: {}
     # @schema
-    # description: The privacy policy's address, an http(s) URL. Opened in a new tab. Empty (the default): the consent sentence does not mention a privacy policy and there is no link, so set it to the address of your own policy.
+    # description: The privacy policy's address, an http(s) URL. Opened in a new tab. Empty (the default): there is no link. Without an address of the service's and none here, the form is not offered at all (a short sentence stands in its place), so set it to the address of your own privacy notice. With the service's own texts (the ticks read from the service's configuration) this is the address used when the service gives no notice address with the text; with neither address the form is not offered. Beside a service text only an https address is drawn as a link.
     # type: string
     # @schema
     url: ""

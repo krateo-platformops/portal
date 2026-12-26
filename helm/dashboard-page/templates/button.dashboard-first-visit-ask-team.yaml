@@ -20,5 +20,9 @@ spec:
           type: navigate
           {{/* A fixed case: the service desk page holds the sentence for this topic. */}}
           path: /service-desk/new?topic=another-namespace
+  {{/* With ONE namespace chosen on the dashboard (`projects` names a single namespace, no list, not the platform), the link carries it as `tenantNamespace`, so the request can say the person's role in that tenant; nothing else about it travels. Without one the link is the plain one. */}}
+  widgetDataTemplate:
+    - forPath: actions
+      expression: '${ { navigate: [ { id: "ask", type: "navigate", path: ("/service-desk/new?topic=another-namespace" + (((.projects // "") | tostring) as $p | if ($p | test("^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$")) then "&tenantNamespace=" + $p else "" end)) } ] } }'
   resourcesRefs:
     items: []

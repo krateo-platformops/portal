@@ -18,5 +18,7 @@ spec:
   widgetDataTemplate:
   - forPath: text
     expression: '${ .approval.gate.beside // "" }'
+  - forPath: textKey
+    expression: '${ .approval.gate.besideKey // "" }'
   resourcesRefs:
     items: []

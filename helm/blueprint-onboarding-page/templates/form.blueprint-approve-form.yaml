@@ -58,6 +58,10 @@ spec:
         onErrorSetExtras:
           lostRace: approve
         errorMessage: '${ {{ include "blueprint.guardRefusal" . }}  }'
+        errorMessageCases:
+        - status: '409'
+          when: '${ (.response.message // "") | test("the object has been modified") }'
+          key: app.blueprint-onboarding.record.changed
         payload: {}
         payloadToOverride:
         - { name: 'data["approved.at"]', value: '${ now | todate }' }
@@ -72,7 +76,7 @@ spec:
   - forPath: submitDisabled
     expression: '${ (.approval.can // false) | not }'
   - forPath: actions.rest[0].payload
-    expression: '${ { data: (.approval.payload // {}) } }'
+    expression: '${ { data: (.approval.payload // {}) } + {{ include "blueprint.rvMeta" . }} }'
   - forPath: actions.rest[0].confirmation.typeToConfirm
     expression: '${ { value: (.name // "") } }'
   - forPath: actions.rest[0].confirmation.alert

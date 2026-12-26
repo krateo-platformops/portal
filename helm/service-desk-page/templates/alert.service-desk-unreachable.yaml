@@ -21,12 +21,15 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     title: Can’t reach the service desk
+    description: A service desk token may have expired. Ask an administrator. The requests below show the last status the portal read, and any marked Not filed hasn’t reached the service desk yet.
     type: warning
     showIcon: true
   widgetDataTemplate:
-    - forPath: title
-      expression: '${ if (.unreachable.title // "") != "" then .unreachable.title else "Can’t reach the service desk" end }'
-    - forPath: description
-      expression: '${ .unreachable.description // "" }'
+    - forPath: titleKey
+      expression: '${ if (.unreachable.show // false) then "app.service-desk.unreachable.title" else "" end }'
+    - forPath: titleParams
+      expression: '${ .unreachable.titleParams // {} }'
+    - forPath: descriptionKey
+      expression: '${ if (.unreachable.show // false) then (if (.unreachable.titleParams.count // 0) == 1 then "app.service-desk.unreachable.one" else "app.service-desk.unreachable.many" end) else "" end }'
   resourcesRefs:
     items: []

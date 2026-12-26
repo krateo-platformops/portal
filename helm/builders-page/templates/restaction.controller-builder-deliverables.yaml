@@ -107,9 +107,9 @@
           msg: ([ (.status.conditions // [])[] | select((.type // "") == "Synced") ] | first // {} | (.message // "")) } ]
 {{/* The install claims: one CLUSTER-SCOPE list per kind a controller's CompositionDefinition */}}
 {{/* generates (only the claims' charts — listing every CompositionDefinition's kind would be */}}
-{{/* forty calls for one page). Cluster scope, not per namespace: snowplow collapses an */}}
-{{/* iterator of namespaced lists into ONE list of the first element's kind (the portal 1.8.56 */}}
-{{/* composition-detail defect). The claims are matched to their definition by the labels */}}
+{{/* forty calls for one page). Cluster scope, not per namespace: an iterator over lists of */}}
+{{/* ONE kind may be answered with one list over the whole cluster for a person who may list */}}
+{{/* that kind everywhere, so the namespace is selected again in the filter. The claims are matched to their definition by the labels */}}
 {{/* core-provider stamps, never by .kind (an informer-served object may carry none). */}}
 - name: installs
   dependsOn:

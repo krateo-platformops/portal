@@ -11,6 +11,8 @@ metadata:
   name: dashboard-tenant-rename-form
   namespace: {{ $.Values.namespace }}
   annotations:
+    krateo.io/edit-unread-exempt: "yes"
+    krateo.io/edit-unread-exempt-reason: "the form opens pristine and Save stays off until a name is typed (submitDisabledWhenPristine), so a current name that could not be read is never written back; only what the person types is sent"
     "krateo.io/verbose": "true"
     "krateo.io/admin-write-exempt": "rename-namespace"
     "krateo.io/admin-write-exempt-reason": "granted only by the platform's own Role together with the guard on krateo.io/display-name, never to every admin: it is a write on Namespaces"

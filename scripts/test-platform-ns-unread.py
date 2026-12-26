@@ -137,11 +137,17 @@ check('no Paragraph of a panel is left over', sorted(x['metadata']['name'] for x
 [strip] = [x for x in docs if x['kind'] == 'Listy' and x['metadata']['name'] == 'dashboard-strip']
 strip_expr = [e for e in strip['spec']['widgetDataTemplate'] if e['forPath'] == 'dataSource'][0]['expression'].strip()[2:-1]
 cmp_src = {'key': 'compositions', 'inView': True, 'failed': False, 'filterHref': '/dashboard?source=compositions'}
-cmp_data = {'sources': [cmp_src], 'compositions': {'notReady': 0, 'total': 0, 'notReadyTone': ''}}
-tile_read = jq(strip_expr, dict(cmp_data, platformUnread=False))[0]
-tile_unread = jq(strip_expr, dict(cmp_data, platformUnread=True))[0]
-check('stat tile, read: the figure is the figure (control)', (tile_read['value'], tile_read.get('href')), ('0', '/dashboard?source=compositions'))
-check('stat tile, unread: a dash and "could not be read", no colour, no link', (tile_unread['value'], tile_unread['detailKey'], tile_unread['tone'], tile_unread.get('href')), ('\u2014', 'app.dashboard.strip.detail-unread', '', None))
+inc_src = {'key': 'incidents', 'inView': True, 'failed': False, 'filterHref': '/dashboard?source=incidents'}
+CMP_KEY = 'app.dashboard.strip.title-compositions'
+# A strip with the Compositions tile ALONE is left out (the health card beside it says the same), so the tile is read beside a second source, picked by its title key.
+cmp_data = {'sources': [inc_src, cmp_src], 'incidents': {'open': 0, 'alerts': 0}, 'compositions': {'notReady': 0, 'total': 0, 'notReadyTone': ''}}
+tile_of = lambda data: [t for t in jq(strip_expr, data) if t['titleKey'] == CMP_KEY][0]  # noqa: E731
+tile_read = tile_of(dict(cmp_data, platformUnread=False))
+tile_unread = tile_of(dict(cmp_data, platformUnread=True))
+# Compositions ALONE: no strip at all, and the sentence is not lost: the health card beside it says it could not be read (checked below with the card's own expressions).
+alone = {'sources': [cmp_src], 'compositions': {'notReady': 0, 'total': 0, 'notReadyTone': ''}}
+check('Compositions alone, read or unread: no strip', (jq(strip_expr, dict(alone, platformUnread=False)), jq(strip_expr, dict(alone, platformUnread=True))), ([], []))
+check('with a second source the Compositions tile stays (control)', len(jq(strip_expr, dict(cmp_data, platformUnread=True))), 2)
 [health] = [x for x in docs if x['kind'] == 'Card' and x['metadata']['name'] == 'dashboard-health']
 hx = {e['forPath']: e['expression'].strip()[2:-1] for e in health['spec']['widgetDataTemplate']}
 hdata = {'health': {'summary': '2 in total', 'summaryKey': 'app.dashboard.health.summary', 'summaryParams': {'total': 2}, 'tiles': [{'title': 'Ready'}]}}
@@ -152,6 +158,7 @@ body_read = [i['resourceRefId'] for i in jq(hx['items'], dict(hdata, platformUnr
 body_read_empty = [i['resourceRefId'] for i in jq(hx['items'], {'health': {'tiles': []}, 'platformUnread': False})]
 body_unread = [i['resourceRefId'] for i in jq(hx['items'], dict(hdata, platformUnread=True))]
 check('health card body: read = the list (also read and empty, control), unread = the sentence and no list', (body_read, body_read_empty, body_unread), (['dashboard-health-tiles'], ['dashboard-health-tiles'], ['dashboard-health-unread']))
+check('Compositions alone and unread: no strip, and the health card shows the could-not-be-read sentence instead of its list', (jq(strip_expr, dict(alone, platformUnread=True)), body_unread), ([], ['dashboard-health-unread']))
 [unread_p] = [x for x in docs if x['kind'] == 'Paragraph' and x['metadata']['name'] == 'dashboard-health-unread']
 check('health card sentence: its own full-sentence key (the tile keeps its fragment), small, declared by the card', (unread_p['spec']['widgetData']['textKey'], unread_p['spec']['widgetData']['size'], 'dashboard-health-unread' in [r['id'] for r in health['spec']['resourcesRefs']['items']], 'paragraphs' in health['spec']['widgetData']['allowedResources']), ('app.dashboard.health.unread', 'small', True, True))
 [tiles] = [x for x in docs if x['kind'] == 'Listy' and x['metadata']['name'] == 'dashboard-health-tiles']
@@ -173,7 +180,12 @@ check('the closing line, platform namespaces unread: still says what was read (n
 
 # --- the guide: compositions of platform namespaces never count as the person's own on a guess ----------------------------------------------------------------------
 gprog, gplain = ra_filter(docs, 'dashboard-guide'), ra_filter(docs_plain, 'dashboard-guide')
-gexpr = lambda prog: re.search(r'compositionsFailed: (.*?),\n', prog).group(1)  # noqa: E731
+def gexpr(prog):
+    """The compositionsFailed expression, with the read-failure definitions (portal.readFailureDefs, one `def` per line) the filter opens with: it calls notServed/1."""
+    defs = re.findall(r'^[ \t]*(def (?:readCauseKind|readCause|readCauseSlug|errCause|notServed)\b.*;)[ \t]*$', prog, re.M)
+    check('the filter carries the read-failure definitions the expression calls', len(defs) >= 5, True)
+    return '\n'.join(defs) + '\n' + re.search(r'compositionsFailed: (.*?),\n', prog).group(1)
+
 for label, prog, data, want in (('the platform namespaces refused', gprog, {'platformNsError': REFUSED}, True),
                                 ('the platform CRD list failed', gprog, {'platformCrdsError': FAILED}, True),
                                 ('the read worked and found nothing (control)', gprog, {'platformNs': []}, False),

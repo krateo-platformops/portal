@@ -1,0 +1,17 @@
+{{/* One calm line under the figures, only while the button "All sign-in records" is on: the provider's record and the platform's can both count for one sign-in. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-signins-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, auditSignins]
+  widgetData:
+    text: Includes the identity provider’s own records; one sign-in can appear twice.
+    textKey: app.audit.records.all-sign-ins-note
+    type: secondary
+  resourcesRefs:
+    items: []

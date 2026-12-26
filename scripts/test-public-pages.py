@@ -357,7 +357,7 @@ def check_every_intake_answer_is_mapped(chart):
     got = forms(chart)
     req, conf = got['request-access'], got['request-access-confirm']
     for label, entries, want in (
-            ('screen 1 submit', req['submitPost']['responses'], ['202', '400', '429']),
+            ('screen 1 submit', req['submitPost']['responses'], ['202', '400', '429', '409:ConsentTextChanged', '409:ConsentNotOffered']),
             ('screen 2 check', conf['fieldChecks'][0]['answers'],
              ['200:available', '200:unavailable', '200:limit', '200:expired', '400', '429']),
             ('screen 2 submit', conf['submitPost']['responses'],
@@ -453,9 +453,66 @@ def check_newsletter_shows_no_optional_mark(chart):
     return f
 
 
+def source_problems(form):
+    """What the form must carry so the texts of its two ticks come from the service and their versions go with the request."""
+    f = []
+    intake = INTAKE + 'config'
+    if (form.get('publicSource') or {}).get('path') != intake:
+        f.append(f'publicSource.path is {(form.get("publicSource") or {}).get("path")}, want {intake}')
+    if form.get('submitNeedsSource') is not True:
+        f.append('submitNeedsSource is not true: with the service unreadable the form could be sent, with the written labels standing in for its texts')
+    picks = {p['name']: p for p in form.get('sourcePicks') or []}
+    if sorted(picks) != ['newsletter', 'processing']:
+        f.append(f'sourcePicks name {sorted(picks)}, want newsletter and processing')
+    for name, want_from in (('processing', 'processing.texts'), ('newsletter', 'newsletter.texts')):
+        p = picks.get(name, {})
+        if (p.get('block'), p.get('from'), p.get('fallbackLanguage')) != ('consent', want_from, 'defaultLanguage'):
+            f.append(f'pick {name}: {p}')
+    boxes = {c['name']: c.get('fromPick') for c in form.get('checkboxes') or []}
+    if boxes != {'consentProcessing': 'processing', 'consentNewsletter': 'newsletter'}:
+        f.append(f'checkboxes fromPick {boxes}')
+    body = {b['key']: b for b in (form.get('submitPost') or {}).get('bodyFromPicks') or []}
+    if (body.get('processingConsentVersion', {}).get('pick'), body.get('newsletterConsentVersion', {}).get('pick'),
+            body.get('newsletterConsentVersion', {}).get('onlyWhenChecked')) != ('processing', 'newsletter', 'consentNewsletter') or \
+            any(b.get('field') != 'version' for b in body.values()):
+        f.append(f'bodyFromPicks {body}: both versions, the newsletter one only with a yes')
+    if sorted(body) != ['newsletterConsentVersion', 'processingConsentVersion']:
+        f.append(f'bodyFromPicks keys {sorted(body)}: no `website` or other key is sent')
+    answers = {}
+    for e in (form.get('submitPost') or {}).get('responses') or []:
+        w = e.get('when') or {}
+        if w.get('status') == [409] and w.get('bodyField') == 'code':
+            answers[tuple(w.get('equals') or [])] = e.get('changedSource')
+    if sorted(answers) != [('ConsentNotOffered',), ('ConsentTextChanged',)]:
+        f.append(f'409 answers {sorted(answers)}, want ConsentTextChanged and ConsentNotOffered, each its own')
+    changed = answers.get(('ConsentTextChanged',)) or {}
+    if changed.get('namesFrom') != 'fields' or changed.get('fieldMap') != {'processingConsentVersion': 'consentProcessing', 'newsletterConsentVersion': 'consentNewsletter'}:
+        f.append(f'ConsentTextChanged: {changed}')
+    if (changed.get('alert') or {}).get('type') != 'warning' or not changed.get('fieldMessage'):
+        f.append('ConsentTextChanged needs its alert (warning) and the line under the unticked box')
+    if (answers.get(('ConsentNotOffered',)) or {}).get('namesFrom') != 'fields':
+        f.append('ConsentNotOffered does not name its fields from `fields`')
+    return f
+
+
+def check_the_ticks_read_their_texts_from_the_service(chart):
+    form = chart.get('Form', 'request-access')['spec']['widgetData']
+    f = source_problems(form)
+    # CONTROL: each guarded key, taken away, is found (a check that cannot fail guards nothing).
+    for label, mutate in (('submitNeedsSource', lambda w: w.pop('submitNeedsSource')),
+                          ('a pick', lambda w: w['sourcePicks'].pop()),
+                          ('a version', lambda w: w['submitPost']['bodyFromPicks'].pop()),
+                          ('the 409 answers', lambda w: w['submitPost']['responses'].pop())):
+        copy = json.loads(json.dumps(form))
+        mutate(copy)
+        if not source_problems(copy):
+            f.append(f'the check does not notice that {label} is gone')
+    return f
+
+
 def check_no_dead_ends_and_a_trail(chart):
     """SH-P1: both pages carry the three-step trail (this page is step 1 or 2), and no result state is a dead end:
-    "Check your inbox" and "with an administrator" both offer Back to sign in, "Check your inbox" also a different email,
+    "Check your inbox" offers a different email (the card's own sign-in line under it leads to sign in), "with an administrator" offers Back to sign in,
     and an expired link also Sign in."""
     f = []
     for page, trail, cur in (('page-request-access', 'request-access-trail', 0), ('page-request-access-confirm', 'request-access-confirm-trail', 1)):
@@ -468,8 +525,10 @@ def check_no_dead_ends_and_a_trail(chart):
     form = chart.get('Form', 'request-access')['spec']['widgetData']
     sent = [r for r in form['submitPost']['responses'] if r['when'].get('status') == [202]][0]['result']
     hrefs = {(a['kind'], a.get('href')) for a in sent.get('extra', [])}
-    if hrefs != {('link', '/login'), ('reopen', None)}:
+    if hrefs != {('reopen', None)}:
         f.append(f'"Check your inbox" actions: {hrefs}')
+    if [a.get('clear') for a in sent.get('extra', []) if a['kind'] == 'reopen'] != [True]:
+        f.append('"Use a different email" must carry clear: true (the form comes back empty, ticks included: the consent belongs to the address just used)')
     conf = chart.get('Form', 'request-access-confirm')['spec']['widgetData']['submitPost']
     filed = [r for r in conf['responses'] if r['when'].get('equals') == ['filed']][0]['result']
     if {(a['kind'], a['href']) for a in filed.get('extra', [])} != {('button', '/login')}:
@@ -485,7 +544,7 @@ def check_no_dead_ends_and_a_trail(chart):
     rf = chart.get('Form', 'request-access-resend')['spec']['widgetData']
     if (rf.get('publicSource'), rf.get('visibleWhenSource')) != ({'path': INTAKE + 'config', 'fill': [{'forPath': 'submitCooldown.seconds', 'source': 'resendIntervalSeconds'}]}, {'field': 'resendEnabled', 'equals': True}):
         f.append(f'the resend form is not hidden unless the intake says resendEnabled: {rf.get("publicSource")} {rf.get("visibleWhenSource")}')
-    if rf.get('footerNoticeParams') != {'hours': '{source:confirmationTtlSeconds|hours}'} or (rf.get('publicSource') or {}).get('path') != INTAKE + 'config':
+    if (rf.get('footerNoticeKey'), rf.get('footerNoticeParams')) != ('app.public.resend.lifetime-duration', {'duration': '{source:confirmationTtlSeconds|duration}'}) or (rf.get('publicSource') or {}).get('path') != INTAKE + 'config':
         f.append(f'the link lifetime is not read from the intake config: {rf.get("publicSource")} {rf.get("footerNoticeParams")}')
     if rf.get('publicSource', {}).get('fill') != [{'forPath': 'submitCooldown.seconds', 'source': 'resendIntervalSeconds'}] or 'submitCooldown' in rf:
         f.append(f'resend: the cooldown must be filled from the intake config, never a literal: {rf.get("publicSource")} {rf.get("submitCooldown")}')
@@ -533,9 +592,9 @@ def check_country_carries_the_localization_marker(chart):
 
 
 def check_consent_labels_are_generic_translated_and_overridable(_chart):
-    """The consent copy names the installation's OPERATOR, so the chart's default is a neutral sentence with the
-    operator and the service filled in from values, keyed in the catalog with those two as params (a visitor reads it
-    in their language). An operator whose legal text must be verbatim sets processingConsent / newsletterConsent:
+    """The first tick is a NOTICE the person confirms having read, not a consent: the chart's stand-in is one catalogue sentence with no
+    parameter (a visitor reads it in their language, and no operator or service name reaches it); the newsletter tick still names the
+    operator when one is set. An operator whose legal text must be verbatim sets processingConsent / newsletterConsent:
     a value that is set is the literal alone, with NO key (a key always replaces the literal beside it)."""
     f = []
     schema = lambda docs: json.loads(Chart(docs).get('Form', 'request-access')['spec']['widgetData']['stringSchema'])['properties']
@@ -543,8 +602,13 @@ def check_consent_labels_are_generic_translated_and_overridable(_chart):
     bare = Chart(render()).get('Form', 'request-access')['spec']['widgetData']
     bare_proc = json.loads(bare['stringSchema'])['properties']['consentProcessing']
     consent_box = next(c for c in bare['checkboxes'] if c['name'] == 'consentProcessing')
-    if 'link' in consent_box or 'privacy policy' in bare_proc['title'] or bare_proc.get('titleKey') != 'app.public.request-account-fields.consent-processing-no-policy-default-title':
-        f.append(f'with no privacy address the consent must carry no link, no policy sentence and the no-policy key: {consent_box} {bare_proc}')
+    if 'link' in consent_box or bare_proc.get('titleKey') != 'app.public.request-account-fields.notice-read-title' or bare_proc.get('titleParams') is not None:
+        f.append(f'with no privacy address the first tick must carry no link and the notice-read key with no params: {consent_box} {bare_proc}')
+    if bare_proc['title'] != 'I have read the privacy notice and I understand how my details are used.':
+        f.append(f'the English literal beside the key is not the notice sentence: {bare_proc["title"]!r}')
+    for word in ('agree', 'consent', 'processes', 'operator'):
+        if word in bare_proc['title']:
+            f.append(f'the first tick says {word!r}: it is a notice the person has read, not a consent')
     URL = 'requestAccess.privacyPolicy.url=https://acme.example/privacy'
     render_url = lambda *a: render(URL, *a)  # noqa: E731
     props = schema(render_url())
@@ -554,25 +618,22 @@ def check_consent_labels_are_generic_translated_and_overridable(_chart):
         if word in blob:
             f.append(f'the default consent copy names {word!r}: a product or deployment, not a neutral default')
     # No name set: the catalog's own entry for the generic wording, no parameter (a parameter would carry English into Italian).
-    if (proc.get('titleKey'), proc.get('titleParams')) != ('app.public.request-account-fields.consent-processing-default-title', None):
-        f.append(f'default processing consent is not the unnamed entry with no params: {proc}')
-    if 'the operator of this platform' not in proc['title'] or 'this platform,' not in proc['title']:
-        f.append(f'the English literal beside the key is not the generic sentence: {proc["title"]!r}')
+    if (proc.get('titleKey'), proc.get('titleParams')) != ('app.public.request-account-fields.notice-read-title', None):
+        f.append(f'default first tick is not the notice entry with no params: {proc}')
     if (news.get('titleKey'), news.get('titleParams')) != ('app.public.request-access-fields.consent-newsletter-default-title', None):
         f.append(f'default newsletter consent is not the unnamed entry with no params: {news}')
-    # A name set is the parameter of the entry that has a slot for it: both, the operator only, the service only.
-    for sets, key, params, nkey, nparams in (
-            (('requestAccess.operator=Acme Ltd', 'requestAccess.service=the Acme cloud'), 'consent-processing-title', {'operator': 'Acme Ltd', 'service': 'the Acme cloud'}, 'consent-newsletter-title', {'operator': 'Acme Ltd'}),
-            (('requestAccess.operator=Acme Ltd',), 'consent-processing-operator-title', {'operator': 'Acme Ltd'}, 'consent-newsletter-title', {'operator': 'Acme Ltd'}),
-            (('requestAccess.service=the Acme cloud',), 'consent-processing-service-title', {'service': 'the Acme cloud'}, 'consent-newsletter-default-title', None)):
+    # A name set is the parameter of the newsletter entry that has a slot for it; the first tick never carries one (a service name is not used at all).
+    for sets, nkey, nparams in (
+            (('requestAccess.operator=Acme Ltd', 'requestAccess.service=the Acme cloud'), 'consent-newsletter-title', {'operator': 'Acme Ltd'}),
+            (('requestAccess.operator=Acme Ltd',), 'consent-newsletter-title', {'operator': 'Acme Ltd'}),
+            (('requestAccess.service=the Acme cloud',), 'consent-newsletter-default-title', None)):
         o = schema(render_url(*sets))
         got = (o['consentProcessing'].get('titleKey'), o['consentProcessing'].get('titleParams'), o['consentNewsletter'].get('titleKey'), o['consentNewsletter'].get('titleParams'))
-        want = ('app.public.request-account-fields.' + key, params, 'app.public.request-access-fields.' + nkey, nparams)
+        want = ('app.public.request-account-fields.notice-read-title', None, 'app.public.request-access-fields.' + nkey, nparams)
         if got != want:
             f.append(f'{sets}: keys and params {got}, want {want}')
-        for name in (('Acme Ltd',) if 'operator' in sets[0] else ()) + (('the Acme cloud',) if any('service' in x for x in sets) else ()):
-            if name not in o['consentProcessing']['title']:
-                f.append(f'{sets}: the English literal does not carry {name!r}')
+        if any(n in o['consentProcessing']['title'] for n in ('Acme Ltd', 'the Acme cloud')):
+            f.append(f'{sets}: the first tick names the operator or the service: {o["consentProcessing"]["title"]!r}')
     own = schema(render_url('requestAccess.processingConsent=Acme verbatim. privacy policy', 'requestAccess.newsletterConsent=Acme news'))
     for name, want in (('consentProcessing', 'Acme verbatim. privacy policy'), ('consentNewsletter', 'Acme news')):
         if own[name] != {'type': 'boolean', 'title': want}:
@@ -595,6 +656,15 @@ def check_consent_labels_are_generic_translated_and_overridable(_chart):
         f.append(f'a phrase map must be the English phrase plus textLocales, no key: {got}')
     if 'textLocales' in link():
         f.append('the default phrase is a string with the catalog key, not a map')
+    dflt = link()
+    if (dflt.get('text'), dflt.get('textKey')) != ('privacy notice', 'app.public.request-access.notice-read-phrase'):
+        f.append(f'the stand-in label\'s link phrase is not "privacy notice" with its own key: {dflt}')
+    if 'privacy notice' not in schema(render_url())['consentProcessing']['title']:
+        f.append('the phrase that becomes the link is not inside the stand-in label')
+    # An operator's own phrase beside the stand-in stays theirs: no catalogue key replaces it.
+    own_phrase = link('requestAccess.privacyPolicy.text=our notice')
+    if (own_phrase.get('text'), 'textKey' in own_phrase) != ('our notice', False):
+        f.append(f'an operator phrase must be the literal alone: {own_phrase}')
     # PRECEDENCE, not a merge: both set, the map wins; the string is used only without a map.
     both = schema(render_url('requestAccess.processingConsent=Plain string text', 'requestAccess.processingConsentI18n.en=Map english text',
                          'requestAccess.processingConsentI18n.it=Map italian text'))['consentProcessing']
@@ -613,6 +683,47 @@ def check_consent_labels_are_generic_translated_and_overridable(_chart):
     return f
 
 
+def notice_link_problems(form, address):
+    """The link that goes with the service's text of the processing tick: its address comes from the chosen entry (`noticeUrl`), else from the
+    chart's own address, and when there is neither the form must draw no link. `address` is what the values gave ('' for nothing)."""
+    f = []
+    box = next((c for c in form.get('checkboxes') or [] if c['name'] == 'consentProcessing'), {})
+    link = box.get('sourceLink')
+    if not isinstance(link, dict):
+        return ['the processing tick has no sourceLink: a service text that refers to a notice would carry no link, or the written one']
+    if link.get('from') != 'noticeUrl':
+        f.append(f'sourceLink.from is {link.get("from")!r}: the address must come from the SAME entry as the text (noticeUrl)')
+    if link.get('href', '') != address:
+        f.append(f'sourceLink.href is {link.get("href", "")!r}, want {address!r}: the chart address only as the fallback, and never an empty or invented one')
+    if not (link.get('text') or '').strip():
+        f.append('sourceLink has no words')
+    if link.get('text') == 'Read the privacy notice' and link.get('textKey') != 'app.public.request-access.privacy-notice-link':
+        f.append(f'the default words need their catalogue key: {link}')
+    if any(v == '' for v in link.values()):
+        f.append(f'an empty value in sourceLink would draw a link to nowhere: {link}')
+    if 'link' in box and not address:
+        f.append(f'a written link without an address: {box["link"]}')
+    return f
+
+
+def check_the_notice_link_never_points_nowhere(chart):
+    f = []
+    address = 'https://acme.example/privacy'
+    for sets, want in (((), ''), (('requestAccess.privacyPolicy.url=' + address,), address)):
+        form = Chart(render(*sets)).get('Form', 'request-access')['spec']['widgetData']
+        f += [f'{sets or "no address"}: {p}' for p in notice_link_problems(form, want)]
+    # CONTROL: a link with a made-up address, or one without the entry's address, is found.
+    form = Chart(render()).get('Form', 'request-access')['spec']['widgetData']
+    for label, mutate in (('an address of its own', lambda w: next(c for c in w['checkboxes'] if c['name'] == 'consentProcessing')['sourceLink'].update(href='https://invented.example/x')),
+                          ('the entry address gone', lambda w: next(c for c in w['checkboxes'] if c['name'] == 'consentProcessing')['sourceLink'].update({'from': 'other'})),
+                          ('no sourceLink', lambda w: next(c for c in w['checkboxes'] if c['name'] == 'consentProcessing').pop('sourceLink'))):
+        copy = json.loads(json.dumps(form))
+        mutate(copy)
+        if not notice_link_problems(copy, ''):
+            f.append(f'the check does not notice {label}')
+    return f
+
+
 def check_both_pages_open_on_the_brand_frame(chart):
     """A public page has no PageHeader (the shell's header is not drawn outside the shell), so its heading and its
     brand mark come from the Card's `brand` frame, as the sign-in card's do: the Form's title becomes the page's one
@@ -624,12 +735,54 @@ def check_both_pages_open_on_the_brand_frame(chart):
     return f
 
 
-CHECKS = [check_rbac_is_exactly_what_the_roots_reach, check_the_comparison_fails_on_a_mutation,
+def check_no_address_no_form(_chart):
+    """The first tick is a notice the person confirms having read, so with nothing to link it to the form is not offered: the tick carries
+    `withoutLinkResult` (one sentence, one key, nothing else), the browser decides at run time whether it applies. An operator's own text keeps
+    the form as it always was (no such field), whatever the address."""
+    f = []
+    tick = lambda *sets: next(c for c in Chart(render(*sets)).get('Form', 'request-access')['spec']['widgetData']['checkboxes'] if c['name'] == 'consentProcessing')  # noqa: E731
+    want = {'status': 'info', 'title': 'Requests for an account can’t be made here at the moment.', 'titleKey': 'app.public.request-access.not-offered-title'}
+    for label, sets in (('no address', ()), ('an address', ('requestAccess.privacyPolicy.url=https://acme.example/privacy',)),
+                        ('a named operator', ('requestAccess.operator=Acme Ltd',))):
+        got = tick(*sets).get('withoutLinkResult')
+        if got != want:
+            f.append(f'{label}: withoutLinkResult is {got}, want {want}')
+    for label, sets in (('own text', ('requestAccess.processingConsent=Acme verbatim.',)),
+                        ('own text per language', ('requestAccess.processingConsentI18n.en=Acme verbatim.',))):
+        if 'withoutLinkResult' in tick(*sets):
+            f.append(f'{label}: an operator\'s own text must keep the form as it was, but the tick carries withoutLinkResult')
+
+    # own text and NO address: the form stays as it was (the tick is there, nothing stands in its place), the text has no link, and no sentence of ours
+    sets = ('requestAccess.processingConsent=Acme verbatim.',)
+    form = Chart(render(*sets)).get('Form', 'request-access')['spec']['widgetData']
+    own = tick(*sets)
+    if 'Acme verbatim.' not in json.dumps(form, ensure_ascii=False):
+        f.append('own text, no address: the form does not carry the operator\'s text')
+    if own.get('link') is not None:
+        f.append(f'own text, no address: the tick must have no link of the operator\'s, it has {own.get("link")}')
+    if any(w in json.dumps(own, ensure_ascii=False) for w in ('not-offered-title', 'can’t be made here')):
+        f.append('own text, no address: the sentence that stands in place of the form is on the tick')
+    # CONTROL: the check reads the field, it does not take its presence for granted.
+    if want == {} or tick().get('withoutLinkResult', {}).get('titleKey') != want['titleKey']:
+        f.append('the key of the sentence is not the catalogue\'s')
+    # whoever cannot ask has no step 1: the request page's trail hides while the form is not offered; the confirm page's trail does not (that page has no such form)
+    if Chart(render()).get('Steps', 'request-access-trail')['spec']['widgetData'].get('hideWhenFormNotOffered') is not True:
+        f.append('the request page\'s trail does not hide while the form is not offered')
+    if 'hideWhenFormNotOffered' in Chart(render()).get('Steps', 'request-access-confirm-trail')['spec']['widgetData']:
+        f.append('the confirm page\'s trail must not carry hideWhenFormNotOffered')
+    # the way back stays: the card's own line leads to sign in
+    line = Chart(render()).get('Markdown', 'request-access-sign-in')['spec']['widgetData']['markdown']
+    if '(/login)' not in line:
+        f.append(f'the way back to sign in is not in the card\'s line: {line!r}')
+    return f
+
+
+CHECKS = [check_rbac_is_exactly_what_the_roots_reach, check_the_comparison_fails_on_a_mutation, check_the_notice_link_never_points_nowhere,
           check_bound_to_the_public_user_only, check_roots_are_public_routes_not_nav_entries,
           check_namespace_created_not_kept_and_holds_everything, check_forms_post_only_to_the_intake,
           check_every_intake_answer_is_mapped, check_country_is_the_complete_iso_list,
-          check_legal_copy_comes_from_values, check_newsletter_shows_no_optional_mark, check_no_dead_ends_and_a_trail,
-          check_country_carries_the_localization_marker, check_both_pages_open_on_the_brand_frame, check_consent_labels_are_generic_translated_and_overridable]
+          check_legal_copy_comes_from_values, check_newsletter_shows_no_optional_mark, check_the_ticks_read_their_texts_from_the_service, check_no_dead_ends_and_a_trail,
+          check_country_carries_the_localization_marker, check_both_pages_open_on_the_brand_frame, check_consent_labels_are_generic_translated_and_overridable, check_no_address_no_form]
 
 
 def crd_schemas(crds_dir):

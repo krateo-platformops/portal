@@ -22,7 +22,7 @@ spec:
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ if ((.earlierRows // []) | length) > 0 then
+        ${ if ((.earlierRows // []) | length) > 0 or (.earlierUnread // false) then
              [ { resourceRefId: "review-proposal-evidence", xs: 24, lg: 12 }, { resourceRefId: "review-proposal-earlier", xs: 24, lg: 12 } ]
            else [ { resourceRefId: "review-proposal-evidence", xs: 24, lg: 24 } ] end }
   resourcesRefs:

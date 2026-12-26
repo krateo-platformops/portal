@@ -32,19 +32,26 @@ spec:
     - valueKey: compositions
       title: Compositions
       titleKey: app.observability.columns.compositions
+      stackBelow: 520
+      sizeToContent: true
     - valueKey: reconciles
       title: Reconciles
       titleKey: app.observability.columns.reconciles
+      stackBelow: 520
+      sizeToContent: true
     - valueKey: p95
       title: p95
       titleKey: app.observability.columns.p95
+      sizeToContent: true
     - valueKey: avg
       title: avg
       titleKey: app.observability.columns.avg
+      stackBelow: 520
+      sizeToContent: true
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ {{ include "duration.label" . }} [ (.rows // [])[] | [ {valueKey:"controller",kind:"jsonSchemaType",type:"string",stringValue:(.kind + (if .versions > 1 then " · " + (.versions | tostring) + " versions" else "" end))}, {valueKey:"kind",kind:"jsonSchemaType",type:"string",stringValue:.kind}, {valueKey:"compositions",kind:"jsonSchemaType",type:"string",stringValue:(.compositions | tostring),color:"gray"}, {valueKey:"reconciles",kind:"jsonSchemaType",type:"string",stringValue:(.reconciles | tostring)}, {valueKey:"p95",kind:"jsonSchemaType",type:"string",stringValue:(.p95_ms | durationLabel),color:(.p95_ms | if . > 3000 then "red" elif . > 1500 then "orange" else "gray" end)}, {valueKey:"avg",kind:"jsonSchemaType",type:"string",stringValue:(.avg_ms | durationLabel),color:"gray"} ] ] }'
+    expression: '${ {{ include "duration.label" . }} {{ include "obs.samples" . }} def p95Cell($ms; $n): if fewSamples($n) then {stringValue: ("Too few samples: " + (($n | tonumber? // 0) | tostring)), stringValueKey: "app.observability.samples.too-few", stringValueParams: {count: ($n | tonumber? // 0)}, color: "gray"} else {stringValue: ($ms | durationLabel), color: (($ms | tonumber? // 0) | if . > 3000 then "red" elif . > 1500 then "orange" else "gray" end)} end; [ (.rows // [])[] | [ {valueKey:"controller",kind:"jsonSchemaType",type:"string",stringValue:(.kind + (if .versions > 1 then " · " + (.versions | tostring) + " versions" else "" end))}, {valueKey:"kind",kind:"jsonSchemaType",type:"string",stringValue:.kind}, {valueKey:"compositions",kind:"jsonSchemaType",type:"string",stringValue:(.compositions | tostring),color:"gray"}, {valueKey:"reconciles",kind:"jsonSchemaType",type:"string",stringValue:(.reconciles | tostring)}, ({valueKey:"p95",kind:"jsonSchemaType",type:"string"} + p95Cell(.p95_ms; .reconciles)), {valueKey:"avg",kind:"jsonSchemaType",type:"string",stringValue:(.avg_ms | durationLabel),color:"gray"} ] ] }'
   apiRef:
     name: obs-reconcile-by-controller
     namespace: {{ $.Values.namespace }}

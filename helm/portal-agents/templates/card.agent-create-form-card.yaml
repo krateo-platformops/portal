@@ -18,7 +18,13 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* ?copyOf=<namespace>/<name> (Duplicate) reaches every widget on the page as an extra. */}}
-  keyExtras: [copyOf]
+  keyExtras: [name, namespace, copyOf]
+  {{/* Asks agent-formdef whether the agent to copy could be had: if not, the page says so instead of opening a blank form that would save an empty agent. */}}
+  identityContext:
+    - username
+  apiRef:
+    name: agent-formdef
+    namespace: {{ $.Values.namespace }}
   widgetData:
     title: Configuration
     titleKey: app.agents.create.form-card-title
@@ -26,8 +32,17 @@ spec:
     variant: outlined
     items:
       - resourceRefId: agent-create-form
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ if (.sourceUnread // false) then [ { resourceRefId: "agent-source-unread" } ] else [ { resourceRefId: "agent-create-form" } ] end }'
   resourcesRefs:
     items:
+      - id: agent-source-unread
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: agent-source-unread
+        namespace: {{ $.Values.namespace }}
+        resource: alerts
+        verb: GET
       - id: agent-create-form
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: agent-create

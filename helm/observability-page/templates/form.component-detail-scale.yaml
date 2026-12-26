@@ -87,7 +87,14 @@ spec:
     - forPath: initialValues
       {{/* Seeded with what it is NOW, so the form opens showing the truth rather than a blank
            box the user has to fill from memory. */}}
-      expression: '${ { replicas: (.dep.replicas // 0) } }'
+      expression: '${ if (.found != true) then {} else { replicas: (.dep.replicas // 0) } end }'
+    {{/* The Deployment was not read (`found`): no starting count (not 0, which would stop the component), no write address (the name stays empty), Save off, and the reason. */}}
+    - forPath: submitDisabled
+      expression: '${ (.found != true) }'
+    - forPath: disabled
+      expression: '${ (.found != true) }'
+    - forPath: notices
+      expression: '${ if (.found != true) then [ { type: "warning", title: "The current values couldn’t be read, so nothing can be saved. Close this and try again.", titleKey: "app.shared.edit.values-unread" } ] else [] end }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:
@@ -95,6 +102,6 @@ spec:
         id: scale-deployment
         apiVersion: apps/v1
         resource: deployments
-        name: '${ .name }'
+        name: '${ if (.found != true) then "" else .name end }'
         namespace: {{ $.Release.Namespace }}
         verb: PATCH

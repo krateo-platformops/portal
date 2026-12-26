@@ -101,7 +101,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if .pin == null then [] else [ { label: "Chart", labelKey: "app.blueprint-onboarding.label.chart", value: .pin.url }, { label: "Version", labelKey: "app.blueprint-onboarding.label.version", value: .pin.version }, { label: "Digest", labelKey: "app.blueprint-onboarding.label.digest", value: .pin.digest } ] + (if .contract != null and .registered != null then [ ({ label: "Contract", labelKey: "app.blueprint-onboarding.label.contract", valueStyle: "text", value: .contract.text } + (if (.contract.textKey // "") != "" then { valueKey: .contract.textKey, valueParams: (.contract.textParams // {}) } else {} end)) ] else [] end) end }'
+    expression: '${ if .pin == null then [] else [ { label: "Chart", labelKey: "app.blueprint-onboarding.label.chart", value: .pin.url }, { label: "Version", labelKey: "app.blueprint-onboarding.label.version", value: .pin.version }, { label: "Digest", labelKey: "app.blueprint-onboarding.label.digest", value: .pin.digest } ] + (if (.pin.gateNote // null) != null then [ { label: "Critical actions", labelKey: "app.blueprint-onboarding.approve.gate-title", valueStyle: "text", value: .pin.gateNote.text, valueKey: .pin.gateNote.key, valueParams: .pin.gateNote.params } ] else [] end) + (if .contract != null and .registered != null then [ ({ label: "Contract", labelKey: "app.blueprint-onboarding.label.contract", valueStyle: "text", value: .contract.text } + (if (.contract.textKey // "") != "" then { valueKey: .contract.textKey, valueParams: (.contract.textParams // {}) } else {} end)) ] else [] end) end }'
   resourcesRefs:
     items: []
 {{- end }}

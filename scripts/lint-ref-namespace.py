@@ -87,7 +87,6 @@ CROSS_CHART = {
     # own, because TWO pages use it and neither chart can own it. The shell is readable by anything
     # holding the chrome grant, which is the floor beneath every page grant, so this resolves for
     # any group that can see the page at all.
-    ('compositions-page', 'new-composition'): 'the shell\'s Create-composition Button (the Dashboard has its own, which knows when the caller may create nowhere)',
     # The tenant Theme (app-theme) is the shell's: the app-shell mounts it as an effect, and the portal
     # chart no longer ships it, so Settings > Platform is its writer. The settings form PATCHes it and
     # Reset PUTs it, in the release namespace, where the shell reads it from.

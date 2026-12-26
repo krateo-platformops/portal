@@ -32,6 +32,7 @@ spec:
         ${ [ (.boundTo // [])[] | { text: (.kind + " " + .name), textKey: "app.groups.group-blocked.binding", textParams: { kind: .kind, name: .name }, href: .href } ]
             + (if (.boundHidden // 0) > 0 then [ { text: "More role bindings name this group that you can't see.", textKey: "app.groups.group-bound.hidden", textParams: { count: .boundHidden } } ] else [] end)
             + [ (.inside // [])[] | { text: ("Group " + .name), textKey: "app.groups.group-blocked.inside", textParams: { name: .name }, href: ("/groups/" + (.id | @uri)) } ]
-            + [ (.rules // [])[] | { text: .text, textKey: .key, textParams: .params } ] }
+            + [ (.rules // [])[] | { text: .text, textKey: .key, textParams: .params } ]
+            + (if (.insideUnread // false) then [ { text: "The read failed, so this says nothing about which groups exist. Try again in a moment.", textKey: "app.groups.unavailable-failed.body" } ] else [] end) }
   resourcesRefs:
     items: []

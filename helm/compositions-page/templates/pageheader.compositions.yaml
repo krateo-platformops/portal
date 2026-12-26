@@ -40,7 +40,7 @@ spec:
     {{/* Right-aligned by the widget, which is what the outer Flex existed to do. */}}
     items:
     - resourceRefId: compositions-ask-agentiko
-    - resourceRefId: new-composition
+    - resourceRefId: compositions-create
   widgetDataTemplate:
   - forPath: subtitleKey
     expression: '${ if ((.headerLine.total // 0) == 0) then "" elif ((.headerLine.namespace // "") != "") then "app.compositions.header.line-in" else "app.compositions.header.line" end }'
@@ -54,13 +54,10 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET
-    {{/* SHELL-owned: the Button lives in helm/portal because BOTH this page and the
-         other one use it, so neither page chart can own it. The shell is readable by
-         anything holding the chrome grant, so the release namespace is correct here --
-         and scripts/lint-ref-namespace.py CROSS_CHART records it as the exception. */}}
-    - id: new-composition
+    {{/* The page's own Create composition (button.compositions-create, also the empty state's): locked, with its reason, when the caller may create from no blueprint. */}}
+    - id: compositions-create
       apiVersion: widgets.templates.krateo.io/v1beta1
-      name: new-composition
-      namespace: {{ $.Release.Namespace }}
+      name: compositions-create
+      namespace: {{ $.Values.namespace }}
       resource: buttons
       verb: GET

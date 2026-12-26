@@ -108,6 +108,25 @@ check("the Menu's items are the filter's, as they are",
       str(menu['spec']['widgetDataTemplate']))
 
 
+# --- a read of the page roots that failed (not 403, not 404) fails the whole menu ---------------------------------------
+def fails(extra):
+    """True when the filter FAILS on the pages plus these step errors (a jq error: snowplow then stores nothing over a good answer)."""
+    proc = subprocess.run(_jqprog.argv(JQ, expr), input=json.dumps({**PAGES, **extra}), capture_output=True, text=True, check=False)
+    return proc.returncode != 0, proc.stderr
+
+
+E500 = {'code': 500, 'reason': 'InternalError', 'message': 'SECRET-HOST: connection refused'}
+check('a page read that failed with 500 fails the menu, it does not answer a shorter one', fails({'pagesError': [E500]})[0], '')
+check('...whatever the other namespaces answered: one 500 among 403s still fails it', fails({'pagesError': [{'code': 403}, E500, {'code': 404}]})[0], '')
+check('...also when the error carries no code (a refused connection)', fails({'pagesError': [{'message': 'dial tcp: refused'}]})[0], '')
+check('...and when the stage recorded one error as an object, not a list', fails({'pagesError': E500})[0], '')
+check('the failure names the code and never the server\'s own text', 'SECRET-HOST' not in fails({'pagesError': [E500]})[1] and '500' in fails({'pagesError': [E500]})[1], fails({'pagesError': [E500]})[1])
+check('CONTROL: namespaces the caller may not read (403) or that lack the kind (404) are ordinary: the menu still answers', not fails({'pagesError': [{'code': 403}, {'code': 404}]})[0], '')
+check('CONTROL: no error at all still answers', not fails({})[0], '')
+check('CONTROL: a failed badge read costs the badge, not the menu', not fails({'badgesError': [E500]})[0], '')
+check('CONTROL: a failed namespace discovery costs the other namespaces, not the menu (the release namespace is the fallback)', not fails({'namespacesError': [E500]})[0], '')
+
+
 # --- home: the flag on the declared root's item ---------------------------------------------------------------
 def run_on(pages, filter_expr=expr):
     proc = subprocess.run(_jqprog.argv(JQ, filter_expr), input=json.dumps(pages), capture_output=True, text=True, check=False)

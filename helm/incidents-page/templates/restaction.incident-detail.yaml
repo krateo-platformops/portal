@@ -218,12 +218,12 @@ spec:
         elif ($p[:-2] | join("/") | gvrok) and ($p[-2] == "" or ($p[-2] | nameok)) then { gvr: ($p[:-2] | join("/")), namespace: $p[-2], name: $p[-1] }
         elif ($p[:-1] | join("/") | gvrok) then { gvr: ($p[:-1] | join("/")), namespace: "", name: $p[-1] }
         else null end;
-    # An object's page: its composition page for a composition.krateo.io kind, else /resources.
+    # An object's page: its composition page for a composition.krateo.io kind (carrying the apiVersion and the plural the reference names, so two kinds of one name are told apart), else /resources.
     def objroute: (.gvr | split("/")) as $g
       | (if ($g | length) >= 3 then $g[0] else "core" end) as $grp
       | (if ($g | length) >= 3 then $g[1] else $g[0] end) as $ver
       | if (.name // "") == "" or ($g | length) < 2 then ""
-        elif $grp == "composition.krateo.io" and (.namespace // "") != "" then ("/compositions/" + .namespace + "/" + .name)
+        elif $grp == "composition.krateo.io" and (.namespace // "") != "" then ("/compositions/" + .namespace + "/" + .name + "?apiVersion=" + (($grp + "/" + $ver) | @uri) + "&plural=" + ($g[-1] | @uri))
         else ("/resources/" + (if (.namespace // "") != "" then .namespace else "cluster" end) + "/" + $grp + "/" + $ver + "/" + $g[-1] + "/" + .name) end;
     # One payload leaf as Markdown: a merge patch's `null` removes the key; long values are cut.
     def leafval: if . == null then "removed" else (if type == "string" then . else tojson end) | gsub("`"; "'") | (if length > 80 then (.[0:80] + "…") else . end) | ("`" + . + "`") end;
@@ -242,6 +242,13 @@ spec:
     | ($r | incidentAlert) as $alertName
     | ($sp.alertRef.namespace // $ns) as $alertNs
     | ((.alert // {}) | if type == "object" and ((.metadata.name // "") != "") and (.metadata.name == $alertName) then . else null end) as $alert
+    {{/* WHAT THE ALERT READ SAID when it gave no alert: "gone" only for a not-found answer. A refused read, a timeout or any other failure is not "the alert no longer exists": the chip names the alert and says nothing about its state; a refused reader gets no link to a page they cannot open. */}}
+    | ([ (.alertError // empty) | [ . ] | flatten[] | select(. != null and . != "" and . != []) ]) as $alErrs
+    | ($alErrs | map(if type == "object" then (((.code // 0) | tonumber?) // 0) else 0 end)) as $alCodes
+    | ($alErrs | map(if type == "object" then ((.message // .error // "") | tostring) else tostring end) | join(" ")) as $alText
+    | ((($alCodes | index(401)) != null) or (($alCodes | index(403)) != null) or ($alText | test("forbidden|unauthorized|permission denied"; "i"))) as $alDenied
+    | ((($alCodes | index(404)) != null) or ($alText | test("not found|could not find"; "i"))) as $alNotFound
+    | (($alErrs | length) > 0 and ($alNotFound | not)) as $alFailed
     | def allowed($k): ([ (.[$k] // []) | [ . ] | flatten | .[] | objects | select(.allowed == true) ] | length) > 0;
       # An access review that came back with an answer, yes or no. Not one that failed or was not served.
       def answered($k): ([ (.[$k] // []) | [ . ] | flatten | .[] | objects | select(has("allowed")) ] | length) > 0;
@@ -299,6 +306,13 @@ spec:
     # NO MODEL ANALYSES IT, for either reason: no failure, no Re-run, no "Analyzed".
     | ($noAgent or $byPerson) as $noAnalysis
     | (if $noAnalysis then "" else ($st.error // "") end) as $err
+    # What a failed analysis leads to, as alert-provider does it: after a first analysis, or one a person asked for, without a usable fix it closes the incident ITSELF
+    # (spec.closed + closed-reason analysis-failed); it stays Open only when an automatic re-analysis failed or the close was refused. A close by a person and a Resolved
+    # incident say nothing of what happens next. $err is "" for an incident no model analyses, so none of this applies to it.
+    | (if $err == "" then ""
+       elif $state == "Closed" and ((($r.metadata.annotations // {})["observability.krateo.io/closed-reason"] // "") == "analysis-failed" or (($st.resolution.by // "") | tostring) == "analysis-failed") then "closed"
+       elif $state == "Closed" or $state == "Resolved" then ""
+       else "open" end) as $failedKind
     | ($st.report // "") as $rpt
     # status.howToFix.applyAction: the fix as ONE Kubernetes API write (alert-provider >= 0.2.45). Actionable
     # only with a known verb, a target, and a payload object unless it deletes; the verb maps to the
@@ -310,6 +324,8 @@ spec:
     | ([ ($fix.precondition // ""), ($fix.apply // ""), ($fix.verify // "") ] | any(. != "") or $aaOk) as $hasFix
     | ((($analyzed | length) > 0) or (($sources | length) > 0) or (($trace | length) > 0) or (($rc.statement // "") != "") or $hasFix) as $structured
     | ((if $alert then ($alert.spec.displayName // "") else "" end) | dispname) as $alertDisplay
+    {{/* The alert is OVER (evaluated by HyperDX, not paused, says OK): an Open incident of it is gray, as in the list; unread, gone or no alert stays red. */}}
+    | (($alert != null) and (($alert.status.state // "") == "OK") and (($alert.status.hyperdxAlertId // "") != "") and ((($alert.metadata.annotations // {})["krateo.io/paused"] // "") != "true")) as $alertOver
     | (if $alertDisplay != "" then $alertDisplay elif ($rc.statement // "") != "" then $rc.statement elif $alertName != "" then $alertName else $n end) as $title
     | ((.incidents.items) // [] | map(. + { metadata: (.metadata + { namespace: (.metadata.namespace // $ns) }) })) as $all
     # This incident's place among its alert's incidents (portal.incidentOrdinalDefs, the rule the
@@ -347,6 +363,7 @@ spec:
        elif $appliedPending then "applied"
        elif $aaOk and $staleCond != null then "stale"
        elif $canApplyAction or $canApply then "apply"
+       elif $failedKind == "open" then "analysis-failed"
        elif $noAnalysis then "by-person"
        else "no-fix" end) as $nextKey
     # The newest run, when it Failed or was Rejected after the last recorded apply: the step's last run names it.
@@ -576,7 +593,7 @@ spec:
             else null end),
         # The state pill alone: "Flagged" is not a state, so it is the header's note (headerNote).
         presence: $presence,
-        headerTags: (if ($exists | not) then (if $presence == "gone" then [ { label: "Not found", color: "gray" } ] else [] end) else [ ({ label: $state, color: ({ Analyzing: "gray", Open: "red", Verifying: "orange", Resolved: "green", Closed: "gray" }[$state] // "gray") }
+        headerTags: (if ($exists | not) then (if $presence == "gone" then [ { label: "Not found", color: "gray" } ] else [] end) else [ ({ label: $state, color: ({ Analyzing: "gray", Open: (if $alertOver then "gray" else "red" end), Verifying: "orange", Resolved: "green", Closed: "gray" }[$state] // "gray") }
                                                       + (({ Analyzing: "app.incidents.state-word.analyzing", Open: "app.incidents.state-word.open", Verifying: "app.incidents.state-word.verifying", Resolved: "app.incidents.state-word.resolved", Closed: "app.incidents.state-word.closed" }[$state]) as $k | if $k != null then { labelKey: $k } else {} end)) ]
                                                  # Severity beside the state: Critical, High, Medium or Low from status.severity; nothing while the
                                                  # incident carries none (never read as Low, and no "Not set" pill on every incident). labelKey names the catalog entry of the word.
@@ -591,15 +608,16 @@ spec:
                      else { text: "" } end),
         # The alert chip under the title: a link to the exact alert, its live state, how long it has been OK, and this incident's number among the alert's incidents.
         alertName: (if $alertDisplay != "" then $alertDisplay else $alertName end),
-        alertRoute: (if $alert != null then ("/alerts/" + $alertNs + "/" + $alertName) else "" end),
+        alertRoute: (if $alert != null or ($alFailed and ($alDenied | not) and $alertName != "") then ("/alerts/" + $alertNs + "/" + $alertName) else "" end),
         # The alert that is gone is one statement ("The alert X no longer exists"), not a name beside a "not found" tag.
-        alertGone: ($alert == null and $alertName != ""),
+        alertGone: ($alert == null and $alertName != "" and ($alFailed | not)),
+        alertUnread: ($alert == null and $alertName != "" and $alFailed),
         # The composition link: its label and route, "" with no labels. The route carries the group/version and the kind (two kinds may share a name), as the composition page reads them.
         compLabel: $clink.label,
         compRoute: $clink.route,
         compParams: $clink.params,
-        alertTextKey: (if $alert == null and $alertName != "" then "app.incidents.detail.alert-gone" else "app.incidents.detail.alert-label" end),
-        alertTextLabel: (if $alert == null and $alertName != "" then ("The alert " + (if $alertDisplay != "" then $alertDisplay else $alertName end) + " no longer exists") else ("Alert: " + (if $alertDisplay != "" then $alertDisplay else $alertName end)) end),
+        alertTextKey: (if $alert == null and $alertName != "" and ($alFailed | not) then "app.incidents.detail.alert-gone" else "app.incidents.detail.alert-label" end),
+        alertTextLabel: (if $alert == null and $alertName != "" and ($alFailed | not) then ("The alert " + (if $alertDisplay != "" then $alertDisplay else $alertName end) + " no longer exists") else ("Alert: " + (if $alertDisplay != "" then $alertDisplay else $alertName end)) end),
         alertTextParams: { name: (if $alertDisplay != "" then $alertDisplay else $alertName end) },
         # The alert's state in the words of the Alerts page (portal.alertWords, the one definition both share): "Firing", never the raw "ALERT". An alert whose state is not known (linked, no status.state, not paused) has no label, so no pill is drawn.
         alertStateLabel: (if $alert == null or ((($alert.status.state // "") == "") and (($alert.status.hyperdxAlertId // "") != "") and ((($alert.metadata.annotations // {})["krateo.io/paused"] // "") != "true")) then "" else alertWords($alert.status.state; (($alert.status.hyperdxAlertId // "") != ""); ((($alert.metadata.annotations // {})["krateo.io/paused"] // "") == "true")).label end),
@@ -761,6 +779,13 @@ spec:
         incidentManifestJson: (if $incidentObj != null then ($incidentObj | tojson) else "" end),
         alertManifestJson: (if $alertObj != null then ($alertObj | tojson) else "" end),
         errorText: $err,
+        # A failed analysis: what it reported, as a Descriptions line of its own under the details (a row of the meta line shares its row, and antd lets a wide item share it too). The text is the provider's, shown whole and as written, never inside a sentence; $err is "" for an incident no model analyses.
+        errorItems: (if $err != "" then [ { label: "Analysis error", labelKey: "app.incidents.meta.analysis-error", value: $err, valueStyle: "text" } ] else [] end),
+        failedKind: $failedKind,
+        failedTextKey: (if $failedKind == "closed" then "app.incidents.detail.analysis-failed-closed" elif $failedKind == "open" then "app.incidents.detail.analysis-failed-open" else "" end),
+        failedText: (if $failedKind == "closed" then "No fix was proposed, so this incident was closed. If the alert still fires after a short wait, a new incident opens with a fresh analysis, unless another unresolved incident of this alert describes the same problem."
+                     elif $failedKind == "open" then "No fix was proposed. If you close the incident while the alert still fires, a new incident opens with a fresh analysis, unless another unresolved incident of this alert describes the same problem."
+                     else "" end),
         # The notice for an incident no model analyses. A person's incident is said in the page's words,
         # not status.error's: that field is the provider's error slot, never put on screen raw.
         {{/* The reasons of AnalysisUnavailable are a closed vocabulary (NoAnalysisAgent, AnalysisNotConfined, AnalysisAgentAvailable): each has its own title and sentence in the catalog. A reason this chart does not know ("other") is shown in the condition's own words, the one place that message is read. */}}
@@ -800,7 +825,7 @@ spec:
           # Without an analysis the objects in analyzedResources are the alert's group, not something read: they are the affected object (the Affected line), so only what a source cites counts.
           reasoning: ((($trace | length) > 0) or (($logRows | length) > 0) or ((($noAnalysis | not) and ($resourceRows | length) > 0) or (($citedRows | length) > 0)) or (($gaps | length) > 0) or (($assump | length) > 0)),
           fix: $hasFix,
-          error: ($err != ""),
+          error: ($failedKind != ""),
           noAnalysis: ($noAnalysis or $analysisPossible),
           noAnalysisOther: (($noAnalysis or $analysisPossible) and (($noAgent and ($unavailable.reason // "") != "AnalysisNotConfined" and ($unavailable.reason // "") != "NoAnalysisAgent"))),
           applyRuns: (($runRows | length) > 0),
@@ -809,6 +834,7 @@ spec:
           manifests: ($incidentObj != null or $alertObj != null),
           alertManifest: ($alertObj != null),
           # The one sentence for an ended incident with nothing recorded: its own widget, which carries a catalog key.
+          proseAnalyzing: ($exists and ($structured | not) and $rpt == "" and $err == "" and $state == "Analyzing" and ($noAnalysis | not) and ($analysisPossible | not)),
           proseNone: ($exists and ($structured | not) and $rpt == "" and $err == "" and $state != "Analyzing" and ($noAnalysis | not) and ($analysisPossible | not)),
           prose: (($exists | not) or (($structured | not) and (($rpt != "") or ($err == "" and ($noAnalysis | not) and ($analysisPossible | not)))))
         }

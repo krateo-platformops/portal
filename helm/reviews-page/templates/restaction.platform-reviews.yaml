@@ -65,6 +65,18 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   api:
+    {{/* IS THE KIND SERVED AT ALL. The apiserver answers 404 to a list of a kind it does not serve, but only to a caller who passes the
+         authorization check first; a person who holds a role without a rule for review.krateo.io (an administrator who is not cluster-admin,
+         every tenant) is answered 403 either way, so "403" cannot tell "not installed" from "not allowed". The discovery document of the group is
+         readable by every signed-in caller (system:discovery) and answers 404 when the group is not served: that is the one fact that says "not
+         installed". Read here as the caller; the answer itself is not used, only the failure. */}}
+    - name: served
+      path: /apis/review.krateo.io/v1alpha1
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: servedError
     - name: proposals
       path: /apis/review.krateo.io/v1alpha1/namespaces/{{ $.Release.Namespace }}/proposals
       verb: GET
@@ -147,7 +159,13 @@ spec:
                     | map(tostring | ascii_downcase) | any(contains($q))) then "1" else "0" end) };
       rv_served_gvs as $served
     | rv_kinds_by_gv as $kinds
-    | ((.proposalsError // null) | if . == null then "" else tostring end) as $perr
+    | ((.servedError // null) | if . == null then false else (tostring | test("404|not found|could not find"; "i")) end) as $absent
+    | (((.served // null) | if type == "object" then ((.groupVersion // "") == "review.krateo.io/v1alpha1") else false end)) as $isServed
+    | ((.proposalsError // null) | if . == null then "" else tostring end) as $praw
+    {{/* "Not installed" only when KNOWN (discovery says the group is absent); "refused" only when the group is positively served and the list was refused. A refusal with no proof the group is served is read as "could not be read", which names no role. */}}
+    | (if $absent then "404 not found"
+       elif ($praw | test("403|forbidden"; "i")) and ($isServed | not) then "could not be read"
+       else $praw end) as $perr
     | ([ ((.proposals.items) // [])[] | select((.status.phase // "Proposed") != "Refused") ]) as $all
     | ([ ((.proposals.items) // [])[] | select((.status.phase // "") == "Refused") ] | length) as $refused
     | ([ $all[] | select((.status.phase // "") == "Superseded" and (.status.supersededBy // "") != "")
@@ -278,7 +296,7 @@ spec:
     | ([ range(0; $b.n) as $i | ($start + $i * $b.size) as $t
          | { t: $t, series: "Proposed", v: ([ $proposedB[] | select(. == $i) ] | length) },
            { t: $t, series: "Decided", v: ([ $decidedB[] | select(. == $i) ] | length) },
-           { t: $t, series: "Runs failed", v: ([ $runsFailedB[] | select(. == $i) ] | length) } ]) as $trend
+           (if $rerr != "" then empty else { t: $t, series: "Runs failed", v: ([ $runsFailedB[] | select(. == $i) ] | length) } end) ]) as $trend
     # OPEN BY KIND: every filter but kind, so the bars stay a choice; a bar opens the open ones of its kind.
     | ([ $open[] | select(.phase == "Proposed") | select(fx_pass($flt; "kind")) ] | group_by(.f.kind)
        | map({ name: .[0].f.kind, count: length }) | sort_by(-.count, .name) | .[0:8]) as $kindRows
@@ -409,6 +427,6 @@ spec:
         {{/* What a manual run instantiates: the CronJob's identity and its jobTemplate, verbatim. */}}
         reviewCronJob: rs_cronjob($cron),
         {{/* The one line under the header, when the latest run is not a clean Completed. */}}
-        banner: rs_banner($perr; $last; $cron),
+        banner: rs_banner($perr; $last; $cron; $rerr),
         {{/* True while the latest run is in progress: the header's Run review now says so. */}}
         running: rs_running($last) }

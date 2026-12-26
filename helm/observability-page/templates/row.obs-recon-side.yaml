@@ -1,7 +1,7 @@
-{{/* The Reconciliation charts, in one row under the list: the compositions by state; with
-     reconcile tracing, the reconcile throughput and where reconcile time goes (p50/p95/p99 and the
-     phases); the largest kinds and namespaces. A card whose data is empty is left out. Each card is as tall as its own
-     content (alignment top): the kind and namespace lists have two or three rows and no band of empty card below them. */}}
+{{/* The Reconciliation charts by kind and by namespace, in one row under the list (the tracing cards have their own row, obs-recon-trend), side by
+     side on a desktop and one under the other on a phone. No "by state" card: it repeats the figures above the list. A card whose data is empty is
+     left out. Each card of one line is as tall as the tallest of the line (alignment stretch), so no gap opens beside the shorter one. The tab names this
+     row in its own `items` template: the list the template writes replaces the static one, so a row missing from the template is not drawn. */}}
 kind: Row
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -17,40 +17,17 @@ spec:
   widgetData:
     allowedResources:
     - cards
-    alignment: top
+    alignment: stretch
     items:
-    - resourceRefId: obs-recon-by-state-card
-      size: 8
+    - resourceRefId: obs-by-kind-card
+      size: 12
       xs: 24
-      lg: 8
+      lg: 12
   widgetDataTemplate:
-  {{- /* The tracing cards are named only where their refs are rendered (design lint X4). */}}
   - forPath: items
-    expression: '${ ( (if ((.byState // []) | length) > 0 then [ { resourceRefId: "obs-recon-by-state-card" } ] else [] end) {{- if (.Values.observability | default dict).reconcileTracing }} + (if .tracing then [ { resourceRefId: "obs-throughput-card" }, { resourceRefId: "obs-phases-card" } ] else [] end){{- end }} + (if ((.byKind // []) | length) > 0 then [ { resourceRefId: "obs-by-kind-card" } ] else [] end) + (if ((.byNamespace // []) | length) > 0 then [ { resourceRefId: "obs-by-namespace-card" } ] else [] end) ) | map(. + { size: 8, xs: 24, lg: 8 }) }'
+    expression: '${ ( (if ((.byKind // []) | length) > 0 then [ { resourceRefId: "obs-by-kind-card" } ] else [] end) + (if ((.byNamespace // []) | length) > 0 then [ { resourceRefId: "obs-by-namespace-card" } ] else [] end) ) | map(. + { size: 12, xs: 24, lg: 12 }) }'
   resourcesRefs:
     items:
-    - id: obs-recon-by-state-card
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-recon-by-state-card
-      namespace: {{ $.Values.namespace }}
-      resource: cards
-      verb: GET
-    {{- if (.Values.observability | default dict).reconcileTracing }}
-    - id: obs-throughput-card
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-throughput-card
-      namespace: {{ $.Values.namespace }}
-      resource: cards
-      verb: GET
-    {{- end }}
-    {{- if (.Values.observability | default dict).reconcileTracing }}
-    - id: obs-phases-card
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: obs-phases-card
-      namespace: {{ $.Values.namespace }}
-      resource: cards
-      verb: GET
-    {{- end }}
     - id: obs-by-kind-card
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: obs-by-kind-card

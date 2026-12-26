@@ -24,10 +24,11 @@ def withLiveIndex: withLive;
 def withLive: withLiveIndex | withRegistries;
 def keepBase($n): if type == "object" then with_entries(select((((.key | split("~")[0]) // "") == $n)) ) else . end;
 def keepEntries($n): if (type == "object") and ((.entries | type) == "object") then .entries |= keepBase($n) else . end;
+def keepParts($n): reduce ({{ range $i := until (include "portal.catalogPartCount" . | int) }}{{ if $i }}, {{ end }}"catalogLive{{ $i }}"{{ end }}) as $k (.; if (.[$k] | type) == "object" then .[$k] |= keepEntries($n) else . end);
 def withLiveOne:
   (((.name // "") | tostring | split("~")[0]) // "") as $n
   | (if (.catalog | type) == "object" then .catalog |= keepEntries($n) else . end)
-  | (if (.catalogLive | type) == "object" then .catalogLive |= keepEntries($n) else . end)
+  | keepParts($n)
   | (if (.operators | type) == "object" then .operators |= keepEntries($n) else . end)
   | (if (.registryIndex | type) == "object"
      then .registryIndex |= with_entries(

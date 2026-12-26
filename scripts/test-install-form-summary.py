@@ -139,7 +139,8 @@ def check_no_declaration_is_said_and_not_guessed(chart):
         out = formdef(chart, 'bp', bps)
         expect(f, f'a chart that declares none says nothing about prerequisites ({label})', (out['prereq'], [n.get('titleKey') for n in out['notices']]), (None, ['app.marketplace.install.summary-blueprint']))
     out = formdef(chart, 'bp', {})                      # the name is in no index: nothing was read
-    expect(f, 'notices for a name in no index', ([n.get('titleKey') for n in out['notices']], out['prereq']), (['app.marketplace.install.summary-blueprint'], None))
+    # the form has no chart to install (no entry gives no address or version): it says the name is not in the catalog, first, and submit is off (test-catalog-step-unread, section 8)
+    expect(f, 'notices for a name in no index', ([n.get('titleKey') for n in out['notices']], out['prereq'], out['submitDisabled']), (['app.marketplace.detail.not-in-catalog', 'app.marketplace.install.summary-blueprint'], None, True))
     return f
 
 

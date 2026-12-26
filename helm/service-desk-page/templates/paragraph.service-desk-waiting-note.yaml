@@ -1,0 +1,16 @@
+{{/* Under the "Pending in the service desk" list: who the support team is waiting for, and why a reply goes through somebody else. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: service-desk-waiting-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [state, range, view, q]
+  widgetData:
+    text: 'The support team is waiting for a reply. The requester on record is your organization’s support account, so the reply goes through whoever reads that mailbox.'
+    textKey: app.service-desk.cards.pending-waiting-note
+    type: secondary
+  resourcesRefs:
+    items: []

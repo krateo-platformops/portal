@@ -1,0 +1,22 @@
+{{/* The line under a disabled button of the values panel and under the gated Run: why it is disabled (`sandboxValues.blockedWhy` for Run; the viewer and the platform's statement for the buttons). Never hidden. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-values-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-sandbox-values
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: This action is not available. The catalog entry for this state says why.
+    type: secondary
+  widgetDataTemplate:
+  - forPath: textKey
+    expression: '${ (.sandboxValues // {}) as $v | if $v.who != "approver" then "app.blueprint-onboarding.sandbox-values.why-need-approver" elif $v.runnerReads != true then "app.blueprint-onboarding.sandbox-values.why-no-runner" elif $v.inspected != true then "app.blueprint-onboarding.sandbox-values.why-unread" elif ($v.form.drawable // false) != true then "app.blueprint-onboarding.sandbox-values.why-undrawable" elif ($v.form.tooBig // false) == true then "app.blueprint-onboarding.sandbox-values.why-too-big" else "" end }'
+  resourcesRefs:
+    items: []

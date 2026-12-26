@@ -30,6 +30,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ [ { title: "", titleKey: (.conditionsView.summaryKey // ""), titleParams: (.conditionsView.summaryParams // {}), icon: (.conditionsView.summaryIcon // ""), tone: (.conditionsView.summaryType // "") } ] }'
+      expression: '${ [ { title: (.conditionsView.summary // ""), titleKey: (.conditionsView.summaryKey // ""), titleParams: (.conditionsView.summaryParams // {}), icon: (.conditionsView.summaryIcon // ""), tone: (.conditionsView.summaryType // "") } ] }'
   resourcesRefs:
     items: []

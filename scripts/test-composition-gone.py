@@ -34,6 +34,10 @@ CHART = os.environ.get('CHART_DIR', os.path.join(REPO, 'helm', 'compositions-pag
 JQ = os.environ.get('JQ', 'jq')
 
 
+import os, sys  # noqa: E401,E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _liveparts import as_read  # noqa: E402
+
 def render(*sets):
     with tempfile.TemporaryDirectory() as tmp:
         copy = os.path.join(tmp, 'chart')
@@ -57,6 +61,7 @@ def named_any(docs, name):
 def jq(program, data):
     if program is None:          # the chart has no such template: a failed check, not a crash
         return '<no template>'
+    data = as_read(data)
     with tempfile.NamedTemporaryFile('w', suffix='.jq', delete=False) as fh:
         fh.write(program)
         path = fh.name
@@ -138,6 +143,9 @@ def main():
         'no name or namespace asked for (the Phase-1 walk)': resolve(name=None, namespace=None),
         'a name but no namespace': resolve(namespace=None),
         'empty error lists are not errors': resolve(errors={'crdsError': [], 'foundError': []}),
+        'not known: the by-name read of a shared composition failed (it must not read as "no longer exists")': resolve(errors={'foundSharedError': [{'kind': 'Status', 'code': 500, 'message': 'etcd timed out'}]}),
+        'present although the by-name read failed': resolve([live], errors={'foundSharedError': ['boom']}),
+        'an empty by-name error list is not an error': resolve(errors={'foundSharedError': []}),
     }
     want = {'deleted': (True, False, False), 'unreadable: the found read was refused': (False, True, False),
             'not known: a read failed although the access says yes': (False, False, True),
@@ -146,7 +154,9 @@ def main():
             'present': (False, False, False),
             'present although another kind failed': (False, False, False),
             'no name or namespace asked for (the Phase-1 walk)': (False, False, False), 'a name but no namespace': (False, False, False),
-            'empty error lists are not errors': (True, False, False)}
+            'empty error lists are not errors': (True, False, False),
+            'not known: the by-name read of a shared composition failed (it must not read as "no longer exists")': (False, False, True),
+            'present although the by-name read failed': (False, False, False), 'an empty by-name error list is not an error': (True, False, False)}
     for label, out in cases.items():
         check(f'RA flags, {label}', (out.get('gone'), out.get('unreadable'), out.get('notKnown')), want[label])
 
@@ -223,7 +233,6 @@ def main():
     check('cluster: the hub', hub['cluster'], {'name': 'This platform', 'hub': True, 'conn': '', 'down': False, 'href': '', 'openable': False})
     check('cluster: Healthy', healthy['cluster'], {'name': 'prod-eu', 'hub': False, 'conn': 'Healthy', 'down': False, 'href': '/clusters/krateo-system/prod-eu', 'openable': True})
     check('cluster: Down, from the target in the CD namespace', down['cluster'], {'name': 'prod-us', 'hub': False, 'conn': 'Down', 'down': True, 'href': '/clusters/krateo-system/prod-us', 'openable': True})
-    check('cluster: a target the caller cannot list is Unknown', unlisted['cluster']['conn'], 'Unknown')
     check('cluster: no readable CD, no cluster (never the hub)', nocd['cluster'], {'name': '', 'hub': False, 'conn': '', 'down': False, 'href': '', 'openable': False})
     check('cluster: the annotation is never read, so the stages carry none',
           'krateo.io/target' in json.dumps(ra['api']), False)
@@ -328,6 +337,18 @@ def main():
     check('guards: a failed stage (an error entry and no result) is not evaluated, never denied', guarded(None, None, error=[{'message': 'evaluation failed', 'code': 500}])['mayApprove'], None)
     check('guards: a single object is read like a one-entry list', guarded(acc(False)[0], None)['mayApprove'], False)
     check('guards: how many move (the compositions that carry another version than the one served)', (guarded(None, {'count': 4, 'versions': ['v0-1-9'] * 4})['moves'], guarded(None, [{'count': 4, 'versions': ['v0-1-9'] * 4}])['moves'], guarded(None, None)['moves']), (4, 4, 0))
+    # THE COUNTS NEED THE FLEET. A failed fleet read leaves no list; "N behind" and "N on the new version" are then unknown, not 0: fleetRead says so and the alert drops the counts.
+    def fleetcase(fleet, error=None):
+        o = labelled()
+        data = {'crds': [dict(base, target='')], 'targets': [], 'found': [dict(o, status={'helmChartVersion': '0.1.9'})], 'name': 'demo-1125', 'namespace': 'tenant-bob', 'cds': cdrec()}
+        if fleet is not None:
+            data['fleet'] = fleet
+        if error is not None:
+            data['fleetError'] = error
+        return jq(program, data)['upgrade']['fleetRead']
+    check('fleet: read (a list, or none asked for) -> counts known; failed (an error entry, a refusal) -> unknown; an empty error list is not an error',
+          (fleetcase({'count': 4, 'versions': ['v0-1-9'] * 4}), fleetcase(None), fleetcase(None, [{'kind': 'Status', 'code': 500, 'message': 'etcd timed out'}]), fleetcase(None, ['boom']), fleetcase(None, [])),
+          (True, True, False, False, True))
     # The Marketplace entry: /marketplace/<chart> for a caller who may open the Marketplace (the access review's answer); plain text otherwise.
     def mk(access, chart='web-chart'):
         o = labelled()
@@ -340,7 +361,8 @@ def main():
           ['/marketplace/web-chart', '', '', '', ''])
     meta2 = template(named(docs, 'Descriptions', 'descriptions-composition-detail-built-from'), 'items')
     mrow = lambda a: next((r for r in jq(meta2, mk(a)) if r['label'] == 'Marketplace'), {})  # noqa: E731
-    check('marketplace: the Metadata row is a link for the caller who can, plain text for the one who cannot', ('href' in mrow(acc(True)), 'href' in mrow(acc(False)), mrow(None).get('value')), (True, False, 'web-chart'))
+    check('cluster: a target the caller cannot list is Unknown', unlisted['cluster']['conn'], 'Unknown')
+    check('marketplace: the Metadata row is a link for the caller who can, plain text for the one who cannot', ('href' in mrow(acc(True)), 'href' in mrow(acc(False)), mrow(None).get('value')), (True, False, 'web-chart in the Marketplace'))
     stage = next(d for d in docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] == 'composition-detail')['spec']['api']
     st = next(s for s in stage if s['name'] == 'mayMarketplace')
     check('marketplace: an access stage (no verb, path, payload or endpointRef, so the RESTAction is still stored and pushed) asking list on the marketplace pages\' namespace, for the caller',
@@ -427,10 +449,11 @@ def main():
     check('creates: a line that does not parse is counted, an absent annotation has none', (creates('1 apps/Deployment\nnonsense here\nx y/Z')['unreadable'], creates('1 apps/Deployment')['unreadable'], creates(None)['unreadable'], creates('nothing here')['known'], creates('nothing here')['unreadable']), (2, 0, 0, False, 1))
     check('creates: a line that does not parse is left out, never guessed', [(i['kind']) for i in creates('1 apps/Deployment\nnonsense here\nx y/Z')['items']], ['Deployment'])
     # WHAT THE BLUEPRINT SAYS ABOUT ITSELF (the Built from and Details cards): description and certification from the catalog entry of the version it RUNS, and the chart.
-    def built(entries, installed='1.0.0', url='oci://registry.example/charts/web-chart', prog=None):
+    def built(entries, installed='1.0.0', url='oci://registry.example/charts/web-chart', prog=None, **more):
         o = dict(labelled(), status={'helmChartVersion': installed})
         d = {'crds': [dict(base, target='')], 'targets': [], 'found': [o], 'name': 'demo-1125', 'namespace': 'tenant-bob', 'catalog': {'entries': {'web-chart': entries}},
              'cds': [{'name': 'bp', 'ns': 'krateo-system', 'target': '', 'chart': 'web-chart', 'chartUrl': url, 'chartVersion': '2.0.0', 'policy': '', 'upgradeTo': ''}]}
+        d.update(more)
         return jq(prog or cprog, d)
     both = [{'version': '1.0.0', 'description': 'A web app', 'certified': 'true'}, {'version': '2.0.0', 'description': 'Newer', 'certified': 'false'}]
     b = built(both)['builtFrom']
@@ -477,6 +500,48 @@ def main():
     part = wst({'writtenBy': {'name': 'composition-dynamic-controller'}, 'releaseName': ''})
     check('details card: a stamp with only a name is the name, an empty release name is no row', (part['Written by']['value'], 'Helm release' in part), ('composition-dynamic-controller', False))
     check('details card: a label or annotation named like them is never read', sorted(set(rows(dict(built(both, prog=program), detail=dict(built(both, prog=program)['detail'], metadata={'labels': {'helmRelease': 'x', 'writtenBy': 'y'}, 'annotations': {'writtenBy': 'z'}})), 'descriptions-composition-detail-details')) & {'Helm release', 'Written by'}), [])
+    # APPROVED HERE (the Built from card): the marketplace page's rule: approved.by set and approved.digest equal to THIS entry's digest, from the records the caller could read; no guess otherwise.
+    DG = 'sha256:' + 'a' * 8
+    rec = lambda **kw: [{'name': 'blueprint-record-web-chart', 'data': dict({'chart.digest': DG, 'chart.by': 'alice', 'validated.digest': DG, 'approved.by': 'bob', 'approved.digest': DG}, **kw)}]  # noqa: E731
+    ro = {'web-chart.last-test': 'Passed 2026-12-01', 'web-chart.tested-digest': DG}
+    plainRecords = [{'version': '1.0.0', 'digest': DG}]
+    both_ = [{'version': '1.0.0', 'digest': DG, 'certified': 'true'}]
+    ap = lambda ents, **kw: built(ents, **kw)  # noqa: E731
+    bfrows = lambda **kw: rows(ap(**kw), 'descriptions-composition-detail-built-from')  # noqa: E731
+    r1 = bfrows(ents=plainRecords, records=rec(), rollout=ro)
+    check('approved: approved.by set and approved.digest at the entry digest', ap(plainRecords, records=rec(), rollout=ro)['builtFrom']['approved'], True)
+    check('approved row: "Approved here" with its key, and the evidence link to the blueprint page', (r1['Certification']['value'], r1['Certification'].get('valueKey'), r1['Evidence']['value'], r1['Evidence']['valueKey'], r1['Evidence']['href']),
+          ('Approved here', 'app.compositions.built-from.approved-here', 'See the evidence', 'app.compositions.built-from.evidence-link', '/blueprints/krateo-system/bp'))
+    r2 = bfrows(ents=both_, records=rec(), rollout=ro)
+    check('certified AND approved: Krateo certified with Approved here under it', (r2['Certification']['value'], r2['Certification'].get('note'), r2['Certification'].get('noteKey')), ('Krateo certified', 'Approved here', 'app.compositions.built-from.approved-here'))
+    check('certified alone: the level and the evidence link, no approval said', ('note' in bfrows(ents=both_)['Certification'], 'Evidence' in bfrows(ents=both_)), (False, True))
+    for label, kw in (('a record of another digest', dict(records=rec(**{'approved.digest': 'sha256:other'}), rollout=ro)),
+                      ('no record the caller could read (a refusal is not "not approved", and says nothing)', dict()),
+                      ('an entry with another digest than the record', dict(records=rec(), rollout=ro, _digest='sha256:zzzz'))):
+        ents = [{'version': '1.0.0', 'digest': kw.pop('_digest', DG)}]
+        r = bfrows(ents=ents, **kw)
+        check('not approved: ' + label, (ap(ents, **kw)['builtFrom']['approved'], 'Certification' in r, 'Evidence' in r), (False, False, False))
+    check('CONTROL approved: the same evidence at the right digest IS approved', ap(plainRecords, records=rec(), rollout=ro)['builtFrom']['approved'], True)
+    mk = rows(dict(built(both), marketplace={'chart': 'web-chart', 'href': '/marketplace/web-chart'}), 'descriptions-composition-detail-built-from').get('Marketplace')
+    check('built from card: the Marketplace row says "<chart> in the Marketplace", with its key, parameter and link', (mk or {}).get('value') and ((mk['value'], mk['valueKey'], mk['valueParams'], mk.get('href')) if mk else None),
+          ('web-chart in the Marketplace', 'app.compositions.built-from.marketplace-in', {'chart': 'web-chart'}, '/marketplace/web-chart'))
+    fr = lambda status: rows(dict(built(both, prog=program), detail=dict(built(both, prog=program)['detail'], status=status)), 'descriptions-composition-detail-details').get('First ready')  # noqa: E731
+    check('details card: First ready is the time when there is one', (fr({'firstReadyTime': '2026-12-03T10:19:00Z', 'conditions': [{'type': 'Ready', 'status': 'False'}]}) or {}).get('format'), 'moment')
+    ft = lambda created, first: rows(dict(built(both, prog=program), detail=dict(built(both, prog=program)['detail'], metadata={'creationTimestamp': created, 'labels': {}}, status={'firstReadyTime': first})), 'descriptions-composition-detail-details')['First ready']  # noqa: E731
+    K = 'app.compositions.details.first-ready-after'
+    check('details card: First ready says how long after creation, in whole minutes, hours or days, with its key', [(ft(c, f).get('noteParams'), ft(c, f).get('noteKey')) for c, f in (('2026-12-03T10:12:00Z', '2026-12-03T10:19:30Z'), ('2026-12-03T10:12:00Z', '2026-12-03T10:12:20Z'), ('2026-12-03T10:00:00Z', '2026-12-03T15:30:00Z'), ('2026-12-01T10:00:00Z', '2026-12-05T11:00:00Z'))],
+          [({'amount': 7, 'unit': 'minute'}, K), ({'amount': 0, 'unit': 'minute'}, K), ({'amount': 5, 'unit': 'hour'}, K), ({'amount': 4, 'unit': 'day'}, K)])
+    check('CONTROL details card: no creation time, or a first-ready time before it, gives the time alone (no note, never a made-up span)', ['note' in ft(c, '2026-12-03T10:19:00Z') for c in ('', '2026-12-04T00:00:00Z')], [False, False])
+    T = '2026-12-03T10:12:00Z'
+    check('details card: never ready (tracked from the first install: firstInstallStartedTime, Ready not True, no first time) says Not yet, with its key',
+          [(fr({'firstInstallStartedTime': T, 'conditions': [{'type': 'Ready', 'status': s}]}) or {}).get('value') for s in ('False', 'Unknown')] + [(fr({'firstInstallStartedTime': T, 'conditions': [{'type': 'Ready', 'status': 'False'}]}) or {}).get('valueKey')],
+          ['Not yet', 'Not yet', 'app.compositions.details.first-ready-none'])
+    # a composition from before firstReadyTime existed, failing since: the field is missing although it WAS ready, so "Not yet" would be false. Without firstInstallStartedTime (younger than firstReadyTime) it is not certain.
+    old = fr({'conditions': [{'type': 'Ready', 'status': 'False'}]}) or {}
+    check('details card: no first time and no install record (older than the tracking) says "before tracking", never Not yet', (old.get('value'), old.get('valueKey')), ('Before tracking', 'app.compositions.rollout.before-tracking'))
+    check('CONTROL details card: it did become ready at some point, the time wins over everything', (fr({'firstReadyTime': T, 'conditions': [{'type': 'Ready', 'status': 'False'}]}) or {}).get('value'), T)
+    check('details card: a read that failed (no conditions at all) is never Not yet', [fr({'firstInstallStartedTime': T}), fr({'firstInstallStartedTime': T, 'conditions': []})], [None, None])
+    check('details card: Ready now but not stamped yet, or no Ready condition at all, says nothing (never "Not yet" on a guess)', (fr({'conditions': [{'type': 'Ready', 'status': 'True'}]}), fr({}), fr({'conditions': []})), (None, None, None))
     # THE RESOURCE COUNT LINE and the Workload row.
     cnt = lambda **kw: jq(template(named(docs, 'Paragraph', 'composition-detail-relations-count'), 'textParams'), dict(kw))  # noqa: E731
     check('count line: ten resources, one without a health signal', cnt(total=10, healthyCount=9, noReadinessCount=1), {'total': 10, 'evaluated': 9, 'healthy': 9, 'nosignal': 1, 'failed': 0, 'unread': 0, 'all': 10})
@@ -514,10 +579,10 @@ def main():
     _by = lambda r: {s['name']: s for s in r['api']}  # noqa: E731
     _shared = ('crds', 'targets', 'cds', 'namedkind', 'found', 'mayMarketplace')
     check('split: the discovery steps composition-detail-catalog copies are identical to composition-detail\'s (they cannot drift)', [n for n in _shared if _by(ra).get(n) is None or _by(ra).get(n) != _by(cra['spec']).get(n)], [])
-    check('split: composition-detail has no endpointRef step and no catalog step', [s['name'] for s in ra['api'] if s.get('endpointRef') or s['name'] in ('catalog', 'catalogLive') or 'catalog' in (s.get('path') or '')], [])
+    check('split: composition-detail has no endpointRef step and no catalog step', [s['name'] for s in ra['api'] if s.get('endpointRef') or s['name'] in ('catalog', 'catalogLive0') or 'catalog' in (s.get('path') or '')], [])
     check('split: every composition-detail step is an apiserver path or an access stage', [s['name'] for s in ra['api'] if 'access' not in s and not (s.get('path') or '').startswith(('/api/', '/apis/', '${ "/api'))], [])
-    check('split: composition-detail\'s filter names no catalog output (withLive, catalogLive, .catalog, entry description/certified, creates)', [w for w in ('withLive', 'catalogLive', '.catalog', '$entry', 'krateo.io/creates', 'certified') if w in program], [])
-    check('split: composition-detail-catalog keeps the catalog steps', ([s['name'] for s in cra['spec']['api'] if s['name'] in ('catalog', 'catalogLive')], any(s.get('endpointRef') for s in cra['spec']['api'])), (['catalog', 'catalogLive'], True))
+    check('split: composition-detail\'s filter names no catalog output (withLive, catalogLive, .catalog, entry description/certified, creates)', [w for w in ('withLive', 'catalogLive0', '.catalog', '$entry', 'krateo.io/creates', 'certified') if w in program], [])
+    check('split: composition-detail-catalog keeps the catalog steps', ([s['name'] for s in cra['spec']['api'] if s['name'] == 'catalog' or s['name'].startswith('catalogLive')], any(s.get('endpointRef') for s in cra['spec']['api'])), (['catalog'] + ['catalogLive%d' % i for i in range(8)], False))
     check('split: composition-detail-catalog reads the composition as the caller (found under a userAccessFilter, no service-account read)', ('found' in {s['name'] for s in cra['spec']['api']}, [s['name'] for s in cra['spec']['api'] if s['name'] == 'found' and not s.get('userAccessFilter')]), (True, []))
     _readers = {}
     for _d in docs:
@@ -526,7 +591,7 @@ def main():
             _readers.setdefault(_ar['name'], []).append(_d['metadata']['name'])
     check('split: the catalog-derived widgets (Built from, what the chart creates) read composition-detail-catalog', sorted(_readers.get('composition-detail-catalog', [])), ['composition-detail-creates', 'descriptions-composition-detail-built-from'])
     check('split: no widget that reads composition-detail uses a catalog-derived field', [n for n in _readers.get('composition-detail', []) if '.creates' in json.dumps(named_any(docs, n)) or '.builtFrom.description' in json.dumps(named_any(docs, n)) or '.builtFrom.certified' in json.dumps(named_any(docs, n))], [])
-    check('split: the catalog widgets keep the cache partition of the page (keyExtras)', [sorted(named_any(docs, n)['spec']['keyExtras']) for n in _readers.get('composition-detail-catalog', [])], [['apiVersion', 'kind', 'name', 'namespace']] * 2)
+    check('split: the catalog widgets keep the cache partition of the page (keyExtras)', [sorted(named_any(docs, n)['spec']['keyExtras']) for n in _readers.get('composition-detail-catalog', [])], [['apiVersion', 'kind', 'name', 'namespace', 'plural']] * 2)
 
     failures.extend(MISSING)
     for f in failures:

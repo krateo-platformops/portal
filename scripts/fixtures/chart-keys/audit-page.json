@@ -18,11 +18,13 @@
       "app.audit.action.create",
       "app.audit.action.deactivate-user",
       "app.audit.action.delete",
+      "app.audit.action.delete-collection",
       "app.audit.action.export",
       "app.audit.action.grant-exchange",
       "app.audit.action.group-create",
       "app.audit.action.group-delete",
       "app.audit.action.group-describe",
+      "app.audit.action.head",
       "app.audit.action.idp-account-created",
       "app.audit.action.idp-credential-removed",
       "app.audit.action.idp-credential-set",
@@ -35,17 +37,21 @@
       "app.audit.action.idp-setup-link-used",
       "app.audit.action.idp-signin",
       "app.audit.action.idp-signout",
+      "app.audit.action.list",
       "app.audit.action.login",
       "app.audit.action.membership-join",
       "app.audit.action.membership-join-self",
       "app.audit.action.membership-leave",
       "app.audit.action.membership-leave-self",
+      "app.audit.action.options",
       "app.audit.action.pam-replay",
       "app.audit.action.pam-request",
       "app.audit.action.pam-stream",
+      "app.audit.action.read",
       "app.audit.action.revoke-binding",
       "app.audit.action.session-logout",
       "app.audit.action.update",
+      "app.audit.action.watch",
       "app.audit.cards.account",
       "app.audit.cards.application",
       "app.audit.cards.title-create",
@@ -89,6 +95,9 @@
       "app.audit.outcome.success",
       "app.audit.outcome.unknown"
     ],
+    "Listy/audit-signins-chip dataSource": [
+      "app.audit.records.all-sign-ins"
+    ],
     "Listy/audit-user-chips dataSource": [
       "app.audit.toolbar.chip-all",
       "app.audit.top.no-user",
@@ -106,11 +115,13 @@
       "app.audit.action.create",
       "app.audit.action.deactivate-user",
       "app.audit.action.delete",
+      "app.audit.action.delete-collection",
       "app.audit.action.export",
       "app.audit.action.grant-exchange",
       "app.audit.action.group-create",
       "app.audit.action.group-delete",
       "app.audit.action.group-describe",
+      "app.audit.action.head",
       "app.audit.action.idp-account-created",
       "app.audit.action.idp-credential-removed",
       "app.audit.action.idp-credential-set",
@@ -123,17 +134,21 @@
       "app.audit.action.idp-setup-link-used",
       "app.audit.action.idp-signin",
       "app.audit.action.idp-signout",
+      "app.audit.action.list",
       "app.audit.action.login",
       "app.audit.action.membership-join",
       "app.audit.action.membership-join-self",
       "app.audit.action.membership-leave",
       "app.audit.action.membership-leave-self",
+      "app.audit.action.options",
       "app.audit.action.pam-replay",
       "app.audit.action.pam-request",
       "app.audit.action.pam-stream",
+      "app.audit.action.read",
       "app.audit.action.revoke-binding",
       "app.audit.action.session-logout",
       "app.audit.action.update",
+      "app.audit.action.watch",
       "app.audit.table.on-server",
       "app.audit.table.outcome-denied",
       "app.audit.table.outcome-failure",
@@ -149,11 +164,13 @@
       "app.audit.action.create",
       "app.audit.action.deactivate-user",
       "app.audit.action.delete",
+      "app.audit.action.delete-collection",
       "app.audit.action.export",
       "app.audit.action.grant-exchange",
       "app.audit.action.group-create",
       "app.audit.action.group-delete",
       "app.audit.action.group-describe",
+      "app.audit.action.head",
       "app.audit.action.idp-account-created",
       "app.audit.action.idp-credential-removed",
       "app.audit.action.idp-credential-set",
@@ -166,21 +183,26 @@
       "app.audit.action.idp-setup-link-used",
       "app.audit.action.idp-signin",
       "app.audit.action.idp-signout",
+      "app.audit.action.list",
       "app.audit.action.login",
       "app.audit.action.membership-join",
       "app.audit.action.membership-join-self",
       "app.audit.action.membership-leave",
       "app.audit.action.membership-leave-self",
+      "app.audit.action.options",
       "app.audit.action.pam-replay",
       "app.audit.action.pam-request",
       "app.audit.action.pam-stream",
+      "app.audit.action.read",
       "app.audit.action.revoke-binding",
       "app.audit.action.session-logout",
       "app.audit.action.update",
+      "app.audit.action.watch",
       "app.audit.drawer.changed-email",
       "app.audit.drawer.changed-first-name",
       "app.audit.drawer.changed-last-name",
       "app.audit.drawer.changed-username",
+      "app.audit.drawer.details-not-recorded",
       "app.audit.drawer.field-account",
       "app.audit.drawer.field-application",
       "app.audit.drawer.field-approver",
@@ -203,6 +225,7 @@
       "app.audit.drawer.method-password",
       "app.audit.drawer.method-recovery-codes",
       "app.audit.drawer.method-webauthn",
+      "app.audit.drawer.namespace-unknown",
       "app.audit.drawer.reason-denial-ambiguous-mapping",
       "app.audit.drawer.reason-denial-audience-mismatch",
       "app.audit.drawer.reason-denial-audience-missing",
@@ -264,6 +287,7 @@
       "app.audit.drawer.reason-denial-registration-disabled",
       "app.audit.drawer.reason-denial-requester-mismatch",
       "app.audit.drawer.reason-denial-session-credential-missing",
+      "app.audit.drawer.reason-denial-session-ended",
       "app.audit.drawer.reason-denial-session-expired",
       "app.audit.drawer.reason-denial-stale-authentication",
       "app.audit.drawer.reason-denial-step-up-required",
@@ -327,6 +351,8 @@
       "app.audit.note.no-access",
       "app.audit.note.search-refused",
       "app.audit.note.summary",
+      "app.audit.note.too-many",
+      "app.audit.note.too-many-shortest",
       "app.audit.note.unreadable",
       "app.audit.outcome.denied",
       "app.audit.outcome.failure",
@@ -357,11 +383,13 @@
       "app.audit.action.create",
       "app.audit.action.deactivate-user",
       "app.audit.action.delete",
+      "app.audit.action.delete-collection",
       "app.audit.action.export",
       "app.audit.action.grant-exchange",
       "app.audit.action.group-create",
       "app.audit.action.group-delete",
       "app.audit.action.group-describe",
+      "app.audit.action.head",
       "app.audit.action.idp-account-created",
       "app.audit.action.idp-credential-removed",
       "app.audit.action.idp-credential-set",
@@ -374,17 +402,21 @@
       "app.audit.action.idp-setup-link-used",
       "app.audit.action.idp-signin",
       "app.audit.action.idp-signout",
+      "app.audit.action.list",
       "app.audit.action.login",
       "app.audit.action.membership-join",
       "app.audit.action.membership-join-self",
       "app.audit.action.membership-leave",
       "app.audit.action.membership-leave-self",
+      "app.audit.action.options",
       "app.audit.action.pam-replay",
       "app.audit.action.pam-request",
       "app.audit.action.pam-stream",
+      "app.audit.action.read",
       "app.audit.action.revoke-binding",
       "app.audit.action.session-logout",
       "app.audit.action.update",
+      "app.audit.action.watch",
       "app.audit.table.name-group-only",
       "app.audit.table.name-in-group",
       "app.audit.table.on-server",
@@ -434,6 +466,13 @@
         "app.audit.scope.request"
       ]
     },
+    "Button/audit-shorter-range": {
+      "label": [
+        "app.audit.note.show-1h",
+        "app.audit.note.show-24h",
+        "app.audit.note.show-7d"
+      ]
+    },
     "Card/audit-activity-card": {
       "extra": [],
       "title": "app.audit.cards.activity"
@@ -463,6 +502,9 @@
     "PageHeader/audit-page-header": {
       "subtitle": "app.audit.header.subtitle",
       "title": "app.audit.header.title"
+    },
+    "Paragraph/audit-access-unreadable": {
+      "text": "app.audit.note.unreadable"
     },
     "Paragraph/audit-completeness": {
       "text": "app.audit.records.completeness-identity"
@@ -505,8 +547,14 @@
     "Paragraph/audit-record-trace-restricted": {
       "text": "app.audit.drawer.trace-restricted"
     },
+    "Paragraph/audit-record-unread": {
+      "text": "app.audit.drawer.details-unread"
+    },
     "Paragraph/audit-scope-ask-administrator": {
       "text": "app.audit.scope.ask-administrator"
+    },
+    "Paragraph/audit-signins-note": {
+      "text": "app.audit.records.all-sign-ins-note"
     },
     "Paragraph/audit-table-caption": {
       "text": "app.audit.records.table-caption"
@@ -550,7 +598,8 @@
         "app.audit.scope.all",
         "app.audit.scope.namespaces",
         "app.audit.scope.namespaces-more",
-        "app.audit.scope.none"
+        "app.audit.scope.none",
+        "app.audit.scope.unreadable"
       ]
     }
   },

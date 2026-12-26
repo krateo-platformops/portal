@@ -1,0 +1,168 @@
+{{/* "Requests of your organization" on the composition page — the requests raised for THIS composition through the service desk, found by the label `krateo.io/composition-uid`. The rows
+     are read by composition-requests across the namespaces the CALLER may list (a userAccessFilter, refiltered as the caller), so each person sees their own organisation's
+     requests for it. With none the card says so; a read that failed says that, never "No request yet". A cluster that does not serve the kind (a 404) gets no card. "Raise a
+     request" lives in the header's "..." menu, not here: one entry to the service desk on the page. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-requests-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-requests
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Requests of your organization
+    titleKey: app.compositions.requests.title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+    - paragraphs
+    - listies
+    - buttons
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ (if ((.ticketsNote // "") != "") then [ { resourceRefId: "composition-requests-note" } ] else [] end) + (if ((.sections // {}).ticketRows // false) then [ { resourceRefId: "composition-requests-list" } ] else [] end) + (if ((.sections // {}).retry // false) then [ { resourceRefId: "composition-requests-retry" } ] else [] end) }'
+  resourcesRefs:
+    items:
+    - id: composition-requests-note
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-requests-note
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: composition-requests-list
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-requests-list
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: composition-requests-retry
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-requests-retry
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+---
+{{/* The card's one sentence when it has no rows: none yet, a refused read, or a read that failed. A Paragraph, so it reads like the empty sentences of the other cards. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-requests-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-requests
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+    - forPath: text
+      expression: '${ .ticketsNote // "" }'
+    - forPath: textKey
+      expression: '${ .ticketsNoteKey // "" }'
+    - forPath: textParams
+      expression: '${ .ticketsNoteParams // {} }'
+  resourcesRefs:
+    items: []
+---
+{{/* One row per request, most recently updated first: its subject, its Zendesk number (mono), its status pill — word and colour from _zendesk.tpl, the same as the service desk's —
+     and when it last changed. A row opens the request's page in the service desk. No link to Zendesk itself: the requester Zendesk records is the organisation's support account. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-requests-list
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-requests
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    dataSource: []
+    itemLayout: horizontal
+    split: true
+    hideWhenEmpty: true
+    itemTemplate:
+      primaryText: '{subject}'
+      subPrimaryText: '{zendesk}'
+      subPrimaryTextMono: true
+      subPrimaryTextKeyField: zendeskKey
+      secondaryText: '{label}'
+      secondaryTextKeyField: labelKey
+      secondaryTextAsTag: true
+      {{/* The time is the row's ISO time, drawn by the browser in the viewer's language and time zone ("22 Dec, 14:10", the full date on hover), like the dates elsewhere on this page. */}}
+      subSecondaryText: '{updatedAt}'
+      formats:
+        subSecondaryText: moment
+      navigateTo: /service-desk/{namespace}/{name}
+      {{/* The colour is already chosen (_zendesk.tpl); this map only hands each palette name through. */}}
+      color:
+        value: '{color}'
+        map:
+          slate: slate
+          faint: faint
+          red: red
+          orange: orange
+          gray: gray
+        default: gray
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ .ticketRows // [] }'
+  resourcesRefs:
+    items: []
+---
+{{/* Retry, when the requests could not be read (not when access was refused): the re-read the Relations card's Retry makes, a GET of the composition as the caller, under the common word. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-requests-retry
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
+  keyExtras: [name, namespace, apiVersion, kind]
+  apiRef:
+    name: composition-requests
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Retry
+    labelKey: app.common.action.retry
+    icon: fa-arrows-rotate
+    type: default
+    size: middle
+    clickActionId: retry
+    actions:
+      rest:
+        - id: retry
+          type: rest
+          resourceRefId: reread-composition
+          headers:
+            - 'Accept: application/json'
+          successMessage: Composition refreshed
+          successMessageKey: app.compositions.detail.refreshed
+          loading:
+            display: true
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+    - template:
+        id: reread-composition
+        apiVersion: ${ .gvr.apiVersion }
+        resource: ${ .gvr.resource }
+        name: ${ .gvr.name }
+        namespace: ${ .gvr.namespace }
+        verb: GET

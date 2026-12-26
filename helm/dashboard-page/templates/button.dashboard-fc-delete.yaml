@@ -37,9 +37,9 @@ spec:
   widgetDataTemplate:
     {{/* Greyed out, with the reason beside it, only when the caller's own access review (dashboard-guide, `first.may.delete`) answers an explicit no; no answer leaves it usable and the apiserver decides. */}}
     - forPath: disabled
-      expression: '${ .first.may.delete == false }'
+      expression: '${ (.first.may.delete == false) or (.first.writeUnknown == true) }'
     - forPath: disabledReasonKey
-      expression: '${ if .first.may.delete == false then "app.compositions.edit.denied" else "" end }'
+      expression: '${ if .first.may.delete == false then "app.compositions.edit.denied" elif .first.writeUnknown == true then "app.compositions.write.version-unknown" else "" end }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:

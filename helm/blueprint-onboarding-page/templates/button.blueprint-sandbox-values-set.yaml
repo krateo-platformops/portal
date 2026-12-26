@@ -1,0 +1,33 @@
+{{/* Set test values: opens the drawer with the form of the chart's inputs. Offered only to an approver, when the platform says its runner reads saved values and the chart has an input the form can draw (`sandboxValues.can.write`); otherwise
+blueprint-sandbox-values-set-off stands in (and, with values saved, the Change values pair of both), disabled, with its reason. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-values-set
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  widgetData:
+    label: Set test values
+    labelKey: app.blueprint-onboarding.sandbox-values.set
+    type: primary
+    icon: fa-pen
+    clickActionId: open
+    actions:
+      openDrawer:
+      - id: open
+        type: openDrawer
+        resourceRefId: form
+        title: Test values
+        titleKey: app.blueprint-onboarding.sandbox-values.drawer-title
+        size: large
+  resourcesRefs:
+    items:
+    - id: form
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-values-form
+      namespace: {{ $.Values.namespace }}
+      resource: forms
+      verb: GET

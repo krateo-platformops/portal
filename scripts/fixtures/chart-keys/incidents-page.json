@@ -1,6 +1,7 @@
 {
   "allowUnkeyed": {},
   "dataKeys": [
+    "Alert/incident-error description",
     "Button/incident-alert-link label",
     "Card/incident-tickets-card headerLeft",
     "Markdown/incident-rem-step-md-0 markdown",
@@ -54,6 +55,8 @@
       "app.incidents.detail.alert-gone",
       "app.incidents.detail.alert-label",
       "app.incidents.detail.alert-ok-since",
+      "app.incidents.detail.analysis-failed-closed",
+      "app.incidents.detail.analysis-failed-open",
       "app.incidents.detail.analyzed",
       "app.incidents.detail.ordinal-first",
       "app.incidents.detail.ordinal-nth",
@@ -72,6 +75,7 @@
       "app.incidents.fix-step.title-rollback",
       "app.incidents.fix-step.title-verify",
       "app.incidents.meta.affected",
+      "app.incidents.meta.analysis-error",
       "app.incidents.meta.reanalysing",
       "app.incidents.meta.reanalysis",
       "app.incidents.meta.reanalysis-count",
@@ -155,6 +159,9 @@
       "app.incidents.awaiting.detail-value-no-incidents",
       "app.incidents.awaiting.firing-since",
       "app.incidents.cards.affected",
+      "app.incidents.cards.alert-firing",
+      "app.incidents.cards.alert-over",
+      "app.incidents.cards.alert-over-nowhen",
       "app.incidents.cards.opened-ago",
       "app.incidents.cards.opened-number",
       "app.incidents.cause.analyzing",
@@ -191,10 +198,15 @@
       "app.incidents.stats.detail-unread",
       "app.incidents.stats.detail-verifying",
       "app.incidents.stats.detail-verifying-no-verdict",
-      "app.incidents.stats.title-time-to-resolve"
+      "app.incidents.stats.title-time-to-resolve",
+      "app.incidents.table.alert-firing",
+      "app.incidents.table.alert-over",
+      "app.incidents.table.alert-over-nowhen",
+      "app.incidents.table.alert-unread"
     ],
     "Table/incidents-table columns": [
       "app.incidents.table.column-age",
+      "app.incidents.table.column-alert",
       "app.incidents.table.column-category",
       "app.incidents.table.column-incident",
       "app.incidents.table.column-root-cause",
@@ -225,6 +237,7 @@
       ]
     },
     "Alert/incident-error": {
+      "description": [],
       "title": "app.incidents.detail.analysis-failed"
     },
     "Alert/incident-no-analysis": {
@@ -243,6 +256,10 @@
     },
     "Alert/incident-no-analysis-other": {
       "title": "app.incidents.no-analysis.title-not-confined"
+    },
+    "Alert/incidents-no-access": {
+      "description": "app.incidents.read-failed.denied",
+      "title": "app.incidents.read-failed.title"
     },
     "Alert/incidents-read-failed": {
       "description": "app.incidents.read-failed.description",
@@ -271,6 +288,7 @@
       "actions.rest[0].confirmation.okLabel": "app.incidents.close-confirm.ok",
       "actions.rest[0].confirmation.title": "app.incidents.close-confirm.title",
       "actions.rest[0].successMessage": "app.incidents.detail.closed",
+      "disabledReason": "app.incidents.detail.close-denied",
       "label": "app.incidents.detail.close-unverified"
     },
     "Button/incident-detail-diagnose": {
@@ -281,10 +299,12 @@
       "actions.rest[0].confirmation.okLabel": "app.incidents.detail.delete",
       "actions.rest[0].confirmation.title": "app.incidents.delete.confirm-title",
       "actions.rest[0].successMessage": "app.incidents.detail.deleted",
+      "disabledReason": "app.incidents.detail.delete-denied",
       "label": "app.incidents.detail.delete"
     },
     "Button/incident-detail-reanalyze": {
       "actions.openDrawer[0].title": "app.incidents.detail.reanalyze-drawer-title",
+      "disabledReason": "app.incidents.detail.reanalyze-denied",
       "label": "app.incidents.detail.reanalyze"
     },
     "Button/incident-raise-ticket": {
@@ -308,6 +328,7 @@
       "actions.rest[0].confirmation.okLabel": "app.incidents.close-confirm.ok",
       "actions.rest[0].confirmation.title": "app.incidents.close-confirm.title",
       "actions.rest[0].successMessage": "app.incidents.detail.closed",
+      "disabledReason": "app.incidents.detail.close-denied",
       "label": "app.incidents.detail.close"
     },
     "Button/incident-rem-copy-fix": {
@@ -396,6 +417,9 @@
     "Listy/incidents-cards": {
       "itemTemplate.cardCta": "app.incidents.cards.open"
     },
+    "Markdown/incident-next-step-analysis-failed": {
+      "markdown": "app.incidents.next.analysis-failed"
+    },
     "Markdown/incident-next-step-analyzing": {
       "markdown": "app.incidents.next.analyzing"
     },
@@ -422,6 +446,9 @@
     },
     "Markdown/incident-next-step-verifying": {
       "markdown": "app.incidents.next.verifying"
+    },
+    "Markdown/incident-prose-analyzing": {
+      "markdown": "app.incidents.detail.analyzing"
     },
     "Markdown/incident-prose-none": {
       "markdown": "app.incidents.prose.none"
@@ -497,6 +524,18 @@
         "app.incidents.detail.started"
       ]
     },
+    "Paragraph/incidents-empty": {
+      "text": [
+        "app.incidents.empty.analyzing",
+        "app.incidents.empty.closed",
+        "app.incidents.empty.no-match",
+        "app.incidents.empty.none",
+        "app.incidents.empty.open",
+        "app.incidents.empty.other-state",
+        "app.incidents.empty.resolved",
+        "app.incidents.empty.verifying"
+      ]
+    },
     "Paragraph/incidents-range-label": {
       "text": "app.incidents.toolbar.range-label"
     },
@@ -535,7 +574,8 @@
       "columns[3].title": "app.incidents.table.column-category",
       "columns[4].title": "app.incidents.table.column-target",
       "columns[5].title": "app.incidents.table.column-state",
-      "columns[6].title": "app.incidents.table.column-age"
+      "columns[6].title": "app.incidents.table.column-alert",
+      "columns[7].title": "app.incidents.table.column-age"
     },
     "Tabs/incident-detail-tabs": {
       "items[0].label": "app.incidents.detail.tab-incident"

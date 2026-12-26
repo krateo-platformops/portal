@@ -37,7 +37,7 @@ def main():
 
     def run(conds=healthy, entry=None, record=None, rollout=None, versions=('1.3.0',), **extra):
         entries = [dict({'version': x, 'urls': ['https://ex.example/charts/shop-%s.tgz' % x]}, **(entry or {})) if x == '1.3.0' else {'version': x, 'urls': ['https://ex.example/charts/shop-%s.tgz' % x]} for x in versions]
-        data = {'name': 'shop', 'namespace': 'krateo-system', 'compdef': v.cd(conds), 'catalog': {'entries': {'shop': entries}}, 'comps': {'items': []},
+        data = {'name': 'shop', 'namespace': 'krateo-system', 'compdef': v.cd(conds), 'operators': {'entries': {}}, 'catalog': {'entries': {'shop': entries}}, 'comps': {'items': []},
                 'rollout': rollout or {}}
         if record is not None:
             data['record'] = record
@@ -116,6 +116,18 @@ def main():
     for g in ('krateo', 'approved'):
         it = docs[('Listy', f'blueprint-detail-evidence-{g}')]['spec']['widgetData']['itemTemplate']
         check(f'evidence {g}: "Name \u00b7 Met" on one line, the value found under it', (it.get('subPrimaryText'), it.get('subPrimaryPlacement'), it.get('subSecondaryText'), it.get('subSecondaryPlacement')), ('{label}', 'inline', '{detail}', 'left'))
+
+    # a blueprint that is not there (walk, 28 Dec: a record with no definition read "no longer exists" under a Create button, a state and a level)
+    gone = run(compdef={}, mayGet=[{'allowed': True}], compdefError=[{'code': 404}], record=rec, rollout=ro, versions=('1.3.0', '1.4.0'), mayPatch=[{'allowed': True}])
+    refused = run(compdef={}, mayGet=[{'allowed': False}], record=rec, rollout=ro)
+    unknown = run(compdef={}, record=rec, rollout=ro)
+    here = run(record=rec, rollout=ro)
+    check('presence: gone only on a definite 404 answered to a caller who may read; refused; otherwise not known; found is present',
+          (gone.get('presence'), refused.get('presence'), unknown.get('presence'), here.get('presence')), ('gone', 'refused', 'notKnown', 'present'))
+    check('not there: no state pill and no level badge, whatever the record says (gone, refused, not known)', [pills(o) for o in (gone, refused, unknown)], [[], [], []])
+    check('there: the pills stay (control)', len(pills(here)), 2)
+    check('not there: no Create and no menu, only Ask Agentiko', [mounted(o) for o in (gone, refused, unknown)], [['blueprint-detail-ask-agentiko']] * 3)
+    check('there: Create and the menu stay (control)', mounted(here), ['blueprint-detail-ask-agentiko', 'blueprint-detail-create', 'blueprint-detail-more'])
 
     print('FAIL' if bad else 'ok', f'({len(bad)} failure(s))')
     return len(bad)

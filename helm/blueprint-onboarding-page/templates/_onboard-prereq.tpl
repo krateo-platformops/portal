@@ -10,7 +10,7 @@
 {{/* The defs the copied _required-*.tpl expect from the catalog reader: withLive returns the dict with .catalog holding ONLY the entries of the record's chart.version, so the "newest
      entry" those defs pick is exactly the registered one, and withLiveVer orders versions. It also sets .operators to an empty index: the copied defs fall back to the operators index of the Marketplace page, which this page does not read, so there is no request extra of that name to depend on (lint-extras-read). Defs only, no single quote and no `#`. */}}
 {{- define "marketplace.catalogDefs" -}}
-def withLiveVer: (tostring | sub("^v"; "") | split("-")[0] | split(".") | map(tonumber? // 0));
+def withLiveVer: (tostring | sub("^v"; "") | (split("-")[0] // "") | split(".") | map(tonumber? // 0));
 def withLive: ((((.record // {}) | .data // {})["chart.version"] // "") | tostring | sub("^v"; "")) as $v
   | ((try ((((.record // {}) | .data // {})["chart.requires"] // "") | tostring | fromjson) catch null) | if type == "object" then . else null end) as $rec
   | if $rec != null then

@@ -48,6 +48,9 @@
       "app.agents.status.ready-unknown"
     ],
     "RESTAction/agent-formdef": [
+      "app.agents.action.edit-source-denied",
+      "app.agents.action.edit-source-failed",
+      "app.agents.action.edit-source-missing",
       "app.agents.field.approvals-description",
       "app.agents.field.approvals-title",
       "app.agents.field.delegates-description",
@@ -64,7 +67,9 @@
       "app.agents.field.system-message-description",
       "app.agents.field.system-message-title",
       "app.agents.field.tools-description",
-      "app.agents.field.tools-title"
+      "app.agents.field.tools-title",
+      "app.agents.form.no-form",
+      "app.agents.kind-absent.title"
     ],
     "RESTAction/agents-cost": [
       "app.agents.cost.bar-usd",
@@ -90,6 +95,8 @@
     ],
     "RESTAction/agents-list": [
       "app.agents.card.delegation",
+      "app.agents.card.fix-waiting",
+      "app.agents.card.fix-waiting-age",
       "app.agents.card.kind-orchestrator",
       "app.agents.card.kind-orchestrator-bench",
       "app.agents.card.kind-server",
@@ -128,6 +135,7 @@
       "app.agents.stat.agents",
       "app.agents.stat.agents-detail",
       "app.agents.stat.attention-detail",
+      "app.agents.stat.awaiting-age",
       "app.agents.stat.awaiting-detail",
       "app.agents.stat.cannot-be-called",
       "app.agents.stat.cannot-be-called-detail",
@@ -158,6 +166,10 @@
       "app.agents.policy-stat.policies",
       "app.agents.policy-stat.policies-detail",
       "app.agents.policy-stat.unread"
+    ],
+    "RESTAction/agents-policy-formdef": [
+      "app.agents.policy-create.no-form",
+      "app.agents.policy-kind-absent.title"
     ],
     "RESTAction/agents-servers": [
       "app.agents.chip.full-list",
@@ -300,6 +312,18 @@
     ]
   },
   "fields": {
+    "Alert/agent-form-unread": {
+      "description": "app.agents.form-unread.text",
+      "title": "app.agents.form-unread.title"
+    },
+    "Alert/agent-source-unread": {
+      "description": [
+        "app.agents.create.source-unread-denied",
+        "app.agents.create.source-unread-failed",
+        "app.agents.create.source-unread-missing"
+      ],
+      "title": "app.agents.create.source-unread-title"
+    },
     "Alert/agents-gateway-notice": {
       "description": [
         "app.agents.gateway-notice.body-absent",
@@ -313,6 +337,10 @@
     "Alert/agents-kind-absent": {
       "description": "app.agents.kind-absent.text",
       "title": "app.agents.kind-absent.title"
+    },
+    "Alert/agents-policy-form-unread": {
+      "description": "app.agents.policy-form-unread.text",
+      "title": "app.agents.policy-form-unread.title"
     },
     "Alert/agents-policy-kind-absent": {
       "description": "app.agents.policy-kind-absent.text",

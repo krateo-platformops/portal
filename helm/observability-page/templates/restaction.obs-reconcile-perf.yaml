@@ -51,11 +51,14 @@ spec:
       continueOnError: true
       errorKey: phasesError
   {{/* pctl => {data:[{p50_ms,p95_ms,p99_ms,avg_ms,n}]}; phases => {data:[{metric,mean_ms,samples}]}. */}}
+  {{/* TOO FEW SAMPLES (obs.samples, _samples.tpl): the p95 tile has no figure and no orange, and its suffix says why, by key. */}}
   filter: >
+    {{ include "obs.samples" . }}
+    (((.pctl.data) // [])[0].n // 0) as $n |
     { p50: (((.pctl.data) // [])[0].p50_ms // 0),
       p95: (((.pctl.data) // [])[0].p95_ms // 0),
       p99: (((.pctl.data) // [])[0].p99_ms // 0),
       avg: (((.pctl.data) // [])[0].avg_ms // 0),
-      n:   (((.pctl.data) // [])[0].n // 0),
+      n:   $n,
       phases: ((.phases.data) // []),
       failed: (((.pctlError // null) != null) or ((.phasesError // null) != null)) }

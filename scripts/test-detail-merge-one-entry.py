@@ -37,6 +37,8 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+from _liveparts import live_as_parts  # noqa: E402
 RESTACTIONS = ('marketplace-detail', 'blueprint-install-formdef', 'blueprint-install-origin')
 OVERLAY_AS = 'zz_portal_jqrun_main.go'
 DRIVER = os.path.join(HERE, 'snowplow-jqrun', 'main.go')
@@ -180,10 +182,10 @@ def base_input(cat, ops, live, reg):
         compdefs.append({'name': first + '-' + cdn, 'ns': 'team-' + cdn, 'version': '5.0.0', 'repo': first, 'url': url, 'chart': first, 'kind': first.title().replace('-', ''),
                          'apiVersion': 'composition.krateo.io/v1-0-0', 'resource': first.replace('-', '') + 's',
                          'status': {'conditions': [{'type': 'Ready', 'status': 'True'}], 'contents': []}})
-    return {'catalog': cat, 'catalogLive': live, 'operators': ops, 'registryIndex': reg, 'compdefs': compdefs, 'comps': {'items': []},
+    return live_as_parts({'catalog': cat, 'catalogLive': live, 'operators': ops, 'registryIndex': reg, 'compdefs': compdefs, 'comps': {'items': []},
             'records': [], 'rollout': {}, 'components': [], 'crds': [], 'reqNamespaces': [], 'reqNamespaceAccess': [], 'providerGroups': [], 'providerKinds': [],
             'providers': [], 'servedGroups': {'read': True, 'versions': ['v1-0-0']}, 'servedKinds': [{'kinds': [{'kind': 'Bp00'}]}], 'namespaces': [], 'targets': [], 'builderPrs': [], 'builderCds': [],
-            'crd': {'spec': {'versions': [{'name': 'v1alpha1', 'schema': {'openAPIV3Schema': {'properties': {'spec': {'properties': {}}}}}}]}}}
+            'crd': {'spec': {'versions': [{'name': 'v1alpha1', 'schema': {'openAPIV3Schema': {'properties': {'spec': {'properties': {}}}}}}]}}}, raw=False)
 
 
 def scenarios(inp):
@@ -201,10 +203,10 @@ def scenarios(inp):
     v('catalog entry holds non-objects', lambda x: x['catalog']['entries'].update({'bp-01': [1, None, 'x']}))
     v('operators missing', lambda x: x.pop('operators'))
     v('operators.entries is a string', lambda x: x['operators'].update(entries='x'))
-    v('catalogLive missing', lambda x: x.pop('catalogLive'))
-    v('catalogLive is an error list', lambda x: x.update(catalogLive=[{'message': 'timeout'}], catalogLiveError=[{'message': 'timeout'}]))
-    v('catalogLive.entries is a list', lambda x: x['catalogLive'].update(entries=[1]))
-    v('catalogLive entry not a list', lambda x: x['catalogLive']['entries'].update({'bp-00': 'x'}))
+    v('catalogLive missing', lambda x: [x.pop('catalogLive%d' % i, None) for i in range(8)])
+    v('catalogLive is an error list', lambda x: x.update(catalogLive0=[{'message': 'timeout'}], catalogLive0Error=[{'message': 'timeout'}]))
+    v('catalogLive.entries is a list', lambda x: x['catalogLive0'].update(entries=[1]))
+    v('catalogLive entry not a list', lambda x: x['catalogLive0']['entries'].update({'bp-00': 'x'}))
     v('registryIndex missing (no step)', lambda x: x.pop('registryIndex'))
     v('registryIndex is a list', lambda x: x.update(registryIndex=[1]))
     v('registryIndex error', lambda x: x.update(registryIndex={}, registryIndexError=[{'message': 'forbidden'}]))
@@ -255,7 +257,7 @@ class JqRunner:
 
 def count_entries(x):
     n = 0
-    for k in ('catalog', 'catalogLive', 'operators'):
+    for k in ('catalog', *['catalogLive%d' % i for i in range(8)], 'operators'):
         v = x.get(k)
         if isinstance(v, dict) and isinstance(v.get('entries'), dict):
             n += len(v['entries'])

@@ -105,7 +105,7 @@ MUTATIONS = [
      '{ resourceRefId: "dashboard-controls" }, { resourceRefId: "dashboard-main" } ] + (if $v.tenants and ((.isAdmin // false) or ((.available // false) | not)) then [ { resourceRefId: "dashboard-tenants-card" } ] else [] end) + [ { resourceRefId: "dashboard-footer" }',
      '{ resourceRefId: "dashboard-controls" } ] + (if $v.tenants and ((.isAdmin // false) or ((.available // false) | not)) then [ { resourceRefId: "dashboard-tenants-card" } ] else [] end) + [ { resourceRefId: "dashboard-main" }, { resourceRefId: "dashboard-footer" }', ['placement']),
     ('no visible link on a row', 'card.dashboard-tenants.yaml', '      inline: true\n', '', ['click']),
-    ('the count columns lose their minimum width', 'card.dashboard-tenants.yaml', '. + { minWidth: 84, stackBelow: 520 }', '. + { }', ['click']),
+    ('the count columns lose their minimum width', 'card.dashboard-tenants.yaml', '. + { minWidth: (if .valueKey == "unknown" then 112 else 84 end), stackBelow: 520 }', '. + { }', ['click']),
     ('full is not red', 'card.dashboard-tenants.yaml', 'if $c.full then { color: "red" } elif', 'if false then { color: "red" } elif', ['quota flag']),
     ('no quota reads as zero used', 'restaction.dashboard-tenants.yaml', 'elif ($per | length) == 0 then {state: "none"', 'elif ($per | length) == 0 then {state: "zero"', ['quota sum', 'quota flag', 'click']),
     ('a zero quota is a used one', 'restaction.dashboard-tenants.yaml', '(if $used == 0 then "zero" else "used" end)', '"used"', ['quota sum']),
@@ -516,6 +516,9 @@ def _():
     check('quota sum: used and limit are summed over the tenant\'s Namespaces, as numbers (cores, bytes)',
           (acme['cpu']['used'], acme['cpu']['hard'], acme['memory']['used'], acme['memory']['hard']), (3.5, 8, 7 * 1024 ** 3, 16 * 1024 ** 3))
     check('quota sum: the reading is words-free, in the unit the column header names (cores, GiB)', (acme['cpu']['reading'], acme['memory']['reading']), ('3.5 / 8', '7 / 16'))
+    check('quota sum: the reading also reaches the widget as a catalog message with numbers (cores in millicores, GiB in tenths), so the decimal mark follows the language',
+          [(acme[k]['readingKey'], acme[k]['readingParams']) for k in ('cpu', 'memory')],
+          [('app.dashboard.tenants.quota-cores', {'hard': 8000, 'used': 3500}), ('app.dashboard.tenants.quota-gib', {'hard': 160, 'used': 70})])
     check('quota sum: no namespace past 90% is neither high nor full', (acme['cpu']['hi'], acme['cpu']['full'], acme['memory']['hi'], acme['memory']['full']), (False, False, False, False))
     bare = next(r for r in out['rows'] if r['name'] == 'bare')
     check('quota sum: a tenant whose quotas limit neither is `none`, with no reading and no numbers',
@@ -558,6 +561,8 @@ def _():
     check('quota flag: the bar is filled to used/limit, summed (11%, 90%), the reading above it with no words, the tooltip the percent alone',
           [(c[t]['cpu']['stringValue'], c[t]['cpu']['label'], c[t]['cpu']['tooltip']) for t in ('acme', 'zed')],
           [('11', '4.8 / 44', '11%'), ('90', '9 / 10', '90%')])
+    check('quota flag: the meter carries the reading by key and params beside the literal',
+          [(c['acme']['cpu']['labelKey'], c['acme']['cpu']['labelParams']) for _ in (0,)], [('app.dashboard.tenants.quota-cores', {'hard': 44000, 'used': 4800})])
     # FULL: a namespace at its limit is red, ahead of orange, and a roomy namespace beside it does not hide it.
     qs = [quota('tenant-a1', {'requests.cpu': '4'}, {'requests.cpu': '4'}), quota('tenant-a2', {'requests.cpu': '40'}, {'requests.cpu': '1'}), quota('tenant-z', {'requests.cpu': '1'}, {'requests.cpu': '3'})]
     out = tenants(ns, comps('tenant-a1', healthy=1), qs)
@@ -652,7 +657,7 @@ def _():
           ([('open-tenant', True)], [{'id': 'open-tenant', 'type': 'navigate', 'pathValueKey': 'route'}]))
     check('click: a column in which every tenant has 0 is not drawn (Tenant, Ready, Not ready, Drifting and Paused stay), and with no quota anywhere neither are CPU and Memory', [c['valueKey'] for c in table['columns']], ['tenant', 'ready', 'notReady', 'drifting', 'paused'])
     check('click: every count column that is drawn leaves the table on a phone (stackBelow), so the tenant\'s name is not cut', [c.get('stackBelow') for c in table['columns'] if c['valueKey'] not in ('tenant', 'cpu', 'memory')], [520] * len([c for c in table['columns'] if c['valueKey'] not in ('tenant', 'cpu', 'memory')]))
-    check('click: every count column that is drawn has a minimum width, so its title is not cut', [c.get('minWidth') for c in table['columns'] if c['valueKey'] not in ('tenant', 'cpu', 'memory')], [84] * len([c for c in table['columns'] if c['valueKey'] not in ('tenant', 'cpu', 'memory')]))
+    check('click: every count column that is drawn has a minimum width, so its title is not cut (Unknown has more: its Italian title, Sconosciuta, is the longest single word)', [(c['valueKey'], c.get('minWidth')) for c in table['columns'] if c['valueKey'] not in ('tenant', 'cpu', 'memory')], [(c['valueKey'], 112 if c['valueKey'] == 'unknown' else 84) for c in table['columns'] if c['valueKey'] not in ('tenant', 'cpu', 'memory')])
     qout = tenants(ns, comps('tenant-a1', healthy=1, failed=1, drift=1, unknown=1, paused=1), [quota('tenant-a1', {'requests.cpu': '1', 'requests.memory': '16Gi'}, {'requests.cpu': '500m', 'requests.memory': '0'})])
     table = resolved('dashboard-tenants-table', 'Table', qout)
     check('click: the columns, in the order of the mockup, with the quota columns once a tenant has a reading', [c['valueKey'] for c in table['columns']], ['tenant', 'ready', 'notReady', 'drifting', 'unknown', 'paused', 'cpu', 'memory'])

@@ -86,6 +86,43 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: accessRolesError
+    {{/* TAKE ACCESS AWAY. The role bindings of the cluster, read AS THE CALLER (no endpoint), one page of at most 500, so each row the groups service names can be told apart: made by the
+         portal itself (label krateo.io/managed-by=portal-access) or set up outside it, and whether another binding still uses the same Role. A caller who may not list role bindings, or a
+         list that has another page, leaves the rows "not checked", never "outside the portal". Nothing is dialled without a group id. */}}
+    - name: grantBindings
+      dependsOn:
+        name: group
+        iterator: '[ ((.group // {}) | if type == "array" then (.[0] // {}) else . end | objects) as $g | select(($g.id // "") != "") | { id: $g.id } ]'
+      path: /apis/rbac.authorization.k8s.io/v1/rolebindings?limit=500
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: grantBindingsError
+      filter: '{ items: [ .grantBindings.items[]? | { name: (.metadata.name // ""), namespace: (.metadata.namespace // ""), managed: (((.metadata.labels // {})["krateo.io/managed-by"] // "") == "portal-access"), roleKind: (.roleRef.kind // ""), roleName: (.roleRef.name // ""), groups: [ (.subjects // [])[]? | select(.kind == "Group") | (.name // "") ] } ], truncated: ((.grantBindings.metadata.continue // "") != "") }'
+    {{/* The right to delete a role binding, and a Role, in each namespace the rows name, as the caller (snowplow's access stage: RBAC only; no answer leaves the action usable and the apiserver decides). */}}
+    - name: mayDeleteBindings
+      dependsOn:
+        name: group
+        iterator: '[ ((.group // {}) | if type == "array" then (.[0] // {}) else . end | objects) as $g | select(($g.id // "") != "") | ($g.boundTo // [])[]? | select(.kind == "RoleBinding" and (.namespace // "") != "") | .namespace ] | unique | map({ namespace: . })'
+      continueOnError: true
+      errorKey: mayDeleteBindingsError
+      access:
+        verb: delete
+        group: rbac.authorization.k8s.io
+        resource: rolebindings
+        namespace: ${ .namespace }
+    - name: mayDeleteRoles
+      dependsOn:
+        name: group
+        iterator: '[ ((.group // {}) | if type == "array" then (.[0] // {}) else . end | objects) as $g | select(($g.id // "") != "") | ($g.boundTo // [])[]? | select(.kind == "RoleBinding" and (.namespace // "") != "") | .namespace ] | unique | map({ namespace: . })'
+      continueOnError: true
+      errorKey: mayDeleteRolesError
+      access:
+        verb: delete
+        group: rbac.authorization.k8s.io
+        resource: roles
+        namespace: ${ .namespace }
 {{- else }}
     []
 {{- end }}
@@ -127,6 +164,9 @@ spec:
       | ([ {{ (.Values.declaredKinds | default list) | toJson }}[] | select(.kind == $k) ][0]) as $d
       | if ($d == null) or (.name // "") == "" or (.namespace // "") == "" then ""
         else "/resources/" + .namespace + "/" + $d.apiVersion + "/" + $d.plural + "/" + .name end;
+    # TAKE ACCESS AWAY: what each row the groups service names allows. The access stage's answer is a list, one entry per namespace asked; a namespace it did not answer is absent (unknown, not "no").
+    def accessByNs($v): ([ ($v // empty) | [ . ] | flatten | .[] | objects ] | map({ key: (.namespace // ""), value: (.allowed == true) }) | from_entries);
+    def levelOf($roleName): ($roleName | split("-") | .[-1]) | if . == "viewer" or . == "operator" or . == "editor" then . else "" end;
     def cond($c): ($c.attribute // "") + " = " + ($c.value // "");
     def condp($c): ($c.attribute // "") + ": " + ($c.value // "");
     def ruleLine:
@@ -156,8 +196,15 @@ spec:
     | ((.all // {}) | if type == "array" then (.[0] // {}) else . end | if type == "object" then . else {} end) as $all
     | (.groupError // null) as $e
     | (.peopleError // null) as $pe
+    | (.allError // null) as $ae
+    | (if (($p.total // null) | type) == "number" then $p.total elif (($g.people // null) | type) == "number" then $g.people else null end) as $count
     | ($e | codes) as $c
     | ({{ if $configured }}false{{ else }}true{{ end }}) as $unset
+    | ((.grantBindings // {}) | if type == "array" then (.[0] // {}) else . end | if type == "object" then . else {} end) as $gbAns
+    | (($gbAns.items // []) | if type == "array" then . else [] end) as $gbi
+    | ((.grantBindingsError // null) != null or ($gbAns.truncated // false) or ((.grantBindings // null) == null)) as $gbUnread
+    | accessByNs(.mayDeleteBindings) as $mayB
+    | accessByNs(.mayDeleteRoles) as $mayR
     | ($unset or ($e | says("not_configured")) or (($c | index(501)) != null)) as $notConfigured
     | (($c | index(404)) != null or ($e | says("not_found"))) as $missing
     | (($e | errCause) != "" and ($notConfigured | not) and ($missing | not)) as $failedRead
@@ -187,7 +234,7 @@ spec:
           name: ($g.name // ""),
           hasDescription: ($g | has("description")),
           description: ($g.description // ""),
-          people: (if ($g | has("people")) then ($g.people | tostring) else "" end),
+          people: (if $count != null then ($count | tostring) else "" end),
           peopleMore: (($g.peopleMore // $p.peopleMore // false)),
           bindings: ($g.bindings // 0),
           note: (if ($g.protected // false) then "protected" elif ($g.fromInstallation // false) then "settings" else "" end),
@@ -207,8 +254,9 @@ spec:
           canPeople: (($g.can.change // false) and ($allows | index("people")) != null),
           canRemove: (($g.can.change // false) and ((($allows | index("people")) != null) or (($allows | index("removePeople")) != null))),
           canDescribe: (($g.can.change // false) and ($allows | index("describe")) != null),
-          tooLarge: ((($g.peopleMore // false) == true) or ((($g.people | type) == "number") and $g.people > 10000)),
-          countKnown: (($g | has("people")) and (($g.people | type) == "number") and ((($g.peopleMore // false) | not))),
+          tooLarge: ((($g.peopleMore // false) == true) or (($count != null) and $count > 10000)),
+          insideUnread: ((($ae | errCause) != "") and ($failed | not) and ($notConfigured | not)),
+          countKnown: (($count != null) and ((($g.peopleMore // false) | not))),
           canDelete: (($g.can.change // false) and ($allows | index("delete")) != null),
           canCreateInside: (($g.can.change // false) and ($allows | index("createInside")) != null)
         },
@@ -244,7 +292,7 @@ spec:
         refused: ((.refused // "") | tostring | split("@")[0] | if . == "in_use" or . == "people_changed" then . else "" end),
         effectAlert: { type: "info", message: (effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) | .text), messageKey: (effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) | .key), messageParams: (effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) | .params) },
         deleteConfirmation: (effectGroup(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) as $ef
-          | (($g.people // 0) | tonumber? // 0) as $n
+          | ($count // 0) as $n
           | {
               title: ("Delete " + ($g.name // "") + "?"),
               titleKey: "app.groups.group-delete.confirm-title",
@@ -267,6 +315,9 @@ spec:
         # `peopleUnread` is true when the people read failed and the group itself was read; the card then says so instead of "No one is in this group yet".
         peopleUnread: ((($pe | errCause) != "") and ($failed | not)),
         peopleUnreadCause: ($pe | readCauseSlug),
+        # THE LIST OF ALL GROUPS FAILED IS NOT "NO GROUP IS INSIDE THIS ONE": `inside` (and what blocks a delete) come from it, so when it could not be read the page says
+        # so and does not offer the delete as harmless.
+        insideUnread: ((($ae | errCause) != "") and ($failed | not) and ($notConfigured | not)),
         peopleShown: (($p.items // []) | length),
         peopleCut: ((($p.next // "") | tostring) != ""),
         peopleMore: ((($g.peopleMore // $p.peopleMore // false))),
@@ -275,7 +326,26 @@ spec:
         effect: effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end),
         rules: [ ($g.rules // [])[]? | ruleLine + { decides: (.decides // false) } ],
         boundHidden: ((((($g.bindings // 0) | tonumber? // 0)) - (($g.boundTo // []) | length)) | if . > 0 then . else 0 end),
-        boundTo: [ ($g.boundTo // [])[]? | { kind: (.kind // ""), name: (.name // ""), namespace: (.namespace // "") } | . + { href: bindingHref } ]
+        boundTo: [ ($g.boundTo // [])[]? | { kind: (.kind // ""), name: (.name // ""), namespace: (.namespace // "") } | . + { href: bindingHref }
+                   | . as $r
+                   # What the portal made itself (its label, a Role it references, this group among the subjects) can be taken away; any other row is "outside"; a row that could not be told is "unchecked".
+                   | ([ $gbi[] | select(.name == $r.name and .namespace == $r.namespace) ][0]) as $b
+                   | (if $r.kind != "RoleBinding" or $r.namespace == "" then "outside"
+                      elif $gbUnread or $b == null then "unchecked"
+                      elif $b.managed and $b.roleKind == "Role" and (($b.groups | index($g.name)) != null) then "own"
+                      else "outside" end) as $state
+                   | (if $state == "own" then ([ $gbi[] | select(.roleKind == "Role" and .roleName == $b.roleName and .namespace == $b.namespace and .name != $b.name) ] | length > 0) else false end) as $shared
+                   | (if $state != "own" then false
+                      elif ($mayB[$r.namespace] == false) or (($shared | not) and ($mayR[$r.namespace] == false)) then true else false end) as $denied
+                   | . + { grant: $state, bindingName: (if $state == "own" then $b.name else "" end), roleName: (if $state == "own" then $b.roleName else "" end),
+                           level: (if $state == "own" then levelOf($b.roleName) else "" end), roleShared: ($shared | tostring),
+                           removeBlocked: (if $state != "own" or $denied then "true" else "false" end),
+                           removeReasonKey: (if $state == "outside" then "app.groups.group-bound.remove-outside" elif $state == "unchecked" then "app.groups.group-bound.remove-unchecked" elif $denied then "app.groups.group-bound.remove-denied" else "" end),
+                           groupName: ($g.name // ""), removeReasonParams: { namespace: $r.namespace },
+                           # What the row says first: for an access the portal made, the level and the place (the binding's own name is long and alike across rows); any other row keeps its name.
+                           title: (if $state == "own" then ("Access in " + $r.namespace) else $r.name end),
+                           titleKey: (if $state == "own" then "app.groups.group-bound.own-title" else "" end),
+                           titleParams: { level: (if $state == "own" then levelOf($b.roleName) else "" end), namespace: $r.namespace } } ]
                  | sort_by(if .kind == "RoleBinding" then 0 elif .kind == "ClusterRoleBinding" then 1 else 2 end),
         inside: [ ($all.items // [])[]? | select((.parentId // "") == ($g.id // "x")) | { id: (.id // ""), name: (.name // "") } ]
       }

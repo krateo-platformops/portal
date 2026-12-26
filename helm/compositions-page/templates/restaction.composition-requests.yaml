@@ -1,0 +1,128 @@
+{{/* Data source for the service desk side of ONE composition's page (/compositions/{namespace}/{name}): the requests raised for it through "Raise a request" in the "..." menu.
+     A copy of the incident page's incident-tickets, for a composition, and for the same reason it is its own RESTAction: the requests are read under a userAccessFilter, and snowplow
+     never caches a RESTAction with one (snowplow#561), so while they lived in composition-detail the WHOLE page would have no refresh key. Here only the card that reads this
+     (through composition-requests-slot) is reload-only.
+
+     THE LABEL IS THE COMPOSITION'S UID: the raise form writes `krateo.io/composition-uid: <uid>`, never the name (a name may pass the 63 characters a label value holds, and a uid names
+     this composition and not a later one that reuses the name). So the composition is read first, AS THE CALLER (no userAccessFilter, no endpointRef), at the plural discovery names for
+     its kind: the same two steps the raise form takes (service-desk-page request-raise-context). A composition the caller cannot read has no uid here and no card.
+
+     The requests live in each organisation's own namespace, so the cluster-scope list runs under a userAccessFilter as service-desk-page's queue does: snowplow lists with its own
+     ServiceAccount and keeps only the objects in namespaces where the CALLER may list zendeskrequests. That refilter is snowplow's RBAC evaluator, not jq. A literal path: nothing to
+     gate, and a cluster without the kind answers 404, which hides the card. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: composition-requests
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    - name: compositionApi
+      dependsOn:
+        name: ""
+        iterator: >-
+          [ { apiVersion: (.apiVersion // ""), kind: (.kind // ""), namespace: (.namespace // ""), name: (.name // "") }
+          | select((.apiVersion | type) == "string" and (.kind | type) == "string" and (.namespace | type) == "string" and (.name | type) == "string"
+                   and .kind != "" and .namespace != "" and .name != "" and (.apiVersion | test("^[a-z0-9.-]+/[a-z0-9.-]+$")))
+          | { group: (.apiVersion | split("/") | .[0]), version: (.apiVersion | split("/") | .[1]) } ]
+      path: ${ "/apis/" + .group + "/" + .version }
+      verb: GET
+      continueOnError: true
+      errorKey: compositionApiError
+    - name: composition
+      dependsOn:
+        name: compositionApi
+        iterator: >-
+          [ (.kind // "") as $k | (.namespace // "") as $ns | (.name // "") as $n | (.apiVersion // "") as $av
+          | ((.compositionApi // {}) | if type == "array" then (.[0] // {}) else . end) as $api
+          | (($api.groupVersion // "") | tostring) as $gv
+          | ([ ($api.resources // [])[]? | select(.kind == $k and ((.name // "") | contains("/") | not)) ] | first // null) as $r
+          | select($r != null and $gv == $av and ($gv | test("^[a-z0-9.-]+/[a-z0-9.-]+$")) and (($r.name // "") | test("^[a-z0-9.-]+$")))
+          | { group: ($gv | split("/") | .[0]), version: ($gv | split("/") | .[1]), plural: $r.name, namespace: $ns, name: $n } ]
+      path: ${ "/apis/" + .group + "/" + .version + "/namespaces/" + .namespace + "/" + .plural + "/" + .name }
+      verb: GET
+      continueOnError: true
+      errorKey: compositionError
+    - name: zendeskRequests
+      path: /apis/{{ include "servicedesk.zendeskRequestAPIVersion" . }}/zendeskrequests
+      verb: GET
+      userAccessFilter:
+        verb: list
+        group: {{ include "servicedesk.zendeskGroup" . }}
+        resource: zendeskrequests
+        namespaceFrom: .metadata.namespace
+      continueOnError: true
+      errorKey: zendeskRequestsError
+  {{/* Literal `|` block: the filter carries `#` comments, which a folded block would join into */}}
+  {{/* one line and so comment out the rest of the program. */}}
+  filter: |
+    {{- include "servicedesk.requestDefs" . | nindent 4 }}
+    def str: if type == "string" then . else "" end;
+    (.name | str) as $n
+    | (.namespace | str) as $ns
+    | (.apiVersion | str) as $av
+    | (.kind | str) as $k
+    # THE COMPOSITION, only when the read came back AND is the one asked for, with the uid the label is.
+    | ((.composition // null) | if type == "array" then (.[0] // null) else . end
+       | if type == "object" and ((.metadata.name // "") == $n) and $n != "" and ((.metadata.namespace // "") == $ns) and ((.kind // "") == $k) and ((.apiVersion // "") == $av)
+            and ((.metadata.uid // "") | str) != "" then . else null end) as $c
+    | ($c != null) as $exists
+    | (($c.metadata.uid // "") | str) as $uid
+    | ((.zendeskRequestsError // null) | if . == null then [] elif type == "array" then . else [.] end) as $tErrs
+    | ($tErrs | map(if type == "object" then ((.message // .reason // tojson) | tostring) else tostring end) | join("; ")) as $tErrText
+    # The reason the note gives is one of a few fixed words, never the error's own text: a transport error carries the address it dialled. (A refused read is its own state, `denied`, above.)
+    | ($tErrText | if test("timeout|timed out|deadline exceeded"; "i") then "timeout" elif test("connection refused|no such host|dial tcp|connection reset|unreachable|EOF|unavailable"; "i") then "unreachable" else "other" end) as $tReason
+    | ({ timeout: "the read timed out", unreachable: "the source could not be reached", other: "an unexpected error" }[$tReason]) as $tCause
+    | ([ $tErrs[] | objects | (.code // empty) ]) as $tCodes
+    | ([ $tErrs[] | objects | (.reason // empty) ]) as $tReasons
+    | (((.zendeskRequests // null) | type) == "object" and (((.zendeskRequests.items // null) | type) == "array")) as $ticketsRead
+    | (if $ticketsRead then "read"
+       elif ($tErrs | length) == 0 then "none"
+       elif ($tCodes | index(404)) != null or ($tReasons | index("NotFound")) != null
+            or ($tErrText | test("could not find the requested resource|no matches for"; "i")) then "absent"
+       elif ($tCodes | index(403)) != null or ($tReasons | index("Forbidden")) != null
+            or ($tErrText | test("forbidden"; "i")) then "denied"
+       else "error" end) as $ticketsState
+    # The state, label and colour of each request come from _zendesk.tpl — a byte-for-byte copy of
+    # service-desk-page's, so this card and the service desk cannot disagree about a request.
+    | ([ (if $ticketsRead then .zendeskRequests.items else [] end)[]
+         | select(type == "object" and (((.metadata.labels // {})["krateo.io/composition-uid"] // "") == $uid) and $uid != "")
+         | requestView
+         | . + { sortKey: (if .updated != "" then .updated elif .created != "" then .created else .portalCreated end) } ]
+       | sort_by(.sortKey) | reverse
+       | map({ name, namespace,
+               subject: (if .subject != "" then .subject else .name end),
+               label, labelKey, color,
+               zendesk: (if .id != "" then ("#" + .id) else "No request number yet" end),
+               zendeskKey: (if .id != "" then "" else "app.compositions.requests.no-zendesk-number" end),
+               updatedAt: .sortKey })) as $tickets
+    | {
+        name: $n,
+        namespace: $ns,
+        ticketRows: $tickets,
+        # The card's one line, when it has no rows to show: none yet, a refused read, or a read that failed — three different things, never drawn as one.
+        ticketsNote: (if $ticketsState == "read" then (if ($tickets | length) == 0 then "No support requests for this composition yet." else "" end)
+                      elif $ticketsState == "denied" then "Your access to service desk requests could not be confirmed."
+                      elif $ticketsState == "error" then ("Couldn’t read the support requests for this composition (" + $tCause + ").")
+                      else "" end),
+        # The note's words are catalog messages too (the English above is the fallback); `ticketsNoteParams` carries the one value they take: `reason`, one of timeout, unreachable, other (the message picks the words for it, so the reason reads in the viewer's language).
+        ticketsNoteKey: (if $ticketsState == "read" then (if ($tickets | length) == 0 then "app.compositions.requests.none" else "" end)
+                         elif $ticketsState == "denied" then "app.compositions.requests.access-unconfirmed"
+                         elif $ticketsState == "error" then "app.compositions.requests.read-failed"
+                         else "" end),
+        ticketsNoteParams: { reason: $tReason },
+        ticketsState: $ticketsState,
+        # What Retry re-reads: the composition itself, as the caller (the same GET the Relations card's Retry makes); the plural is the one discovery names for its kind.
+        gvr: { apiVersion: $av,
+               resource: (((.compositionApi // {}) | if type == "array" then (.[0] // {}) else . end | .resources // []) | [ .[]? | select(.kind == $k and ((.name // "") | contains("/") | not)) ] | (first // {}) | (.name // "")),
+               name: $n, namespace: $ns },
+        sections: {
+          # The card, wherever this cluster serves ZendeskRequest: not on a 404, and not for a composition the caller could not read.
+          tickets: ($exists and ($ticketsState | IN("read", "denied", "error"))),
+          # Retry only for a read that FAILED, not one that was refused: asking again changes nothing for a refusal.
+          retry: ($exists and $ticketsState == "error"),
+          ticketRows: (($tickets | length) > 0)
+        }
+      }

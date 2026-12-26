@@ -8,7 +8,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, namespace, apiVersion, kind, resview]
+  keyExtras: [name, namespace, apiVersion, kind, resview, plural]
   apiRef:
     name: composition-resources
     namespace: {{ $.Values.namespace }}

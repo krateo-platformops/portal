@@ -29,12 +29,18 @@ spec:
         successMessage: Submitted
         successMessageKey: app.blueprint-onboarding.reject.again-done
         errorMessage: '${ {{ include "blueprint.guardRefusal" . }}  }'
+        errorMessageCases:
+        - status: '409'
+          when: '${ (.response.message // "") | test("the object has been modified") }'
+          key: app.blueprint-onboarding.record.changed
+        onErrorSetExtras:
+          lostRace: changed
         payload: {}
         payloadToOverride:
         - { name: 'data["chart.at"]', value: '${ now | todate }' }
   widgetDataTemplate:
   - forPath: actions.rest[0].payload
-    expression: '${ { data: { "rejected.by": null, "rejected.at": null, "rejected.version": null, "rejected.digest": null, "rejected.reason": null, "chart.by": (.username // "") } } }'
+    expression: '${ { data: { "rejected.by": null, "rejected.at": null, "rejected.version": null, "rejected.digest": null, "rejected.reason": null, "chart.by": (.username // "") } } + {{ include "blueprint.rvMeta" . }} }'
   - forPath: disabled
     expression: '${ (.username // "") == "" }'
   resourcesRefs:

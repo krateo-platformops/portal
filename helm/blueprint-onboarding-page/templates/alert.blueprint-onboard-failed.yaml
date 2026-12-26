@@ -17,11 +17,18 @@ spec:
     type: error
     showIcon: true
     title: The chart could not be resolved
+    description: ''
   widgetDataTemplate:
   - forPath: title
     expression: '${ .failure.title // "The chart could not be resolved" }'
   - forPath: description
     expression: '${ .failure.summary // "" }'
+  - forPath: titleKey
+    expression: '${ .failure.titleKey // "" }'
+  - forPath: descriptionKey
+    expression: '${ .failure.summaryKey // "" }'
+  - forPath: descriptionParams
+    expression: '${ .failure.summaryParams // {} }'
   - forPath: rows
     expression: '${ if (.failure.detail // "") != "" then [ .failure.detail ] else [] end }'
   resourcesRefs:

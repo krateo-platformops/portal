@@ -230,8 +230,18 @@ def main():
     check('Pause carries its reason sentence as a literal that holds for Pause and Resume (the key says which)', pause['spec']['widgetData']['disabledReason'], 'You don’t have permission to pause or resume this composition.')
     check('Pause has no template for the literal (the lint wants it static beside the computed key)', [t for t in pause['spec'].get('widgetDataTemplate', []) if t.get('forPath') == 'disabledReason'], [])
     check('Delete carries its reason sentence', dele['spec']['widgetData']['disabledReason'], 'You don’t have permission to delete this composition.')
-    check('Pause and Delete grey only on an explicit no: `== false`, never `!= true`', [t['expression'] for t in dele['spec']['widgetDataTemplate'] + pause['spec']['widgetDataTemplate'] if t['forPath'] == 'disabled'],
-          ['${ .may.delete == false }', '${ .may.pause == false }'])
+    # The one agreed exception to "an explicit no only": a write waits while the version the composition is on could not be checked (`.writeUnknown`), because
+    # a write made then could move the composition to another version. Everything else is `== false`; `!= true` would grey a button that has no answer.
+    check('Pause and Delete grey only on an explicit no (`== false`, never `!= true`) or while the version is unknown (`.writeUnknown == true`)',
+          [t['expression'] for t in dele['spec']['widgetDataTemplate'] + pause['spec']['widgetDataTemplate'] if t['forPath'] == 'disabled'],
+          ['${ (.may.delete == false) or (.writeUnknown == true) }', '${ (.may.pause == false) or (.writeUnknown == true) }'])
+    for label, ctx, dis in [('the version is unknown, access allowed', {'may': {'delete': True, 'pause': True}, 'detail': {}, 'writeUnknown': True}, True),
+                            ('the version is unknown, no answer on access', {'may': {'delete': None, 'pause': None}, 'detail': {}, 'writeUnknown': True}, True),
+                            ('the version is known, no answer on access', {'may': {'delete': None, 'pause': None}, 'detail': {}, 'writeUnknown': False}, False),
+                            ('no writeUnknown at all', {'may': {'delete': None, 'pause': None}, 'detail': {}}, False)]:
+        check(f'Delete, {label}: disabled', jq(template(dele, 'disabled'), ctx), dis)
+        check(f'Pause, {label}: disabled', jq(template(pause, 'disabled'), ctx), dis)
+    check('Delete, the version is unknown: the reason names it', jq(template(dele, 'disabledReasonKey'), {'may': {'delete': True}, 'detail': {}, 'writeUnknown': True}), 'app.compositions.write.version-unknown')
 
     floor = yaml.safe_load(open(os.path.join(CHART, 'Chart.yaml').replace('Chart.yaml', 'Chart.yaml')).read().replace('CHART_VERSION', '0.0.0'))['annotations']
     check('floor', floor['krateo.io/requires-core-provider'], '>= 2.13.180')

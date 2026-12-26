@@ -1,5 +1,7 @@
-{{/* "Create composition", in the empty state (CMP-2): opens the blueprint picker, a Drawer of the blueprints THIS caller may create a composition from
-     (restaction.createable-blueprints, read as the caller). The header's own Create composition button is the shell's (portal chart). */}}
+{{/* "Create composition", in the page header and in the empty state (CMP-2): opens the blueprint picker, a Drawer of the blueprints THIS caller may create a composition from
+     (restaction.createable-blueprints, read as the caller). It is locked, with the reason on hover and focus, when that read answered and the caller may create from NO
+     blueprint: may list none (`denied`), or may create in no namespace (`noNamespace`), the two answers the Dashboard's own button also acts on. A button that opens a picker with nothing to offer is not drawn usable,
+     as the Dashboard's is not. With no answer (the read failed, or the marker of a failed apiRef) it stays usable and the picker says what it finds. */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -7,9 +9,15 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
+    "krateo.io/api-ref-on-error": "template"
 spec:
   keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
+  apiRef:
+    name: createable-blueprints
+    namespace: {{ $.Values.namespace }}
   widgetData:
+    disabledReason: No blueprints are shared with you yet. Ask an administrator for access.
+    disabledReasonKey: app.compositions.picker.none-shared
     label: Create composition
     labelKey: app.compositions.empty.create
     icon: fa-plus
@@ -24,6 +32,11 @@ spec:
           title: Create composition
           titleKey: app.compositions.picker.title
           size: default
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ (.readFailed == false) and ((.denied == true) or (.noNamespace == true)) }'
+    - forPath: disabledReasonKey
+      expression: '${ if (.noNamespace == true) then "app.compositions.picker.no-namespace" else "app.compositions.picker.none-shared" end }'
   resourcesRefs:
     items:
       - id: compositions-picker

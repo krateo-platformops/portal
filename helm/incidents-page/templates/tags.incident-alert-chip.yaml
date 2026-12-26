@@ -38,6 +38,7 @@ spec:
     name: incident-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
+    size: small
     text: ' '
   widgetDataTemplate:
     - forPath: text
@@ -62,6 +63,7 @@ spec:
     name: incident-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
+    size: small
     text: ' '
   widgetDataTemplate:
     - forPath: text
@@ -88,6 +90,7 @@ spec:
     name: incident-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
+    size: small
     text: ' '
   widgetDataTemplate:
     - forPath: text
@@ -114,6 +117,7 @@ spec:
     name: incident-detail
     namespace: {{ $.Values.namespace }}
   widgetData:
+    size: small
     text: ' '
   widgetDataTemplate:
     - forPath: text

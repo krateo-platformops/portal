@@ -207,7 +207,7 @@ def tenants_by_checks():
         lab = {a['name']: a for a in [d for d in render(chart, by) if d['kind'] == 'RESTAction' and d['metadata']['name'] == name][0]['spec']['api']}
         check(f'{name}: no platformNs step in the default mode', [n for n in plain if n.startswith('platform') and n != 'platformNs'] + (['platformNs'] if 'platformNs' in plain else []), [])
         check(f'{name}: the two steps with tenantsBy=label', [n for n in lab if n in ('platformCrds', 'platformNs')], ['platformCrds', 'platformNs'])
-        check(f'{name}: it reads the Namespaces the way the menu does (same userAccessFilter, same order)', platform_steps_like_menu(lab, menu_steps), True)
+        check(f'{name}: it reads the kinds and the Namespaces the way the menu does (same userAccessFilter, same discovery, same order)', platform_steps_like_menu(lab, menu_steps), True)
     # A person who may not list Namespaces cluster-wide but may read in one unlabelled namespace: the filtered list holds that namespace only, and that is
     # what `~platform` gives on the page (the control: the old plain step has no userAccessFilter, so it is not the menu's read).
     page = filter_of('dashboard-page', 'dashboard-since', by)
@@ -231,9 +231,15 @@ def platform_steps_like_menu(lab, menu_steps):
         same_crds = crds['userAccessFilter'] == menu_steps['crds']['userAccessFilter'] and crds['path'] == menu_steps['crds']['path']
         want = dict(menu_steps['namespaces']['userAccessFilter'])
         got = dict(nss['userAccessFilter'])
-        same_ns = (got.pop('resourcesFrom').replace('platformCrds', 'crds') == want.pop('resourcesFrom') and got == want
-                   and nss['path'] == menu_steps['namespaces']['path'] and nss.get('dependsOn', {}).get('name') == 'platformCrds')
-        return bool(same_crds and same_ns)
+        same_ns = (got.pop('resourcesFrom').replace('platformCrds', 'crds').replace('platformSharedKinds', 'sharedKinds') == want.pop('resourcesFrom') and got == want
+                   and nss['path'] == menu_steps['namespaces']['path'] and nss.get('dependsOn', {}).get('name') == 'platformSharedKinds')
+        # the kinds the discovery names, read as the caller: the menu's own two steps under the platform names
+        sv, sk = lab['platformSharedVersions'], lab['platformSharedKinds']
+        same_disc = (sv['path'] == menu_steps['sharedVersions']['path'] and sv['dependsOn']['name'] == 'platformCrds'
+                     and sv['filter'].replace('platformSharedVersions', 'sharedVersions') == menu_steps['sharedVersions']['filter']
+                     and sk['path'] == menu_steps['sharedKinds']['path'] and sk['dependsOn'] == {'name': 'platformSharedVersions', 'iterator': '.platformSharedVersions'}
+                     and sk['filter'].replace('platformSharedKinds', 'sharedKinds') == menu_steps['sharedKinds']['filter'])
+        return bool(same_crds and same_ns and same_disc)
     except KeyError:
         return False
 

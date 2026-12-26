@@ -223,6 +223,15 @@ def main():
     ids = lambda st: [i['resourceRefId'] for i in tpl(body, st, 'items')]  # noqa: E731
     check('stage 1: the level it stands at, then the three stages', ids(state(rollout=PASSED)), ['blueprint-expose-level', 'blueprint-expose-stage-1', 'blueprint-expose-stage-2', 'blueprint-expose-stage-3'])
     check('a reason is drawn after the level', ids(state(rollout={}))[:2], ['blueprint-expose-level', 'blueprint-expose-why'])
+    # The reason's sentence (Alert/blueprint-expose-why): a catalog key chosen from the reason the RESTAction names; evaluated here, then broken once.
+    why = DOCS[('Alert', 'blueprint-expose-why')]
+    why_key = lambda st: tpl(why, st, 'descriptionKey')  # noqa: E731
+    got_keys = (why_key(state(rollout={})), why_key(state(record=rec(approved=None), rollout=PASSED)), why_key(state(record=None, rollout=PASSED)), why_key(state(rollout=PASSED)))
+    want_keys = ('app.blueprint-onboarding.expose.why-test', 'app.blueprint-onboarding.expose.why-approve', 'app.blueprint-onboarding.expose.why-unread', 'app.blueprint-onboarding.expose.why-test')
+    check('the reason is a catalog key: not tested, not approved, not read; a reason-less state falls back to the commonest', got_keys, want_keys)
+    why_expr = [t['expression'] for t in why['spec']['widgetDataTemplate'] if t['forPath'] == 'descriptionKey'][0]
+    broken = why_expr.replace('.whyReason', '.whyReasonX')
+    check('CONTROL: the check turns red when the widget reads another field', tuple(jq(expr(broken), st) for st in (state(rollout={}), state(record=rec(approved=None), rollout=PASSED), state(record=None, rollout=PASSED), state(rollout=PASSED))) != want_keys, True)
     lvl = DOCS[('Alert', 'blueprint-expose-level')]
     check('the level is "Approved here" with who approved it; Krateo certified is never claimed here', (lvl['spec']['widgetData']['tagKey'], tpl(lvl, state(rollout=PASSED), 'descriptionParams')['by'] != '', 'certified' in json.dumps(lvl)), ('app.blueprint-onboarding.expose.level-title', True, False))
     check('no approval, no level', 'blueprint-expose-level' in ids(state(record=rec(approved=None), rollout=PASSED)), False)

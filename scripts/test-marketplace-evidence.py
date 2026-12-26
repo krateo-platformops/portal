@@ -93,14 +93,14 @@ def main():
     o = run(records=[])
     expect('no record: every criterion says no evidence', [r['color'] for r in grp(o)['approved']['rows']], ['gray', 'gray', 'gray'])
     o = run(records=[], recordsError=[{'code': 403}])
-    expect('CONTROL records not readable: no panel', (o['evidence']['show'], grp(o)['approved']), (False, None))
+    expect('records refused (403): the panel says it could not be read, with the grid words; no row says missing', (o['evidence']['show'], grp(o)['approved']['head']['titleKey'], grp(o)['approved']['rows']), (True, 'app.marketplace.grid.approved-denied', []))
     o = run(e=entry(certified=True), records=[], recordsError=[{'code': 403}])
     expect('Krateo certified is the entry alone and still shows the panel', (o['evidence']['show'], grp(o)['krateo']['head']['titleKey']), (True, 'app.blueprints.detail.evidence-head-krateo'))
     names = lambda ds: sorted(d['metadata']['name'] for d in ds if d.get('kind') in ('Card', 'Paragraph', 'Listy') and '-evidence' in d['metadata']['name'])
     mk = names(docs)
-    expect('the entry has the eight panel widgets under its own prefix', mk, sorted(['card-marketplace-detail-evidence'] + ['marketplace-detail-evidence-' + x for x in ('head-krateo', 'krateo', 'head-approved', 'approved', 'contract-head', 'contract', 'rule')]))
+    expect('the entry has the ten panel widgets (the tested group is the two new ones) under its own prefix', mk, sorted(['card-marketplace-detail-evidence'] + ['marketplace-detail-evidence-' + x for x in ('head-tested', 'tested', 'head-krateo', 'krateo', 'head-approved', 'approved', 'contract-head', 'contract', 'rule')]))
     bdocs, berr = L.render(os.path.join(HELM, 'blueprints-page'))
-    expect('the blueprint page has the same eight under its prefix', names(bdocs or []), sorted(['card-blueprint-detail-evidence'] + ['blueprint-detail-evidence-' + x for x in ('head-krateo', 'krateo', 'head-approved', 'approved', 'contract-head', 'contract', 'rule')]))
+    expect('the blueprint page has the same ten under its prefix', names(bdocs or []), sorted(['card-blueprint-detail-evidence'] + ['blueprint-detail-evidence-' + x for x in ('head-tested', 'tested', 'head-krateo', 'krateo', 'head-approved', 'approved', 'contract-head', 'contract', 'rule')]))
     card = [d for d in docs if d['metadata']['name'] == 'card-marketplace-detail-evidence'][0]
     expect('the entry card reads marketplace-detail by the chart name', (card['spec']['apiRef']['name'], card['spec']['keyExtras']), ('marketplace-detail', ['name']))
     items_expr = [t['expression'] for t in card['spec']['widgetDataTemplate'] if t['forPath'] == 'items'][0]
@@ -124,8 +124,14 @@ def main():
     rjd['data'].update({'rejected.by': 'cy', 'rejected.at': '2026-12-07T09:00:00Z', 'rejected.version': '1.3.0', 'rejected.digest': DIG, 'rejected.reason': 'secret reason text'})
     orj = run(records=[rjd])
     sr = rows_of(orj)['app.blueprints.detail.evidence-second']
-    expect('rejected at this digest: the row, its key and the date; no name and no reason', (sr['label'], sr['detailKey'], sr['detailParams'], [w for w in ('cy', 'secret') if w in json.dumps(sr)]),
-           ('Not met', 'app.blueprints.detail.evidence-second-rejected', {'date': '{date:2026-12-07T09:00:00Z}'}, []))
+    expect('rejected at this digest, a caller without the right (no answer): the row says that, when and why, never who', (sr['label'], sr['detailKey'], sr['detailParams'], 'cy' in json.dumps(orj)),
+           ('Not met', 'app.blueprints.detail.evidence-second-rejected-why', {'date': '{date:2026-12-07T09:00:00Z}', 'reason': 'secret reason text'}, False))
+    for lbl, may in (('a refused stage', {'allowed': False, 'evaluated': False}), ('not an object', 'x')):
+        expect('the same with ' + lbl, rows_of(run(records=[rjd], mayDecide=may))['app.blueprints.detail.evidence-second']['detailParams'].get('reason'), 'secret reason text')
+    oap = run(records=[rjd], mayDecide={'allowed': True, 'evaluated': True})
+    sa = rows_of(oap)['app.blueprints.detail.evidence-second']
+    expect('rejected at this digest, a caller who may patch the records: the row as it was (the date, no reason)', (sa['label'], sa['detailKey'], sa['detailParams'], 'secret' in json.dumps(sa)),
+           ('Not met', 'app.blueprints.detail.evidence-second-rejected', {'date': '{date:2026-12-07T09:00:00Z}'}, False))
     expect('rejected at this digest: no sentence (nothing is missing, somebody said no; the row above says when)', (orj['evidence']['rejected'], has_note(orj)), (True, False))
     expect('CONTROL not approved and not rejected: the sentence is drawn', (run(records=[gone2])['evidence']['rejected'], has_note(run(records=[gone2]))), (False, True))
     expect('CONTROL rollout not readable and not approved: the sentence is drawn', (hidden['evidence']['rejected'], has_note(hidden)), (False, True))

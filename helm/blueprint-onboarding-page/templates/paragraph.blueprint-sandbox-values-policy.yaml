@@ -1,0 +1,16 @@
+{{/* Where the typed values are kept and what a new version does, on the page itself (the contract is _sandbox-values-contract.tpl). It is drawn whenever the form is offered or values are saved. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-values-policy
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  widgetData:
+    text: Only for the test. Never write a password or token here.
+    textKey: app.blueprint-onboarding.sandbox-values.policy-short
+    type: secondary
+  resourcesRefs:
+    items: []

@@ -26,5 +26,14 @@ spec:
       expression: '${ if (.emptyTitle // "") != "" then .emptyTitle else "No cluster is registered yet." end }'
     - forPath: subTitle
       expression: '${ .emptyText // "" }'
+    {{/* The same sentence as a catalog message (the RESTAction names the key and its values); the English above is the fallback. */}}
+    - forPath: titleKey
+      expression: '${ .emptyTitleKey // "" }'
+    - forPath: titleParams
+      expression: '${ .emptyParams // {} }'
+    - forPath: subTitleKey
+      expression: '${ .emptyTextKey // "" }'
+    - forPath: subTitleParams
+      expression: '${ .emptyParams // {} }'
   resourcesRefs:
     items: []

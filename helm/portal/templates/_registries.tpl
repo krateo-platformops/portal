@@ -100,3 +100,130 @@
 {{- dict "cidrs" $cidrs "ports" $ports | toYaml -}}
 {{- end -}}
 
+
+{{/*
+  registries.egress — the egress rules of a fetcher NetworkPolicy, as list items (put them under `egress:`). args: dict { ctx: $, ports: [ints], noOutside: bool }. noOutside leaves out the last rule: DNS and the API server only.
+  Rule 1: DNS (the cluster DNS pods, the node-local DNS pods, dns.cidrs). Rule 2: the API server (registries.apiServerEgress). Last rule: every address
+  outside the blocked ranges (the cloud metadata addresses 169.254.0.0/16, 100.100.100.200, 168.63.129.16, fd00:ec2::254, fe80::/10, and blockedCidrs),
+  on every port, or only on `ports` when given. The registries' policy gives none (a registry may listen on any port); the built-in catalog's gives
+  the one port of its address. Each blocked range goes in the ipBlock of its OWN address family (an IPv6 range under 0.0.0.0/0 is refused).
+*/}}
+{{- define "registries.egress" -}}
+{{- $ctx := .ctx -}}
+{{- $r := include "registries.values" $ctx | fromYaml -}}
+{{- $dns := $r.dns | default dict -}}
+{{- $v4 := list "169.254.0.0/16" "100.100.100.200/32" "168.63.129.16/32" -}}
+{{- $v6 := list "fe80::/10" "fd00:ec2::254/128" -}}
+{{- range ($r.blockedCidrs | default list) -}}
+{{- if contains ":" . -}}{{ $v6 = append $v6 . }}{{ else }}{{ $v4 = append $v4 . }}{{ end -}}
+{{- end }}
+  - to:
+    {{- range $sel := (list ($dns.podLabels | default (dict "k8s-app" "kube-dns")) ($dns.nodeLocalPodLabels | default (dict "k8s-app" "node-local-dns"))) }}
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: {{ $dns.namespace | default "kube-system" | quote }}
+      podSelector:
+        matchLabels:
+          {{- range $k, $v := $sel }}
+          {{ $k | quote }}: {{ $v | quote }}
+          {{- end }}
+    {{- end }}
+    {{- range ($dns.cidrs | default list) }}
+    - ipBlock:
+        cidr: {{ . | quote }}
+    {{- end }}
+    ports:
+    - {port: {{ $dns.port | default 53 }}, protocol: UDP}
+    - {port: {{ $dns.port | default 53 }}, protocol: TCP}
+  {{- $api := include "registries.apiServerEgress" $ctx | fromYaml }}
+  {{- if $api.cidrs }}
+  - to:
+    {{- range $api.cidrs }}
+    - ipBlock:
+        cidr: {{ . | quote }}
+    {{- end }}
+  {{- end }}
+  {{- if $api.ports }}
+  - ports:
+    {{- range $api.ports }}
+    - {port: {{ . | int }}, protocol: TCP}
+    {{- end }}
+  {{- end }}
+  {{- if not .noOutside }}
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except:
+        {{- range $v4 | uniq }}
+        - {{ . | quote }}
+        {{- end }}
+    - ipBlock:
+        cidr: ::/0
+        except:
+        {{- range $v6 | uniq }}
+        - {{ . | quote }}
+        {{- end }}
+  {{- if .ports }}
+    ports:
+    {{- range .ports }}
+    - {port: {{ . | int }}, protocol: TCP}
+    {{- end }}
+  {{- end }}
+  {{- end }}
+{{- end -}}
+
+{{/*
+  THE BUILT-IN CATALOG's fetcher (marketplace-catalog-parts.yaml) is independent of marketplace.registries.enabled: that switch governs only
+  ADDITIONAL registries. portal.catalogPartsEnabled — "true" unless marketplace.source=external (there the catalog step reads the live channel itself).
+  portal.catalogPartsEnv — the entries the built-in run needs on top of registries.env (which carries the namespace and the snapshot's name).
+  BLUEPRINTS_REPO_BASE is empty when marketplace.liveIndex is false (air-gapped): then nothing outside the cluster is asked.
+  portal.catalogPartsPort — the port of that address (443 for https, 80 for http, or the one written in it), the only port its pods may open.
+*/}}
+{{- define "portal.catalogPartsEnabled" -}}
+{{- if ne (((.Values.marketplace | default dict).source) | default "configmap") "external" -}}true{{- end -}}
+{{- end -}}
+{{- define "portal.catalogPartsEnv" -}}
+- {name: CATALOG_PART_NAMES, value: {{ include "portal.catalogPartNames" . | fromYamlArray | join " " | quote }}}
+- {name: CATALOG_PART_JQ, value: {{ include "portal.catalogPartJq" . | quote }}}
+- {name: BLUEPRINTS_REPO_BASE, value: {{ if include "portal.catalogLiveEnabled" . }}{{ printf "%s/charts/blueprints" (include "portal.blueprintsServerUrl" .) | quote }}{{ else }}""{{ end }}}
+{{- end -}}
+{{- define "portal.catalogPartsPort" -}}
+{{- $u := urlParse (include "portal.blueprintsServerUrl" .) -}}
+{{- if contains ":" $u.host -}}{{ $u.host | splitList ":" | last }}{{- else if eq $u.scheme "http" -}}80{{- else -}}443{{- end -}}
+{{- end -}}
+
+{{/* The pod template (metadata and spec) of the built-in catalog fetcher: the CronJob and the first-fill Job use the same one. */}}
+{{- define "portal.catalogPartsPod" }}
+metadata:
+  labels:
+    app.kubernetes.io/name: marketplace-catalog-parts
+spec:
+  serviceAccountName: marketplace-catalog-parts
+  restartPolicy: Never
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    seccompProfile: {type: RuntimeDefault}
+  containers:
+  - name: fetch
+    image: {{ .image | quote }}
+    command: [/bin/sh, /scripts/registry-fetch.sh]
+    env:
+    - {name: MODE, value: builtin}
+    {{- .env | nindent 4 }}
+    resources:
+      {{- toYaml (.resources | default dict) | nindent 6 }}
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities: {drop: [ALL]}
+    volumeMounts:
+    - {name: scripts, mountPath: /scripts, readOnly: true}
+    - {name: tmp, mountPath: /tmp}
+  volumes:
+  - name: scripts
+    configMap: {name: marketplace-registry-fetcher-script}
+  - name: tmp
+    emptyDir: {medium: Memory, sizeLimit: {{ .tmp | quote }}}
+{{- end }}
+

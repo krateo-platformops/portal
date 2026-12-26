@@ -107,7 +107,9 @@ def sha16(user):
 
 def jq(program, data, user=USER):
     """`program` over `data` with `sha256` supplied: the digest of `user`, as snowplow's builtin gives."""
-    shim = f'def sha256: {json.dumps(hashlib.sha256(user.encode()).hexdigest())}; '
+    # The shim only where the program calls the builtin: any other program runs as the chart wrote it, which is
+    # also what lint-pinned-crds matches a recorded value by (a program that carries a prefix is not the chart's text).
+    shim = f'def sha256: {json.dumps(hashlib.sha256(user.encode()).hexdigest())}; ' if 'sha256' in program else ''
     proc = subprocess.run(_jqprog.argv(JQ, shim + program), input=json.dumps(data), capture_output=True, text=True, check=False)
     if proc.returncode != 0:
         raise AssertionError(f'jq failed: {proc.stderr.strip()[:400]}\n  program: {program[:200]}')
@@ -184,9 +186,11 @@ def cm(layout=None, raw=None, user=USER):
 OWNED = [{'name': 'web', 'ns': 'team', 'uid': 'u1'}]
 
 
-def ra_in(layout=None, raw=None, error=None, user=USER, absent=False, owned=None, readfail=False, admin=True):
+def ra_in(layout=None, raw=None, error=None, user=USER, absent=False, owned=None, readfail=False, admin=True, admin_failed=False):
     # an admin by default: these cases are the operator dashboard's; the returning page is for everyone else (test-dashboard-returning.py)
     d = {'allCompositions': OWNED if owned is None else owned, 'admin': [{'allowed': admin}]}
+    if admin_failed:
+        d.pop('admin'); d['adminError'] = [{'code': 500, 'reason': 'InternalError'}]
     if readfail:
         d['allCompositionsError'] = [{'code': 500}]
     if user is not None:
@@ -321,10 +325,17 @@ def _():
     check('two always-there sections hidden', layout_out(layout=hide('stats', 'recent'))['hidden'], 2)
     check('capacity hides itself for want of data: not counted', layout_out(layout=hide('capacity'))['hidden'], 0)
     check('nothing hidden', layout_out()['hidden'], 0)
-    note = lambda n: resolved('dashboard-hidden-note', 'Paragraph', {'hidden': n})['text']  # noqa: E731
-    check('the note says it', (note(0), note(1), note(2)), (
-        '', '1 section is hidden. It is still kept up to date.',
-        '2 sections are hidden. They are still kept up to date.'))
+    note = lambda n: (lambda w: (w['textKey'], w['textParams']['hidden']))(resolved('dashboard-hidden-note', 'Paragraph', {'hidden': n}))  # noqa: E731
+    check('the note says it (a catalog message with the count; nothing when none is hidden)', (note(0), note(1), note(2)), (
+        ('', 0), ('app.dashboard.hidden-note.text', 1), ('app.dashboard.hidden-note.text', 2)))
+    # The same note over what the layout step answers (not a hand-written count): nothing hidden, one section, several, and the
+    # layouts that say nothing about a hidden section (not enabled, unreadable). The count is the step's, the sentence the catalog's.
+    served = lambda **kw: (lambda w: (w['textKey'], w['textParams']))(resolved('dashboard-hidden-note', 'Paragraph', layout_out(**kw)))  # noqa: E731
+    check('over the layout step\'s answer: nothing hidden, one, several', (served(), served(layout=hide('stats')), served(layout=hide('stats', 'recent', 'health'))), (
+        ('', {'hidden': 0}), ('app.dashboard.hidden-note.text', {'hidden': 1}), ('app.dashboard.hidden-note.text', {'hidden': 3})))
+    check('a layout that is not enabled or not readable says nothing is hidden', (served(error=STATUS(404)), served(error=STATUS(403)), served(error=STATUS(500))), (
+        ('', {'hidden': 0}),) * 3)
+    check('a section that hides itself for want of data is no hidden section', served(layout=hide('capacity')), ('', {'hidden': 0}))
     flex_hidden = lambda n: [i['resourceRefId'] for i in resolved('dashboard-hidden', 'Flex', {'hidden': n})['items']]  # noqa: E731
     check('the line links to Customize: note and link when something is hidden, nothing when not', (flex_hidden(0), flex_hidden(2)),
           ([], ['dashboard-hidden-note', 'dashboard-hidden-customize']))
@@ -386,6 +397,16 @@ def _():
     check('the first-composition card waits quietly, the guide shows its skeleton', {i['resourceRefId']: i.get('skeleton', True) for i in plain if i['resourceRefId'] in ('dashboard-guide-card', 'dashboard-fc-card')}, {'dashboard-guide-card': True, 'dashboard-fc-card': False})
     check('an administrator is offered Tenants, with a skeleton, and neither the guide nor the first composition',
           [(i['resourceRefId'], i.get('skeleton', True)) for i in resolved('page-dashboard', 'Flex', dict(ds, isAdmin=True))['items'] if i['resourceRefId'] in ('dashboard-guide-card', 'dashboard-fc-card', 'dashboard-tenants-card')], [('dashboard-tenants-card', True)])
+    # NO ANSWER IS NOT A NO: an administrator whose check failed is not given the first visit, and not told to ask their platform team
+    nobody = {'owned': []}
+    check('an administrator check that FAILED, owning nothing: no first visit (it used to be one), isAdmin stays false, adminUnread says so',
+          (lambda o: (o['firstVisit'], o['isAdmin'], o.get('adminUnread')))(layout_out(owned=[], admin_failed=True)), (False, False, True))
+    check('CONTROL: an explicit no, owning nothing, is still the first visit', (lambda o: (o['firstVisit'], o['isAdmin'], o.get('adminUnread')))(layout_out(owned=[], admin=False)), (True, False, False))
+    check('CONTROL: an explicit yes owns the operator page', (lambda o: (o['firstVisit'], o['isAdmin'], o.get('adminUnread')))(layout_out(owned=[], admin=True)), (False, True, False))
+    check('the guide is not offered on the operator page while the administrator check has no answer; it is, with an explicit no',
+          ([i['resourceRefId'] for i in resolved('page-dashboard', 'Flex', dict(ds, adminUnread=True))['items'] if i['resourceRefId'] in ('dashboard-guide-card', 'dashboard-fc-card')],
+           [i['resourceRefId'] for i in resolved('page-dashboard', 'Flex', dict(ds, adminUnread=False))['items'] if i['resourceRefId'] in ('dashboard-guide-card', 'dashboard-fc-card')]),
+          ([], ['dashboard-guide-card', 'dashboard-fc-card']))
     check('the cards that are usually absent wait quietly in the columns (calm line, by source, capacity); the others do not',
           ({i['resourceRefId']: i.get('skeleton', True) for i in resolved('dashboard-main-left', 'Flex', layout_out())['items']}, {i['resourceRefId']: i.get('skeleton', True) for i in resolved('dashboard-side', 'Flex', layout_out())['items']}),
           ({'dashboard-needs-list': True, 'dashboard-needs-calm': False, 'dashboard-recent': True}, {'dashboard-needs-by-source-card': False, 'dashboard-health': True, 'dashboard-capacity': False}))

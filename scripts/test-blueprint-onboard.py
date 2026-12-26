@@ -100,9 +100,11 @@ DIGEST = 'sha256:' + '4f6c0b7e' * 8
 RECORDS = 'krateo-blueprint-records'
 
 
-def state(extras=None, resolve=None, record=None, resolve_error=None, username='admin-a'):
+def state(extras=None, resolve=None, record=None, resolve_error=None, username='admin-a', may=True):
     d = dict(extras or {})
     d['username'] = username
+    # mayDecide: the access stage that asks whether the caller may PATCH the onboarding records (the right of an approver); a caller without it, or with no answer, never gets the rejecter's name
+    d['mayDecide'] = {'allowed': True, 'evaluated': True} if may is True else ({'allowed': False, 'evaluated': True} if may is False else may)
     if record is not None:
         d['record'] = record
     if resolve is not None:
@@ -333,7 +335,7 @@ def main():
     # --- the name, and the states
     check('nothing typed: the form', state({})['state'], 'form')
     s = state({'url': URL, 'version': '0.3.1'}, resolve=OK)
-    check('resolved: the name is the last segment, the pin carries the digest the service gave', (s['state'], s['name'], s['pin']), ('resolved', 'blueprint-a', {'url': URL, 'version': '0.3.1', 'digest': DIGEST, 'metering': '', 'usage': ''}))
+    check('resolved: the name is the last segment, the pin carries the digest the service gave', (s['state'], s['name'], s['pin']), ('resolved', 'blueprint-a', {'url': URL, 'version': '0.3.1', 'digest': DIGEST, 'metering': '', 'usage': '', 'gate': '', 'resource': '', 'groups': ''}))
     check('a tag in the URL is not part of the name', state({'url': URL + ':0.3.1', 'version': '0.3.1'}, resolve=OK)['name'], 'blueprint-a')
     check('?name= wins', state({'name': 'other-name', 'url': URL, 'version': '0.3.1'}, resolve=OK)['name'], 'other-name')
     for label, url in (('uppercase', 'oci://r.example.com/charts/Blueprint_A'), ('underscore', 'oci://r.example.com/charts/blueprint_a')):
@@ -657,14 +659,14 @@ def main():
     # A Card's widgetData requires `items` (Card.crd.yaml at the declared floor, and Card.tsx maps it): the Stage 1 card once had none,
     # which the apiserver refuses and the widget cannot draw. Every Card this chart renders carries the list.
     check('every Card carries items', sorted(k[1] for k, d in DOCS.items() if k[0] == 'Card' and not isinstance(at(d, 'spec', 'widgetData', 'items'), list)), [])
-    check('the buttons are exactly the ones that lead somewhere (no back button: the breadcrumb is the way back)', sorted(k[1] for k in DOCS if k[0] == 'Button'), ['blueprint-approve-again', 'blueprint-approve-continue-expose', 'blueprint-approve-go-sandbox', 'blueprint-contract-disabled', 'blueprint-contract-disabled-off', 'blueprint-contract-off', 'blueprint-contract-optin', 'blueprint-contract-rerun', 'blueprint-contract-rerun-off', 'blueprint-expose-enable-all', 'blueprint-newversion-cancel', 'blueprint-onboard-ask-agentiko', 'blueprint-onboard-continue-approve', 'blueprint-onboard-continue-sandbox', 'blueprint-onboard-continue-validate', 'blueprint-reject-open', 'blueprint-reject-self', 'blueprint-rejected-again', 'blueprint-sandbox-run', 'blueprint-sandbox-run-off', 'blueprint-start-retry', 'blueprint-validate-again'])
+    check('the buttons are exactly the ones that lead somewhere (no back button: the breadcrumb is the way back)', sorted(k[1] for k in DOCS if k[0] == 'Button'), ['blueprint-approve-again', 'blueprint-approve-continue-expose', 'blueprint-approve-go-sandbox', 'blueprint-contract-disabled', 'blueprint-contract-disabled-off', 'blueprint-contract-off', 'blueprint-contract-optin', 'blueprint-contract-rerun', 'blueprint-contract-rerun-off', 'blueprint-expose-enable-all', 'blueprint-newversion-cancel', 'blueprint-onboard-ask-agentiko', 'blueprint-onboard-continue-approve', 'blueprint-onboard-continue-sandbox', 'blueprint-onboard-continue-validate', 'blueprint-reject-open', 'blueprint-reject-self', 'blueprint-rejected-again', 'blueprint-sandbox-run', 'blueprint-sandbox-run-off', 'blueprint-sandbox-values-change', 'blueprint-sandbox-values-change-off', 'blueprint-sandbox-values-clear', 'blueprint-sandbox-values-clear-off', 'blueprint-sandbox-values-set', 'blueprint-sandbox-values-set-off', 'blueprint-start-retry', 'blueprint-validate-again'])
 
     # --- two RESTActions from one definition: the GETs the page watches, and the same plus the render-service calls
     # an `access` stage (the caller's own access review, as the admin-access helpers declare it) has no verb and no endpoint: it is not a request at all
     non_get = lambda ra: sorted(s['name'] for s in ra['spec']['api'] if 'access' not in s and (s.get('verb') != 'GET' or 'endpointRef' in s))  # noqa: E731
     check('blueprint-onboard-state declares no stage that is not a GET and no endpointRef (snowplow never stores a RESTAction that declares one)', non_get(RA), [])
-    check('blueprint-onboard-state declares its reads: the eight, and the ones that check the chart\'s requirements before Run', sorted(s['name'] for s in RA['spec']['api']),
-          sorted(['approverSettings', 'rollout', 'record', 'sbxJob', 'sbxPod', 'sbxRequest', 'startInstalled', 'startRecords',
+    check('blueprint-onboard-state declares its reads: the eight, the stamp of the typed values, and the ones that check the chart\'s requirements before Run', sorted(s['name'] for s in RA['spec']['api']),
+          sorted(['approverSettings', 'mayDecide', 'rollout', 'record', 'sbxJob', 'sbxPod', 'sbxRequest', 'sbxTyped', 'startInstalled', 'startRecords',
                   'prCatalog', 'components', 'crds', 'providers', 'providerGroups', 'providerKinds', 'reqNamespaceAccess', 'reqNamespaces']))
     check('blueprint-onboard-render declares the four POSTs (one is the new-version look), each through the render endpoint', [(s['name'], s.get('verb'), (s.get('endpointRef') or {}).get('name')) for s in RR['spec']['api'] if 'access' not in s and s.get('verb') != 'GET'],
           [('resolve', 'POST', 'blueprint-render-endpoint'), ('resolveUpdate', 'POST', 'blueprint-render-endpoint'), ('validateInspect', 'POST', 'blueprint-render-endpoint'), ('validate', 'POST', 'blueprint-render-endpoint')])

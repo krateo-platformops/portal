@@ -1,0 +1,22 @@
+{{/* THE AGENT FORM CANNOT BE BUILT: its definition (the Agent CRD) could not be read as the caller (agents-kinds `agentFormUnread`: a refusal or a failure,
+     never a 404, which is "not installed" and says so in alert.agents-kind-absent). Said ONCE, in place of a locked form with no fields and of the registration panel
+     that explains it. Where to go is the page's own way back (the Agents entry of the menu): no button of its own.
+     The words come by catalog key with the English beside them, as every static text of this chart does. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: agent-form-unread
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [copyOf]
+  widgetData:
+    title: The agent form is not available right now
+    titleKey: app.agents.form-unread.title
+    description: The agent definition could not be read, so there is nothing to fill in. Reload the page in a moment, or go back to Agents.
+    descriptionKey: app.agents.form-unread.text
+    type: warning
+    showIcon: true
+  resourcesRefs:
+    items: []

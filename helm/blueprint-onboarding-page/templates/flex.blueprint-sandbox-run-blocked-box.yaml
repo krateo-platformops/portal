@@ -1,0 +1,38 @@
+{{/* The disabled Run button with the values' reason under it, one column (as blueprint-sandbox-run-box is for a Run that can start). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-sandbox-run-blocked-box
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-sandbox-values
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - buttons
+    - paragraphs
+    vertical: true
+    align: flex-start
+    gap: small
+    items:
+    - resourceRefId: blueprint-sandbox-run-off
+    - resourceRefId: blueprint-sandbox-run-blocked
+  resourcesRefs:
+    items:
+    - id: blueprint-sandbox-run-off
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-run-off
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
+    - id: blueprint-sandbox-run-blocked
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-sandbox-run-blocked
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET

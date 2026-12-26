@@ -285,7 +285,8 @@ BP = {'status': {'apiVersion': 'composition.krateo.io/v1-8-53', 'resource': 'bui
 
 
 def list_responses(**over):
-    r = {'proposals': {'items': PROPOSALS}, 'runs': {'items': RUNS}, 'apis': APIS, 'kinds': KINDS}
+    r = {'proposals': {'items': PROPOSALS}, 'runs': {'items': RUNS}, 'apis': APIS, 'kinds': KINDS,
+         'served': {'kind': 'APIResourceList', 'groupVersion': 'review.krateo.io/v1alpha1', 'resources': []}}
     r.update(over)
     return r
 
@@ -297,6 +298,20 @@ def detail_responses(name, **over):
          'claim': 'ERROR:builderpublishes.composition.krateo.io "x" not found', 'prs': {'items': []}}
     r.update(over)
     return r
+
+
+def null_params(o, path=''):
+    """Every `*Params` dict (a message's values) that holds a null, as a path. The widget schema refuses a null where it expects a value, so the page would not render."""
+    out = []
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k.endswith('Params') and isinstance(v, dict):
+                out += [f'{path}/{k}/{n}' for n, x in v.items() if x is None]
+            out += null_params(v, f'{path}/{k}')
+    elif isinstance(o, list):
+        for i, v in enumerate(o):
+            out += null_params(v, f'{path}/{i}')
+    return out
 
 
 def expect(f, what, got, want):
@@ -420,8 +435,25 @@ def check_recent_runs(chart):
     expect(f, 'no run: no card', 'reviews-runs-card' in items(resolve_widgets(chart, 'platform-reviews', out, {}, 'no-runs'), 'reviews-side'), False)
     out = resolved(chart, 'platform-reviews', list_responses(runs='ERROR:dial tcp: i/o timeout'), {})
     w = resolve_widgets(chart, 'platform-reviews', out, {}, 'runs-unread')
-    expect(f, 'runs unread: the card says so', ('reviews-runs-card' in items(w, 'reviews-side'), w['reviews-runs']['header']),
-           (True, 'The review runs could not be read, so a run that failed would not show here.'))
+    expect(f, 'runs unread: no Recent runs card (the notice above says so once), and no "Runs failed" series that would read 0',
+           ('reviews-runs-card' in items(w, 'reviews-side'), 'Runs failed' in {x['series'] for x in out['trend']}), (False, False))
+    legend = lambda wd: [x['value'] for x in wd['reviews-trend']['legendLabels']]  # noqa: E731
+    expect(f, 'runs unread: the legend does not name the series that has no bar', legend(w), ['Proposed', 'Decided'])
+    out_ok = resolved(chart, 'platform-reviews', list_responses(), {})
+    expect(f, 'CONTROL runs read: the card and the "Runs failed" series are there',
+           ('reviews-runs-card' in items(resolve_widgets(chart, 'platform-reviews', out_ok, {}, 'runs-read'), 'reviews-side'), 'Runs failed' in {x['series'] for x in out_ok['trend']}), (True, True))
+    expect(f, 'CONTROL runs read: the legend names all three series', legend(resolve_widgets(chart, 'platform-reviews', out_ok, {}, 'runs-read-legend')), ['Proposed', 'Decided', 'Runs failed'])
+    return f
+
+
+def check_figures_are_smaller_so_a_word_fits(chart):
+    """The last run's figure is a WORD (Completata, and in Italian Completata in parte), not a number: at the tile's full size it ran past the tile's border at 1240.
+    The tiles are one Listy, and a figure's size is the strip's (tileSize), so the strip draws a smaller figure; the word is the tile's value, as drawn."""
+    f = []
+    out = resolved(chart, 'platform-reviews', list_responses(), {})
+    w = resolve_widgets(chart, 'platform-reviews', out, {}, 'stats')['reviews-stats']
+    expect(f, 'the strip draws a smaller figure', w['itemTemplate'].get('tileSize'), 'compact')
+    expect(f, 'the last run is still a word, by key', (w['dataSource'][-1]['value'], w['dataSource'][-1]['valueKey']), ('Completed', 'app.reviews.run-phase.completed'))
     return f
 
 
@@ -458,6 +490,26 @@ def check_banner_and_empty_states(chart):
     out = resolved(chart, 'platform-reviews', list_responses(
         proposals='ERROR:proposals.review.krateo.io is forbidden: User "u" cannot list (403)'), {})
     expect(f, 'denied is content', out['banner']['title'], 'Your role cannot read review proposals')
+    # WHAT THE SENTENCE MAY CLAIM. Snowplow answers 403 to a caller without a rule for a kind whether the kind is served or not, so a refusal alone says neither "not
+    # installed" nor "your role cannot": the discovery read of the group (the `served` step) is what tells. Three states, each with the 403 the person really gets.
+    forbidden = 'ERROR:forbidden: user not authorized to list proposals.review.krateo.io (403)'
+    absent = 'ERROR:the server could not find the requested resource'
+    for ra in ('platform-reviews', 'review-run-state'):
+        o1 = resolved(chart, ra, list_responses(proposals=forbidden, runs=forbidden, served=absent), {})
+        expect(f, ra + ': refused, and the group is not served: not installed (known from discovery)', (o1['installed'], o1['denied'], o1['banner']['kind']), (False, False, 'notinstalled'))
+        o2 = resolved(chart, ra, list_responses(proposals=forbidden, runs=forbidden), {})
+        expect(f, ra + ': refused, and the group is served: the person has no right (known)', (o2['installed'], o2['denied'], o2['banner']['kind']), (True, True, 'denied'))
+        o3 = resolved(chart, ra, list_responses(proposals=forbidden, runs=forbidden, served='ERROR:dial tcp: i/o timeout'), {})
+        expect(f, ra + ': refused, discovery unanswered: neither is known, so it says it cannot be read, and names no role',
+               (o3['installed'], o3['denied'], o3['banner']['kind'], 'role' in o3['banner']['title'].lower() + o3['banner']['description'].lower()), (True, False, 'unread', False))
+        o4 = resolved(chart, ra, list_responses(proposals=forbidden, runs=forbidden, served={'kind': 'Status', 'code': 403}), {})
+        expect(f, ra + ': refused, discovery answered something that is not the group: not read as served', o4['banner']['kind'], 'unread')
+    w3 = resolve_widgets(chart, 'review-run-state', resolved(chart, 'review-run-state', list_responses(proposals=forbidden, runs=forbidden, served='ERROR:dial tcp: i/o timeout'), {}), {}, 'unread')
+    expect(f, 'unread: its own catalog keys, not the runs one', (w3['reviews-banner']['titleKey'], w3['reviews-banner']['descriptionKey']),
+           ('app.reviews.banner-proposals-unread.title', 'app.reviews.banner-proposals-unread.body'))
+    sa5 = resolved(chart, 'review-status-actions', list_responses(proposals=forbidden, served=absent), {})
+    sa6 = resolved(chart, 'review-status-actions', list_responses(proposals=forbidden, served='ERROR:dial tcp: i/o timeout'), {})
+    expect(f, 'status actions: not installed asks for an install; unread offers no request', (sa5['kind'], sa6['kind']), ('notinstalled', ''))
     out = resolved(chart, 'platform-reviews', list_responses(runs={'items': []}), {})
     expect(f, 'no run yet', out['banner']['title'], 'No review has run yet')
     out = resolved(chart, 'platform-reviews', list_responses(runs={'items': [RUNS[2]]}), {})
@@ -568,6 +620,20 @@ def check_run_review_now(chart):
     expect(f, 'running: the reason is that a run is in progress', wr['reviews-run-now']['disabledReasonKey'], 'app.reviews.run-now.disabled-running')
     expect(f, 'running: the banner names the step', (rs_run['running'], rs_run['banner']['kind'], rs_run['banner']['params']['step']), (True, 'running-step', 'ask'))
     expect(f, 'a readable CronJob, not running: the button is on', ws['reviews-run-now']['disabled'], False)
+    # The run list could not be read: whether a review is running is not known. A second Job started beside a running one records itself as not run (the nightly review's own guard) and
+    # becomes the newest run, which would hide the real one from the banner and re-enable the button; so the button is off with its reason, and the banner says the runs were not read
+    # (it used to say "No review has run yet" with the button on).
+    rs_unread = resolved(chart, 'review-run-state', list_responses(cronjob=CRONJOB, runs='ERROR:dial tcp: i/o timeout'), {})
+    wu = resolve_widgets(chart, 'review-run-state', rs_unread, {}, 'runs-unread-button')
+    expect(f, 'runs unread: the banner says so, not "No review has run yet"', (rs_unread['runsUnread'], rs_unread['banner']['kind']), (True, 'runs-unread'))
+    expect(f, 'runs unread: the button is off and says why', (wu['reviews-run-now']['disabled'], wu['reviews-run-now']['disabledReasonKey']), (True, 'app.reviews.run-now.disabled-unread'))
+    expect(f, 'runs unread: the banner is named by its keys', (wu['reviews-banner']['titleKey'], wu['reviews-banner']['descriptionKey'], wu['reviews-banner']['type']),
+           ('app.reviews.banner-unread.title', 'app.reviews.banner-unread.body', 'warning'))
+    rs_none = resolved(chart, 'review-run-state', list_responses(cronjob=CRONJOB, runs={'items': []}), {})
+    wn = resolve_widgets(chart, 'review-run-state', rs_none, {}, 'no-runs-button')
+    expect(f, 'CONTROL runs read and empty: "No review has run yet" and the button stays on', (rs_none['runsUnread'], rs_none['banner']['kind'], wn['reviews-run-now']['disabled']), (False, 'norun', False))
+    rs_both = resolved(chart, 'platform-reviews', list_responses(cronjob=CRONJOB, runs='ERROR:dial tcp: i/o timeout'), {})
+    expect(f, 'runs unread: the list page says the same', rs_both['banner']['kind'], 'runs-unread')
     return f
 
 
@@ -603,6 +669,27 @@ def check_proposal_detail(chart):
     expect(f, 'superseded: lineage names the replacement', out['lineageAlert'].startswith('Superseded by p-cccc000000000003'), True)
     expect(f, 'superseded: no Open change request', out['canOpen'], False)
     resolve_widgets(chart, 'review-proposal', out, ex, 'superseded')
+    # The earlier proposals come from the same list: an unread list is not "none earlier" and gives no count.
+    ex = {'name': 'p-cccc000000000003'}
+    out = resolved(chart, 'review-proposal', detail_responses(ex['name']), ex)
+    expect(f, 'CONTROL earlier proposals, list read: rows, a count, not unread', (out['earlierUnread'], len(out['earlierRows']) > 0, out['lineageParams']['count'] == len(out['earlierRows'])), (False, True, True))
+    w_er = resolve_widgets(chart, 'review-proposal', out, ex, 'earlier-read')['review-proposal-earlier']
+    expect(f, 'CONTROL earlier card, list read: the count key', w_er['extraKey'], 'app.reviews.proposal-earlier.count')
+    out_eu = resolved(chart, 'review-proposal', detail_responses(ex['name'], all='ERROR:dial tcp: i/o timeout'), ex)
+    w_eu = resolve_widgets(chart, 'review-proposal', out_eu, ex, 'earlier-unread')['review-proposal-earlier']
+    expect(f, 'earlier proposals, list unread: no rows, no count key at all (a null is refused by the widget schema), the card says it could not be read', (out_eu['earlierUnread'], out_eu['earlierRows'], out_eu['lineageParams'].get('count', 'absent'), w_eu['extraKey']), (True, [], 'absent', 'app.reviews.proposal-earlier.unread'))
+    all_eu = resolve_widgets(chart, 'review-proposal', out_eu, ex, 'earlier-unread-all')
+    expect(f, 'earlier proposals, list unread: no message of the output or of any widget carries a null value', (null_params(out_eu), null_params(all_eu)), ([], []))
+    # The replacing proposal is named by the proposal itself; whether it still exists is read from the list. A failed list is not "no longer exists".
+    ex = {'name': 'p-bbbb000000000002'}
+    out_unread = resolved(chart, 'review-proposal', detail_responses(ex['name'], all='ERROR:dial tcp: i/o timeout'), ex)
+    w_lu = resolve_widgets(chart, 'review-proposal', out_unread, ex, 'lineage-unread')['review-proposal-lineage']
+    expect(f, 'superseded, list unread: it does not say the replacement no longer exists', ('no longer exists' in out_unread['lineageAlert'], out_unread['lineageKind'], w_lu['descriptionKey']),
+           (False, 'superseded-unread', 'app.reviews.lineage.superseded-by-unread'))
+    expect(f, 'a superseded proposal\'s state pill is named by key (the notice says the same word), a waiting one by its own', (out_unread['phaseLabelKey'], out['phaseLabelKey']), ('app.reviews.lineage.superseded-title', 'app.reviews.proposal-state.waiting'))
+    gone = [x for x in PROPOSALS if x['metadata']['name'] != 'p-cccc000000000003']
+    out_gone = resolved(chart, 'review-proposal', detail_responses(ex['name'], all={'items': gone}), ex)
+    expect(f, 'CONTROL superseded, list read, the replacement really is gone: "no longer exists"', (out_gone['lineageKind'], 'no longer exists' in out_gone['lineageAlert']), ('superseded-missing', True))
 
     ex = {'name': 'p-eeee000000000005'}
     out = resolved(chart, 'review-proposal', detail_responses(ex['name']), ex)
@@ -1499,6 +1586,7 @@ CHECKS = [
     check_list_groups_by_finding_oldest_first_while_waiting,
     check_kind_and_target_checks,
     check_recent_runs,
+    check_figures_are_smaller_so_a_word_fits,
     check_banner_and_empty_states,
     check_run_review_now,
     check_agentiko_asks,

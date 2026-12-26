@@ -18,6 +18,7 @@ spec:
     allowedResources:
     - alerts
     - descriptions
+    - tables
     - listies
     - forms
     - buttons
@@ -25,7 +26,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (.approval.view // "") as $v | (if (.approval.usageDiff // null) != null then [ { resourceRefId: "blueprint-usage-diff" } ] else [] end) as $diff | if $v == "waiting" or $v == "unknown" then [ { resourceRefId: "blueprint-approve-waiting" } ] + $diff elif $v == "approve" then (if (.approval.contractFail // null) != null then [ { resourceRefId: "blueprint-approve-contract-failed" } ] + (if (.approval.contractFail.explain // "") != "" then [ { resourceRefId: "blueprint-approve-explain" } ] else [] end) elif (.approval.gate.alert // null) != null then [ { resourceRefId: "blueprint-approve-gate" } ] else [] end) + [ { resourceRefId: "blueprint-approve-facts" } ] + $diff + [ { resourceRefId: "blueprint-approve-checks" } ] + [ { resourceRefId: "blueprint-approve-happens-title" } ] + [ { resourceRefId: "blueprint-approve-happens" } ] + (if (.approval.gate.beside // "") != "" then [ { resourceRefId: "blueprint-approve-beside" } ] else [] end) + [ { resourceRefId: "blueprint-approve-form" } ] + (if (.approval.can // false) == true then [ { resourceRefId: "blueprint-approve-confirm-hint" } ] else [] end) + (if .approval.gate.toSandbox == true then [ { resourceRefId: "blueprint-approve-go-sandbox" } ] else [] end) else [] end }'
+    expression: '${ (.approval.view // "") as $v | (if (.approval.usageDiff // null) != null then [ { resourceRefId: "blueprint-usage-diff" } ] else [] end) as $diff | (if (((.approval.declaredGate.actions // []) | length) > 0) then (if ((.approval.declaredGate.warn.weaker // 0) + (.approval.declaredGate.warn.removed // 0) + (.approval.declaredGate.warn.unset // 0) + (.approval.declaredGate.warn.unknown // 0)) > 0 then [ { resourceRefId: "blueprint-gate-warn" } ] else [] end) + [ { resourceRefId: "blueprint-gate-title" }, { resourceRefId: "blueprint-gate-table" } ] else [] end) as $gateBox | if $v == "waiting" or $v == "unknown" then [ { resourceRefId: "blueprint-approve-waiting" } ] + $diff + $gateBox elif $v == "approve" then (if (.approval.contractFail // null) != null then [ { resourceRefId: "blueprint-approve-contract-failed" } ] + (if (.approval.contractFail.explain // "") != "" then [ { resourceRefId: "blueprint-approve-explain" } ] else [] end) elif (.approval.gate.alert // null) != null then [ { resourceRefId: "blueprint-approve-gate" } ] else [] end) + [ { resourceRefId: "blueprint-approve-facts" } ] + $diff + $gateBox + [ { resourceRefId: "blueprint-approve-checks" } ] + [ { resourceRefId: "blueprint-approve-happens-title" } ] + [ { resourceRefId: "blueprint-approve-happens" } ] + (if (.approval.gate.beside // "") != "" then [ { resourceRefId: "blueprint-approve-beside" } ] else [] end) + [ { resourceRefId: "blueprint-approve-form" } ] + (if (.approval.can // false) == true then [ { resourceRefId: "blueprint-approve-confirm-hint" } ] else [] end) + (if .approval.gate.toSandbox == true then [ { resourceRefId: "blueprint-approve-go-sandbox" } ] else [] end) else [] end }'
   resourcesRefs:
     items:
     - id: blueprint-approve-waiting
@@ -105,4 +106,22 @@ spec:
       name: blueprint-usage-diff
       namespace: {{ $.Values.namespace }}
       resource: descriptions
+      verb: GET
+    - id: blueprint-gate-warn
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-gate-warn
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: blueprint-gate-title
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-gate-title
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: blueprint-gate-table
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-gate-table
+      namespace: {{ $.Values.namespace }}
+      resource: tables
       verb: GET

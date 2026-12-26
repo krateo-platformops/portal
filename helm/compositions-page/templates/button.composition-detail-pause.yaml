@@ -18,7 +18,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name, namespace, apiVersion, kind]
+  keyExtras: [name, namespace, apiVersion, kind, plural]
   apiRef:
     name: composition-detail
     namespace: {{ $.Values.namespace }}
@@ -55,9 +55,9 @@ spec:
   widgetDataTemplate:
     {{/* Pause and Resume write the annotation (`patch`): an explicit no from the access review (`.may.pause`) greys the button with the reason of the action it would take. */}}
     - forPath: disabled
-      expression: '${ .may.pause == false }'
+      expression: '${ (.may.pause == false) or (.writeUnknown == true) }'
     - forPath: disabledReasonKey
-      expression: '${ if .may.pause == false then (if (((.detail.metadata.annotations // {})["krateo.io/paused"]) == "true") then "app.compositions.resume.denied" else "app.compositions.pause.denied" end) else "" end }'
+      expression: '${ if .may.pause == false then (if (((.detail.metadata.annotations // {})["krateo.io/paused"]) == "true") then "app.compositions.resume.denied" else "app.compositions.pause.denied" end) elif .writeUnknown == true then "app.compositions.write.version-unknown" else "" end }'
     - forPath: labelKey
       expression: '${ if (((.detail.metadata.annotations // {})["krateo.io/paused"]) == "true") then "app.compositions.menu.resume" else "app.compositions.menu.pause" end }'
     - forPath: icon
