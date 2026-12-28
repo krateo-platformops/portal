@@ -31,13 +31,19 @@ spec:
       expression: '${ (.from // "?") + " → " + (.to // "?") }'
     - forPath: items
       expression: >-
-        ${ [ { resourceRefId: "blueprint-impact-summary" }, { resourceRefId: "blueprint-impact-note" } ]
+        ${ [ { resourceRefId: (if (.summaryKey // "") != "" then "blueprint-impact-unread" else "blueprint-impact-summary" end) }, { resourceRefId: "blueprint-impact-note" } ]
         + (if ((.rows // []) | length) > 0 then [ { resourceRefId: "blueprint-impact-table" } ] else [] end) }
   resourcesRefs:
     items:
       - id: blueprint-impact-summary
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: blueprint-impact-summary
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: blueprint-impact-unread
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-impact-unread
         namespace: {{ $.Values.namespace }}
         resource: paragraphs
         verb: GET

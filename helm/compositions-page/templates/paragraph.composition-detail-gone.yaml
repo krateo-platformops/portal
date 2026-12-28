@@ -2,6 +2,10 @@
      gone        the caller may read compositions of every searched kind here, both reads succeeded, nothing matched: "no longer exists";
      unreadable  the caller's access does not let it read compositions of any searched kind in this namespace (an `access` stage answered no for
                  each): given by RBAC before anything is looked up, so it says nothing about whether the composition exists;
+     choose      a bare address (no ?apiVersion and ?kind) found the composition by what the caller can read, in one or more kinds: "Which one?" and a link per kind
+                 (listy.composition-detail-choose), existing key app.compositions.status.which;
+     notChecked  a bare address found nothing and a read that could have found it failed: paragraph.composition-detail-unchecked and its Retry
+                 (button.composition-detail-gone-retry), each a literal existing key;
      notKnown    anything else (a mix of answers, a read that failed, no kind searched): one sentence that is true whether or not it exists. */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -20,6 +24,9 @@ spec:
     textKey: app.compositions.detail.not-known
   widgetDataTemplate:
     - forPath: textKey
-      expression: '${ if (.gone // false) then "app.compositions.detail.gone" elif (.unreadable // false) then "app.compositions.detail.refused" else "app.compositions.detail.not-known" end }'
+      expression: '${ if (((.choose // []) | length) > 0) then "app.compositions.status.which" elif (.gone // false) then "app.compositions.detail.gone" elif (.unreadable // false) then "app.compositions.detail.refused" else "app.compositions.detail.not-known" end }'
+    - forPath: textParams
+      {{/* One pick, so the singular ("Which one?"), however many kinds were found. */}}
+      expression: '${ { count: 1 } }'
   resourcesRefs:
     items: []

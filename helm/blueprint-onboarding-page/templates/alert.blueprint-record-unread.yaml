@@ -1,0 +1,25 @@
+{{/* A named blueprint whose record could not be read (not a 404, not a 403): the record may exist, so there is no registration form and no request button; Retry reads the state again. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-record-unread
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  widgetData:
+    type: warning
+    showIcon: true
+    title: This blueprint's record couldn't be read
+    titleKey: app.blueprint-onboarding.record.read-failed
+    actions:
+      - resourceRefId: blueprint-start-retry
+  resourcesRefs:
+    items:
+      - id: blueprint-start-retry
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-start-retry
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

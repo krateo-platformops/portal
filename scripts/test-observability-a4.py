@@ -314,6 +314,15 @@ def check_recon_figures(c, on):
     expect(f, 'ClickHouse down: the note is the keyed sentence', (down['note'], down.get('noteKey')),
            ('The reconcile traces couldn’t be read, so last-reconcile times can’t be shown right now. The compositions themselves aren’t affected.', 'app.observability.recon.traces-unread'))
     expect(f, 'the note paragraph reads the key', wd(on, 'Paragraph', 'obs-recon-note', down).get('textKey'), 'app.observability.recon.traces-unread')
+    # The other two sentences are keyed the same way; the window is a parameter, the preposition inside each branch of the message.
+    _, _, empty = recon_out(on, spans=[])
+    expect(f, 'no reconcile span: the note is the keyed sentence, the window a parameter',
+           (empty['note'], empty.get('noteKey'), empty.get('noteParams')),
+           ('No reconcile traces from the last 24 hours were found, so last-reconcile times can’t be shown right now. Reconcile tracing may be off on this cluster. The compositions themselves are not affected.',
+            'app.observability.recon.traces-none-found', {'range': '24h'}))
+    _, _, empty1h = recon_out(on, spans=[], extras={'range': '1h'})
+    expect(f, 'no reconcile span, 1 hour: the English literal is the message\'s own branch', (empty1h['note'].startswith('No reconcile traces from the last hour were found'), empty1h['noteParams']), (True, {'range': '1h'}))
+    expect(f, 'the note paragraph passes the parameters', wd(on, 'Paragraph', 'obs-recon-note', empty).get('textParams'), {'range': '24h'})
     _, _, calm_note = recon_out(on, spans=SPANS)
     expect(f, 'no note, no key', (calm_note.get('note'), calm_note.get('noteKey') or ''), ('', ''))
     _, _, bad = recon_out(on, crds={'__status__': {'kind': 'Status', 'code': 403, 'message': 'compositiondefinitions is forbidden'}}, lists={})
@@ -655,6 +664,7 @@ def check_recon_query(on):
     expect(f, 'the intro does not carry the window: the overdue tile names it', wd(on, 'Paragraph', 'obs-sec-reconciliation-desc', plain)['text'], 'Every composition and whether it matches what was asked for.')
     # OBS-1: the caption named a 7-day window while the 24h chip was on and every other card on the
     # tab read 24 hours. The spans are read over the range the chip names, and the caption says it.
+    PHRASE = {'1 hour': 'the last hour', '6 hours': 'the last 6 hours', '24 hours': 'the last 24 hours', '7 days': 'the last 7 days'}  # the message's branches
     for rng, iv, words in (('1h', '1 HOUR', '1 hour'), ('6h', '6 HOUR', '6 hours'), ('24h', '24 HOUR', '24 hours'),
                            ('7d', '7 DAY', '7 days'), ('x', '24 HOUR', '24 hours')):
         reqs, _, out = recon_out(on, {'range': rng})
@@ -663,7 +673,7 @@ def check_recon_query(on):
                f'now() - INTERVAL {iv}')
         expect(f, f'range={rng}: the caption names it', out['extra'], f'trace window: since 3 Nov, 14:02 ({words})')
         _, _, empty = recon_out(on, {'range': rng}, spans=[])
-        expect(f, f'range={rng}: no span in it, said of it', (empty['stats'][4]['caption'], f'from the last {words} were found' in empty['note']),
+        expect(f, f'range={rng}: no span in it, said of it', (empty['stats'][4]['caption'], f'from {PHRASE[words]} were found' in empty['note']),
                (f'no reconcile traces in {words}', True))
     return f
 
@@ -1649,7 +1659,8 @@ def check_sp_series_names(on):
     for kept, moved in SP_SPLIT.items():
         card = next(d for d in on.docs if d.get('kind') == 'Card' and any(i['resourceRefId'] == kept for i in d['spec']['widgetData'].get('items') or []))
         expect(f, f'{kept}: the card holds both charts, the split one after', [i['resourceRefId'] for i in card['spec']['widgetData']['items']], [kept, moved])
-        expect(f, f'{kept}: the card references both', [r['name'] for r in card['spec']['resourcesRefs']['items']], [kept, moved])
+        # obs-unread is what the card shows instead of both when the read failed
+        expect(f, f'{kept}: the card references both', [r['name'] for r in card['spec']['resourcesRefs']['items']], ['obs-unread', kept, moved])
         for name in (kept, moved):
             spec = on.get('LineChart', name)['spec']['widgetData']
             expect(f, f'{name}: one series, titled, no legend', (spec.get('legend'), spec.get('title'), len(spec['colorMap'])),

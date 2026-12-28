@@ -59,8 +59,13 @@ spec:
   filter: |
     {{- include "alerts.signalDefs" . | nindent 4 }}
     . as $in
-    | (.mayCreate | (if type == "array" then (.[0] // {}) else (. // {}) end) | .allowed == true) as $creator
-    | (if $creator then signalPlan else { ok: false, reason: "denied", bucket: 60 } end) as $plan
+    | (.mayCreate | (if type == "array" then (.[0] // {}) else (. // {}) end)) as $may
+    | ($may.allowed == true) as $creator
+    # NO ANSWER IS NOT A NO. `denied` is said only for a caller the check answered `allowed: false`. A check that gave no answer (the
+    # stage failed, mayCreateError) is a signal that could not be read: the chart is still NOT drawn (this reads the telemetry store
+    # under the platform's credential, so the gate fails closed: only an explicit yes reads it), but the note says so and offers Retry.
+    | (($may.allowed | type) == "boolean") as $answered
+    | (if $creator then signalPlan elif $answered then { ok: false, reason: "denied", bucket: 60 } else { ok: false, reason: "failed", bucket: 60 } end) as $plan
     | ($plan.bucket) as $b
     | (($in.alert.spec.threshold // null) | if type == "number" then . else null end) as $threshold
     | ((($in.seriesError // null) != null) or ($plan.ok and (($in.series // null) == null))) as $failed

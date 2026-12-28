@@ -206,7 +206,7 @@ spec:
     | ($st.state // "PENDING") as $state
     # Metric and value Alerts open no incidents; only counted rows do.
     | (($sp.metricRef.name // "") == "" and ($sp.value // "") == "") as $opensIncidents
-    # krateo.io/paused: "true" — the alert-provider skips this alert's firings.
+    # krateo.io/paused: "true" — the alert is still evaluated; the alert-provider holds back its notification.
     | (((.alert.metadata.annotations // {})["krateo.io/paused"] // "") == "true") as $paused
     | ($st.hyperdxAlertId // "") as $haid
     | ($st.hyperdxDashboardId // "") as $hdid
@@ -315,7 +315,7 @@ spec:
     # re-read; the field obs-alerts reads), in the words the /alerts cards use. Left out when HyperDX
     # holds no alert (the warning says nothing checks it), when stateSince is absent, empty or
     # unparseable (an alert that fired before alert-provider 0.2.83: nothing stands in for it, not
-    # stateObservedAt and not now), and while the alert is paused (its state is frozen).
+    # stateObservedAt and not now), and while the alert is paused (the page says Paused and shows no since-when beside it).
     | ({ ALERT: "Firing", PENDING: "Pending", OK: "OK" }[$state]) as $stateWord
     | (if $haid == "" or $paused or $stateWord == null then "" else (($st.stateSince // "") | isoz) end) as $since
     # No "last checked": the provider writes no time per check. status.stateObservedAt moves only when the state

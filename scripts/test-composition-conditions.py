@@ -10,11 +10,7 @@ card-composition-detail-health (whether the note leads the card) over:
   paused (the demo cluster acme-feedback-controller)   both rows `paused`; the note says since when
   healthy                                         Available / ReconcileSuccess -> healthy
   converging                                      Ready=False Creating (core-provider policy run C4) -> converging, never failed
-  failing                                         Workload=False -> failed (red); Ready=False with a failed verdict -> failed
-  every other condition                           core-provider's `display` for (type/status/reason) (compDisplay, generated from ready-reasons.json): none -> green when True,
-                                                  info -> gray, warning -> orange, error -> red. Synced=False/ReconcileError is a warning (orange, the page's "Drift"), the
-                                                  new FieldsDeclared False is a warning and its Unknown an info; a False with no row in the table is info, never red (only
-                                                  Ready decides the state). No condition's name is in the page's expression.
+  failing                                         Synced=False ReconcileError, Workload=False -> failed
   not observed                                    Ready=Unknown -> unknown (gray)
 A control: colouring by the raw status again must fail the paused case.
 """
@@ -24,6 +20,7 @@ if __name__ == '__main__':
 import _jqprog
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -69,43 +66,50 @@ def c(type_, status, reason, at='2026-11-04T10:10:16Z', message=''):
 
 PAUSED = [c('Ready', 'True', 'ReconcilePaused'), c('Synced', 'False', 'ReconcilePaused')]
 ROWS = [
-    ('paused', PAUSED, ['paused', 'paused']),
-    ('healthy', [c('Ready', 'True', 'Available'), c('Synced', 'True', 'ReconcileSuccess')], ['healthy', 'healthy']),
+    ('paused', PAUSED, [('Ready', 'paused'), ('Synced', 'paused')]),
+    ('healthy', [c('Ready', 'True', 'Available'), c('Synced', 'True', 'ReconcileSuccess')], [('Ready', 'healthy'), ('Synced', 'healthy')]),
     ('converging', [c('Ready', 'False', 'Creating', message='1 of 2 managed children are not ready'),
-                    c('Synced', 'True', 'ReconcileSuccess')], ['converging', 'healthy']),
+                    c('Synced', 'True', 'ReconcileSuccess')], [('Ready', 'converging'), ('Synced', 'healthy')]),
+    # Ready and Workload False are red; every other condition is drawn by core-provider's own weight (Synced=False ReconcileError is a warning, orange).
     ('failing', [c('Ready', 'True', 'Available'), c('Synced', 'False', 'ReconcileError'),
-                 c('Workload', 'False', 'Unhealthy')], ['healthy', 'warning', 'failed']),
-    ('Ready failed by its verdict', [c('Ready', 'False', 'Unavailable'), c('Synced', 'True', 'ReconcileSuccess')], ['failed', 'healthy']),
-    # What core-provider says about each, by its `display` (35 rows): no condition's name is in the page.
-    ('chart fields: a warning and an info', [c('Ready', 'True', 'Available'), c('Synced', 'True', 'ReconcileSuccess'), c('FieldsDeclared', 'False', 'UndeclaredFields', message='Deployment/web: spec.foo'),
-                                              c('FieldsDeclared', 'Unknown', 'NotChecked'), c('FieldsDeclared', 'True', 'AllDeclared')], ['healthy', 'healthy', 'warning', 'info', 'healthy']),
-    ('a False of a type nobody listed is not red', [c('Ready', 'True', 'Available'), c('Synced', 'True', 'ReconcileSuccess'), c('SomethingNew', 'False', 'Whatever')], ['healthy', 'healthy', 'info']),
-    ('a False with a known type and a reason nobody listed is not red', [c('Ready', 'True', 'Available'), c('Synced', 'True', 'ReconcileSuccess'), c('ChartRenderable', 'False', 'SomeNewReason')], ['healthy', 'healthy', 'info']),
-    ('a reasonless False row (ApiResolved)', [c('Ready', 'True', 'Available'), c('Synced', 'True', 'ReconcileSuccess'), {'type': 'ApiResolved', 'status': 'False', 'message': 'x'}], ['healthy', 'healthy', 'warning']),
-    ('a refused apply is a warning, a terminating namespace an info', [c('Ready', 'True', 'Available'), c('RBACComplete', 'False', 'ApplyFailed'), c('RBACComplete', 'False', 'NamespaceTerminating')], ['healthy', 'warning', 'info']),
+                 c('Workload', 'False', 'Unhealthy')], [('Ready', 'healthy'), ('Synced', 'warning'), ('Workload', 'failed')]),
+    ('release failed', [c('Ready', 'False', 'ReleaseFailed'), c('Synced', 'True', 'ReconcileSuccess')], [('Ready', 'failed'), ('Synced', 'healthy')]),
     # core-provider #828: Ready=False/Degraded is converging (orange), never failed (red).
     ('degraded by the chart', [c('Ready', 'False', 'Degraded', message='cache: 0 of 2 replicas ready'), c('Synced', 'True', 'ReconcileSuccess')],
-     ['converging', 'healthy']),
-    ('not observed', [c('Ready', 'Unknown', 'NotObserved')], ['unknown']),
+     [('Ready', 'converging'), ('Synced', 'healthy')]),
+    ('not observed', [c('Ready', 'Unknown', 'NotObserved')], [('Ready', 'unknown')]),
     # core-provider #821 (COMPOSITION_CONTROLLER_RBAC_GRANT=wait): the grant is not in place, so the controller cannot say whether the
     # chart renders and leaves the running release as it is. Both Unknown: gray, never red.
     ('grant not settled', [c('Ready', 'Unknown', 'GrantNotSettled', message='the grant has been pending for 6m'),
                            c('ChartRenderable', 'Unknown', 'GrantNotSettled'), c('Synced', 'True', 'ReconcileSuccess')],
-     ['unknown', 'healthy', 'info']),
-    # DET-3: the three that matter lead (Ready, Synced, Workload), the rest follow in their own order.
+     [('ChartRenderable', 'info'), ('Ready', 'unknown'), ('Synced', 'healthy')]),
+    # Core-provider's own weight decides every condition that is not Ready or Workload: a False with no row there is info (gray), never red.
+    ('false with no row', [c('Ready', 'True', 'Available'), c('Synced', 'True', 'ReconcileSuccess'), c('Mystery', 'False', 'Odd')],
+     [('Mystery', 'info'), ('Ready', 'healthy'), ('Synced', 'healthy')]),
     ('three that matter lead', [c('Zeta', 'True', 'Fine'), c('Workload', 'False', 'Unhealthy'), c('Synced', 'True', 'ReconcileSuccess'), c('Ready', 'True', 'Available'), c('Alpha', 'True', 'Fine')],
-     ['healthy', 'healthy', 'failed', 'healthy', 'healthy']),
+     [('Alpha', 'healthy'), ('Ready', 'healthy'), ('Synced', 'healthy'), ('Workload', 'failed'), ('Zeta', 'healthy')]),
 ]
+
+# The page the approved drawing shows: Ready failed, Synced and two more in trouble, then the ones that need nothing or could not be checked.
+DRAWN = [c('Ready', 'False', 'ReleaseFailed', message='release orders-db failed: timed out waiting for the condition'),
+         c('Synced', 'False', 'ReconcileError', message='the last reconcile failed and will be retried'),
+         c('ChartRenderable', 'False', 'TemplateRefused', message='template refused: orders-db/templates/networkpolicy.yaml'),
+         c('FieldsDeclared', 'False', 'UndeclaredFields', message='Deployment/orders-api: spec.template.spec.extraField'),
+         c('ObjectsChecked', 'Unknown', 'NotChecked', message='ConfigMap/orders-config could not be checked: its kind has no published schema'),
+         c('ApiResolved', 'True', 'Resolved')]
 
 
 def main():
     docs = render()
     by = {(d['kind'], d['metadata']['name']): d for d in docs}
-    rows_prog = expr(by[('Listy', 'list-composition-detail-conditions')], 'dataSource')
+    lst = by[('Listy', 'list-composition-detail-conditions')]
+    col = by[('Collapse', 'composition-detail-conditions-rest')]
+    rows_prog = expr(lst, 'dataSource')
+    rest_prog = expr(col, 'items')
     note_prog = expr(by[('Paragraph', 'composition-detail-paused')], 'textParams')
     card = by[('Card', 'card-composition-detail-health')]
     items_prog = expr(card, 'items')
-    color = by[('Listy', 'list-composition-detail-conditions')]['spec']['widgetData']['itemTemplate']['color']
+    color = lst['spec']['widgetData']['itemTemplate']['color']
     bad = []
 
     def check(label, got, want):
@@ -113,20 +117,58 @@ def main():
             bad.append(label)
             print(f'FAIL {label}: got {got!r}, want {want!r}')
 
-    tmpl = by[('Listy', 'list-composition-detail-conditions')]['spec']['widgetData']['itemTemplate']
-    got = jq(rows_prog, {'conditions': [{'type': 'Ready', 'status': 'True', 'reason': 'Available', 'message': 'ok', 'lastTransitionTime': '2026-12-03T10:00:00Z'}, {'type': 'Synced', 'status': 'True'}]})
-    check('compact check list: "Type · reason" on the left, the browser-written date on the right, the message beneath', (tmpl['primaryText'], tmpl['secondaryText'], 'secondaryTextAsTag' in tmpl, [(r['title'], r['since'], r['description']) for r in got]),
+    def split(conds, workload=None):
+        data = {'conditions': conds}
+        if workload is not None:
+            data['workloadHealthy'] = workload
+        top = jq(rows_prog, data)
+        folds = jq(rest_prog, data)
+        return top, (folds[0]['dataSource'] if folds else []), folds
+
+    tmpl = lst['spec']['widgetData']['itemTemplate']
+    top, rest, folds = split([c('Ready', 'True', 'Available', message='ok', at='2026-12-03T10:00:00Z'), {'type': 'Synced', 'status': 'True'}])
+    check('compact check list: "Type · reason" on the left, the browser-written date on the right, the message beneath',
+          (tmpl['primaryText'], tmpl['secondaryText'], 'secondaryTextAsTag' in tmpl, [(r['title'], r['since'], r['description']) for r in top]),
           ('{title}', '{since}', False, [('Ready · Available', '{date:2026-12-03T10:00:00Z}', 'ok'), ('Synced', '', '')]))
     check('the message line reads the item\'s `description`, a field the frontend translates (a key beside `desc` is ignored)', tmpl['subPrimaryText'], '{description}')
+    check('the message wraps, whole (no ellipsis)', 'ellipsis' in tmpl, False)
+    check('the sentence for the reason is a detail line under the message, its words by the key the row carries',
+          (tmpl['subSecondaryText'], tmpl['subSecondaryTextKeyField'], tmpl['subSecondaryPlacement']), ('{hint}', 'hintKey', 'detail'))
     check('colour follows tone', color['value'], '{tone}')
-    check('tone palette', color['map'], {'healthy': 'green', 'failed': 'red', 'converging': 'orange', 'paused': 'gray', 'error': 'red', 'warning': 'orange', 'info': 'gray'})
-    check('no condition type is named in the page\'s expression, but Ready and Workload', sorted({t for t in ('FieldsDeclared', 'Synced', 'ChartRenderable', 'RBACComplete', 'ApiResolved') if f'"{t}"' in rows_prog}), [])
+    check('tone palette', color['map'], {'healthy': 'green', 'failed': 'red', 'converging': 'orange', 'warning': 'orange', 'paused': 'gray', 'error': 'red', 'info': 'gray'})
+    fold = col['spec']['widgetData']
+    check('the fold: same row look as the list, closed, the bordered panel (not a link)', (fold['itemTemplate'], fold['defaultActiveKey'], fold.get('size'), 'ghost' in fold, 'headerVariant' in fold), (tmpl, [], 'small', False, False))
     for label, conds, want in ROWS:
-        got = jq(rows_prog, {'conditions': conds})
-        check(f'{label}: tones', [r['tone'] for r in got], want)
+        top, rest, _ = split(conds)
+        check(f'{label}: tones', sorted((r['type'], r['tone']) for r in top + rest), sorted(want))
+        check(f'{label}: True/False kept', sorted(r['status'] for r in top + rest), sorted(x['status'] for x in conds))
+        check(f'{label}: nothing lost or doubled', len(top) + len(rest), len(conds))
         if label == 'three that matter lead':
-            check(f'{label}: order', [r['type'] for r in got], ['Ready', 'Synced', 'Workload', 'Zeta', 'Alpha'])
-        check(f'{label}: True/False kept', sorted(r['status'] for r in got), sorted(x['status'] for x in conds))
+            check(f'{label}: order of the leading rows', [r['type'] for r in top], ['Ready', 'Synced', 'Workload'])
+            check(f'{label}: the rest follow in their own order', [r['type'] for r in rest], ['Zeta', 'Alpha'])
+
+    top, rest, folds = split(DRAWN, workload=True)
+    check('drawn page: leading rows', [r['title'] for r in top], ['Ready · ReleaseFailed', 'Synced · ReconcileError', 'ChartRenderable · TemplateRefused', 'FieldsDeclared · UndeclaredFields'])
+    check('drawn page: the rows behind the fold', [r['title'] for r in rest], ['Workload · Healthy', 'ObjectsChecked · NotChecked', 'ApiResolved · Resolved'])
+    check('drawn page: tones', [r['tone'] for r in top + rest], ['failed', 'warning', 'warning', 'warning', 'healthy', 'unknown', 'healthy'])
+    check('drawn page: a condition that could not be checked is gray, never red', [r['tone'] for r in rest if r['type'] == 'ObjectsChecked'], ['unknown'])
+    check('drawn page: the message stays the condition\'s own, verbatim', [r['description'] for r in top[:2]],
+          ['release orders-db failed: timed out waiting for the condition', 'the last reconcile failed and will be retried'])
+    check('drawn page: a reason core-provider has a sentence for carries it and its key',
+          (top[1]['hint'].startswith('An admin') or len(top[1]['hint']) > 10, top[1]['hintKey']), (True, 'app.shared.reason-composition.synced-false-reconcile-error'))
+    check('drawn page: the sentence for an undeclared field is there too (the table core-provider words)', top[3]['hintKey'], 'app.shared.reason-composition.fields-declared-false-undeclared-fields')
+    check('drawn page: the fold says how many, by key with its count, and its rows', [(f['key'], f['label'], f['labelKey'], f['labelParams']) for f in folds],
+          [('rest', '3 other conditions', 'app.compositions.conditions.others', {'count': 3})])
+    _, _, one = split([c('Ready', 'True', 'Available'), c('Synced', 'True', 'ReconcileSuccess'), c('ApiResolved', 'True', 'Resolved')])
+    check('one other condition: singular', [f['label'] for f in one], ['1 other condition'])
+    top, rest, none = split([c('Ready', 'True', 'Available'), c('Synced', 'True', 'ReconcileSuccess')])
+    check('nothing behind the fold: no fold', (none, [r['type'] for r in top]), ([], ['Ready', 'Synced']))
+    top, _, _ = split(ROWS[0][1])
+    check('paused: no sentence repeated on both rows (the note leads the card)', [r.get('hint') for r in top], [None, None])
+    top, _, _ = split(ROWS[1][1])
+    check('healthy: no "Nothing to do" sentence', [r.get('hint') for r in top], [None, None])
+    top, _, _ = split([c('Ready', 'Unknown', 'NotObserved'), c('Synced', 'True', 'ReconcileSuccess')])
+    check('not observed: a gray row that leads still says what to do', top[0]['hintKey'].startswith('app.shared.reason-composition.ready-unknown-not-observed'), True)
 
     detail = lambda conds, paused: {'detail': {'metadata': {'annotations': {'krateo.io/paused': 'true'} if paused else {}},
                                                'status': {'conditions': conds}}}
@@ -138,27 +180,50 @@ def main():
     check('note: the sentence is a catalog key', pw['textKey'], 'app.compositions.detail.paused-note')
     ids = lambda out: [i['resourceRefId'] for i in out]
     check('card: paused leads with the note', ids(jq(items_prog, detail(PAUSED, True))),
-          ['paragraph-composition-detail-paused', 'list-composition-detail-conditions'])
-    check('card: not paused, conditions only', ids(jq(items_prog, detail(ROWS[1][1], False))),
-          ['list-composition-detail-conditions'])
+          ['paragraph-composition-detail-paused', 'list-composition-detail-conditions', 'collapse-composition-detail-conditions-rest'])
+    check('card: not paused, the rows then the fold', ids(jq(items_prog, detail(ROWS[1][1], False))),
+          ['list-composition-detail-conditions', 'collapse-composition-detail-conditions-rest'])
     refs = {r['id'] for r in card['spec']['resourcesRefs']['items']}
-    check('card: both refs declared', sorted(refs), ['list-composition-detail-conditions', 'paragraph-composition-detail-paused'])
+    check('card: all refs declared', sorted(refs), ['collapse-composition-detail-conditions-rest', 'list-composition-detail-conditions', 'paragraph-composition-detail-paused'])
+    check('card: no cut-off height any more (the fold does the folding)', sorted(k for k in card['spec']['widgetData'] if k in ('collapsedHeight', 'expandLabel', 'collapseLabel')), [])
 
-    control = rows_prog.replace('if $r == "ReconcilePaused" then "paused" elif', 'if', 1)
+    # CONTROLS ON THE NEW TREE: each break below must turn a check above red (the drawn page, as the checks read it).
+    drawn = {'conditions': DRAWN, 'workloadHealthy': True}
+    want_top = ['Ready · ReleaseFailed', 'Synced · ReconcileError', 'ChartRenderable · TemplateRefused', 'FieldsDeclared · UndeclaredFields']
+    want_tones = ['failed', 'warning', 'warning', 'warning', 'healthy', 'unknown', 'healthy']
+
+    def caught(label, mutated, original, probe):
+        if mutated == original:
+            bad.append(f'control {label}')
+            print(f'FAIL control {label}: the break did not change the program')
+            return
+        if probe(mutated) == probe(original):
+            bad.append(f'control {label}')
+            print(f'FAIL control {label}: the break was not seen by the drawn page')
+
+    tones_of = lambda prog: [r['tone'] for r in jq(prog, drawn)]  # noqa: E731
+    top_of = lambda prog: [r['title'] for r in jq(prog, drawn)]  # noqa: E731
+    all_false_red = rows_prog.replace('if $d == "error" or $d == "warning" or $d == "info" then $d elif', 'if false then $d elif').replace('elif $s == "False" then "info"', 'elif $s == "False" then "failed"')
+    caught('every False red', all_false_red, rows_prog, tones_of)
+    check('control: with every False red the drawn page is read differently', tones_of(all_false_red) != tones_of(rows_prog), True)
+    unknown_leads = rows_prog.replace('IN("failed", "error", "warning", "converging")', 'IN("failed", "error", "warning", "converging", "unknown")')
+    caught('an Unknown in front of the fold', unknown_leads, rows_prog, top_of)
+    check('control: with the Unknown in front, the leading rows are not the drawn four', top_of(unknown_leads) == want_top, False)
+    off_by_one = rest_prog.replace('labelParams: { count: ($rest | length) }', 'labelParams: { count: (($rest | length) + 1) }')
+    caught('the count off by one', off_by_one, rest_prog, lambda prog: [f['labelParams'] for f in jq(prog, drawn)])
+    check('control: with the count off by one the fold does not say 3', [f['labelParams'] for f in jq(off_by_one, drawn)] == [{'count': 3}], False)
+
+    control = re.sub(r'if \$r == "ReconcilePaused" then "paused"\s+elif', 'if', rows_prog, count=1)
     if control == rows_prog or [r['tone'] for r in jq(control, {'conditions': PAUSED})] == ['paused', 'paused']:
         bad.append('control')
         print('FAIL control: colouring by the raw status did not change the paused case')
+    # Control for the split: with every row leading, the drawn page has nothing behind the fold, so the checks above could not pass.
+    everything = rows_prog.replace('select(.top)', 'select(true)')
+    if everything == rows_prog or len(jq(everything, {'conditions': DRAWN, 'workloadHealthy': True})) != len(DRAWN) + 1:
+        bad.append('control split')
+        print('FAIL control split: leading every row did not change the page')
 
-    # Controls. A filter that ignores the display reads a False as red again; a table that says `error` for a row draws it red.
-    ignoring = rows_prog.replace('compDisplay[', 'null | .[', 1)
-    if ignoring == rows_prog or [r['tone'] for r in jq(ignoring, {'conditions': ROWS[3][1]})] == ['healthy', 'warning', 'failed']:
-        bad.append('control display ignored')
-        print('FAIL control: a filter that ignores compDisplay gave the same tones')
-    loud = rows_prog.replace('def compDisplay: {', 'def compDisplay: {"Zeta/False/Boom": "error", ', 1)
-    if loud == rows_prog or [r['tone'] for r in jq(loud, {'conditions': [c('Zeta', 'False', 'Boom')]})] != ['error']:
-        bad.append('control error row')
-        print('FAIL control: a table row with display error is not drawn red')
-    print(f'composition conditions: {len(ROWS)} row cases + note + card, {len(bad)} failure(s)')
+    print(f'composition conditions: {len(ROWS)} row cases + the drawn page + note + card, {len(bad)} failure(s)')
     return 1 if bad else 0
 
 

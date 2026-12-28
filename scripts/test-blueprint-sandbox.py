@@ -146,6 +146,13 @@ def main():
     check('the latest recorded result, with no request and no ?run=, when it is for this digest', sb(sstate(rollout=result()))['phase'], 'done')
     check('a result for ANOTHER digest is not this chart\'s result', sb(sstate(rollout=result(digest=D2)))['phase'], 'none')
     check('a rollout ConfigMap that could not be read (not 403, not 404): unread', sb(sstate(rollout=None, errors={'rolloutError': [{'code': 500, 'message': 'boom'}]}))['phase'], 'unread')
+    SERVER = [{'code': 500, 'message': 'boom'}]
+    check('the request could not be read (500): unread, never "none" (which offers a second run) and never "expired"', (sb(sstate(errors={'sbxRequestError': SERVER}))['phase'], sb(sstate(run=RUN, errors={'sbxRequestError': SERVER}))['phase']), ('unread', 'unread'))
+    check('the request could not be read (transport error): unread', sb(sstate(errors={'sbxRequestError': ['dial tcp: connection refused']}))['phase'], 'unread')
+    check('the request read was refused (403): as before, this role does not run tests (not "unread")', sb(sstate(errors={'sbxRequestError': FORBIDDEN}))['phase'], 'none')
+    check('the request read worked and there is none (404): none, as before', sb(sstate(errors={'sbxRequestError': NOT_FOUND}))['phase'], 'none')
+    check('the Job could not be read (500) while the request is there: unread, never "queued"', sb(sstate(req=request(), errors={'sbxJobError': SERVER}))['phase'], 'unread')
+    check('the Job is not there yet (404) while the request is: queued, as before', sb(sstate(req=request(), errors={'sbxJobError': NOT_FOUND}))['phase'], 'queued')
     check('last-test in a shape the platform does not write: unread, never a result', sb(sstate(rollout={f'{NAME}.last-test': f'Maybe;{RUN};y', f'{NAME}.tested-digest': D1}, run=RUN))['phase'], 'unread')
     check('only the latest is shown: a new request over an old pass is queued', sb(sstate(req=request(), rollout=result(run=OTHER_RUN, at='2026-12-08T10:00:00Z')))['phase'], 'queued')
 

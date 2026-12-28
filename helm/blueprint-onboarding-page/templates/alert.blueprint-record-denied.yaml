@@ -1,0 +1,19 @@
+{{/* A named blueprint whose record the role cannot read (403): the title and what to do, no Retry, no registration form (the record may exist). */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-record-denied
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  widgetData:
+    type: warning
+    showIcon: true
+    title: Your role can't read this blueprint's record
+    titleKey: app.blueprint-onboarding.record.denied-title
+    description: Ask an administrator for access.
+    descriptionKey: app.blueprint-onboarding.record.denied-detail
+  resourcesRefs:
+    items: []

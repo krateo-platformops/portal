@@ -16,21 +16,33 @@ spec:
     name: kog-restdefinitions
     namespace: {{ $.Values.namespace }}
   widgetData:
-    title: RestDefinitions by API group
-    titleKey: app.builders.controller.groups-title
+    title: RestDefinitions on this cluster, by API group
+    titleKey: app.builders.controller.groups-title-cluster
     titleVariant: eyebrow
     variant: outlined
-    extra: ""
+    extra: RestDefinitions
+    extraKey: ""
+    extraParams: {}
+    hidden: false
     allowedResources:
     - listies
+    - cards
     items:
     - resourceRefId: controller-builder-groups
+    - resourceRefId: controller-builder-groups-unread
   widgetDataTemplate:
-  - forPath: extra
-    expression: '${ if (.readFailed // false) then "could not be read" else ((.counts.total // 0) as $n | "\($n) RestDefinition\(if $n == 1 then "" else "s" end)" + (if (.counts.failed // 0) > 0 then " · \(.counts.failed) failed" else "" end)) end }'
+  {{/* NOTHING TO SHOW, NO CARD: with the read answered and no RestDefinition, the card is not drawn (a card that only says "No data" is an empty block); unread, it stays and says so. */}}
+  - forPath: hidden
+    expression: '${ ((.readFailed // false) | not) and ((.counts.total // 0) == 0) }'
+  {{/* The figure's words are catalog messages too (the literal `extra` is the fallback, as on the unowned-drafts card): the count and the failed ones as a plural, or the short unread sentence. */}}
+  - forPath: extraKey
+    expression: '${ if (.readFailed // false) then "app.builders.tile.caption-unread" else "app.builders.controller.groups-extra" end }'
+  - forPath: extraParams
+    expression: '${ { count: (.counts.total // 0), failed: (.counts.failed // 0) } }'
   resourcesRefs:
     items:
     {{- include "builders.ref" (dict "ctx" $ "id" "controller-builder-groups" "resource" "listies") | nindent 4 }}
+    {{- include "builders.ref" (dict "ctx" $ "id" "controller-builder-groups-unread" "resource" "cards") | nindent 4 }}
 ---
 kind: Listy
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -47,12 +59,15 @@ spec:
   widgetData:
     size: small
     split: false
+    hideWhenEmpty: true
     itemTemplate:
       primaryText: '{name}'
       navigateTo: /controller-builder?view=restdefs
       bar:
         percent: '{percent}'
         label: '{count}'
+        labelKeyField: countKey
+        labelParamsField: countParams
         color:
           value: '{tone}'
           map:
@@ -64,6 +79,51 @@ spec:
     expression: >-
       ${ ([ (.rows // [])[] ] | group_by(.group) | map({ name: .[0].group, n: length, failed: (map(select(.ready == "Failed")) | length) }) | sort_by(-.n, .name)) as $groups
       | (($groups | .[0].n) // 1) as $max
-      | [ $groups[0:8][] | { name, count: ((.n | tostring) + (if .failed > 0 then " · \(.failed) failed" else "" end)), percent: (.n * 100 / $max | floor), tone: (if .failed > 0 then "bad" else "ok" end) } ] }
+      | if (.readFailed // false) then []
+        else [ $groups[0:8][] | { name, count: ((.n | tostring) + (if .failed > 0 then " · \(.failed) failed" else "" end)), countKey: "app.builders.controller.groups-bar", countParams: { count: .n, failed: .failed }, percent: (.n * 100 / $max | floor), tone: (if .failed > 0 then "bad" else "ok" end) } ] end }
+  resourcesRefs:
+    items: []
+---
+{{/* The sentence an unread RestDefinitions list shows in place of the groups (no bar, no "No data"): a borderless card
+     that is drawn only while the read failed. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: controller-builder-groups-unread
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: {{ include "builders.overviewKeys" $ }}
+  apiRef:
+    name: kog-restdefinitions
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    variant: borderless
+    hidden: true
+    allowedResources:
+    - paragraphs
+    items:
+    - resourceRefId: controller-builder-groups-unread-note
+  widgetDataTemplate:
+  - forPath: hidden
+    expression: '${ (.readFailed // false) | not }'
+  resourcesRefs:
+    items:
+    {{- include "builders.ref" (dict "ctx" $ "id" "controller-builder-groups-unread-note" "resource" "paragraphs") | nindent 4 }}
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: controller-builder-groups-unread-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: {{ include "builders.overviewKeys" $ }}
+  widgetData:
+    type: secondary
+    text: The RestDefinitions could not be read, so this page cannot say whether there are any.
+    textKey: app.builders.registry.unread
   resourcesRefs:
     items: []

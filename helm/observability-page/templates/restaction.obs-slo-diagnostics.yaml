@@ -50,10 +50,10 @@ spec:
     | ((($now / $step) | floor) * $step) as $cur
     | ($cur - ($n - 1) * $step) as $from
     {{- include "obs-slo-series.lines" . | nindent 4 }}
-    ((.spans // []) as $rows | chart($rows; lines($rows; .span_name; (.calls | num)); failed("spansError"); 0)) as $spans
-    | ((.attrs // []) as $rows | chart($rows; line("dropped attributes"; $rows; (.["dropped attributes"] | num)); failed("attrsError"); 0)) as $attrs
-    | ((.names // []) as $rows | chart($rows; line("dropped for their name"; $rows; (.dropped_name | num)); failed("namesError"); 0)) as $names
-    | ((.abandoned // []) as $rows | chart($rows; lines($rows; .SpanName; (.abandoned | num | if . == null then null else . * 100 end)); failed("abandonedError"); 0)) as $abandoned
+    ((.spans // []) as $rows | chart($rows; lines($rows; .span_name; (.calls | num)); down("spans"; "spansError"); 0)) as $spans
+    | ((.attrs // []) as $rows | chart($rows; line("dropped attributes"; $rows; (.["dropped attributes"] | num)); down("attrs"; "attrsError"); 0)) as $attrs
+    | ((.names // []) as $rows | chart($rows; line("dropped for their name"; $rows; (.dropped_name | num)); down("names"; "namesError"); 0)) as $names
+    | ((.abandoned // []) as $rows | chart($rows; lines($rows; .SpanName; (.abandoned | num | if . == null then null else . * 100 end)); down("abandoned"; "abandonedError"); 0)) as $abandoned
     | def total($c): [ $c.data[] | .v // 0 ] | add // 0;
       def said($c; $ok; $none): if $c.state == "error" then "couldn’t read this" elif $c.state == "noSamples" then $none else $ok end;
       def count($k; $one; $many): ($k | round) as $r | ($r | commas) + " " + (if $r == 1 then $one else $many end);

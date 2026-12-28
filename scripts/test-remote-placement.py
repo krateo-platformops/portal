@@ -296,7 +296,7 @@ def check_a_remote_composition_draws_no_figures_derived_from_its_resources(chart
     (one info Alert and the link to the cluster), and the Status card draws no verdict, rail, counts or problems built from that read."""
     f = []
     ids = lambda kind, name, out: [i['resourceRefId'] for i in tbi.jq(chart.expression(kind, name, 'items'), out)]
-    local_tab = ['composition-detail-architecture-row', 'composition-detail-graph-row', 'card-composition-detail-relations']
+    local_tab = ['composition-detail-architecture-row', 'card-composition-detail-resources-graph', 'card-composition-detail-relations']
     derived = ['composition-detail-rollout', 'composition-detail-status-verdict', 'list-composition-detail-problems']
     # A Ready composition's card is the rollout block (headline, evidence, bar, stages) and the problems: the verdict and the rail step aside.
     local_derived = ['composition-detail-rollout', 'list-composition-detail-problems']
@@ -321,7 +321,7 @@ def check_a_remote_composition_draws_no_figures_derived_from_its_resources(chart
     expect(f, 'that action is the Button to the cluster page: its label key, and its target from the server-built cluster href', (button['widgetData'].get('labelKey'), 'cluster.href' in str(button['widgetDataTemplate'])), ('app.compositions.detail.view-cluster', True))
     expect(f, 'the Resources tab lists no card of its own for it', 'composition-detail-cluster' in str(chart.get('Flex', 'composition-detail-resources')['spec']), False)
     page = chart.get('Flex', 'composition-detail-resources')
-    expect(f, 'the tab can mount what it names', sorted(r['id'] for r in page['spec']['resourcesRefs']['items']), sorted(['composition-detail-remote-resources', 'composition-detail-architecture-row', 'composition-detail-graph-row', 'card-composition-detail-relations']))
+    expect(f, 'the tab can mount what it names', sorted(r['id'] for r in page['spec']['resourcesRefs']['items']), sorted(['composition-detail-remote-resources', 'composition-detail-architecture-row', 'card-composition-detail-resources-graph', 'card-composition-detail-relations']))
     return f
 
 

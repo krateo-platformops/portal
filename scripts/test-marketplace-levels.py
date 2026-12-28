@@ -109,8 +109,8 @@ def main():
     def unread(status, catalog, **extra):
         o = note(catalog=copy.deepcopy(catalog), catalogStatus=status, catalogLive1=None, **extra)
         return (o['countKey'], o['countParams'], o['indexNoteKey'], o['sectionUnread'], len(o['uncoveredCells']))
-    said = ('app.marketplace.grid.unread-part', {'part': 'blueprints'}, '', True, 0)
-    expect('no status and no part filled: the list-could-not-be-read sentence, once, no empty grid, no gaps', unread(None, nothing), said)
+    said = ('app.marketplace.grid.unread-none', {}, '', True, 0)
+    expect('no status and no part filled: the sentence for nothing read, once, no empty grid, no gaps', unread(None, nothing), said)
     _snap = {'result': 'Failed', 'source': 'snapshot', 'reason': 'Unreachable'}
     expect('the first fill could not fetch (the snapshot filled the parts): the same', unread(_snap, nothing, catalogLive2={'entries': nothing['entries']}), said)
     for _name, _st in (('a good list with no outcome', {'result': 'OK', 'source': 'live'}), ('a later refresh failed, the good list stays', {'result': 'Failed', 'source': 'live'})):
@@ -118,11 +118,31 @@ def main():
         expect('CONTROL %s: the sentence as before' % _name, (got['countKey'], got['indexNoteKey'], got['sectionUnread']), ('app.marketplace.grid.empty-no-outcome-v2', '', False))
     got = note(catalog=copy.deepcopy(nothing), catalogStatus={'result': 'OK', 'source': 'snapshot'})
     expect('CONTROL the live index switched off (status OK from the snapshot) is a good list', (got['countKey'], got['indexNoteKey'], got['sectionUnread']), ('app.marketplace.grid.empty-no-outcome-v2', '', False))
+    comm = strip(bp)                                        # the same three outcomes with no level and no certification: community
+    for _v in comm['entries'].values():
+        for _e in _v:
+            _e.pop('certified', None); _e['annotations'].pop('krateo.io/certified', None)
+    got = note(community='', catalog=comm, catalogStatus=None, catalogLive1=None)
+    expect('partly read and everything readable is community: the hidden ones are said AND that the list is not complete', (got['countKey'], got['countParams'], got['indexNoteKey'], got['sectionUnread']),
+           ('app.marketplace.grid.empty-community', {'count': 3}, 'app.marketplace.grid.unread-part', False))
     got = note(catalogStatus=None, catalogLive1=None)
     expect('unread, and the snapshot has outcomes: they stay with their count, and the note says the list is not complete', (len(got['cards']), got['countKey'], got['indexNoteKey'], got['sectionUnread']),
            (3, note()['countKey'], 'app.marketplace.grid.unread-part', False))
     got = note(catalogStatus={'result': 'OK', 'source': 'live'}, catalogLive1=None)
     expect('a status without one filled part is not a read list', got['indexNoteKey'], 'app.marketplace.grid.unread-part')
+    import urllib.parse
+    unread_seed = urllib.parse.unquote(note(catalog=copy.deepcopy(nothing), catalogStatus=None, catalogLive1=None)['askHref'])
+    expect('unread: the Ask Agentiko suggestion says the catalogue could not be read and counts nothing', ('could not be read' in unread_seed, 'it shows' in unread_seed), (True, False))
+    expect('CONTROL a good list: the suggestion counts as before', 'it shows 0 outcome blueprints' in urllib.parse.unquote(note(catalog=copy.deepcopy(nothing))['askHref']), True)
+    # a later refresh failed and the good list is kept: one line under the count with the moment of the list
+    _failed = {'result': 'Failed', 'source': 'live', 'reason': 'Unreachable', 'updatedAt': '2026-12-25T08:00:00Z', 'failedSince': '2026-12-25T09:00:00Z'}
+    got = note(catalogStatus=_failed)
+    expect('a failed refresh: the note with the moment of the list, the cards stay', (got['indexNoteKey'], got['indexNoteParams'], len(got['cards'])),
+           ('app.marketplace.catalog.not-refreshed', {'moment': '{moment:2026-12-25T08:00:00Z}'}, 3))
+    expect('CONTROL a good refresh, or a status read that failed beside a good one, say nothing', [note(catalogStatus={'result': 'OK', 'source': 'live', 'updatedAt': '2026-12-25T08:00:00Z'})['indexNoteKey'], note(catalogStatusError=_err)['indexNoteKey']], ['', ''])
+    expect('a list that was not read completely says that first', note(catalogStatus=_failed, catalogLive3=None, catalogLive3Error=_err)['indexNoteKey'], 'app.marketplace.grid.unread-part')
+    expect('a first fill that could not fetch is unread, not stale', note(catalogStatus={**_failed, 'source': 'snapshot'})['indexNoteKey'], 'app.marketplace.grid.unread-part')
+    expect('the operators tab is another index: no line', note(catalogStatus=_failed, section='operators')['indexNoteKey'], '')
     # 2. the edge of the last valid day (UTC)
     expect('on the last valid day, late: still valid', grid(day='2027-03-24', hms='23:59:59')[1]['aws-postgresql']['cert'], 'tested')
     expect('the day after, early: expired', (grid(day='2027-03-25', hms='00:00:00')[1]['aws-postgresql']['cert'], grid(day='2027-03-25', hms='00:00:00')[1]['aws-postgresql']['badgeParams']), ('expired', {'date': '{date:2027-03-24}'}))

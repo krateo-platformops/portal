@@ -63,8 +63,12 @@ spec:
     | ((.groupsError // null)) as $e
     | ($e | codes) as $c
     | ({{ if $configured }}false{{ else }}true{{ end }}) as $unset
+    # NOT READ: the call is configured and there is neither an answer nor an error. snowplow stops the whole RESTAction when a step cannot start
+    # (the Secret with the address missing or not readable, the API server briefly away), so this says nothing about groups or about the service
+    # being switched off. It is a read that failed. "Switched off" is only the empty service.endpointName / endpointNamespace.
+    | (($unset | not) and (has("groups") | not) and (has("groupsError") | not)) as $noCall
     | ($unset or ($e | says("not_configured")) or (($c | index(501)) != null)) as $notConfigured
-    | (($e | errCause) != "" and ($notConfigured | not)) as $failedRead
+    | (($noCall or ($e | errCause) != "") and ($notConfigured | not)) as $failedRead
     | ($failedRead and (($c | index(401)) != null)) as $signedOut
     | ($failedRead and ($signedOut | not) and (($c | index(403)) != null)) as $denied
     | ($notConfigured or $failedRead) as $failed
@@ -77,7 +81,7 @@ spec:
     | {
         failed: $failed,
         unavailable: $unavailable,
-        unavailableCause: (if $failedRead then ($e | errCause) else "" end),
+        unavailableCause: (if $noCall then ($e | readCause) elif $failedRead then ($e | errCause) else "" end),
         readOnly: (($g.can.change // false) | not),
         fullNames: (($g.can.reason // "") == "full_names_needed"),
         canCreate: (($g.top.create // false) and ($g.can.change // false)),

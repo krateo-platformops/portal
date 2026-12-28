@@ -15,11 +15,25 @@ spec:
     variant: outlined
     allowedResources:
     - linecharts
+    - paragraphs
     items:
     - resourceRefId: sp-dep-marks
     - resourceRefId: sp-dep-records
+  apiRef:
+    name: sp-dep-marks
+    namespace: {{ $.Values.namespace }}
+  {{/* A panel whose read failed, or never happened, says so: an empty chart or a 0 reads as "nothing to show". */}}
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if (.failed // false) then [ { resourceRefId: "obs-unread" } ] else [ { resourceRefId: "sp-dep-marks" }, { resourceRefId: "sp-dep-records" } ] end }'
   resourcesRefs:
     items:
+      - id: obs-unread
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: obs-unread
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
       - id: sp-dep-marks
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: sp-dep-marks

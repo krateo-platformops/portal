@@ -376,7 +376,7 @@ expect('CONTROL: a found that is one GET by name is not in the class', found_lea
 #    person who holds only a name, so the template must carry the sharing (the value, the twin or the shared stages) or be named here with the reason it need not. An entry that no
 #    longer matches (the template was fixed, or no longer lists) fails: the list cannot go stale.
 LIST_UAF = re.compile(r'userAccessFilter:\s*\n\s*verb: list\s*\n\s*group: composition\.krateo\.io')
-CARRIES = ('portal.compositionRows', 'portal.sharedCompositionsStage', 'dashboard.compositionStages', 'portal.twinMerge', 'compositions.foundLast', 'compositions.foundRows')
+CARRIES = ('portal.compositionRows', 'portal.sharedCompositionsStage', 'dashboard.compositionStages', 'portal.twinMerge', 'compositions.foundLast', 'compositions.foundRows', 'compositions.fallbackStages')
 EXEMPT_LISTS = {
     ('compositions-page', '_share-api.tpl'): 'the Share drawer reads ONE composition, the one the page is on, by name and as the caller, to offer the levels they hold on it; a person who holds only a name is not offered to share it further (the same rule as the Access page)',
     ('settings-page', '_share-api.tpl'): 'the picker of the Access page offers what the signed-in person may LIST, because only someone who can list a composition can pick it to share and be offered the levels they hold on it; a person who holds only a name is not offered to share it further (nothing is hidden from them: the compositions pages show it)',

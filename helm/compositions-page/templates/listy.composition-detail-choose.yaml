@@ -1,0 +1,26 @@
+{{/* A bare address (no ?apiVersion and ?kind) found the composition in more than one kind, or in one the page cannot open without naming it: a link per kind, the kind's
+     own name as the text (the data's words, no catalog key), each route carrying ?apiVersion and ?kind. Mounted by card.composition-detail-gone only when composition-detail
+     says `choose`. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-choose
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind, plural]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    itemTemplate:
+      rowVariant: chip
+      primaryText: '{kind}'
+      navigateTo: '{route}'
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ .choose // [] }'
+  resourcesRefs:
+    items: []

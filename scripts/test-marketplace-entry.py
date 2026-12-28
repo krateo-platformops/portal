@@ -250,9 +250,10 @@ def checks(chart):
     expect('provider names that are not plural.group are SHOWN as not understood', kinds({'krateo.io/requires-provider': 'nogroup, Bad.Name, ../x.y'})[1], [('Provider nogroup', 'notunderstood'), ('Provider Bad.Name', 'notunderstood'), ('Provider ../x.y', 'notunderstood')])
     # the steps: one read each, as the caller, ordered after each other; no Secret anywhere
     steps = {x['name']: x for x in ra['spec']['api']} if False else {x['name']: x for x in chart.get('RESTAction', 'marketplace-detail')['spec']['api']}
+    NS_PATH = '${ (if .g == "" then "/api/" + .v else "/apis/" + .g + "/" + .v end) + (if .ns == "" then "" else "/namespaces/" + .ns end) + (if .pl == "" then "" else "/" + .pl end) + (if .nm == "" then "" else "/" + .nm end) }'
     expect('provider reads chain', [(n, steps[n]['dependsOn']['name']) for n in ('reqNamespaces', 'reqNamespaceAccess', 'providerGroups', 'providerKinds', 'providers')], [('reqNamespaces', 'reqNamespaceAccess'), ('reqNamespaceAccess', 'compdefs'), ('providerGroups', 'compdefs'), ('providerKinds', 'providerGroups'), ('providers', 'providerKinds')])
     expect('provider reads paths', [steps[n]['path'] for n in ('reqNamespaces', 'providerGroups', 'providerKinds', 'providers')],
-           ['${ .path }', '${ "/apis/" + .group }', '${ "/apis/" + .group + "/" + .version }', '${ "/apis/" + .group + "/" + .version + "/" + .plural }'])
+           [NS_PATH, '${ "/apis/" + .group }', '${ "/apis/" + .group + "/" + .version }', '${ "/apis/" + .group + "/" + .version + "/" + .plural }'])
     acc = steps['reqNamespaceAccess']
     expect('the namespace question is an access stage (RBAC, no call), per name, with nothing dialled', (acc['access'], [k for k in ('path', 'verb', 'payload', 'endpointRef', 'userAccessFilter') if k in acc]),
            ({'verb': 'get', 'group': '', 'resource': 'namespaces', 'name': '${ .ns }'}, []))
@@ -262,7 +263,10 @@ def checks(chart):
     expect('no step reads a Secret', [n for n, x in steps.items() if 'secrets' in str(x.get('path', ''))], [])
     full = {'name': 'bp', 'catalog': {'entries': {'bp': [entry('1.3.0', dict(P, **{'krateo.io/requires-namespace': 'a,b'}))]}}, 'providerGroups': [grp], 'providerKinds': [res], 'reqNamespaceAccess': [sar('a', True), sar('b', False)]}
     expect('iterators: the namespace access reviews', tbi.jq(steps['reqNamespaceAccess']['dependsOn']['iterator'], full), [{'ns': 'a'}, {'ns': 'b'}])
-    expect('iterators: namespaces are read from the reviews, guarded', tbi.jq(steps['reqNamespaces']['dependsOn']['iterator'], full), [{'path': '/api/v1/namespaces/a'}, {'path': '/api/v1/namespaces/b'}])
+    ns_items = tbi.jq(steps['reqNamespaces']['dependsOn']['iterator'], full)
+    expect('iterators: namespaces are read from the reviews, guarded', [(i['pl'], i['nm']) for i in ns_items], [('namespaces', 'a'), ('namespaces', 'b')])
+    # A whole path held in one value is refused by snowplow (one value is one segment): it is built from single values.
+    expect('each namespace is read at its own path', [tbi.jq(steps['reqNamespaces']['path'][2:-1], i) for i in ns_items], ['/api/v1/namespaces/a', '/api/v1/namespaces/b'])
     expect('iterators: group', tbi.jq(steps['providerGroups']['dependsOn']['iterator'], full), [{'group': 'prov.example.io'}])
     expect('iterators: version comes from the group answer', tbi.jq(steps['providerKinds']['dependsOn']['iterator'], full), [{'group': 'prov.example.io', 'version': 'v1'}])
     expect('iterators: the list is named from the kinds answer', tbi.jq(steps['providers']['dependsOn']['iterator'], full), [{'group': 'prov.example.io', 'version': 'v1', 'plural': 'widgets'}])

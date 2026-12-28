@@ -20,5 +20,5 @@ spec:
       continueOnError: true
       errorKey: qError
   filter: >
-    { rows: ((.q.data) // []), failed: ((.qError // null) != null) }
+    { rows: ((.q.data) // []), failed: (((.qError // null) != null) or ((.q | type) != "object")) }
 {{- end }}

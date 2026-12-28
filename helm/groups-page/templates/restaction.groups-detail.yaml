@@ -205,9 +205,14 @@ spec:
     | ((.grantBindingsError // null) != null or ($gbAns.truncated // false) or ((.grantBindings // null) == null)) as $gbUnread
     | accessByNs(.mayDeleteBindings) as $mayB
     | accessByNs(.mayDeleteRoles) as $mayR
+    # NOT READ: the call is configured and there is neither an answer nor an error. snowplow stops the whole RESTAction when a step cannot start
+    # (the Secret with the address missing or not readable, the API server briefly away), so this says nothing about groups or about the service
+    # being switched off. It is a read that failed. "Switched off" is only the empty service.endpointName / endpointNamespace.
+    # Without a well formed id nothing is asked, and the page says the group does not exist.
+    | (($unset | not) and (((.id // "") | type) == "string" and ((.id // "") | test("^[A-Za-z0-9-]{1,64}$"))) and (has("group") | not) and (has("groupError") | not)) as $noCall
     | ($unset or ($e | says("not_configured")) or (($c | index(501)) != null)) as $notConfigured
     | (($c | index(404)) != null or ($e | says("not_found"))) as $missing
-    | (($e | errCause) != "" and ($notConfigured | not) and ($missing | not)) as $failedRead
+    | (($noCall or ($e | errCause) != "") and ($notConfigured | not) and ($missing | not)) as $failedRead
     | ($failedRead and (($c | index(401)) != null)) as $signedOut
     | ($failedRead and ($signedOut | not) and (($c | index(403)) != null)) as $denied
     | ((($g.id // "") == "") and ($notConfigured | not) and ($missing | not) and ($failedRead | not)) as $noId
@@ -224,7 +229,7 @@ spec:
     | {
         failed: $failed,
         unavailable: $unavailable,
-        unavailableCause: (if $failedRead then ($e | errCause) else "" end),
+        unavailableCause: (if $noCall then ($e | readCause) elif $failedRead then ($e | errCause) else "" end),
         # the page title when the group has no name to show (it could not be read): a key, so it is said in the reader's language; empty when there is a name
         titleKey: (if ($g.name // "") != "" then "" else "app.groups.group-header.title-fallback" end),
         readOnly: (($g.can.change // false) | not),
@@ -280,7 +285,8 @@ spec:
             titleKey: "app.groups.group-access.confirm-title",
             titleParams: { name: ($g.name // "") },
             message: ("This gives the group " + ($g.name // "") + " the access of the chosen level in the chosen namespace."),
-            messageKey: "app.groups.group-access.confirm-message",
+            messageKey: "app.groups.group-access.confirm-message-named",
+            fields: [ { param: "level", field: "preset" }, { param: "namespace", field: "targetNamespace" } ],
             messageParams: { name: ($g.name // "") },
             okLabel: "Give access",
             okLabelKey: "app.groups.group-access.submit",
@@ -306,7 +312,8 @@ spec:
             }),
         addConfirmation: (effect(if (($all.effectiveWithinSeconds // null) | type) == "number" then $all.effectiveWithinSeconds else 0 end) as $ef
           | ((($g.rules // []) | map(select(.decides == true)) | length) > 0) as $ruled
-          | { title: ("Add this person to " + ($g.name // "") + "?"), titleKey: "app.groups.group-add.confirm-title", titleParams: { name: ($g.name // "") },
+          | { title: ("Add this person to " + ($g.name // "") + "?"), titleKey: "app.groups.group-add.confirm-title-named", titleParams: { name: ($g.name // "") },
+              fields: [ { param: "person", field: "username" } ],
               message: $ef.text, messageKey: $ef.key, messageParams: $ef.params,
               okLabel: "Add person", okLabelKey: "app.groups.group-add.submit" }
             + (if $other and ($ruled | not) then { alert: { type: "warning", message: "A rule of another kind applies to this group at every sign-in. It may take this person out again at their next sign-in.", messageKey: "app.groups.group-add.rule-maybe" } }

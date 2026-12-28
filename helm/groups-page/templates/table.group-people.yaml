@@ -55,10 +55,11 @@ spec:
         method: DELETE
         path: /${id}/people/${personId}
         confirmation:
-          title: Remove ${username}?
-          titleKey: app.groups.group-people.remove-title
+          title: Remove ${username} from ${groupName}?
+          titleKey: app.groups.group-people.remove-title-named
           titleParams:
             name: ${username}
+            group: ${groupName}
           message: ${username} loses what this group gives them.
           messageKey: app.groups.group-people.remove-message-warn
           messageParams:

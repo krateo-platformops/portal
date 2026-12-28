@@ -39,10 +39,12 @@ def nd_names($l): ($l | .[0:3] | join(", ")) + (if ($l | length) > 3 then " and 
 # reads (`<field>`, `<field>Key`, `<field>Params`); a plain string stays a literal (a platform's own words, a Clusters row's text).
 def nd_k($l; $k; $p): { l: $l, k: $k, p: $p };
 def nd_f($n; $v): if ($v | type) == "object" and ($v | has("k")) then { ($n): $v.l, ($n + "Key"): $v.k, ($n + "Params"): $v.p } else { ($n): $v } end;
+# A Clusters row's field with the key its builder named beside it (`<field>Key`, `<field>Params`); a field with no key stays the plain string it is.
+def nd_w($w; $f): if $w[$f + "Key"] != null then nd_k($w[$f]; $w[$f + "Key"]; ($w[$f + "Params"] // {})) else $w[$f] end;
 def nd_yn($b): if $b then "yes" else "no" end;
 def nd_namesk($l): nd_k(nd_names($l); "app.dashboard.needs.names"; { names: ($l | .[0:3] | join(", ")), more: (if ($l | length) > 3 then ($l | length) - 3 else 0 end) });
 def nd_cta($s; $cta; $count):
-  if $cta != "Open" and $cta != "Triage" and $cta != "Review" then { cardCta: $cta }
+  if $cta != "Open" and $cta != "Triage" and $cta != "Review" then nd_f("cardCta"; $cta)
   elif $s.failed then { cardCta: "Open", cardCtaKey: "app.dashboard.needs.cta-open" }
   elif $s.key == "incidents" then { cardCta: ("Open " + nd_n($count; "incident"; "incidents")), cardCtaKey: "app.dashboard.needs.cta-incidents", cardCtaParams: { count: $count } }
   elif $s.key == "alerts" then { cardCta: ("Open " + nd_n($count; "alert"; "alerts")), cardCtaKey: "app.dashboard.needs.cta-alerts", cardCtaParams: { count: $count } }
@@ -111,7 +113,7 @@ def nd_cards($r; $s):
   elif $s.key == "clusters" then
     ($r.clusters) as $k
     | ((if ($k.rows | length) == 0 then empty
-        else ($k.rows[0:5][] as $w | nd_card($w.title; $w.tag; $w.tone; $w.meta; $w.body; $s; $w.cta; 1) | .href = $w.href | . + (if ($w.editName // "") != "" then { label: "Edit credentials", labelKey: "app.dashboard.needs.edit-credentials", canEdit: "true", editNs: $w.editNs, editName: $w.editName } else {} end)) end),
+        else ($k.rows[0:5][] as $w | nd_card(nd_w($w; "title"); nd_w($w; "tag"); $w.tone; $w.meta; $w.body; $s; nd_w($w; "cta"); 1) | .href = $w.href | . + (if ($w.editName // "") != "" then { label: "Edit credentials", labelKey: "app.dashboard.needs.edit-credentials", canEdit: "true", editNs: $w.editNs, editName: $w.editName } else {} end)) end),
        (if ($k.rows | length) > 5 then
           nd_card(nd_k(nd_n(($k.rows | length) - 5; "more remote-deploy problem"; "more remote-deploy problems"); "app.dashboard.needs.clusters-more-title"; { count: (($k.rows | length) - 5) }); ""; ""; ""; ""; $s; "Open"; (($k.rows | length) - 5))
         else empty end))

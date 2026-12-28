@@ -135,6 +135,8 @@ spec:
         namespaceFrom: .metadata.namespace
         nameFrom: .metadata.name
       filter: "(.extras.name // \"\") as $n | (.extras.namespace // \"\") as $ns | [.foundShared.items[]? | select(.metadata.name == $n and .metadata.namespace == $ns) | del(.metadata.managedFields, .metadata.annotations[\"kubectl.kubernetes.io/last-applied-configuration\"])]"
+    {{/* A BARE ADDRESS, nothing found: the kinds composition.krateo.io serves, read as the caller (compositions.fallbackStages, _composition-fallback.tpl). */}}
+    {{- include "compositions.fallbackStages" . | nindent 4 }}
     {{/* WHERE A WRITE GOES (compositions.writeTarget, _composition-pick.tpl): a write never changes the composition's version, so the version its own
          label names is checked for being served, and only when it differs from the ones read above. */}}
     {{- include "compositions.labelServedStage" . | nindent 4 }}
@@ -299,8 +301,25 @@ spec:
                 (.apiVersion // ""); hintKind) | map(.v)) as $hits
     | ($hits[0] // {}) as $d
     | ((try (.jsonschema | if type == "object" then .data else null end | if type == "object" then .["values.schema.json"] else null end) catch null) // null) as $schemaRaw
-    | ((($n // "") != "") and (($ns // "") != "") and ($hits | length == 0)) as $missing
+    {{/* A BARE ADDRESS THAT FOUND NOTHING IN THE FIRST READS: what the fallback reads (compositions.fallbackStages) found, one entry per kind (the same kind in
+         several versions is one), each with the route that carries its ?apiVersion and ?kind. `choose` is that list when the first reads found nothing; the page
+         offers a link per kind. A link that names a kind never consults it. */}}
+    | ((($root.kind // "") == "") and (($root.apiVersion // "") == "") and (($root.plural // "") == "")) as $bare
+    | (if $bare and ($hits | length) == 0 then
+         ([ ([ ($root.fbFound // empty), ($root.fbFoundShared // empty) ] | map(if type == "array" then .[] else empty end))[]?
+            | select((try (.metadata.name == $n and .metadata.namespace == $ns) catch false))
+            | {av: (.apiVersion // ""), k: (.kind // "")} | select(.av != "" and .k != "") ]
+          | unique_by(.av + "/" + .k) | group_by((.av | split("/")[0]) + "/" + .k) | map(.[0])
+          | map({kind: .k, apiVersion: .av, route: ("/compositions/" + $ns + "/" + $n + "?apiVersion=" + (.av | @uri) + "&kind=" + (.k | @uri))}))
+       else [] end) as $choose
+    | ((($n // "") != "") and (($ns // "") != "") and ($hits | length == 0) and (($choose | length) == 0)) as $missing
     | ((.crdsError | failed) or (.foundError | failed) or (.foundSharedError | failed) or (((.crds // []) | length) == 0)) as $readFailed
+    {{/* COULD NOT BE CHECKED (a bare address only): nothing was found and a read that could have found it failed (the definitions, either first read, the
+         discovery or either fallback read). A 404 on a list is "this kind is not served", which is a fact about the platform and not a fault (notServed). It
+         is said before "doesn't exist", which would be a guess. */}}
+    | ((($missing and $bare) and ([ .crdsError, .foundError, .foundSharedError, .fbVersionsError, .fbKindsError, .fbFoundError, .fbFoundSharedError ] | any(.[]; failed and (notServed(.) | not))))) as $notChecked
+    {{/* FOUND, BUT NOT EVERYTHING WAS READ: a kind could have been missed, so even one match stays a choice and says so. */}}
+    | ((($choose | length) > 0) and ([ .crdsError, .foundError, .foundSharedError, .fbVersionsError, .fbKindsError, .fbFoundError, .fbFoundSharedError ] | any(.[]; failed and (notServed(.) | not)))) as $partial
     | readVerdict(.mayGet) as $may
     | ($d.apiVersion // "") as $av
     | ($d.metadata.name // $n) as $cn
@@ -445,9 +464,14 @@ spec:
              gone       the caller may read compositions of every searched kind here, both reads succeeded, and nothing matched: it no longer exists;
              unreadable the caller's access does not let it read any searched kind here (RBAC says no before looking): it says nothing about existence;
              notKnown   anything else (a mix of answers, no answer, a read that failed, no kind searched): "doesn't exist, or you can't read it". */}}
-        gone: ($missing and $may == "allowed" and (($readFailed) | not)),
+        gone: ($missing and ($notChecked | not) and $may == "allowed" and (($readFailed) | not)),
         unreadable: ($missing and $may == "refused"),
-        notKnown: ($missing and (($may == "allowed" and (($readFailed) | not)) | not) and ($may != "refused")),
+        notKnown: ($missing and ($notChecked | not) and (($may == "allowed" and (($readFailed) | not)) | not) and ($may != "refused")),
+        {{/* AND TWO MORE, for a bare address only: `choose`, the kinds it found (a link per kind), and `notChecked`, a read that failed with nothing found. */}}
+        choose: $choose,
+        {{/* `partial`: the kinds in `choose` are not all there may be. */}}
+        partial: $partial,
+        notChecked: ($notChecked and ($may != "refused")),
         {{/* THE OBJECT AS THE MANIFEST SHOWS IT. `spec` goes through viewSpec (compositions.hideTextDefs): the fields the blueprint's values schema marks secret are
              left out; with no readable schema (a person who holds the composition by name) every text is. */}}
         detail: ($d | if (.spec? | type) == "object" then .spec |= viewSpec($schemaRaw) else . end),

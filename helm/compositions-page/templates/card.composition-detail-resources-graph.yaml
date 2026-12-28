@@ -1,5 +1,7 @@
 {{/* The resource graph's card (compositions.graphDefs): a declared topology, else the references among the resources, drawn only when there is one. The chart scrolls inside its own box with a fade when it is taller than the box
-     (at most 60 nodes). */}}
+     (at most 60 nodes).
+     The Resources section mounts this card directly (no wrapping row, which was one more read before the graph): with nothing to draw its list is empty and
+     hideWhenEmpty leaves no frame and no gap. Nothing to draw: ?resview=list beside a graph, or no graph and no refused topology to explain. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -8,7 +10,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, namespace, apiVersion, kind, plural]
+  keyExtras: [name, namespace, apiVersion, kind, resview, plural]
   apiRef:
     name: composition-resources
     namespace: {{ $.Values.namespace }}
@@ -20,12 +22,11 @@ spec:
     allowedResources:
       - flowcharts
       - paragraphs
-    items:
-      - resourceRefId: flowchart-composition-detail-resources-graph
-      - resourceRefId: composition-detail-resources-graph-note
+    hideWhenEmpty: true
+    items: []
   widgetDataTemplate:
     - forPath: items
-      expression: '${ (if ((.graph.nodes // []) | length) > 0 then [ { resourceRefId: "flowchart-composition-detail-resources-graph" } ] + (if (.noSignal.count // 0) > 0 and (.total // 0) > 0 then [ { resourceRefId: "composition-detail-resources-graph-legend" } ] else [] end) else [] end) + [ { resourceRefId: "composition-detail-resources-graph-note" } ] }'
+      expression: '${ ((.graph.nodes // []) | length) as $n | if (.resview // "") == "list" and $n > 0 then [] elif $n > 0 then [ { resourceRefId: "flowchart-composition-detail-resources-graph" } ] + (if (.noSignal.count // 0) > 0 and (.total // 0) > 0 then [ { resourceRefId: "composition-detail-resources-graph-legend" } ] else [] end) + [ { resourceRefId: "composition-detail-resources-graph-note" } ] elif (.graph.notice // "") == "invalid" then [ { resourceRefId: "composition-detail-resources-graph-note" } ] else [] end }'
   resourcesRefs:
     items:
       - id: flowchart-composition-detail-resources-graph

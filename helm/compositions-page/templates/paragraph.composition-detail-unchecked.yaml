@@ -1,0 +1,17 @@
+{{/* A bare address (no ?apiVersion and ?kind) found nothing, and a read that could have found it failed (composition-detail says `notChecked`): the page says it could not
+     be checked, and the card's Retry (button.composition-detail-gone-retry) reads again. Said before "doesn't exist", which would be a guess. Mounted by
+     card.composition-detail-gone only for `notChecked`. The words are an existing key. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-unchecked
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind, plural]
+  widgetData:
+    text: This part of the page could not be loaded
+    textKey: app.common.widget-renderer.part-not-loaded
+  resourcesRefs:
+    items: []

@@ -47,4 +47,4 @@ spec:
       | (.svc // "") as $svc
       | select($svc | test("^[A-Za-z0-9._/:-]+$"))
       | { name: $svc, n: (((.logs // 0) | tonumber? // 0) + ((.spans // 0) | tonumber? // 0)) } ] as $all
-    | { services: ($all | sort_by(-.n, .name) | .[0:12] | map({ name })), failed: ((.servicesError // null) != null) }
+    | { services: ($all | sort_by(-.n, .name) | .[0:12] | map({ name })), failed: (((.servicesError // null) != null) or ((.services | type) != "object")) }

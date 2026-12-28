@@ -298,7 +298,8 @@ def every_widget_resolves(docs):
     anybody has named a chart. An expression that needs a value the state does not have yet is an error in the log each time, never a widget."""
     inputs = {'user': {}, 'groups': []}
     states = {'nothing chosen': state({}), 'nobody named': state({}, username=None), 'the chart could not be read': state({'url': URL, 'version': '9'}, resolve={'error': 'x'}),
-              'resolved': state({'url': URL, 'version': '0.3.1'}, resolve=OK)}
+              'resolved': state({'url': URL, 'version': '0.3.1'}, resolve=OK),
+              'record unread': state({'name': 'blueprint-a', 'recordError': [{'code': 500}]}), 'record denied': state({'name': 'blueprint-a', 'recordError': [{'code': 403}]})}
     broken = []
     for (kind, name), doc in sorted(docs.items()):
         spec = doc.get('spec') or {}
@@ -353,6 +354,8 @@ def main():
     check('no digest from the service: not resolved, not pinnable, whatever was typed', (s['state'], at(s, 'failure', 'title'), s['pin']), ('failed', 'The chart has no digest to pin', None))
     s = state({'url': URL, 'version': '0.3.1'}, resolve={'digest': 'not-from-typed-input', 'values': {}})
     check('the pin is exactly the service digest', at(s, 'pin', 'digest'), 'not-from-typed-input')
+    s = state({'url': URL, 'version': '0.3.1'}, resolve={'digest': DIGEST, 'values': {}})
+    check('values {} and no gate: Register is resolved, with a pin', (s['state'], at(s, 'pin', 'digest'), at(s, 'pin', 'gate')), ('resolved', DIGEST, ''))
 
     # --- a chart that cannot be resolved
     s = state({'url': URL, 'version': '0.3.9'}, resolve={'error': f'{URL}:0.3.9: not found'})
@@ -370,6 +373,29 @@ def main():
     check('a record: registered, with its pin and who and when', (s['state'], s['pin'], s['registered']),
           ('registered', {'url': URL, 'version': '0.3.1', 'digest': DIGEST}, {'by': 'admin-a', 'at': '2026-12-03T14:02:00Z'}))
     check('a record of another blueprint is not this one', state({'name': 'blueprint-a'}, record=record('blueprint-b'))['state'], 'form')
+    # --- a record that could not be read is not "no record": no form, no request, 403 says so, anything else offers a retry
+    ST404 = [{'code': 404, 'reason': 'NotFound', 'message': 'configmaps "blueprint-record-blueprint-a" not found'}]
+    ST403 = [{'code': 403, 'reason': 'Forbidden', 'message': 'configmaps "blueprint-record-blueprint-a" is forbidden'}]
+    ST500 = [{'code': 500, 'reason': 'InternalError', 'message': 'etcd leader changed'}]
+    flex = DOCS[('Flex', 'page-blueprint-onboard')]
+    def shown(st):
+        ids = tpl(flex, {'username': 'admin-a', **st}, 'items')
+        return [i['resourceRefId'] for i in ids]
+    for label, err, want_state, want_denied, want_alert in (('404 (no such record)', ST404, 'resolved', False, None), ('403', ST403, 'unread', True, 'blueprint-record-denied'),
+                                                           ('500', ST500, 'unread', False, 'blueprint-record-unread'), ('a transport error', ['dial tcp: connection refused'], 'unread', False, 'blueprint-record-unread')):
+        x = {'name': 'blueprint-a', 'url': URL, 'version': '0.3.1', 'recordError': err}
+        s = state(x, resolve=OK)
+        check(f'record read {label}: state', (s['state'], at(s, 'recordRead', 'unread'), at(s, 'recordRead', 'denied')), (want_state, want_state == 'unread', want_denied))
+        ids = shown(s)
+        if want_alert:
+            check(f'record read {label}: the alert, no registration card, no form', ('blueprint-onboard-register' in ids, want_alert in ids, s['pin'], s['failure']), (False, True, None, None))
+        else:
+            check(f'record read {label}: the registration card is right', ('blueprint-onboard-register' in ids, 'blueprint-record-unread' in ids, 'blueprint-record-denied' in ids), (True, False, False))
+    s = state({'name': 'blueprint-a', 'recordError': ST500}, resolve=OK)
+    check('record unread, nothing typed: still not the form', (s['state'], at(s, 'start', 'show')), ('unread', False))
+    check('record read worked, really empty (no error): the form as before', (state({'name': 'blueprint-a'})['state'], at(state({'name': 'blueprint-a'}), 'recordRead', 'unread')), ('form', False))
+    check('record read worked: registered', (state({'name': 'blueprint-a', 'recordError': None}, record=record())['state']), 'registered')
+    check('the record stage is still a GET by name (a 404 means no record)', (STAGES['record']['verb'], STAGES['record'].get('errorKey')), ('GET', 'recordError'))
     it = STAGES['resolve']['dependsOn']['iterator']
     check('resolve runs for a typed OCI chart with no record', jq(it, {'url': URL, 'version': '0.3.1'}), [{'url': URL, 'version': '0.3.1'}])
     check('resolve does not run when a record exists', jq(it, {'url': URL, 'version': '0.3.1', 'record': record()}), [])

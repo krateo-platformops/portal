@@ -20,5 +20,8 @@ spec:
     expression: '${ .note // "" }'
   - forPath: textKey
     expression: '${ .noteKey // "" }'
+  {{/* The window is a parameter of the message (the preposition stands inside each branch of it). */}}
+  - forPath: textParams
+    expression: '${ .noteParams // {} }'
   resourcesRefs:
     items: []

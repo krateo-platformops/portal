@@ -370,20 +370,29 @@ def check_search_and_charts():
     for name in ('portal-builder-trend', 'portal-builder-ttm'):
         spec = CH.get('LineChart', name)['spec']['widgetData']
         expect(f, f'{name}: unsmoothed, with a slot field', (spec.get('shapeField'), spec.get('area'), spec.get('slotField')), (None, None, 'slot'))
-    # G9: when nothing exists the side holds no empty chart (four \"No data\" cards beside one line), only the builder's own card (the Blueprint Builder's is the "What makes a good blueprint" card, BLD-2).
-    side = lambda key, out: [i['resourceRefId'] for i in tbi.widget(CH, 'Flex', f'{key}-builder-side', 'items', out, {})]
-    expect(f, 'with something built the side holds the charts and the builder\'s own card', side('portal', out)[:3] + side('portal', out)[-1:],
-           ['portal-builder-by-state-card', 'portal-builder-trend-card', 'portal-builder-ttm-card', 'unowned-drafts-card'])
+    # One body for the three builders (bands across the full width): the list, the charts in one row, then the builder's own last card
+    # (the Blueprint Builder's notes, BLD-2; nothing to say for the others).
+    main = lambda key, out: [(i['resourceRefId'].replace(f'{key}-builder-', ''), i['size'], i.get('md'), i.get('xs')) for i in tbi.widget(CH, 'Row', f'{key}-builder-main', 'items', out, {})]
+    expect(f, 'blueprint: the list full width, four charts in pairs (twelve at medium widths and up, a full row on a phone), the notes full width last',
+           main('blueprint', overview('blueprint', {'state': 'all'})),
+           [('list-card', 24, None, None), ('by-state-card', 6, 12, 24), ('trend-card', 6, 12, 24), ('ttm-card', 6, 12, 24), ('waiting-card', 6, 12, 24), ('good-card', 24, None, None)])
+    expect(f, 'portal: the same bands, the four charts in pairs and the unowned drafts across the full width last',
+           main('portal', overview('portal', {'state': 'all'})),
+           [('list-card', 24, None, None), ('by-state-card', 6, 12, 24), ('trend-card', 6, 12, 24), ('ttm-card', 6, 12, 24), ('waiting-card', 6, 12, 24), ('unowned-drafts-card', 24, None, None)])
+    expect(f, 'controller: the same bands, the RestDefinitions by API group across the full width last',
+           [m[0] for m in main('controller', overview('controller', {'state': 'all'}))],
+           ['list-card', 'by-state-card', 'trend-card', 'ttm-card', 'waiting-card', 'groups-card'])
+    odd = overview('portal', {'state': 'all'}); odd = {**odd, 'waiting': []}
+    expect(f, 'an odd number of charts (nothing waits): the last chart takes the full row, no half-empty row',
+           [(m[0], m[2]) for m in main('portal', odd)][1:4], [('by-state-card', 12), ('trend-card', 12), ('ttm-card', 24)])
+    expect(f, 'the row stretches, so the two cards of a pair are the same height',
+           CH.get('Row', 'portal-builder-main')['spec']['widgetData'].get('alignment'), 'stretch')
     for key, own in (('portal', 'unowned-drafts-card'), ('controller', 'controller-builder-groups-card')):
         none = overview(key, {'q': 'zzz-no-match'})
-        expect(f, f'{key}: with nothing to chart the side holds no chart', side(key, none), [own] if own else [])
-    # The Blueprint Builder is laid out in bands: the list, the charts in one row, the notes, each across the full width.
-    main = lambda out: [(i['resourceRefId'].replace('blueprint-builder-', ''), i['size'], i.get('md'), i.get('xs')) for i in tbi.widget(CH, 'Row', 'blueprint-builder-main', 'items', out, {})]
-    expect(f, 'blueprint: the list full width, four charts of six each (twelve at medium widths, a full row on a phone), the notes full width last',
-           main(overview('blueprint', {'state': 'all'})),
-           [('list-card', 24, None, None), ('by-state-card', 6, 12, 24), ('trend-card', 6, 12, 24), ('ttm-card', 6, 12, 24), ('waiting-card', 6, 12, 24), ('good-card', 24, None, None)])
+        expect(f, f'{key}: with nothing to chart the body holds the list and the builder\'s own card, full width', [(m[0], m[1]) for m in main(key, none)],
+               [('list-card', 24), (own.replace(f'{key}-builder-', ''), 24)])
     expect(f, 'blueprint: the list and the notes, and no chart, when nothing matches',
-           [m[0] for m in main(overview('blueprint', {'q': 'zzz-no-match'}))], ['list-card', 'good-card'])
+           [m[0] for m in main('blueprint', overview('blueprint', {'q': 'zzz-no-match'}))], ['list-card', 'good-card'])
     expect(f, 'the Unowned drafts card wears the eyebrow title its siblings do (C17)',
            CH.get('Card', 'unowned-drafts-card')['spec']['widgetData'].get('titleVariant'), 'eyebrow')
     expect(f, 'and its list leaves no \"No data\" body when nothing is left', CH.get('Listy', 'unowned-drafts')['spec']['widgetData'].get('hideWhenEmpty'), True)

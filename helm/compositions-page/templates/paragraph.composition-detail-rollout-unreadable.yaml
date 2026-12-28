@@ -1,5 +1,5 @@
-{{/* The Status card's head when composition-resources could not read the composition (readFailed): one sentence, no frame, no state word beside it. The pill
-     beside the name stays, since the page's own read worked. */}}
+{{/* The Status card's head when composition-resources could not read the composition (readFailed): one sentence, no frame, after the state the page's own read
+     gives (composition-detail-rollout-state); the pill beside the name stays, since that read worked. */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:

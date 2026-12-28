@@ -10,8 +10,8 @@ metadata:
 spec:
   keyExtras: [name, namespace, apiVersion, kind]
   widgetData:
-    text: "Events can’t be matched to this composition: it has no krateo.io/composition-id label"
-    textKey: app.compositions.events.not-correlated
+    text: "Events can’t be matched to this composition."
+    textKey: app.compositions.events.not-available
     type: secondary
   resourcesRefs:
     items: []

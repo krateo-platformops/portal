@@ -7,7 +7,8 @@
      WHAT IT SAYS
        stage          1 platform | 2 selected | 3 all (no entry is 1)
        tenants        the Stage 2 list, kept when Stage 3 is on
-       gone           tenants on that list whose namespace no longer exists: kept, and said
+       gone           tenants on that list whose namespace no longer exists: kept, and said. Only from a read that worked; a namespace that carries the entry as its
+                      name or as its tenant-user annotation exists, so a missing label alone is not "gone"
        total          how many tenants a blueprint can be offered to (see blueprint.tenantStages)
        approved       the record carries approved.digest: the blueprint was approved at a digest (Approve writes approved.by/at/version/digest together)
        lastTest       the run's result, "Not tested for the approved version" once the platform's `<name>.tested-digest` is not the approved digest
@@ -52,6 +53,7 @@ spec:
   {{- include "blueprint.tenantStages" . | nindent 4 }}
   filter: |
     {{- include "blueprint.tenantDefs" . | nindent 4 }}
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
     def errText($e): if $e == null then "" else ([ $e | if type == "array" then .[] else . end | if type == "object" then (.message // .reason // tojson) else tostring end ] | map(select(. != "")) | unique | join("; ")) end;
     def str: if type == "string" then . else "" end;
     (.name // "" | str) as $n
@@ -69,7 +71,11 @@ spec:
     | (($ro[$n + ".last-test"] // "") | str | startswith("Passed")) as $passed
     | ($ad != "" and $td == $ad) as $coversApproved
     | ($rec != null and $passed and $coversApproved) as $tested
-    | ($rec != null and ($rolloutUnread | not)) as $known
+    # the tenant namespaces could not be read (any failure): `gone` would name every tenant of the Stage 2 list as deleted and the count of tenants would be 0, both untrue, so nothing is offered
+    # the same for the three reads that find which tenants hold a SelfserviceKrateo (groups, versions, selfservices): a 404 on them is "the kind is not served here" (no tenant can hold one: a fact),
+    # anything else is a read that failed, and `total` 0 and an empty pick list would be untrue
+    | ((errText(.tenantNamespacesError) != "") or ((errText(.groupsError) != "") and (notServed(.groupsError) | not)) or ((errText(.versionsError) != "") and (notServed(.versionsError) | not)) or ((errText(.selfservicesError) != "") and (notServed(.selfservicesError) | not))) as $tenantsUnread
+    | ($rec != null and ($rolloutUnread | not) and ($tenantsUnread | not)) as $known
     | { name: $n,
         known: $known,
         version: $version,
@@ -82,7 +88,7 @@ spec:
         tenantsLineKey: "app.blueprint-onboarding.expose.stage-2-current",
         # tenants on the Stage 2 list whose namespace is gone (the trial reaper deleted it): kept on the list and in what is written back, because
         # dropping one would be a removal and the guard refuses that; the page says they are no longer present.
-        gone: ($tenants - [ (.tenantNamespaces // [])[] | .user ] | unique),
+        gone: (if $tenantsUnread then [] else ($tenants - [ (.tenantNamespaces // [])[] | .user, (.also // [])[] ] | unique) end),
         total: (eligibleTenants | length),
         lastTest: (if ($lt[0] // "") == "" then { label: "Never tested", at: "" }
                    elif ($coversApproved | not) then { label: "Not tested for the approved version", at: "" }
@@ -92,8 +98,9 @@ spec:
         canStage3: ($known and $tested and $stage == 2),
         approved: ($ad != ""),
         approvedBy: (if $ad != "" then (($rd["approved.by"] // "") | str) else "" end),
-        why: (if ($known | not) then "This blueprint could not be read, so its rollout cannot be changed."
+        why: (if $tenantsUnread and $rec != null and ($rolloutUnread | not) then "The list of tenants could not be read, so its rollout cannot be changed."
+              elif ($known | not) then "This blueprint could not be read, so its rollout cannot be changed."
               elif $ad == "" then "Approve it first."
               elif ($tested | not) then "Pass a sandbox test of the approved version first (step 3)."
               else "" end),
-        whyReason: (if ($known | not) then "unread" elif $ad == "" then "approve" elif ($tested | not) then "test" else "" end) }
+        whyReason: (if $tenantsUnread and $rec != null and ($rolloutUnread | not) then "tenants" elif ($known | not) then "unread" elif $ad == "" then "approve" elif ($tested | not) then "test" else "" end) }

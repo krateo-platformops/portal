@@ -20,6 +20,6 @@ spec:
   widgetDataTemplate:
   {{/* The sentence is a catalog key chosen from the reason the RESTAction names; the English line above is the one for the commonest reason, shown only when no key matches. */}}
   - forPath: descriptionKey
-    expression: '${ { unread: "app.blueprint-onboarding.expose.why-unread", approve: "app.blueprint-onboarding.expose.why-approve", test: "app.blueprint-onboarding.expose.why-test" }[.whyReason // ""] // "app.blueprint-onboarding.expose.why-test" }'
+    expression: '${ { tenants: "{{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.expose.why-tenants") }}", unread: "app.blueprint-onboarding.expose.why-unread", approve: "app.blueprint-onboarding.expose.why-approve", test: "app.blueprint-onboarding.expose.why-test" }[.whyReason // ""] // "app.blueprint-onboarding.expose.why-test" }'
   resourcesRefs:
     items: []

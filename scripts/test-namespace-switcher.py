@@ -128,6 +128,27 @@ check('control: Namespaces with no owner label are not one tenant', {k: options(
 check('control: the platform\'s Namespaces of one owner do not count as a tenant with several', {k: options(expr, [ns('krateo-system', 'pay'), ns('krateo-other', 'pay'), ns('shop', 'shop')])[0].get(k) for k in NOTE}, NOTE)
 two_o = options(orgs[('RESTAction', 'projects')]['spec']['filter'], [ns('pay-dev', 'pay'), ns('pay-prod', 'pay')])
 check('tenancy.word=organization: several Namespaces of one organization', (two_o[0]['groupNote'], two_o[0]['groupNoteKey']), ('An organization can have several namespaces.', 'app.portal.namespaces.tenants-note-several-organization'))
+# THE FIGURE BESIDE THE TOP ROW counts tenants, not rows: one tenant with two Namespaces is two rows and one tenant.
+def whole(expr, namespaces, extra=None):
+    proc = subprocess.run(_jqprog.argv(JQ, expr), input=json.dumps({'namespaces': {'items': namespaces}, **(extra or {})}), capture_output=True, text=True, check=False)
+    if proc.returncode:
+        raise SystemExit(f'{JQ}: {proc.stderr}')
+    return json.loads(proc.stdout)
+
+
+three = whole(expr, [ns('pay-dev', 'pay'), ns('pay-prod', 'pay'), ns('shop', 'shop')])
+check('3 rows, 2 tenants: the figure is 2', (len(three['options']), three['allCount']), (3, 2))
+check('control: one Namespace each, the figure is the number of rows', whole(expr, [ns('a', 'a'), ns('b', 'b'), ns('c', 'c')])['allCount'], 3)
+check('a Namespace with no owner label is a tenant of its own; the platform\'s are none', whole(expr, [ns('x'), ns('y'), ns('krateo-system', 'pay'), ns('pay-1', 'pay'), ns('pay-2', 'pay')])['allCount'], 3)
+check('nothing readable, and the read answered: 0 (the person may see no Namespace)', whole(expr, [])['allCount'], 0)
+# A READ THAT FAILED IS NOT "NO TENANTS": the figure is absent (the menu draws what it drew before), never 0.
+ERR = [{'code': 504, 'message': 'the read timed out'}]
+check('the Namespaces read failed: no figure', 'allCount' in whole(expr, [], {'namespacesError': ERR}), False)
+check('the Namespaces read failed after some rows came: no figure either', 'allCount' in whole(expr, [ns('a', 'a')], {'namespacesError': ERR}), False)
+check('the composition kinds read failed: no figure', 'allCount' in whole(expr, [ns('a', 'a')], {'crdsError': ERR}), False)
+check('a failed read still lists the rows it has', [o['value'] for o in whole(expr, [ns('a', 'a')], {'namespacesError': ERR})['options']], ['a'])
+check('control: both reads answered, the figure is there', whole(expr, [ns('a', 'a')], {'namespacesError': None, 'crdsError': None}).get('allCount'), 1)
+check('the Select takes the figure from the data', [(e['forPath'], e['expression']) for e in named[('Select', 'project-select')]['spec']['widgetDataTemplate'] if e['forPath'] == 'allCount'], [('allCount', '${ .allCount // empty }')])
 flex = named[('Flex', 'header-context')]['spec']
 check('no platformName: no chip, no ref', (('Tag', 'tenant-chip') in named, [i['resourceRefId'] for i in flex['widgetData']['items']],
       [r['id'] for r in flex['resourcesRefs']['items']]), (False, ['project-select'], ['project-select']))

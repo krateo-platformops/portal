@@ -301,9 +301,10 @@ spec:
                      noteParams: { attention: .attention, paused: .paused },
                      percent: (.count * 100 / $max | floor), tone: (if .attention > 0 then "bad" else "ok" end),
                      route: ($in | obsHref({ q: $r.name, status: "", view: (if $tableView then "table" else "" end) }; "Reconciliation")) } ];
-      (if $telemetry == "notInstalled" then "The telemetry store is not installed on this platform, so last-reconcile times can't be shown. The compositions themselves are not affected."
+      ({"1h": "the last hour", "6h": "the last 6 hours", "7d": "the last 7 days"}[$range] // "the last 24 hours") as $windowPhrase
+      | (if $telemetry == "notInstalled" then "The telemetry store is not installed on this platform, so last-reconcile times can’t be shown. The compositions themselves are not affected."
        elif $telemetry == "unavailable" then "The reconcile traces couldn’t be read, so last-reconcile times can’t be shown right now. The compositions themselves aren’t affected."
-       elif $telemetry == "empty" then "No reconcile traces from the last " + $window + " were found, so last-reconcile times can't be shown right now. Reconcile tracing may be off on this cluster. The compositions themselves are not affected."
+       elif $telemetry == "empty" then "No reconcile traces from " + $windowPhrase + " were found, so last-reconcile times can’t be shown right now. Reconcile tracing may be off on this cluster. The compositions themselves are not affected."
        else "" end) as $traceNote
     | {
         tracing: $tracing,
@@ -344,7 +345,8 @@ spec:
         note: ([ (if $listError and ($failed | not) then "A CompositionDefinition or composition list could not be read (" + $cause + "), so some compositions may be missing below." else empty end),
                  (if $traceNote != "" then $traceNote else empty end) ] | join(" ")),
         {{/* The note's catalog key, where it is the one sentence about the traces (nothing else joined to it): a sentence made of two is not one key. */}}
-        noteKey: (if $telemetry == "unavailable" and ($listError and ($failed | not) | not) then "app.observability.recon.traces-unread" else null end),
+        noteKey: (if ($listError and ($failed | not) | not) then ({ "unavailable": "app.observability.recon.traces-unread", "notInstalled": "app.observability.recon.traces-not-installed", "empty": "app.observability.recon.traces-none-found" }[$telemetry] // null) else null end),
+        noteParams: { range: $range },
         emptyText: (if $failed then "The compositions could not be read (" + $cause + "), so nothing on this tab counts them."
                     elif $qRaw != "" and ($base | length) == 0 then "No composition matches \"" + $qRaw + "\"."
                     elif ($base | length) == 0 then "There are no compositions."

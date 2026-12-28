@@ -58,5 +58,5 @@ spec:
       current: (((.recon.data) // []) | last // {}),
       failures: ( [ (.fail.data // [])[] | select(.m | endswith("failure")) | (.v|tonumber) ] | add // 0 ),
       successes: ( [ (.fail.data // [])[] | select(.m | endswith("success")) | (.v|tonumber) ] | add // 0 ),
-      failed: (((.reconError // null) != null) or ((.failError // null) != null)),
+      failed: (((.reconError // null) != null) or ((.failError // null) != null) or ((.recon | type) != "object") or ((.fail | type) != "object")),
       window: { from: ((($now - $len) / $step | floor) * $step), step: $step, current: (($now / $step | floor) * $step) } }

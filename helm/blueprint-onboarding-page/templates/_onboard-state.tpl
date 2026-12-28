@@ -510,6 +510,9 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
     | ((.name // "") | tostring | if . != "" then . else ($url | rtrimstr("/") | split("/") | (last // "") | split(":") | (.[0] // "")) end) as $name
     | ($name | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$") and (length <= 200)) as $nameOk
     | ([ (.record // empty) | [ . ] | flatten | .[] | objects | select(.kind == "ConfigMap" and .metadata.name == ("blueprint-record-" + $name)) ] | first // null) as $rec
+    {{/* THE RECORD READ: `record` is a GET by name, so a 404 is "no record" (the registration form is right) and any other failure is "could not be read". Treating a failed read as "no record" would offer to register a blueprint that may already be registered, so it is its own state, `unread`, with no form and no request button. 403 says the role cannot read it; anything else offers Try again. */}}
+    | ((.recordError | errCause) != "" and (notServed(.recordError) | not)) as $recUnread
+    | ((.recordError | readCauseKind) == "denied") as $recDenied
     | ((.resolve // null) | if type == "object" then . else {} end) as $r
     | (($r.error // "") | str) as $svcErr
     | (if $svcErr != "" then $svcErr else failedSayService(.resolveError; "The chart service") end) as $err0
@@ -535,6 +538,7 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
     | ($isRepo and (($url | capture("^https://(?<h>[^/ ]+)").h) | (test(":[0-9]+$") and (test(":443$") | not)))) as $portBad
     | ($url != "" and ($url | test("^oci://[^ ]+$") | not) and ($isRepo | not)) as $notOci
     | (if $rec != null then "registered"
+       elif $recUnread then "unread"
        elif $url == "" and $ver == "" then "form"
        elif $notOci or $portBad or ($ver == "") or ($url == "") or ($nameOk | not) or $err != "" then "failed"
        elif $digest == "" then "failed"
@@ -854,7 +858,10 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
          | ((($pod.metadata.annotations // {})["krateo.io/sandbox-phase"] // "") | str) as $ph0
          | ((($pod.metadata.annotations // {})["krateo.io/sandbox-phase-at"] // "") | str) as $phAt
          | (if $runId != "" and ($ph0 == "installing" or $ph0 == "testing") and ($phAt | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")) then { name: $ph0, at: $phAt } else null end) as $rphase
-         | (errmsg(.rolloutError) != "" and ((codes(.rolloutError) | map(select(. == 404 or . == 403)) | length) == 0)) as $unread
+         {{/* The run's own reads count the same way: a request or a Job that could not be read (not a 404 "no request / no Job yet", not a 403 "this role does not run tests") is "unread", never "none" (which offers a second run) or "expired". */}}
+         | ((errmsg(.rolloutError) != "" and ((codes(.rolloutError) | map(select(. == 404 or . == 403)) | length) == 0))
+            or (errmsg(.sbxRequestError) != "" and ((codes(.sbxRequestError) | map(select(. == 404 or . == 403)) | length) == 0))
+            or (errmsg(.sbxJobError) != "" and ((codes(.sbxJobError) | map(select(. == 404 or . == 403)) | length) == 0))) as $unread
          | (($ro[$name + ".last-test"] // "") | str) as $ltRaw
          | (($ro[$name + ".tested-digest"] // "") | str) as $td
          | ($ltRaw | split(";")) as $lt
@@ -981,6 +988,7 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
     | prereqOf as $prereq
     | { state: $state,
         recordRv: (if $rec == null then "" else (($rec.metadata.resourceVersion // "") | tostring) end),
+        recordRead: { unread: ($state == "unread"), denied: ($state == "unread" and $recDenied) },
         start: { show: ($state == "form" and ((.url // "") | tostring) == "" and ((.name // "") | tostring) == ""),
                  unread: $startUnread,
                  denied: ((([ .startInstalledError, .startRecordsError ] | readCauseKind) == "denied")),

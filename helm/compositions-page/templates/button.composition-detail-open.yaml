@@ -1,0 +1,30 @@
+{{/* A bare address found the composition in exactly one kind, everything read: the way to it is one button, with the kind's ?apiVersion and ?kind in the
+     route (composition-detail's `choose`). Not an automatic open: a navigate on mount pushes the address, and Back would return here and open it again. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-open
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind, plural]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Open composition
+    labelKey: app.compositions.cards.open
+    type: primary
+    size: middle
+    clickActionId: open
+    actions:
+      navigate:
+        - id: open
+          type: navigate
+          path: /compositions
+  widgetDataTemplate:
+    - forPath: actions.navigate[0].path
+      expression: '${ .choose[0].route // "/compositions" }'
+  resourcesRefs:
+    items: []

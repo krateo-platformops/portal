@@ -187,7 +187,7 @@ for label, data, want in (('catalog null', dict(gbase), ['blueprint']), ('catalo
 
 # THE PAGES THAT SAY SO (keys in frontend >= 1.8.243). A catalog that was not read must never be drawn as a catalog that is empty or lacks the name.
 NEW_KEYS = {'app.marketplace.grid.unread-title', 'app.marketplace.grid.unread-text', 'app.marketplace.grid.unread-part', 'app.marketplace.detail.catalog-unread',
-            'app.marketplace.detail.not-in-catalog', 'app.marketplace.detail.not-in-catalog-installed', 'app.compositions.creates.catalog-unread', 'app.marketplace.install.catalog-unread', 'app.marketplace.install.entry-incomplete'}
+            'app.marketplace.detail.not-in-catalog', 'app.marketplace.detail.not-in-catalog-installed', 'app.compositions.creates.catalog-unread', 'app.marketplace.install.catalog-unread', 'app.marketplace.install.entry-incomplete', 'app.marketplace.grid.unread-none'}  # unread-none: frontend >= 1.8.248
 OUTCOME = {'bp': [{'name': 'bp', 'version': '1.0.0', 'description': 'd', 'annotations': {'krateo.io/kind': 'outcome'}}]}
 
 

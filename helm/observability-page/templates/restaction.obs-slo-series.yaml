@@ -48,12 +48,12 @@ spec:
     {{- include "obs-slo-series.lines" . | nindent 4 }}
     [ {k: "uiLoad", n: "Page load"}, {k: "uiOpen", n: "Open a composition"}, {k: "uiSubmit", n: "Submit a form"}, {k: "uiPublish", n: "Publish a page"} ] as $ui
     | ([ $ui[] | select(($in[.k] // []) | length > 0) ]) as $uiHave
-    | ([ $ui[] | ($in[.k + "Error"] // null) | select(. != null and . != [] and . != "") ] | length > 0) as $uiFailed
+    | ([ $ui[] | .k as $k | select($in | down($k; $k + "Error")) ] | length > 0) as $uiFailed
     | ([ $uiHave[] | latline(.n; ($in[.k] // [])) ] | add // []) as $uiData
-    | ((.api // []) as $rows | chart($rows; latline("snowplow, every route"; $rows); failed("apiError"); 500)) as $api
-    | ((.apiFail // []) as $rows | chart($rows; shareline("snowplow"; $rows); failed("apiFailError"); 0.1)) as $apiFail
-    | ((.wfFail // []) as $rows | chart($rows; shareline("widget fetch"; $rows); failed("wfFailError"); 0)) as $wfFail
-    | ((.wf4xx // []) as $rows | chart($rows; lines($rows; .status_code; (.widget_fetch_4xx | num)); failed("wf4xxError"); 0)) as $wf4xx
+    | ((.api // []) as $rows | chart($rows; latline("snowplow, every route"; $rows); down("api"; "apiError"); 500)) as $api
+    | ((.apiFail // []) as $rows | chart($rows; shareline("snowplow"; $rows); down("apiFail"; "apiFailError"); 0.1)) as $apiFail
+    | ((.wfFail // []) as $rows | chart($rows; shareline("widget fetch"; $rows); down("wfFail"; "wfFailError"); 0)) as $wfFail
+    | ((.wf4xx // []) as $rows | chart($rows; lines($rows; .status_code; (.widget_fetch_4xx | num)); down("wf4xx"; "wf4xxError"); 0)) as $wf4xx
     | ([ $uiHave[] | $in[.k][] ]) as $uiRows
     | {
         window: {range: $r, from: $from, step: $step, current: $cur,

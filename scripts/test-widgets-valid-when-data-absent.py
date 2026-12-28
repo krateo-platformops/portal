@@ -109,6 +109,26 @@ for label, data in (('403 on the CRD', {'username': 'u', 'crdError': {'code': 40
 ok = tbi.jq(alert_filter, {'username': 'u', 'namespaces': ['a'], 'crd': {'spec': {'versions': [{'name': 'v1alpha1', 'schema': {'openAPIV3Schema': {'properties': {'spec': {'properties': {'threshold': {'type': 'number'}}}}}}}]}}})
 check('alert create, with the CRD: schemaMissing is false and Save is on', (ok['schemaMissing'], tbi.jq(al.expression('Form', 'alert-create', 'submitDisabled'), ok)), (False, False))
 
+# The error-budget lines when no availability row was read (empty tables).
+for name in ('obs-slo-avail-api-budget', 'obs-slo-avail-ui-budget'):
+    for data in ({}, {'availability': []}):
+        check(f'{name}: textKey is a string with no row', type(out(obs, 'Paragraph', name, 'textKey', data)).__name__, 'str')
+        check(f'{name}: textParams is an object with no row', type(out(obs, 'Paragraph', name, 'textParams', data)).__name__, 'dict')
+
+# The Operator's Delete with nothing read: a whole confirmation (snowplow counts an empty word as missing), and the button locked.
+mkt = chart_of('marketplace-page')
+for data in ({}, {'opDeleteConfirmation': {'title': '', 'message': '', 'okLabel': ''}, 'opGvr': {}}):
+    c = out(mkt, 'Button', 'marketplace-operator-delete', 'actions.rest[0].confirmation', data)
+    check('operator delete with no operator: title, message and okLabel have words', [bool(c.get(k)) for k in ('title', 'message', 'okLabel')], [True, True, True])
+    check('operator delete with no operator: the button is locked', out(mkt, 'Button', 'marketplace-operator-delete', 'disabled', data), True)
+
+# The share drawer of a composition that was not read: the form keeps a whole readFirst, sends nothing, and cannot be submitted.
+com = chart_of('compositions-page')
+got = tbi.resolve(com, 'composition-share', {}, {})
+check('share with no composition: readFirst is an object with its reads', (type(got['readFirst']).__name__, len((got['readFirst'] or {}).get('reads') or []) > 0), ('dict', True))
+check('share with no composition: nothing to write', got['ops'], [])
+check('share with no composition: Share is off', out(com, 'Form', 'composition-share', 'submitDisabled', got), True)
+
 for f in failures:
     print('FAIL', f)
 print(f'test-widgets-valid-when-data-absent: {len(failures)} failure(s)')

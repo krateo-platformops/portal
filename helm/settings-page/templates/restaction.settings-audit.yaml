@@ -76,7 +76,7 @@ spec:
     | ($ns | okNs) as $nsOk
     | ($nsOk and ($a.all or any($a.acc[]; . == $ns))) as $queried
     | [ ((.records | objects | .data) // [])[] | { tsMs: (.ts_ms | num), user: (.usr // "") } ] as $rows
-    | (if ($queried | not) then "not-shared"
+    | (if ($queried | not) then (if $a.unread then "not-read" else "not-shared" end)
        elif (.recordsError != null or ((.records | type) != "object")) then "not-read"
        elif ($rows | length) == 0 then "none"
        elif $rows[0].user == "" then "not-read"

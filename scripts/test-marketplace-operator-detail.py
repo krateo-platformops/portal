@@ -211,6 +211,17 @@ def checks(chart):
     expect('installed, no Composition: Delete is on, its target is the CompositionDefinition, the confirmation says what stays and lists the blueprints that need it',
            (o['opMayDelete'], o['opDeleteBlocked'], o['opGvr'], o['opDeleteConfirmation']['message'], o['opDeleteConfirmation']['alert']['items'][0]['label']),
            (True, False, {'apiVersion': 'core.krateo.io/v1alpha1', 'resource': 'compositiondefinitions', 'name': 'op', 'namespace': 'krateo-system'}, 'The definitions and the objects made with them stay in this cluster.', 'Web web'))
+    # The Delete BUTTON itself, on the page of an installed operator: pressable, with the whole confirmation and its name in it.
+    button = lambda data: (tbi.widget(chart, 'Button', 'marketplace-operator-delete', 'disabled', data, {}),
+                           tbi.widget(chart, 'Button', 'marketplace-operator-delete', 'actions.rest[0].confirmation', data, {}))
+    for who, probe, offered in (('may delete', True, True), ('may not delete', False, False)):
+        o = page(chart, compdefs=[cd()], comps=[], extra={'mayDelete': [{'allowed': probe}]})
+        disabled, confirmation = button(o)
+        expect(f'installed operator, {who}: the button is not locked and its confirmation is the page\'s own, whole',
+               (disabled, confirmation == o['opDeleteConfirmation'], confirmation['titleParams']['name'] in confirmation['title'], bool(confirmation['message'] and confirmation['okLabel'])),
+               (False, True, True, True))
+        items = tbi.widget(chart, 'Dropdown', 'marketplace-operator-more', 'items', o, {})
+        expect(f'installed operator, {who}: the menu', (o['opMayDelete'], items), (offered, [{'resourceRefId': 'marketplace-operator-delete'}]))
     o = page(chart, compdefs=[cd()], comps=[comp('c', 'True', 'Available')])
     expect('with a Composition Delete is off (blocked), not hidden', (o['opMayDelete'], o['opDeleteBlocked']), (True, True))
     expect('not installed: no Delete', (page(chart)['opMayDelete'], page(chart)['opGvr']), (False, {}))

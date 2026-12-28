@@ -121,8 +121,8 @@ def kindRows($nsNames; $nsFound; $nsAccess; $provs; $groups; $kinds; $lists; $pr
     name: reqNamespaceAccess
     iterator: >-
       {{- include "portal.fetchableDefs" .ctx | nindent 6 }}
-      [ ((.reqNamespaceAccess // []) | if type == "array" then . else [.] end | flatten | .[] | objects | ((.name // "") | tostring) | select(. != "") | { path: ("/api/v1/namespaces/" + .) } | select((.path | fetchablePath))) ]
-  path: ${ .path }
+      [ ((.reqNamespaceAccess // []) | if type == "array" then . else [.] end | flatten | .[] | objects | ((.name // "") | tostring) | select(. != "") | { path: ("/api/v1/namespaces/" + .) } | (.path | fetchableTarget))]
+  path: ${ {{ include "portal.targetPath" .ctx }} }
   verb: GET
   headers:
     - 'Accept: application/json'

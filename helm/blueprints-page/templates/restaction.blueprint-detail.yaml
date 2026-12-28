@@ -94,8 +94,9 @@ spec:
     - name: servedRes
       dependsOn:
         name: discovery
-        iterator: '[ (.discovery.versions // [])[]? | objects | (.groupVersion // "") | select(test("^[a-z0-9]([-a-z0-9.]*[a-z0-9])?/[a-z0-9]([-a-z0-9]*[a-z0-9])?$")) | { gv: . } ]'
-      path: ${ "/apis/" + .gv }
+        iterator: '[ (.discovery.versions // [])[]? | objects | (.groupVersion // "") | select(test("^[a-z0-9]([-a-z0-9.]*[a-z0-9])?/[a-z0-9]([-a-z0-9]*[a-z0-9])?$")) | split("/") | { group: .[0], version: .[1] } ]'
+      {{/* One value is one path segment (snowplow#1123): group and version arrive apart. */}}
+      path: ${ "/apis/" + .group + "/" + .version }
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -427,6 +428,9 @@ spec:
     | ($d.spec.chart // {}) as $chart
     | ($chart.repo // "") as $bp
     | ($chart.version // "") as $cur
+    {{/* THE VERSION TO SHOW: a chart installed from a URL names none in its spec, so the one core-provider read the installed chart at (status.contents.chartVersion) is shown.
+         Shown only: the catalog match and the update preview stay on the spec's own. */}}
+    | (if $cur != "" then $cur else (($d.status.contents.chartVersion // "") | tostring) end) as $shownVer
     # THE OPERATOR'S DEFINITIONS: lock = creating it would fail (kinds missing or partial), never for an unread kind (marketplace.definitionsLockDefs).
     | (((.operators.entries[$bp]? // []) | map(objects)) as $ov | (([ $ov[] | select(.version == $cur) ] | first) // $ov[0] // null)) as $opEntry
     | ([ (.defCrds // []) | (if type == "array" then . else [.] end) | flatten | .[] | objects | select((.metadata? // null) != null) | select(any((.status.conditions // [])[]?; .type == "Established" and .status == "True")) | .metadata.name ]) as $defsFound
@@ -761,7 +765,8 @@ spec:
                         color: (if $nBad > 0 then "red" elif $nReady < $nComps then "orange" else "green" end) }) end)),
           {{/* The version: the one installed, and, when the catalog lists a newer one, where to see what it changes (the update preview below). */}}
           ({ title: "Version", titleKey: "app.blueprints.detail.fact-version" }
-           + (if $cur == "" then { text: "—", color: "gray" }
+           + (if $shownVer == "" then { text: "—", color: "gray" }
+              elif $cur == "" then { text: $shownVer, color: "gray" }
               elif $latest != "" and $latest != $cur then { text: $cur, color: "orange", detail: ($latest + " is available. {changes}"), detailKey: "app.blueprints.detail.fact-version-update-link", detailParams: { latest: $latest, changes: "{changes}" } }
               elif $latest == $cur and $liveFailed then { text: $cur, color: "gray", detail: "Same as the catalog’s latest. The live registry could not be read, so a newer version may exist.", detailKey: "app.blueprints.detail.fact-version-current-unchecked" }
               elif $latest == $cur then { text: $cur, color: "green", detail: "Up to date with the catalog.", detailKey: "app.blueprints.detail.fact-version-current" }
@@ -791,6 +796,7 @@ spec:
           | ([ ((.servedRes // []) | if type == "array" then . else [.] end)[] | objects | select($plural != "" and any((.resources // [])[]?; (.name // "") == $plural)) | ((.groupVersion // "") | split("/") | .[1] // "") | select(. != "") ] | unique) as $served
           | { {{/* A failed read of the group or of its versions is not "stored and served": `unread` says the served versions could not be read, and the row says so. */}}
               unread: (((.discoveryError // null) != null) or ((.servedResError // null) != null)),
+              cause: (if ((.discoveryError // null) != null) or ((.servedResError // null) != null) then ([ .discoveryError, .servedResError ] | readCauseKind) else "" end),
               current: $curV,
               others: ([ $served[] | select(. != $curV) ] | join(", ")),
               held: ([ ($d.status.servedVersionsHeld // [])[]? | objects | (.version // "") | select(. != "" and . != "*") ] | unique | join(", ")),
@@ -947,7 +953,7 @@ spec:
         inCatalog: (($catEntries | length) > 0),
         chart: ($chart.repo // ($chart.url // "")),
         chartUrl: ($chart.url // ""),
-        currentVersion: $cur,
+        currentVersion: $shownVer,
         availableVersions: $avail,
         latestVersion: $latest,
         {{/* The newest catalog version is waiting for approval here (the record's submission, not the approved one): the Update's confirmation says so. False with no record or one that could not be read. */}}

@@ -118,6 +118,8 @@ def main():
     conf = run(program(docs, 'Button', 'composition-detail-upgrade-button', 'actions'), up())['rest'][0]['confirmation']
     check('confirmation: the blueprint is typed, and the dialog names it, the version and how many move',
           (conf['typeToConfirm'], conf['titleParams'], conf['messageParams']), ({'value': 'bp'}, {'blueprint': 'bp', 'target': '1.4.0'}, {'blueprint': 'bp', 'target': '1.4.0', 'count': 3}))
+    unread = run(program(docs, 'Button', 'composition-detail-upgrade-button', 'actions'), up(fleetRead=False))['rest'][0]['confirmation']
+    check('confirmation: the list of compositions could not be read, no number is named', (unread['messageKey'], '3' in unread['message']), ('app.compositions.upgrade.confirm-message-count-unknown', False))
     check('confirmation: the words are catalog keys', (conf['titleKey'], conf['messageKey'], conf['okLabelKey']),
           ('app.compositions.upgrade.confirm-title', 'app.compositions.upgrade.confirm-message', 'app.compositions.upgrade.confirm-ok'))
     # THE CAPTION under the approval: only where the approval button is (Manual, not yet approved, a ready definition); never after, never for other policies.

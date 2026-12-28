@@ -639,8 +639,8 @@ def check_a_row_holds_its_content_not_columns():
     sm = CHART.get('Row', 'settings-theme-sidebar-menu')['spec']['widgetData']['items']
     expect(f, 'Sidebar (2 fields) and Menu (4) fill the row from lg: 8 and 16 of 24', [(i['resourceRefId'], i['size'], i.get('lg')) for i in sm],
            [('settings-theme-section-sidebar', 24, 8), ('settings-theme-section-menu', 24, 16)])
-    LG = {'colours': 4, 'sidebar': 12}
-    COLOUR_LG = {'settings-theme-colour-primary': 4, 'settings-theme-colour-card': 6, 'settings-theme-colour-page': 6, 'settings-theme-colour-border': 4, 'settings-theme-colour-text': 4}
+    # Colours are three to a row (8 of 24 of the fields' column): narrower, the control's own placeholder was cut at 1240 px in Italian.
+    LG = {'colours': 8, 'sidebar': 12}
     for d in rows_:
         if d['metadata']['name'].startswith('settings-theme-section-'):
             for it in d['spec']['widgetData']['items']:
@@ -648,10 +648,8 @@ def check_a_row_holds_its_content_not_columns():
                     f.append(f'{d["metadata"]["name"]}: {it["resourceRefId"]} is not full width on a phone and one or two up from md')
                 sec = d['metadata']['name'][len('settings-theme-section-'):-len('-fields')]
                 want = 12 if it['md'] == 24 else LG.get(sec, 6)
-                if sec == 'colours':
-                    want = COLOUR_LG[it['resourceRefId']]
                 if sec != 'appearance' and it.get('lg') != want:
-                    f.append(f'{d["metadata"]["name"]}: {it["resourceRefId"]} is not {want} of 24 from lg (colours 4/6/6/4/4, sidebar two up, menu four up)')
+                    f.append(f'{d["metadata"]["name"]}: {it["resourceRefId"]} is not {want} of 24 from lg (colours three to a row, sidebar two up, menu four up)')
     # What a Row item may carry (the frontend's Row schema): nothing else is sizing.
     for d in rows_:
         for it in d['spec']['widgetData']['items']:
@@ -1167,6 +1165,14 @@ def check_the_audit_answer_has_four_states():
                audit_view(which, {'namespaces': nsl([]), 'allNamespaces': False, 'records': ch_answer([{}])}),
                {'state': 'not-shared', 'user': '', 'when': '', 'href': url})
         expect(f, f'{which}: a cluster-wide grant reads', audit_view(which, {'namespaces': nsl([]), 'allNamespaces': True, 'records': ch_answer([{}])})['state'], 'changed')
+        # NO ANSWER IS NOT A NO: access stages that failed or never answered are "not-read"; an explicit no (a 403 or 404 on a stage) is still "not-shared".
+        for label, extra in (('the namespaces stage failed', {'allNamespaces': False, 'namespacesError': [{'code': 500}]}),
+                             ('the cluster-scope check failed', {'namespaces': [], 'allNamespacesError': [{'code': 500}]}),
+                             ('both stages gave nothing and no error', {})):
+            expect(f, f'{which}: {label}: not read, not "not shared"', audit_view(which, extra)['state'], 'not-read')
+        for label, extra in (('a 403 on the namespaces stage', {'allNamespaces': False, 'namespacesError': [{'code': 403}]}),
+                             ('a 404 on the cluster-scope check', {'namespaces': [], 'allNamespacesError': [{'code': 404}]})):
+            expect(f, f'{which}: {label} is an answer: not shared', audit_view(which, extra)['state'], 'not-shared')
         expect(f, f'{which}: ClickHouse failed: not read', audit_view(which, {**granted, 'recordsError': ['connection refused']})['state'], 'not-read')
         expect(f, f'{which}: called, no object back and no error: not read, never "no changes"', audit_view(which, granted)['state'], 'not-read')
         expect(f, f'{which}: a record that names no person: not read', audit_view(which, {**granted, 'records': ch_answer([{'usr': ''}])})['state'], 'not-read')

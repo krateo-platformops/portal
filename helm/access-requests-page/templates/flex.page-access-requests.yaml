@@ -22,8 +22,12 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
+  apiRef:
+    name: access-requests-setup
+    namespace: {{ $.Values.namespace }}
   widgetData:
     allowedResources:
+    - paragraphs
     - pageheaders
     - inputs
     - buttons
@@ -47,15 +51,22 @@ spec:
   - forPath: items
     {{/* The chip stands under the search, only while there is a search. */}}
     expression: >-
-      ${ . as $in | [ { resourceRefId: "access-requests-page-header" }, { resourceRefId: "access-requests-search" } ]
+      ${ . as $in | if .notSetUp == true then [ { resourceRefId: "access-requests-page-header" }, { resourceRefId: "access-requests-not-set-up" } ] else [ { resourceRefId: "access-requests-page-header" }, { resourceRefId: "access-requests-search" } ]
       + (if ((($in.q // "") | tostring | gsub("^\\s+|\\s+$"; "")) != "") then [ { resourceRefId: "access-requests-search-chip" } ] else [] end)
 {{- if include "accessrequests.agentClients" $ }}
-      + [ { resourceRefId: "access-requests-tabs" } ] }
+      + [ { resourceRefId: "access-requests-tabs" } ]
 {{- else }}
-      + [ { resourceRefId: "access-requests-waiting-card" }, { resourceRefId: "access-requests-decided-card" } ] }
+      + [ { resourceRefId: "access-requests-waiting-card" }, { resourceRefId: "access-requests-decided-card" } ]
 {{- end }}
+      end }
   resourcesRefs:
     items:
+    - id: access-requests-not-set-up
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-not-set-up
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
     - id: access-requests-page-header
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-requests-page-header

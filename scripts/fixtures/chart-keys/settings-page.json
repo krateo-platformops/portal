@@ -37,6 +37,7 @@
       "app.settings.registries.test-would-list"
     ],
     "Form/access-change notices": [
+      "app.settings.user-created.next-no-rights",
       "app.shared.edit.values-unread"
     ],
     "Form/access-share notices": [
@@ -215,7 +216,7 @@
       "app.audit.table.outcome-unknown",
       "app.audit.table.resource-on-server",
       "app.audit.table.trace-linked",
-      "app.audit.table.trace-none"
+      "app.audit.table.trace-not-arrived"
     ],
     "RESTAction/settings-language-audit": [
       "app.audit.action.create",
@@ -263,7 +264,7 @@
       "app.audit.table.outcome-unknown",
       "app.audit.table.resource-on-server",
       "app.audit.table.trace-linked",
-      "app.audit.table.trace-none"
+      "app.audit.table.trace-not-arrived"
     ],
     "RESTAction/settings-theme-audit": [
       "app.audit.action.create",
@@ -311,7 +312,7 @@
       "app.audit.table.outcome-unknown",
       "app.audit.table.resource-on-server",
       "app.audit.table.trace-linked",
-      "app.audit.table.trace-none"
+      "app.audit.table.trace-not-arrived"
     ],
     "RESTAction/settings-user-account": [
       "app.settings.user-create.admin-confirm-title",

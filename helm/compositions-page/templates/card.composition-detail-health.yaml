@@ -22,12 +22,6 @@ spec:
     titleKey: app.compositions.conditions.title
     titleVariant: eyebrow
     variant: outlined
-    {{/* The three conditions that matter lead (Ready, Synced, Workload); the rest are one click away (frontend Card collapsedHeight) */}}
-    collapsedHeight: 170
-    expandLabel: Show all conditions
-    expandLabelKey: app.compositions.conditions.expand
-    collapseLabel: Show fewer conditions
-    collapseLabelKey: app.compositions.conditions.collapse
     items:
       - resourceRefId: list-composition-detail-conditions
   widgetDataTemplate:
@@ -35,7 +29,7 @@ spec:
     - forPath: titleKey
       expression: '${ if ((.cluster.name // "") != "" and ((.cluster.hub // false) | not)) then "app.compositions.conditions.title-mirrored" else "app.compositions.conditions.title" end }'
     - forPath: items
-      expression: '${ (if (((.detail.metadata.annotations // {})["krateo.io/paused"]) == "true") then [ { resourceRefId: "paragraph-composition-detail-paused" } ] else [] end) + [ { resourceRefId: "list-composition-detail-conditions" } ] }'
+      expression: '${ (if (((.detail.metadata.annotations // {})["krateo.io/paused"]) == "true") then [ { resourceRefId: "paragraph-composition-detail-paused" } ] else [] end) + [ { resourceRefId: "list-composition-detail-conditions" }, { resourceRefId: "collapse-composition-detail-conditions-rest" } ] }'
   resourcesRefs:
     items:
       - id: paragraph-composition-detail-paused
@@ -49,4 +43,10 @@ spec:
         name: list-composition-detail-conditions
         namespace: {{ $.Values.namespace }}
         resource: listies
+        verb: GET
+      - id: collapse-composition-detail-conditions-rest
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-conditions-rest
+        namespace: {{ $.Values.namespace }}
+        resource: collapses
         verb: GET

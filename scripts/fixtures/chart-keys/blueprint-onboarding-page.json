@@ -535,6 +535,7 @@
     "Alert/blueprint-expose-why": {
       "description": [
         "app.blueprint-onboarding.expose.why-approve",
+        "app.blueprint-onboarding.expose.why-tenants",
         "app.blueprint-onboarding.expose.why-test",
         "app.blueprint-onboarding.expose.why-unread"
       ],
@@ -567,6 +568,13 @@
     "Alert/blueprint-onboard-failed": {
       "description": [],
       "title": []
+    },
+    "Alert/blueprint-record-denied": {
+      "description": "app.blueprint-onboarding.record.denied-detail",
+      "title": "app.blueprint-onboarding.record.denied-title"
+    },
+    "Alert/blueprint-record-unread": {
+      "title": "app.blueprint-onboarding.record.read-failed"
     },
     "Alert/blueprint-reject-lost": {
       "title": [

@@ -44,6 +44,7 @@ import importlib.util
 import json
 import os
 import re
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -287,7 +288,31 @@ def check_sidebar_badge():
         except RuntimeError:
             pass
     expect(f, 'where the clients kind is not served the People count still draws', tbi.resolve(CHART_ON, 'access-requests-badge', {'requests': {'items': people}, 'clients': 'ERROR'}, {}), {'count': 2})
-    expect(f, 'the People-only badge reads one list, as the caller', [(s_['name'], bool(s_.get('continueOnError'))) for s_ in CHART.get('RESTAction', 'access-requests-badge')['spec']['api']], [('requests', False)])
+    expect(f, 'the People-only badge reads one list, as the caller', [(s_['name'], bool(s_.get('continueOnError'))) for s_ in CHART.get('RESTAction', 'access-requests-badge')['spec']['api']], [('kinds', True), ('requests', False)])
+    return f
+
+
+def check_not_set_up():
+    # where account requests are not installed the page says so; a refused read is NOT that
+    f = []
+    gone = {'kinds': None, 'kindsError': [{'code': 404, 'message': 'the server could not find the requested resource'}]}
+    served = {'kinds': {'resources': [{'name': 'accessrequests'}]}}
+    for chart, label, tail in ((CHART, 'People only', ['access-requests-waiting-card', 'access-requests-decided-card']), (CHART_ON, 'with Agent clients', ['access-requests-tabs'])):
+        for what, stubs, want in (('the group is not served', gone, True), ('the group serves other kinds only', {'kinds': {'resources': [{'name': 'agentclientrequests'}]}}, True),
+                                  ('served', served, False), ('refused: no answer', {'kindsError': [{'code': 403, 'message': 'forbidden'}]}, False), ('a prewarm with nothing', {}, False)):
+            q = chart.get('RESTAction', 'access-requests-setup')['spec']['filter']
+            r = json.loads(subprocess.run(['jq', '-c', q], input=json.dumps(stubs), capture_output=True, text=True, check=True).stdout)
+            expect(f, f'{label}, {what}', r['notSetUp'], want)
+            items = tbi.resolved_widget(chart, 'Flex', 'page-access-requests', r, {}, what)['spec']['widgetData']['items']
+            expect(f, f'{label}, {what}: what the page draws', [i['resourceRefId'] for i in items],
+                   ['access-requests-page-header'] + (['access-requests-not-set-up'] if want else ['access-requests-search'] + tail))
+    refs = [i['id'] for i in CHART.get('Flex', 'page-access-requests')['spec']['resourcesRefs']['items']]
+    expect(f, 'the line is one of the page\'s references', 'access-requests-not-set-up' in refs, True)
+    expect(f, 'the words', CHART.get('Paragraph', 'access-requests-not-set-up')['spec']['widgetData']['text'], 'Account requests aren’t set up on this platform.')
+    it = CHART.get('RESTAction', 'access-requests-badge')['spec']['api'][1]['dependsOn']['iterator']
+    for label, stubs, want in (('gone', gone, []), ('served', served, [1]), ('refused', {'kindsError': [{'code': 403}]}, [1])):
+        out = subprocess.run(['jq', '-c', it], input=json.dumps(stubs), capture_output=True, text=True, check=True).stdout
+        expect(f, f'badge, {label}: the read is made', json.loads(out), want)
     return f
 
 
@@ -1125,7 +1150,7 @@ def check_flag_on_page_has_two_tabs():
     root = CHART_ON.get('Flex', 'page-access-requests')
     expect(f, 'the page root holds the header, the one search and the tabs', [i['resourceRefId'] for i in root['spec']['widgetData']['items']],
            ['access-requests-page-header', 'access-requests-search', 'access-requests-tabs'])
-    expect(f, 'the root names what it holds', root['spec']['widgetData']['allowedResources'], ['pageheaders', 'inputs', 'buttons', 'tabs'])
+    expect(f, 'the root names what it holds', root['spec']['widgetData']['allowedResources'], ['paragraphs', 'pageheaders', 'inputs', 'buttons', 'tabs'])
     # A tab shows its count only when something waits: "People", not "People (0)".
     for counts, want in (({'peopleWaiting': 0, 'clientsWaiting': 0}, ('app.access-requests.tabs.people', 'app.access-requests.tabs.agent-clients')),
                          ({'peopleWaiting': 3, 'clientsWaiting': 2}, ('app.access-requests.tabs.people-count', 'app.access-requests.tabs.agent-clients-count'))):
@@ -1812,7 +1837,7 @@ def check_agent_revoke():
 
 
 CHECKS = [check_agent_revoke, check_empty_decided_is_one_line, check_decided_optional_columns, check_decided_words_are_keyed, check_waiting_is_pending_oldest_first, check_decided_newest_first_and_no_actions, check_personal_fields_never_leave_the_server, check_no_download_on_personal_tables,
-          check_status_tag_colours, check_search_and_status_filter, check_tab_counts, check_sidebar_badge, check_empty_and_denied, check_the_row_opens_the_review_panel, check_review_read, check_review_panel_content, check_decision_is_one_merge_patch,
+          check_status_tag_colours, check_search_and_status_filter, check_tab_counts, check_sidebar_badge, check_not_set_up, check_empty_and_denied, check_the_row_opens_the_review_panel, check_review_read, check_review_panel_content, check_decision_is_one_merge_patch,
           check_reject_takes_an_optional_reason, check_conflict_retry_state, check_static_tooltips_are_catalog_messages, check_phase_words_are_catalog_messages, check_confirmations_name_the_person, check_words_are_the_mockups, check_prior_trial_choice,
           check_refusal_is_the_guards_sentence, check_no_rbac_and_the_kinds_a_reader_needs, check_ask_agentiko, check_cell_contract, check_drift_guard_has_teeth,
           check_flag_off_is_the_page_as_before, check_flag_on_page_has_two_tabs, check_agent_waiting_decided_observing, check_agent_every_request_is_in_exactly_one_place, check_agent_decided_copies_the_client_id, check_agent_decided_shows_a_short_client_id, check_agent_status_mapping,

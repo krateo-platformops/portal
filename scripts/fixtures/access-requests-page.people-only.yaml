@@ -602,8 +602,12 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [q, status]
+  apiRef:
+    name: access-requests-setup
+    namespace: krateo-access-requests
   widgetData:
     allowedResources:
+    - paragraphs
     - pageheaders
     - inputs
     - buttons
@@ -619,11 +623,18 @@ spec:
   - forPath: items
     
     expression: >-
-      ${ . as $in | [ { resourceRefId: "access-requests-page-header" }, { resourceRefId: "access-requests-search" } ]
+      ${ . as $in | if .notSetUp == true then [ { resourceRefId: "access-requests-page-header" }, { resourceRefId: "access-requests-not-set-up" } ] else [ { resourceRefId: "access-requests-page-header" }, { resourceRefId: "access-requests-search" } ]
       + (if ((($in.q // "") | tostring | gsub("^\\s+|\\s+$"; "")) != "") then [ { resourceRefId: "access-requests-search-chip" } ] else [] end)
-      + [ { resourceRefId: "access-requests-waiting-card" }, { resourceRefId: "access-requests-decided-card" } ] }
+      + [ { resourceRefId: "access-requests-waiting-card" }, { resourceRefId: "access-requests-decided-card" } ]
+      end }
   resourcesRefs:
     items:
+    - id: access-requests-not-set-up
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: access-requests-not-set-up
+      namespace: krateo-access-requests
+      resource: paragraphs
+      verb: GET
     - id: access-requests-page-header
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: access-requests-page-header
@@ -972,6 +983,23 @@ spec:
   resourcesRefs:
     items: []
 ---
+# Source: access-requests-page/templates/paragraph.access-requests-not-set-up.yaml
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-not-set-up
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [q, status]
+  widgetData:
+    text: "Account requests aren’t set up on this platform."
+    textKey: app.access-requests.page.not-set-up
+    type: secondary
+  resourcesRefs:
+    items: []
+---
 # Source: access-requests-page/templates/paragraph.access-requests-request-address.yaml
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -1063,7 +1091,18 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   api:
+  
+  - name: kinds
+    path: /apis/identity.krateo.io/v1alpha1
+    verb: GET
+    headers:
+    - 'Accept: application/json'
+    continueOnError: true
+    errorKey: kindsError
   - name: requests
+    dependsOn:
+      name: kinds
+      iterator: '[ if ((.kindsError // null) | if . == null then [] elif type == "array" then . else [.] end | [ .[] | if type == "object" then ((.code // 0) == 404 or ((.message // "") | tostring | test("404|not found|could not find"; "i"))) else (tostring | test("404|not found|could not find"; "i")) end ] | any) then empty else 1 end ]'
     path: /apis/identity.krateo.io/v1alpha1/namespaces/krateo-access-requests/accessrequests
     verb: GET
     headers:
@@ -1111,6 +1150,28 @@ spec:
     ([ (.requests.items // [])[] | row | select(.decision == "Pending" or .awaitingChoice) ] | length) as $people
     | 0 as $clients
     | { count: ($people + $clients) }
+---
+# Source: access-requests-page/templates/restaction.access-requests-setup.yaml
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: access-requests-setup
+  namespace: krateo-access-requests
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+  - name: kinds
+    path: /apis/identity.krateo.io/v1alpha1
+    verb: GET
+    headers:
+    - 'Accept: application/json'
+    continueOnError: true
+    errorKey: kindsError
+  filter: |
+    ((.kindsError // null) | if . == null then [] elif type == "array" then . else [.] end | [ .[] | if type == "object" then ((.code // 0) == 404 or ((.message // "") | tostring | test("404|not found|could not find"; "i"))) else (tostring | test("404|not found|could not find"; "i")) end ] | any) as $gone
+    | (.kinds.resources? // null) as $r
+    | { notSetUp: ($gone or ($r != null and ([ $r[].name ] | index("accessrequests")) == null)), q: (.q // "") }
 ---
 # Source: access-requests-page/templates/restaction.access-requests.yaml
 apiVersion: templates.krateo.io/v1

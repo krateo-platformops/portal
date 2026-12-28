@@ -18,7 +18,7 @@ spec:
     value: 0
   widgetDataTemplate:
   - forPath: value
-    expression: '${ ([ (.rows // [])[] | select(.state=="synced") | (.latest|tonumber) ] | first // 0) }'
+    expression: '${ if (.failed // false) then "–" else ([ (.rows // [])[] | select(.state=="synced") | (.latest|tonumber) ] | first // 0) end }'
   resourcesRefs:
     items: []
 {{- end }}

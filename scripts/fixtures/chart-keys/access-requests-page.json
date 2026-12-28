@@ -143,6 +143,9 @@
         "Paragraph/access-requests-none-waiting": {
           "text": "app.access-requests.empty.next-step-account"
         },
+        "Paragraph/access-requests-not-set-up": {
+          "text": "app.access-requests.page.not-set-up"
+        },
         "Segmented/access-requests-decided-filter": {
           "ariaLabel": "app.access-requests.decided.filter-aria",
           "options[0].label": "app.access-requests.decided.filter-all",
@@ -368,6 +371,9 @@
         },
         "Paragraph/access-requests-none-waiting": {
           "text": "app.access-requests.empty.next-step-account"
+        },
+        "Paragraph/access-requests-not-set-up": {
+          "text": "app.access-requests.page.not-set-up"
         },
         "Paragraph/agent-clients-none-decided": {
           "text": "app.access-requests.clients.decided-empty"

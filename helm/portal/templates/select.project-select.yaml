@@ -46,6 +46,9 @@ spec:
   widgetDataTemplate:
     - forPath: options
       expression: '${ .options }'
+    {{/* The figure beside the top row is the number of different tenants, not of rows: one tenant can have several Namespaces, one row each. Absent when the read of the Namespaces failed (the menu then draws what it drew before): a failed read is not "no tenants". */}}
+    - forPath: allCount
+      expression: '${ .allCount // empty }'
     - forPath: placeholderKey
       expression: '${ if ([.options[]? | .value] | index("~platform")) != null then "app.portal.namespaces.everything" else "{{ include "portal.tenancyKey" (list $ "app.portal.namespaces.all-tenants") }}" end }'
   apiRef:

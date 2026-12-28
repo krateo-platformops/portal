@@ -41,6 +41,7 @@ spec:
     - alerts
     - tables
     - results
+    - buttons
     - paragraphs
     vertical: true
     gap: middle
@@ -50,7 +51,7 @@ spec:
     - forPath: items
       expression: >-
         ${ [ { resourceRefId: "groups-header" } ]
-        + (if (.failed // false) then [ { resourceRefId: "groups-unavailable" } ]
+        + (if (.failed // false) then [ { resourceRefId: "groups-unavailable" } ] + (if ((.unavailable.kind // "") == "failed") then [ { resourceRefId: "groups-retry" } ] else [] end)
            else
              (if (.readOnly // false) then [ { resourceRefId: "groups-read-only" } ] else [] end)
              + (if (.more // false) then [ { resourceRefId: "groups-first-page" } ] else [] end)
@@ -93,4 +94,10 @@ spec:
       name: groups-unavailable
       namespace: {{ $.Values.namespace }}
       resource: results
+      verb: GET
+    - id: groups-retry
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: groups-retry
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
       verb: GET

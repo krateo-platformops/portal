@@ -9,13 +9,22 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [name, namespace, apiVersion, kind]
+  keyExtras: [name, namespace, apiVersion, kind, plural]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     variant: outlined
     allowedResources:
+      - buttons
+      - listies
       - paragraphs
     items:
       - resourceRefId: paragraph-composition-detail-gone
+  widgetDataTemplate:
+    - forPath: items
+      {{/* One kind found and everything read: no question, the button that opens it. Several, or one with a read that failed: the question and a link per kind. */}}
+      expression: '${ ((.choose // []) | length) as $n | if (.notChecked // false) then [ { resourceRefId: "paragraph-composition-detail-unchecked" }, { resourceRefId: "button-composition-detail-gone-retry" } ] elif $n == 1 and ((.partial // false) | not) then [ { resourceRefId: "button-composition-detail-open" } ] else [ { resourceRefId: "paragraph-composition-detail-gone" } ] + (if $n > 0 then [ { resourceRefId: "listy-composition-detail-choose" } ] + (if (.partial // false) then [ { resourceRefId: "paragraph-composition-detail-unchecked" }, { resourceRefId: "button-composition-detail-gone-retry" } ] else [] end) else [] end) end }'
   resourcesRefs:
     items:
       - id: paragraph-composition-detail-gone
@@ -23,4 +32,28 @@ spec:
         name: composition-detail-gone
         namespace: {{ $.Values.namespace }}
         resource: paragraphs
+        verb: GET
+      - id: paragraph-composition-detail-unchecked
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-unchecked
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: listy-composition-detail-choose
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-choose
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+      - id: button-composition-detail-open
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-open
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
+      - id: button-composition-detail-gone-retry
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-gone-retry
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
         verb: GET

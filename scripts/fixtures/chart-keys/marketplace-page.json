@@ -10,6 +10,9 @@
     "Alert/blueprint-install-deprecated rowItems": [
       "app.marketplace.deprecated.use-successor"
     ],
+    "Button/marketplace-operator-delete actions.rest[0].confirmation": [
+      "app.marketplace.operator.delete"
+    ],
     "Descriptions/descriptions-marketplace-detail-about items": [
       "app.marketplace.detail.about-appversion",
       "app.marketplace.detail.about-category",
@@ -180,6 +183,7 @@
     ],
     "RESTAction/blueprints-catalog": [
       "app.marketplace.card.version-where",
+      "app.marketplace.catalog.not-refreshed",
       "app.marketplace.deprecated.not-offered",
       "app.marketplace.deprecated.tag",
       "app.marketplace.detail.where-value",
@@ -208,6 +212,7 @@
       "app.marketplace.grid.need-virtual-machine",
       "app.marketplace.grid.registries-failed",
       "app.marketplace.grid.registries-unreadable",
+      "app.marketplace.grid.unread-none",
       "app.marketplace.grid.unread-part",
       "app.marketplace.grid.unread-text",
       "app.marketplace.grid.unread-title",

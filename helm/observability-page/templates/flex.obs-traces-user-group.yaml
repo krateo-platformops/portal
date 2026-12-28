@@ -24,7 +24,7 @@ spec:
   {{/* A filter shows only when there is something to choose: two or more values, or one already chosen. */}}
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if (((.users // []) | map(select((.name // "") != "")) | length) >= 2) or (((.traceUser // "") | tostring) != "") then [ { resourceRefId: "obs-traces-user-label" }, { resourceRefId: "obs-traces-user-chips" } ] else [] end }'
+    expression: '${ if (.usersUnread // false) then [ { resourceRefId: "obs-traces-user-label" }, { resourceRefId: "obs-unread" } ] elif (((.users // []) | map(select((.name // "") != "")) | length) >= 2) or (((.traceUser // "") | tostring) != "") then [ { resourceRefId: "obs-traces-user-label" }, { resourceRefId: "obs-traces-user-chips" } ] else [] end }'
   resourcesRefs:
     items:
     - id: obs-traces-user-label
@@ -38,4 +38,10 @@ spec:
       name: obs-traces-user-chips
       namespace: {{ $.Values.namespace }}
       resource: listies
+      verb: GET
+    - id: obs-unread
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: obs-unread
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
       verb: GET

@@ -18,7 +18,7 @@ spec:
       - alerts
     items:
       - resourceRefId: composition-detail-architecture-row
-      - resourceRefId: composition-detail-graph-row
+      - resourceRefId: card-composition-detail-resources-graph
       - resourceRefId: card-composition-detail-relations
   apiRef:
     name: composition-detail
@@ -28,7 +28,7 @@ spec:
        with the link to the cluster, and draws neither the topology nor the list. */}}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ if ((.cluster.name // "") != "" and ((.cluster.hub // false) | not)) then [ { resourceRefId: "composition-detail-remote-resources" } ] else [ { resourceRefId: "composition-detail-architecture-row" }, { resourceRefId: "composition-detail-graph-row" }, { resourceRefId: "card-composition-detail-relations" } ] end }'
+      expression: '${ if ((.cluster.name // "") != "" and ((.cluster.hub // false) | not)) then [ { resourceRefId: "composition-detail-remote-resources" } ] else [ { resourceRefId: "composition-detail-architecture-row" }, { resourceRefId: "card-composition-detail-resources-graph" }, { resourceRefId: "card-composition-detail-relations" } ] end }'
   resourcesRefs:
     items:
       - id: composition-detail-remote-resources
@@ -43,11 +43,11 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: rows
         verb: GET
-      - id: composition-detail-graph-row
+      - id: card-composition-detail-resources-graph
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: composition-detail-graph-row
+        name: card-composition-detail-resources-graph
         namespace: {{ $.Values.namespace }}
-        resource: rows
+        resource: cards
         verb: GET
       - id: card-composition-detail-relations
         apiVersion: widgets.templates.krateo.io/v1beta1

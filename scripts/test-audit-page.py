@@ -555,6 +555,11 @@ def position_ci(haystack, needle):
     return (haystack or '').lower().find((needle or '').lower()) + 1
 
 
+def service_of(r):
+    """The `ServiceName` a record is stored with: snowplow writes every record of a change made in the portal (a cluster's refusal and an agent's change included); the other writers have their own."""
+    return r.get('ServiceName') or ('snowplow' if r['ScopeName'] == SNOW else r['ScopeName'].split('/')[-2 if '/' in r['ScopeName'] else 0])
+
+
 class FakeClickHouse:
     def __init__(self, rows=AUDIT, traces=TRACES, quoted=True):
         self.db = sqlite3.connect(':memory:')
@@ -591,11 +596,11 @@ class FakeClickHouse:
         self.db.create_function('toUInt64OrZero', 1, lambda v: int(v) if isinstance(v, str) and v.isdigit() else (v if isinstance(v, int) and v >= 0 else 0))
         self.db.create_aggregate('minIf', 2, type('MinIf', (ExtremeIf,), {'pick': staticmethod(min)}))
         self.db.create_aggregate('maxIf', 2, type('MaxIf', (ExtremeIf,), {'pick': staticmethod(max)}))
-        self.db.execute('CREATE TABLE krateo_audit (ScopeName TEXT, Timestamp INTEGER, TraceId TEXT, LogAttributes TEXT)')
+        self.db.execute('CREATE TABLE krateo_audit (ScopeName TEXT, Timestamp INTEGER, TraceId TEXT, LogAttributes TEXT, ServiceName TEXT)')
         self.db.execute('CREATE TABLE otel_traces (TraceId TEXT, Timestamp INTEGER)')
         for r in rows:
-            self.db.execute('INSERT INTO krateo_audit VALUES (?, ?, ?, ?)',
-                            (r['ScopeName'], r['Timestamp'], r['TraceId'], json.dumps(r['LogAttributes'])))
+            self.db.execute('INSERT INTO krateo_audit VALUES (?, ?, ?, ?, ?)',
+                            (r['ScopeName'], r['Timestamp'], r['TraceId'], json.dumps(r['LogAttributes']), service_of(r)))
         for t in traces:
             self.db.execute('INSERT INTO otel_traces VALUES (?, ?)', (t, NOW_MS - TRACES_AGE.get(t, H)))
         self.quoted, self.queries, self.params = quoted, [], []
@@ -732,7 +737,7 @@ class RealClickHouse:
         rows, traces = self.rows, self.traces
         RealClickHouse.owner = self
         if not RealClickHouse.created:
-            self._run('CREATE TABLE IF NOT EXISTS krateo_audit (ScopeName LowCardinality(String), Timestamp DateTime64(9), TraceId String, LogAttributes Map(String, String)) '
+            self._run('CREATE TABLE IF NOT EXISTS krateo_audit (ScopeName LowCardinality(String), Timestamp DateTime64(9), TraceId String, LogAttributes Map(String, String), ServiceName LowCardinality(String)) '
                       'ENGINE = MergeTree ORDER BY (ScopeName, Timestamp)')
             self._run('CREATE TABLE IF NOT EXISTS otel_traces (TraceId String, Timestamp DateTime64(9)) ENGINE = MergeTree ORDER BY Timestamp')
             RealClickHouse.created = True
@@ -743,7 +748,7 @@ class RealClickHouse:
         def stamp(ms):
             d = datetime.datetime.fromtimestamp((ms + shift) / 1000, datetime.timezone.utc)
             return d.strftime('%Y-%m-%d %H:%M:%S.') + f'{d.microsecond // 1000:03d}000000'
-        body = '\n'.join(json.dumps({'ScopeName': r['ScopeName'], 'Timestamp': stamp(r['Timestamp']), 'TraceId': r['TraceId'], 'LogAttributes': r['LogAttributes']}) for r in rows)
+        body = '\n'.join(json.dumps({'ScopeName': r['ScopeName'], 'Timestamp': stamp(r['Timestamp']), 'TraceId': r['TraceId'], 'LogAttributes': r['LogAttributes'], 'ServiceName': service_of(r)}) for r in rows)
         if body:
             self._run('INSERT INTO krateo_audit FORMAT JSONEachRow', body, 'date_time_input_format=best_effort')
         tbody = '\n'.join(json.dumps({'TraceId': t, 'Timestamp': stamp(NOW_MS - TRACES_AGE.get(t, H))}) for t in traces)
@@ -869,7 +874,7 @@ APISERVER = {
 def served(ch=None):
     out = dict(APISERVER)
     ch = ch or FakeClickHouse()
-    out.update({'rows': ch, 'summary': ch, 'facets': ch, 'trend': ch, 'breakdown': ch})
+    out.update({'rows': ch, 'summary': ch, 'facets': ch, 'trend': ch, 'breakdown': ch, 'portalChanges': ch})
     return out, ch
 
 
@@ -1921,7 +1926,7 @@ def check_failed_reads_are_not_none(c):
     responses['namespaces'] = lambda path: None
     _, _, out = resolve(w.get('RESTAction', 'audit-records'), {}, responses, NOBODY)
     expect(p, 'CONTROL: without the rule the pill says no namespace for a failed read', tbi.resolved_widget(w, 'Tag', 'audit-scope-pill', out, {}, 'pill')['spec']['widgetData']['labelKey'], 'app.audit.scope.none')
-    w = staged('restaction.audit-record.yaml', 'and .momentsError == null then { label: "Result"', 'then { label: "Result"')
+    w = staged('restaction.audit-record.yaml', 'and .momentsError == null and ((.moments | type) == "object") then { label: "Result"', 'then { label: "Result"')
     expect(p, 'CONTROL: without the rule the drawer says "None recorded" for a failed read', drawer(w, ('moments',)), ['Result'])
     w = staged('restaction.audit-record.yaml', 'and .peopleError == null and .momentsError == null and (($memberKnown', 'and (($memberKnown')
     expect(p, 'CONTROL: without the rule the drawer counts people for a failed read', 'People' in drawer(w, ('people',)), True)
@@ -2048,7 +2053,7 @@ def check_all_signins_button(c):
         _, o, _ = records_all(c, {}, ADMIN, Store(rows=rows))
         card = wd(c, 'Card', 'audit-list-card', o, {}, 'records card')
         listed = ids(card['items'])
-        expect(p, f'the card puts the chip right after the outcome chips ({len(rows)} records)', [i for i in listed if i not in ('audit-read-at', 'audit-unknown-sources')][:2], ['audit-outcome-chips', 'audit-signins-chip'])
+        expect(p, f'the card puts the chip right after the outcome chips ({len(rows)} records)', [i for i in listed if i not in ('audit-read-at', 'audit-no-changes', 'audit-unknown-sources')][:2], ['audit-outcome-chips', 'audit-signins-chip'])
     # every widget of the page declares the param (F6): the list card and the chip itself
     # CONTROL: a chart that does not read the param gives the off answer for "on", so the checks above must fail.
     wide = with_text(('(if .sg == "all" then', '(if false then'))
@@ -3136,13 +3141,13 @@ def check_trace_link_only_when_kept(c):
              (cells(r)['trace']['stringValue'], cells(r)['trace'].get('stringValueKey'), cells(r)['traceKept']['stringValue'],
               cells(r)['traceId']['stringValue']) for r in rows}
     LINKED = ('Trace linked', 'app.audit.table.trace-linked', '1')
-    NONE = ('No trace', 'app.audit.table.trace-none', '')
+    NONE = ('No trace arrived', 'app.audit.table.trace-not-arrived', '')
     got = trace['example-new-alert-check/success · 200']
     expect(p, 'a kept trace: "Trace linked", its id rides in a hidden cell', (got[:3], got[3]), (LINKED, TRACE_KEPT_SYS))
-    expect(p, 'a TraceId not in otel_traces: "No trace", no id', trace['storefront-web/failure · 409'], NONE + ('',))
-    expect(p, 'written with no trace context: "No trace"', trace['release-tag/failure · 403'][:3], NONE)
+    expect(p, 'a TraceId not in otel_traces: "No trace arrived", no id', trace['storefront-web/failure · 409'], NONE + ('',))
+    expect(p, 'written with no trace context: "No trace arrived"', trace['release-tag/failure · 403'][:3], NONE)
     rdc = [cells(r)['trace']['stringValue'] for r in rows if cells(r)['resource']['stringValue'].startswith('Repo ')]
-    expect(p, 'the rest-dynamic-controller write', rdc, ['No trace'])
+    expect(p, 'the rest-dynamic-controller write', rdc, ['No trace arrived'])
     expect(p, 'linked count', out['counts']['linked'], 2)
     for sentence in ['"Trace linked" means the request’s trace was kept. In this range, 2 of 11 records link to a trace.',
                      'Traces are kept for 7 days, so older records have no link.',
@@ -3690,6 +3695,42 @@ def check_read_at(c):
     return p
 
 
+def check_no_portal_changes(c):
+    """"No changes made in the portal were recorded in this period": counted on the server, within the caller's namespaces, over the period, without the chips and the search."""
+    p = []
+    key, own = 'app.audit.records.no-portal-changes-cluster', 'app.audit.records.no-portal-changes'
+    signin = rec(5 * 60 * 1000, 'team-a', 'j.doe', '', '', '', 'success', 200, action='authn.login.oidc', scope='github.com/krateo-platformops/authn/audit')
+    change = rec(6 * 60 * 1000, 'team-a', 'j.doe', 'PATCH', 'githubrepos', 'r', 'success', 200, group='github.krateo.io')
+    other = rec(7 * 60 * 1000, 'team-b', 'ada', 'PATCH', 'githubrepos', 'r', 'success', 200, group='github.krateo.io')
+    wide = rec(8 * 60 * 1000, '', 'admin', 'PATCH', 'clusterroles', 'x', 'success', 200, group='rbac.authorization.k8s.io')
+
+    def said(stored, caller, extras=None, **override):
+        ch = FakeClickHouse(rows=stored)
+        responses, _ = served(ch)
+        responses.update(override)
+        out = resolve(c.get('RESTAction', 'audit-records'), extras or {}, responses, caller)[2]
+        items = [i['resourceRefId'] for i in tbi.resolved_widget(c, 'Card', 'audit-list-card', out, extras or {}, 'list card')['spec']['widgetData']['items']]
+        para = tbi.resolved_widget(c, 'Paragraph', 'audit-no-changes', out, extras or {}, 'no changes')['spec']['widgetData']
+        return out['noChangesKey'], items.count('audit-no-changes'), items.count('audit-empty'), para
+    k, n, _, para = said([signin], TEAM_A)
+    expect(p, 'only sign-ins: said once, with the caller\'s own namespaces', (k, n, para['textKey'], para['type'], 'namespaces you can see' in para['text']), (own, 1, own, 'secondary', True))
+    k, n, _, para = said([signin], ADMIN)
+    expect(p, 'only sign-ins, a reader of everything: its own key, no word about namespaces', (k, n, 'namespaces' in para['text']), (key, 1, False))
+    expect(p, 'one portal change: not said', said([signin, change], TEAM_A)[:2], ('', 0))
+    expect(p, 'a change only in a namespace the caller may not see: said', said([signin, other], TEAM_A)[:2], (own, 1))
+    expect(p, 'the same change for a reader of everything: not said', said([signin, other], ADMIN)[:2], ('', 0))
+    for extras in ({'auditUser': 'nobody'}, {'auditOutcome': 'denied'}, {'q': 'zzz'}):
+        expect(p, f'{extras} hides everything although changes exist: not said', said([change], TEAM_A, extras)[:3], ('', 0, 1))
+    expect(p, 'the only change is cluster-wide, a reader of everything: not said', said([wide], ADMIN)[:2], ('', 0))
+    expect(p, 'the only change is cluster-wide, a restricted reader: said', said([signin, wide], TEAM_A)[:2], (own, 1))
+    expect(p, 'no records at all: one sentence, not two', said([], TEAM_A)[:3], (own, 1, 0))
+    expect(p, 'the count refused: never said', said([signin], TEAM_A, portalChanges=Failure({'code': 403, 'message': 'forbidden'}))[:2], ('', 0))
+    expect(p, 'the count failed, no records: the page\'s own sentence stays', said([], TEAM_A, portalChanges=Failure({'code': 500, 'message': 'x'}))[:3], ('', 0, 1))
+    expect(p, 'the records could not be read: never said', said([signin], TEAM_A, rows=Failure({'code': 500, 'message': 'x'}))[:2], ('', 0))
+    expect(p, 'nothing may be read: never said', said([signin], NOBODY)[:2], ('', 0))
+    return p
+
+
 def check_filter_chips(c):
     p = []
     ex = {'range': '7d', 'auditUser': 'j.doe', 'projects': 'team-a'}
@@ -3832,7 +3873,7 @@ def check_records_with_no_user(c):
     expect(p, 'their User cells', col(rows, 'user'), ['—', '—'])
     rdc = [cells(r) for r in rows if cells(r)['resource']['stringValue'].startswith('Repo ')]
     expect(p, 'the rest-dynamic-controller row: no trace', [x['trace']['stringValue'] for x in rdc],
-           ['No trace'])
+           ['No trace arrived'])
     # A controller writing to an external system acts for no person: its blank user is expected
     # (installer#415). On the demo cluster's shape — 2 complete snowplow rows, 2 rest-dynamic-controller
     # rows with no user — the note says nothing about missing fields, and the check passes.
@@ -4140,16 +4181,16 @@ def check_dashboard_layout(c):
 def check_figures(c):
     p = []
     _, out, _ = records_all(c, {}, ADMIN)
-    # THE "UNTRACED" FIGURE IS THE TABLE'S OWN WORD: as many as the rows the table says "No trace" for (a record with no kept trace), whatever its writer declared.
-    nt = lambda o, extras={}: sum(cells(r)['trace']['stringValue'] == 'No trace' for r in table(c, o, extras, 'audit-records (untraced figure)'))
-    expect(p, 'the Untraced figure equals the table rows that say "No trace" (all records fit on the page)', (figures(out)[4][1], nt(out)), (str(nt(out)), nt(out)))
+    # THE "UNTRACED" FIGURE IS THE TABLE'S OWN WORD: as many as the rows the table says "No trace arrived" for (a record with no kept trace), whatever its writer declared.
+    nt = lambda o, extras={}: sum(cells(r)['trace']['stringValue'] == 'No trace arrived' for r in table(c, o, extras, 'audit-records (untraced figure)'))
+    expect(p, 'the Untraced figure equals the table rows that say "No trace arrived" (all records fit on the page)', (figures(out)[4][1], nt(out)), (str(nt(out)), nt(out)))
     old_rule = with_file('restaction.audit-records.yaml', 'value: ([$shown - $c.linked, 0] | max), detail:', 'value: $c.untraced, detail:')
     _, oo, _ = records_all(old_rule, {}, ADMIN)
-    expect(p, 'CONTROL: with the old rule (the writers\' flag) the figure is 6 and no longer the rows that say "No trace"', (figures(oo)[4][1], figures(oo)[4][1] == str(nt(out))), ('6', False))
+    expect(p, 'CONTROL: with the old rule (the writers\' flag) the figure is 6 and no longer the rows that say "No trace arrived"', (figures(oo)[4][1], figures(oo)[4][1] == str(nt(out))), ('6', False))
     expect(p, 'the five figures (admin, 24h)', figures(out),
            [('Records', '11', 'in the last 24 hours', 'records'), ('Success', '8', '73% of records', 'success'),
             ('Failure', '2', '18% of records', 'failure'), ('Denied', '1', '9% of records', 'denied'),
-            ('Untraced', str(nt(out)), 'no trace was kept for them', 'untraced')])
+            ('Untraced', str(nt(out)), 'no trace has arrived for them', 'untraced')])
     stats = wd(c, 'Listy', 'audit-stats', out)
     cards = wd(c, 'Listy', 'audit-cards', out)
     cmap = cards['itemTemplate']['color']
@@ -4809,8 +4850,8 @@ def check_search(c):
     expect(p, 'the value is a bound parameter, trimmed', {split_request(v)[1].get('q') for v in reqs.values()}, {'STOREFRONT'})
     expect(p, 'case-insensitive: the records that match', (out['q'], sorted({r['name'] for r in out['rows']}), len(out['rows'])),
            ('STOREFRONT', ['storefront-web'], 4))
-    nt_rows = sum(cells(r)['trace']['stringValue'] == 'No trace' for r in table(c, out, {'q': 'STOREFRONT'}, 'audit-records (search, untraced)'))
-    expect(p, 'the figures follow it (Untraced: the rows that say "No trace", 3 of the 4, one has a kept trace)', ([x[1] for x in figures(out)], nt_rows), (['4', '2', '1', '1', '3'], 3))
+    nt_rows = sum(cells(r)['trace']['stringValue'] == 'No trace arrived' for r in table(c, out, {'q': 'STOREFRONT'}, 'audit-records (search, untraced)'))
+    expect(p, 'the figures follow it (Untraced: the rows that say "No trace arrived", 3 of the 4, one has a kept trace)', ([x[1] for x in figures(out)], nt_rows), (['4', '2', '1', '1', '3'], 3))
     expect(p, 'the lines follow it', sum(x['v'] for x in out['trend']), 4)
     expect(p, 'the charts follow it', [(x['label'], x['count']) for x in out['topUsers']], [('j.doe', '3'), ('— (no user name)', '1')])
     expect(p, 'only the placeholder row names a key', [x.get('labelKey') for x in out['topUsers']], [None, 'app.audit.top.no-user'])
@@ -5104,7 +5145,9 @@ def check_recent_by_resource(c):
     responses = dict(APISERVER)
     responses['namespaces'] = lambda path: None
     reqs, _, out = resolve(c.get('RESTAction', 'audit-recent-by-resource'), two, responses, TEAM_A)
-    expect(p, 'the namespaces stage failing closes the read', ([r for r in reqs if r[0] == 'recent'], out['scope'], out['failed']), ([], 'none', False))
+    # The read is still closed (no call), but a stage that FAILED is no answer, not a no: scope "unread" and failed, never "none" (not shared with the caller).
+    # The control, an answered no, is "none" and not failed: the cases above.
+    expect(p, 'the namespaces stage failing closes the read, and says it could not check', ([r for r in reqs if r[0] == 'recent'], out['scope'], out['failed']), ([], 'unread', True))
     return p
 
 
@@ -5159,6 +5202,7 @@ def main():
         ('each request is encoded exactly once, as snowplow dials it', lambda: check_requests_are_encoded_exactly_once(c)),
         ('a quote or SQL fragment in any input makes no request', lambda: check_injection_is_refused(c)),
         ('how old the records are: the oldest query, said only where something was read', lambda: check_read_at(c)),
+        ('no portal change recorded in the period: said once, and only when the count answered', lambda: check_no_portal_changes(c)),
         ('filter chips, counts and the header', lambda: check_filter_chips(c)),
         ('Clear all while a filter is set; a caller with no namespace sees only the sentence; Copy and Close side by side', lambda: check_clear_all_and_no_access(c)),
         ('a record with no user reads "—", and its chip filters to exactly those', lambda: check_records_with_no_user(c)),

@@ -15,9 +15,11 @@
                               the audit trail's own records and the identity-lifecycle / access-review
                               scopes are left out, exactly as in the Dashboard's card.
        OUT         scope      "none" (no namespace's audit trail is shared with the caller: no call was made),
+                              "unread" (the access check itself failed or never answered: no call was made, and
+                              nothing is said about what is shared),
                               "all" (the caller may read every namespace's) or "namespaces" (some)
-                   failed     true when the read was made and did not answer; never true with scope "none"
-                              or invalid input
+                   failed     true when the read was made and did not answer, and for scope "unread"; never
+                              true with scope "none" or invalid input
                    invalid    true when `resources` is not accepted; no read was made
                    total      how many records match in the whole window (not limited), for "See all N"
                    rows       [{tsMs, scope, user, action, method, resource, kind, group, name, namespace,
@@ -88,8 +90,8 @@ spec:
             namespace: (.ns // ""), outcome: (.outcome // ""), code: "", server: (.server // ""),
             matched: (.matched | num) }
         | . + { verb: auditAction, target: auditResource, at: (.tsMs | tostring | auditUtc), userLabel: (.user | auditUserText), userLabelKey: (.user | auditUserKey), userLabelParams: (.user | auditUserParams) } ] as $rows
-    | { scope: (if ($granted | not) then "none" elif $a.all then "all" else "namespaces" end),
-        failed: ($queried and (.recentError != null or ((.recent | type) != "object"))),
+    | { scope: (if ($granted | not) then (if $a.unread then "unread" else "none" end) elif $a.all then "all" else "namespaces" end),
+        failed: ((($granted | not) and $a.unread) or ($queried and (.recentError != null or ((.recent | type) != "object")))),
         invalid: ($ri.valid | not),
         total: (($rows[0].matched) // 0),
         rows: $rows,

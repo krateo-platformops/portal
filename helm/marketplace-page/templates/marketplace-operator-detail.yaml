@@ -287,8 +287,11 @@ spec:
           loading:
             display: true
   widgetDataTemplate:
+    {{/* Prepared without the page's `name` (or with no installed operator) the RESTAction gives empty words and no target: the confirmation keeps the plain Delete word so the widget is valid, and the button is locked. The page itself mounts the menu only for an installed operator. */}}
     - forPath: actions.rest[0].confirmation
-      expression: '${ .opDeleteConfirmation }'
+      expression: '${ if (.opDeleteConfirmation.title // "") != "" then .opDeleteConfirmation else { title: "Delete", titleKey: "app.marketplace.operator.delete", message: "Delete", messageKey: "app.marketplace.operator.delete", okLabel: "Delete", okLabelKey: "app.marketplace.operator.delete" } end }'
+    - forPath: disabled
+      expression: '${ (.opGvr.name // "") == "" }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:

@@ -1,0 +1,16 @@
+{{/* The summary line of a comparison that was not read, drawn by the card in the place of blueprint-impact-summary: a paragraph of its own because a line whose
+     text is computed cannot also be named by a catalogue key. restaction upgrade-impact names its key in `summaryKey` (scripts/test-unread-not-none.py). */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-impact-unread
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: "The two versions couldn’t be compared, so this doesn’t say what changes. The update itself is unaffected."
+    textKey: app.blueprints.impact.summary-not-compared
+    strong: true
+  resourcesRefs:
+    items: []
