@@ -277,17 +277,26 @@ cards = render('portal')['blueprints-cards']
 out = final(cards, {})
 if out is not None and ('certified' in json.dumps(out.get('certChips', [])) or '"certKey": "certified"' in json.dumps(out)):
     failures.append('blueprints-cards: a certification appeared with the catalog unread')
-# 8. The install form. No chart to install (no address or no version) never leaves submit open: unread catalog says it could not be read, read and not in it says it is not in
-#    the catalog; an entry that is there with a verdict that is ok opens the form with the chart filled in.
+# 8. The install form. No chart to install (no address or no version) is SAID (unread catalog: it could not be read; read and not in it: it is not in the catalog) and the person may
+#    type both: submit is open, and the form itself stops an empty field, because `chart.url` and `chart.version` are required in its schema. The lock the server answers is computed
+#    once, so it cannot be the guard: typing would never undo it. An open submit with an incomplete chart is allowed ONLY with both fields required.
+def open_without_required(out):
+    """True when the form can send an incomplete chart: submit open, chart incomplete, and url + version not both required."""
+    chart_ = out['initialValues']['chart']
+    if out.get('submitDisabled') or (chart_.get('url') and chart_.get('version')):
+        return False
+    return not {'url', 'version'} <= set((((out.get('schemaSpec') or {}).get('properties') or {}).get('chart') or {}).get('required') or [])
+
+
 CRD = {'spec': {'versions': [{'name': 'v1alpha1', 'served': True, 'schema': {'openAPIV3Schema': {'properties': {'spec': {'type': 'object', 'properties': {'chart': {'type': 'object', 'properties': {
     'url': {'type': 'string'}, 'version': {'type': 'string'}, 'repo': {'type': 'string'}}}}}}}}}]}}
 ENT = {'name': 'bp', 'version': '1.0.0', 'description': 'd', 'annotations': {'krateo.io/kind': 'outcome'}, 'urls': ['https://x/bp-1.0.0.tgz'], 'digest': 'abc'}
 GOOD = {'servedGroups': {'read': True, 'versions': []}, 'servedKinds': []}
 inst = render('marketplace-page')['blueprint-install-formdef']
-for label, extra, want in (('both unread', {}, (True, 'app.marketplace.install.catalog-unread')),
-                           ('one unread', {'operators': entries({})}, (True, 'app.marketplace.install.catalog-unread')),
-                           ('read, not in the catalog', {'catalog': entries({}), 'operators': entries({})}, (True, 'app.marketplace.detail.not-in-catalog')),
-                           ('read, entry without a URL', {'catalog': entries({'bp': [{k: v for k, v in ENT.items() if k != 'urls'}]}), 'operators': entries({})}, (True, 'app.marketplace.install.entry-incomplete')),
+for label, extra, want in (('both unread', {}, (False, 'app.marketplace.install.catalog-unread')),
+                           ('one unread', {'operators': entries({})}, (False, 'app.marketplace.install.catalog-unread')),
+                           ('read, not in the catalog', {'catalog': entries({}), 'operators': entries({})}, (False, 'app.marketplace.detail.not-in-catalog')),
+                           ('read, entry without a URL', {'catalog': entries({'bp': [{k: v for k, v in ENT.items() if k != 'urls'}]}), 'operators': entries({})}, (False, 'app.marketplace.install.entry-incomplete')),
                            ('read, in the catalog (control)', {'catalog': entries({'bp': [ENT]}), 'operators': entries({})}, (False, None))):
     out = final(inst, dict({'id': 'bp', 'name': 'bp', 'crd': CRD, 'compdefs': [], 'mayCreateCd': [{'allowed': True}]}, **GOOD, **extra))
     if out is None:
@@ -296,11 +305,19 @@ for label, extra, want in (('both unread', {}, (True, 'app.marketplace.install.c
     got = (out.get('submitDisabled'), want[1] if want[1] in keys else None)
     if got != want:
         failures.append(f'install form, {label}: submitDisabled/notice {got}, wanted {want} (notices {keys})')
-    chart_ = out['initialValues']['chart']
-    if not out.get('submitDisabled') and (not chart_.get('url') or not chart_.get('version')):
-        failures.append(f'install form, {label}: submit is open with chart {chart_}')
+    if open_without_required(out):
+        failures.append(f"install form, {label}: submit is open with chart {out['initialValues']['chart']} and nothing requires it to be completed")
+# CONTROL: the same filter without the required rule must be caught by the check above.
+_rule = '($bUrl != "" or $noChart)'
+if inst['spec']['filter'].count(_rule) != 1:
+    failures.append(f'install form, control: the required rule {_rule} was not found once in the filter')
+else:
+    mutated = {'metadata': inst['metadata'], 'spec': dict(inst['spec'], filter=inst['spec']['filter'].replace(_rule, '($bUrl != "")'))}
+    out = final(mutated, dict({'id': 'bp', 'name': 'bp', 'crd': CRD, 'compdefs': [], 'mayCreateCd': [{'allowed': True}], 'catalog': entries({}), 'operators': entries({})}, **GOOD))
+    if out is not None and not open_without_required(out):
+        failures.append('install form, control: with the required rule taken out, an open submit with an empty chart was not caught')
 # 9. An index entry whose version is missing, "", null or a number (a registry an administrator added may publish one): ONE such entry never takes a page down. Every page over the catalog
-#    answers; the good entries stay; the incomplete one stays in the grid and its detail page, and cannot be installed (it says why); a number is read as its text.
+#    answers; the good entries stay; the incomplete one stays in the grid and its detail page, and its form says why and requires the address and the version; a number is read as its text.
 def vent(n, **more):
     return dict({'name': n, 'description': 'd', 'annotations': {'krateo.io/kind': 'outcome'}, 'urls': [f'https://x/{n}.tgz'], 'digest': 'abc', 'created': '2026-10-06T04:35:04Z'}, **more)
 
@@ -308,7 +325,7 @@ def vent(n, **more):
 VGOOD = {n: [vent(n, version='1.0.0')] for n in ('g1', 'g2', 'g3')}
 grid_ra = render('marketplace-page')['blueprints-catalog']
 detail_ra = render('marketplace-page')['marketplace-detail']
-for label, bad, want_ver, locked in (('no version', [vent('bad')], '', True), ('version ""', [vent('bad', version='')], '', True), ('version null', [vent('bad', version=None)], '', True),
+for label, bad, want_ver, incomplete in (('no version', [vent('bad')], '', True), ('version ""', [vent('bad', version='')], '', True), ('version null', [vent('bad', version=None)], '', True),
                                      ('version 1.2 (a number)', [vent('bad', version=1.2)], '1.2', False), ('one good, one without', [vent('bad', version='1.0.0'), vent('bad')], '1.0.0', False)):
     cat_ = entries(dict(VGOOD, bad=bad))
     base_ = {'catalog': cat_, 'operators': entries({}), 'compdefs': []}
@@ -324,9 +341,11 @@ for label, bad, want_ver, locked in (('no version', [vent('bad')], '', True), ('
     f_ = final(inst, dict(base_, id='bad', name='bad', crd=CRD, compdefs=[], mayCreateCd=[{'allowed': True}], **GOOD))
     if f_ is not None:
         keys = [n.get('titleKey') for n in f_.get('notices', [])]
-        if (f_.get('submitDisabled'), 'app.marketplace.install.entry-incomplete' in keys) != (locked, locked):
+        if (f_.get('submitDisabled'), 'app.marketplace.install.entry-incomplete' in keys) != (False, incomplete):
             failures.append(f'install form of an entry of {label}: locked {f_.get("submitDisabled")}, notice {keys}')
-        if not locked and f_['initialValues']['chart'].get('version') != want_ver:
+        if open_without_required(f_):
+            failures.append(f'install form of an entry of {label}: submit is open and nothing requires the version')
+        if not incomplete and f_['initialValues']['chart'].get('version') != want_ver:
             failures.append(f'install form of an entry of {label}: chart version {f_["initialValues"]["chart"].get("version")!r}, wanted {want_ver!r}')
 
 # 10. THE WHOLE CHAIN, as a real snowplow answers it (measured on snowplow 1.12.99: a key that is missing, or text that is not JSON, gives null and NO error): the step filter's answer

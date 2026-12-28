@@ -343,7 +343,8 @@ spec:
     | (if $bUrl != "" then { url: $bUrl, version: $bVer }
        elif ($rawUrl | startswith("oci://")) then { url: $rawUrl, version: $ver }
        else { url: $repoUrl, repo: $bp, version: $ver } end) as $chartInit
-    # THE FORM NEVER OPENS WITH NO CHART TO INSTALL: no address or no version is a form that can only fail. Said when the entry is not found (unread catalog, or read and not in it).
+    # NO CHART TO INSTALL when the form opens (the entry is not found, or it names no address or no version): the form says so, and the person may type both. Submit is not switched off for it
+    # (that answer is given once, so typing could never undo it): the address and the version are required fields of the form instead, below.
     | ((($chartInit.url // "") == "") or (($chartInit.version // "") == "")) as $noChart
     | (($entry == null) or (($entry | length) == 0)) as $noEntry
     | (if ($noChart | not) then null
@@ -481,10 +482,11 @@ spec:
           # The empty version also says why it is empty and what to do about it, in the person's
           # terms: a page set's merge releases nothing (the scaffold releases a placeholder
           # version only from a tag), so the step before this one is pushing that tag. Every
-          # other install keeps exactly the schema it had.
-          | (if $bUrl != "" and ((.properties.chart.properties? // null) != null)
+          # other install keeps exactly the schema it had. The same two fields are required when
+          # the form opens with no chart to install ($noChart): nothing is sent until both are typed.
+          | (if ($bUrl != "" or $noChart) and ((.properties.chart.properties? // null) != null)
              then (.properties.chart.required = ["url", "version"])
-                  | (if $bVer == "" and ((.properties.chart.properties.version? // null) != null)
+                  | (if $bUrl != "" and $bVer == "" and ((.properties.chart.properties.version? // null) != null)
                      then (.properties.chart.properties.version |= (. + { description: "A page set's merge releases nothing. Push a semver tag on main in its repository (git tag 0.1.0 origin/main && git push origin 0.1.0), wait for that release to go green, then type the tag here." }))
                      else . end)
              else . end)
@@ -516,7 +518,7 @@ spec:
         # clusters left out, with why, only when the field is there to choose from.
         hub: hubLabel,
         prereq: $prereq,
-        submitDisabled: (($verdict.state != "ok" or $opNotice != null) or $dep.on or $noChart),
+        submitDisabled: (($verdict.state != "ok" or $opNotice != null) or $dep.on),
         # What the closed choice of the upgrade policy shows for its values (the posted value stays the raw one).
         optionLabels: (if $hasPolicy then [ { name: "upgradePolicy", options: [ { value: "Automatic", label: "Automatic", labelKey: "app.marketplace.install.policy-automatic" }, { value: "Manual", label: "Manual", labelKey: "app.marketplace.install.policy-manual" }, { value: "Paused", label: "Paused", labelKey: "app.marketplace.install.policy-paused" } ] } ] else [] end),
         notices: ((if $noChartNotice == null then [] else [ $noChartNotice ] end) + (if $opNotice == null then [] else [ $opNotice ] end) + (if $takenNotice == null then [] else [ $takenNotice ] end) + (if $unreadNotice == null then [] else [ $unreadNotice ] end) + $intro + (if $hasTargetField then targetNotices($choice; $targetsFailed) elif $targetSchema and $targetsFailed then targetNotices($choice; true) elif $targetSchema and $targetsNotVisible then [ { type: "warning", title: "Clusters are not visible with your access", titleKey: "app.shared.target-health.notice-denied-title", paragraphs: [ { text: "Only this platform can be chosen. Ask a platform admin whether you may list clusters.", textKey: "app.shared.target-health.notice-denied-body" } ] } ] else [] end)),
