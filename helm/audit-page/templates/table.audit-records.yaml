@@ -4,7 +4,7 @@
      TableExportControl over snowplow /export): it re-dispatches this widget's read as the viewer, so
      an export holds exactly the rows the viewer may see.
      THE TRACE COLUMN. "Trace linked" where the record's TraceId is in otel_traces (a trace was
-     kept), "No trace" anywhere else. Whether the viewer may open it is decided in the record
+     kept), "No trace arrived" anywhere else (for a new record it can still come). Whether the viewer may open it is decided in the record
      drawer (audit-record), which a click (or Enter) on the row opens: the row's own values ride as
      request extras, several in cells no column renders. The row itself does not navigate. The Time
      column is an ISO time the browser writes in the viewer's zone, with a header toggle to UTC; the

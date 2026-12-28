@@ -5,7 +5,7 @@
   `alertWords($state; $evaluated; $paused)` takes the Alert's status.state ("ALERT", "PENDING", "OK"), whether HyperDX holds an
   alert for it (status.hyperdxAlertId set) and whether it is paused (krateo.io/paused), and returns
   { key, label, labelKey, color }:
-    - paused: "Paused", gray (a state of its own: a paused alert is not checked, so what it last said is not said);
+    - paused: "Paused", gray (a state of its own: a paused alert is still evaluated and only its notification is held back, but the page says Paused and not the state it evaluates to);
     - not evaluated (no HyperDX alert behind it): "Not evaluated", gray, whatever status.state last said;
     - ALERT "Firing" red, PENDING "Pending" orange (also when nothing is set), OK "OK" green; any other word as it is, gray.
   `key` is the lower-case state (alert, pending, ok, not-evaluated, paused); `labelKey` the catalog message of the label.

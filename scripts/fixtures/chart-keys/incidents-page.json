@@ -284,7 +284,10 @@
       "label": "app.incidents.detail.composition-link"
     },
     "Button/incident-detail-close": {
-      "actions.rest[0].confirmation.message": "app.incidents.close-confirm.message",
+      "actions.rest[0].confirmation.message": [
+        "app.incidents.close-confirm.message",
+        "app.incidents.close-confirm.message-firing"
+      ],
       "actions.rest[0].confirmation.okLabel": "app.incidents.close-confirm.ok",
       "actions.rest[0].confirmation.title": "app.incidents.close-confirm.title",
       "actions.rest[0].successMessage": "app.incidents.detail.closed",

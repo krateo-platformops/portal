@@ -43,7 +43,7 @@ spec:
     . as $x
     | ({{ include "audit.access" . }}) as $a
     | ([ ((.unknown | objects | .data) // [])[] | {name: ((.ScopeName // "") | tostring), count: (.n | num), first: (.first | num), last: (.last | num)} | select(.name != "") ]) as $src
-    | ($a.all and (.unknownError != null or (.unknown | type) != "object")) as $failed
+    | ($a.unread or ($a.all and (.unknownError != null or (.unknown | type) != "object"))) as $failed
     | ($src | length) as $k
     | ($src | map(.count) | add // 0) as $total
     | ($src[0:5] | map(.name + " (" + (.count | tostring) + ")") | join(", ")) as $list

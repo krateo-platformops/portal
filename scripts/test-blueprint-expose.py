@@ -162,7 +162,32 @@ def main():
     s = state(rollout=PASSED, errors={'rolloutError': [{'code': 500, 'message': 'boom'}]})
     check('rollout unread: nothing is offered', (s['known'], s['canStage2']), (False, False))
     check('rollout 404 is normal', state(rollout=PASSED, errors={'rolloutError': [{'code': 404, 'message': 'not found'}]})['known'], True)
+    # the tenant namespaces that could not be read are not "every tenant of the Stage 2 list was deleted" and not "0 tenants"
+    TWO = {**PASSED, f'{NAME}.stage': 'selected', f'{NAME}.tenants': 'owner-0,owner-1'}
+    for label, err in (('403', [{'code': 403, 'message': 'forbidden'}]), ('500', [{'code': 500, 'message': 'boom'}]), ('transport', ['dial tcp: connection refused'])):
+        s = state(rollout=TWO, namespaces=[], selfservices={'items': []}, errors={'tenantNamespacesError': err})
+        check(f'tenant namespaces unread ({label}): nothing is said gone, nothing is offered, and why says what was not read',
+              (s['gone'], s['known'], s['canStage2'], s['canStage3'], s['why']), ([], False, False, False, 'The list of tenants could not be read, so its rollout cannot be changed.'))
+    for ek in ('groupsError', 'versionsError', 'selfservicesError'):
+        for label, err in (('403', [{'code': 403, 'message': 'forbidden'}]), ('500', [{'code': 500, 'message': 'boom'}])):
+            s = state(rollout=TWO, errors={ek: err})
+            check(f'{ek} {label}: the count of tenants is not known, so nothing is offered (no "0 tenants" in the confirmation, no empty pick list)', (s['known'], s['canStage2'], s['canStage3'], s['whyReason']), (False, False, False, 'tenants'))
+        s = state(rollout=TWO, errors={ek: [{'code': 404, 'message': 'the server could not find the requested resource'}]})
+        check(f'control, {ek} 404 (the kind is not served here: no tenant can hold one): as before', (s['known'], s['canStage3']), (True, True))
+    s = state(rollout=TWO, namespaces=[tenant_ns('tenant-0', 'owner-0')], errors={})
+    check('control, the read worked and one tenant of the list really is gone: it is named', (s['gone'], s['known'], s['why']), (['owner-1'], True, ''))
+    s = state(rollout=TWO, namespaces=[], selfservices={'items': []}, errors={'tenantNamespacesError': None})
+    check('control, the read worked and no tenant namespace exists: both are gone, said as before', (s['gone'], s['known']), (['owner-0', 'owner-1'], True))
     check('the record of another blueprint is not this one', state(record=rec(name='blueprint-b'))['known'], False)
+    # a namespace that is there but lacks the tenant-user label is not a deleted one: the entry is found by the namespace's name or its tenant-user annotation
+    s = state(rollout=TWO, namespaces=[tenant_ns('tenant-0', 'owner-0'), tenant_ns('owner-1', '')])
+    check('the label missing, the namespace carries the entry as its name: not gone', (s['gone'], s['known']), ([], True))
+    annotated = tenant_ns('tenant-1', '')
+    annotated['metadata']['annotations'] = {'krateo.io/tenant-user': 'owner-1'}
+    s = state(rollout=TWO, namespaces=[tenant_ns('tenant-0', 'owner-0'), annotated])
+    check('the label missing, the namespace carries the entry in its annotation: not gone', (s['gone'], s['known']), ([], True))
+    s = state(rollout=TWO, namespaces=[tenant_ns('tenant-0', 'owner-0'), tenant_ns('tenant-1', '')])
+    check('control, an unlabelled namespace that carries neither is not that tenant', s['gone'], ['owner-1'])
 
     # --- the reads: literal core paths (so the admin read role is derived from them), and the tenants
     check('the record and the rollout are read by literal core paths', (STAGES['record']['path'], STAGES['rollout']['path']),

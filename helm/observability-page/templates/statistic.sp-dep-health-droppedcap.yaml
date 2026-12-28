@@ -20,7 +20,7 @@ spec:
       color: var(--gray-color)
   widgetDataTemplate:
   - forPath: value
-    expression: '${ ([ (.rows // [])[] | select(.stat=="dropped_cap") | (.latest|tonumber) ] | first // 0) }'
+    expression: '${ if (.failed // false) then "–" else ([ (.rows // [])[] | select(.stat=="dropped_cap") | (.latest|tonumber) ] | first // 0) end }'
   {{/* Audit fix: this template wrote forPath `color`, which the Statistic CRD forbids — its */}}
   {{/* only colour slot is `valueStyle.color` — so snowplow rejected the widget on EVERY */}}
   {{/* request with "\".color in body is a forbidden property\"" and the card rendered as a red */}}

@@ -675,6 +675,20 @@ check('a person who may only READ the composition (a clear no on change) is not 
 check('CONTROL: a clear no on delete alone, a yes, no answer (null), or no review at all leave all three',
       (nsm({'patch': True, 'delete': False}), nsm({'patch': True, 'delete': True}), nsm({'patch': None, 'delete': None}), nsm(None)),
       (['change-title', 'see-title', 'another-title'],) * 4)
+# "Create another" leads to the blueprints: left out when the definitions read ANSWERED and is empty (nothing the person can see; no error, the same answer as a platform with none), kept on anything else
+nb = lambda **x: guide([mine], **x)['first']['noBlueprint']  # noqa: E731
+check('the guide knows when no blueprint is visible: an answered, empty definitions list is true; an answered list with entries is false',
+      (nb(crds=[]), nb(crds=SERVED)), (True, False))
+check('CONTROL: a failed definitions read (an error key, no answer), or no answer at all, claims nothing: the card stays',
+      (nb(crdsError=[ERR503]), nb(crdsError={'message': 'forbidden'}), nb(), nb(crds=None)), (False, False, False, False))
+check('CONTROL: an error key beside an empty list is still not a clear empty answer', nb(crds=[], crdsError=[ERR503]), False)
+nsb = lambda nobp: [i['titleKey'].rsplit('.', 1)[1] for i in ns(card='ready', noBlueprint=nobp)]  # noqa: E731
+check('with no blueprint visible the next steps leave out "Create another"; the two read pages stay',
+      nsb(True), ['change-title', 'see-title'])
+check('CONTROL: false, no answer (null) or no field at all keep all three',
+      (nsb(False), nsb(None), [i['titleKey'].rsplit('.', 1)[1] for i in ns(card='ready')]), (['change-title', 'see-title', 'another-title'],) * 3)
+check('both together (a read-only share and no visible blueprint): only "See what it is made of" is left',
+      [i['titleKey'].rsplit('.', 1)[1] for i in ns(card='ready', noBlueprint=True, may={'patch': False, 'delete': False})], ['see-title'])
 check('the next steps name no blueprint, field or workload (no example is the product\'s)', [i for i in ns(card='ready') if any(w in (i['title'] + i['text']).lower() for w in ('replica', 'image', 'database', 'cache'))], [])
 ar = lambda **ro: [i['resourceRefId'].removeprefix('dashboard-fc-') for i in resolved('Flex', 'dashboard-fc-address-row', {'first': {**FIRST, 'card': 'ready', 'ro': {**FIRST['ro'], **ro}}})['items']]  # noqa: E731
 check('the address row: label, the copyable line and Open (↗) when the address is to be opened, with the blueprint\'s own word when it gave one; nothing for a composition with no address; no Open for one that is not to be opened',

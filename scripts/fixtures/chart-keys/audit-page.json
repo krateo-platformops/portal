@@ -3,6 +3,7 @@
     "Card/audit-activity-card extra",
     "Paragraph/audit-empty text",
     "Paragraph/audit-more text",
+    "Paragraph/audit-no-changes text",
     "Paragraph/audit-note text",
     "Paragraph/audit-note-detail text"
   ],
@@ -10,6 +11,9 @@
     "Card/audit-activity-card extra": [
       "app.audit.cards.activity-per-5-minutes",
       "app.audit.cards.activity-per-day"
+    ],
+    "Card/audit-list-card items": [
+      "app.audit.empty.none"
     ],
     "Collapse/audit-unknown-sources items": [
       "app.audit.unknown.detail-note-who"
@@ -84,7 +88,7 @@
       "app.audit.table.outcome-unknown",
       "app.audit.table.resource-on-server",
       "app.audit.table.trace-linked",
-      "app.audit.table.trace-none",
+      "app.audit.table.trace-not-arrived",
       "app.audit.user.privileged-access"
     ],
     "Listy/audit-namespace-chips dataSource": [
@@ -160,7 +164,7 @@
       "app.audit.table.outcome-unknown",
       "app.audit.table.resource-on-server",
       "app.audit.table.trace-linked",
-      "app.audit.table.trace-none",
+      "app.audit.table.trace-not-arrived",
       "app.audit.user.privileged-access"
     ],
     "RESTAction/audit-record": [
@@ -338,7 +342,7 @@
       "app.audit.table.outcome-unknown",
       "app.audit.table.resource-on-server",
       "app.audit.table.trace-linked",
-      "app.audit.table.trace-none",
+      "app.audit.table.trace-not-arrived",
       "app.audit.user.privileged-access"
     ],
     "RESTAction/audit-records": [
@@ -362,8 +366,10 @@
       "app.audit.outcome.started",
       "app.audit.outcome.success",
       "app.audit.outcome.unknown",
+      "app.audit.records.no-portal-changes",
+      "app.audit.records.no-portal-changes-cluster",
       "app.audit.records.title",
-      "app.audit.stats.detail-not-kept",
+      "app.audit.stats.detail-not-arrived",
       "app.audit.stats.detail-not-read",
       "app.audit.stats.detail-range-1h",
       "app.audit.stats.detail-range-24h",
@@ -430,7 +436,7 @@
       "app.audit.table.outcome-unknown",
       "app.audit.table.resource-on-server",
       "app.audit.table.trace-linked",
-      "app.audit.table.trace-none",
+      "app.audit.table.trace-not-arrived",
       "app.audit.user.privileged-access"
     ]
   },
@@ -524,6 +530,9 @@
     "Paragraph/audit-no-access": {
       "text": "app.audit.note.no-access"
     },
+    "Paragraph/audit-no-changes": {
+      "text": []
+    },
     "Paragraph/audit-note": {
       "text": []
     },
@@ -545,7 +554,7 @@
       ]
     },
     "Paragraph/audit-record-trace": {
-      "text": "app.audit.drawer.trace-none"
+      "text": "app.audit.drawer.trace-not-arrived"
     },
     "Paragraph/audit-record-trace-restricted": {
       "text": "app.audit.drawer.trace-restricted"

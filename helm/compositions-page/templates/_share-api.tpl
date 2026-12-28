@@ -365,7 +365,7 @@ spec:
     | . as $o | (($o.options // []) | .[0]) as $one
     | $o + { compositionName: ($one.label // ""),
              ops: (if $one == null then [] else ($ops | walk(if type == "string" then gsub("@@C@@"; ($one.value | tojson)) else . end)) end),
-             readFirst: (if $one == null then null else ($rf | walk(if type == "string" then gsub("@@C@@"; ("[" + ($one.value | tojson) + "]")) else . end)) end) }
+             readFirst: ($rf | walk(if type == "string" then gsub("@@C@@"; (if $one == null then "[]" else "[" + ($one.value | tojson) + "]" end)) else . end)) }
 {{- end }}
 {{- end -}}
 

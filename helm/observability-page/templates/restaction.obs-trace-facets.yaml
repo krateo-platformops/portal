@@ -45,4 +45,6 @@ spec:
   {{/* count() is UInt64, so it arrives as a JSON string. */}}
   filter: >
     { services: [ ((.services.data) // [])[] | { name: (.svc // ""), count: (.n | tonumber? // 0) } ],
-      users: [ ((.users.data) // [])[] | { name: (.sub // ""), count: (.n | tonumber? // 0) } ] }
+      users: [ ((.users.data) // [])[] | { name: (.sub // ""), count: (.n | tonumber? // 0) } ],
+      servicesUnread: (((.servicesError // null) != null) or ((.services | type) != "object")),
+      usersUnread: (((.usersError // null) != null) or ((.users | type) != "object")) }

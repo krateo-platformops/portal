@@ -569,15 +569,20 @@ spec:
     | ([ $placed[] | select(.pn.tone == "problem") ]) as $pprob
     | ([ $badT[] | . as $t | ([ $owned[] | select(.tk == ($t | tkey)) ]) as $on
          | (if ($t.since | placementEpoch) != null then $t.since else "" end) as $since
-         | { title: ("Cluster " + ($t | targetWhy)),
+         {{/* A row's sentence with a catalog key keeps the English literal and names the key beside it (`<field>Key`, `<field>Params`); dashboard.needsDefs
+              hands the three to the card. The platform's reason is the message's own choice, never English spliced into another sentence. */}}
+         | ($t | targetWhyKeyed) as $why
+         | { title: ($t | targetWhy), titleKey: $why.key, titleParams: $why.params,
              ck: $t.name,
-             tag: (if $t.class == "down" then "Down" elif $t.class == "below" then "Below 1.36" else "Not ready" end),
+             tag: (if $t.class == "down" then "Down" elif $t.class == "below" then "Below " + targetFloor.label else "Not ready" end),
+             tagKey: (if $t.class == "down" then "app.clusters.pill.down" elif $t.class == "below" then "app.clusters.why.below" else "app.agents.status.not-ready" end),
+             tagParams: (if $t.class == "below" then { floor: targetFloor.label } else {} end),
              tone: (if $t.class == "down" then "bad" else "warn" end),
              meta: ([ (if ($on | length) > 0 then pl($on | length; "composition"; "compositions") + " on it" else empty end),
                       (if $t.class == "below" or $since == "" then empty
                        else (if $t.class == "down" then "Went down {ago:" + $since + "}" else "Became not ready {ago:" + $since + "}" end) end) ] | join(" · ")),
              body: ($t.msg | cut(220)),
-             cta: "Open cluster",
+             cta: "Open cluster", ctaKey: "app.clusters.overview.open-cluster",
              href: ("/clusters/" + $t.namespace + "/" + $t.name) }
            {{/* A Down cluster can have its credentials changed from its card (the same form as on its page): the row names the target the form is for. */}}
            + (if $t.class == "down" then { editNs: $t.namespace, editName: $t.name } else {} end) ]) as $clusterRows
@@ -594,16 +599,19 @@ spec:
                  meta: ([ (if ($g | length) == 1 then "blueprint" else head3([ $g[] | .name ]) end), (if $since != "" then "failed {ago:" + $since + "}" else empty end) ] | join(" · ")),
                  body: ($g[0].msg | cut(220)),
                  cta: (if ($g | length) == 1 then "Open blueprint" elif $tk != "" then "Open cluster" else "Open blueprints" end),
+                 ctaKey: (if ($g | length) == 1 then "app.compositions.menu.open-blueprint" elif $tk != "" then "app.clusters.overview.open-cluster" else null end),
                  href: (if ($g | length) == 1 then "/blueprints/" + $g[0].ns + "/" + $g[0].name elif $tk != "" then "/clusters/" + $tk else "/blueprints" end) })) as $bpRows
     | ([ $pprob[] | select(.tk as $k | ($badKeys | index($k)) == null) ] | group_by(.tk + "|" + .pcluster)
        | map(. as $g | ($g | map(.pn.state) | unique) as $states | ($g[0].pcluster) as $cn
              | ([ $g[] | .pn.mirroredAt | select(. != "") ] | max // "") as $copied
              | { ck: $cn, title: (pl($g | length; "composition"; "compositions") + " on " + (if $cn == "" then "an unnamed cluster" else $cn end) + ": " + (if ($states | length) == 1 then ($g[0].pn.label | ascii_downcase) else "placement problems" end)),
                  tag: (if ($states | length) == 1 then $g[0].pn.label else "Placement" end),
+                 tagKey: (if ($states | length) == 1 then ({"TargetNotFound": "app.compositions.placement.title-not-found", "TargetUnreachable": "app.compositions.placement.title-unreachable", "TargetNotSeeded": "app.compositions.placement.title-not-seeded", "MirrorFailing": "app.compositions.placement.title-mirror-failing"}[$states[0]]) else null end),
                  tone: (if ($states | length) == 1 and $states[0] == "TargetNotSeeded" then "warn" else "bad" end),
                  meta: ([ head3([ $g[] | .name ]), (if $copied != "" then "last copied {ago:" + $copied + "}" else empty end) ] | join(" · ")),
                  body: (if ($states | length) == 1 then ($g[0].pn.text | cut(220)) else ("States: " + ($states | join(", ")) + ".") end),
                  cta: (if ($g | length) == 1 then "Open composition" elif $g[0].tk != "" then "Open cluster" else "Open compositions" end),
+                 ctaKey: (if ($g | length) == 1 then "app.compositions.cards.open" elif $g[0].tk != "" then "app.clusters.overview.open-cluster" else null end),
                  href: (if ($g | length) == 1 then "/compositions/" + $g[0].ns + "/" + $g[0].name + (if (($g[0].av // "") != "" and ($g[0].kind // "") != "") then "?apiVersion=" + ($g[0].av | @uri) + "&kind=" + ($g[0].kind | @uri) else "" end)
                         elif $g[0].tk != "" then "/clusters/" + $g[0].tk
                         else page("/compositions"; "cluster=" + ($cn | @uri)) end) })) as $groupRows

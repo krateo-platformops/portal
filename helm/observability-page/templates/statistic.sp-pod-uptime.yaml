@@ -21,7 +21,7 @@ spec:
     # uptime_min arrives fractional (the RESTAction's SQL does round(.../60, 1)), and
     # widgetData.value is x-kubernetes-int-or-string, which accepts integer or string
     # and REJECTS float. Floor it, as composition-reconcile-p95 already does.
-    expression: '${ ([ (.rows // [])[] | (.uptime_min|tonumber|floor) ] | first // 0) }'
+    expression: '${ if (.failed // false) then "–" else ([ (.rows // [])[] | (.uptime_min|tonumber|floor) ] | first // 0) end }'
   resourcesRefs:
     items: []
 {{- end }}

@@ -19,6 +19,9 @@
     "Listy/controller-builder-active-search dataSource": [
       "app.shared.filters.search"
     ],
+    "Listy/controller-builder-groups dataSource": [
+      "app.builders.controller.groups-bar"
+    ],
     "Listy/my-drafts-blueprint dataSource": [
       "app.builders.drafts.published-tag"
     ],
@@ -402,7 +405,11 @@
       "title": "app.builders.drafts.title"
     },
     "Card/controller-builder-groups-card": {
-      "title": "app.builders.controller.groups-title"
+      "extra": [
+        "app.builders.controller.groups-extra",
+        "app.builders.tile.caption-unread"
+      ],
+      "title": "app.builders.controller.groups-title-cluster"
     },
     "Card/controller-builder-list-card": {
       "title": "app.builders.list.controllers-title"
@@ -613,6 +620,9 @@
     },
     "Paragraph/controller-builder-empty": {
       "text": []
+    },
+    "Paragraph/controller-builder-groups-unread-note": {
+      "text": "app.builders.registry.unread"
     },
     "Paragraph/controller-builder-more": {
       "text": [

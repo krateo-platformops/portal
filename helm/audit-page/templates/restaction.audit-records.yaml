@@ -232,6 +232,21 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: breakdownError
+    {{- /* Were changes made in the portal recorded at all in this period? Counted over the caller's own namespaces (all of them, records with no namespace included, for a
+         caller who may read every one), WITHOUT the chips and the search. Every such record is snowplow's own; sign-ins are authn's. Exports and trial runs count. */}}
+    - name: portalChanges
+      dependsOn:
+        name: allNamespaces
+        iterator: '{{ $iterator }}'
+      endpointRef:
+        name: clickhouse-portal-endpoint
+        namespace: {{ .Release.Namespace }}
+      path: '${ {{ $window }} | {{ $filters }} | "/?query={{ include "audit.enc" "SELECT count() AS n FROM krateo_audit WHERE " }}{{ $pop }}" + $iv + $acc + "{{ include "audit.enc" " AND ServiceName = 'snowplow' FORMAT JSON" }}" }'
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: portalChangesError
   {{/* ClickHouse FORMAT JSON => {meta, data: [...], rows}. 64-bit integers (ts_ms, counts) arrive
        as JSON strings on a default server and as numbers on the demo cluster, so both are read. The trend and
        breakdown stages are read on their own: one failing leaves the table and its note standing,
@@ -375,7 +390,7 @@ spec:
         ({ title: "Denied", titleKey: "app.audit.outcome.denied", value: $oc.denied, tone: "denied", src: "breakdown", oc: "denied" } + shareDetail($oc.denied)),
         (if $oc.unknown > 0 then ({ title: "Not known", titleKey: "app.audit.outcome.unknown", value: $oc.unknown, tone: "unknown", src: "breakdown", oc: "unknown" } + shareDetail($oc.unknown)) else empty end),
         (if $oc.started > 0 then ({ title: "Started, no result recorded", titleKey: "app.audit.outcome.started", value: $oc.started, tone: "started", src: "breakdown", oc: "started" } + shareDetail($oc.started)) else empty end),
-        { title: "Untraced", titleKey: "app.audit.stats.title-untraced", value: ([$shown - $c.linked, 0] | max), detail: (if $shown - $c.linked > 0 then "no trace was kept for them" else "" end), detailKey: (if $shown - $c.linked > 0 then "app.audit.stats.detail-not-kept" else null end), tone: "untraced", src: "summary" } ]
+        { title: "Untraced", titleKey: "app.audit.stats.title-untraced", value: ([$shown - $c.linked, 0] | max), detail: (if $shown - $c.linked > 0 then "no trace has arrived for them" else "" end), detailKey: (if $shown - $c.linked > 0 then "app.audit.stats.detail-not-arrived" else null end), tone: "untraced", src: "summary" } ]
       | map(if ($queried | not) then { title, titleKey, value: "", detail: "nothing was read", detailKey: "app.audit.stats.detail-not-read", tone: "unread", route: "" }
             elif (.src == "summary" and $summaryFailed) or (.src == "breakdown" and $bdFailed) then { title, titleKey, value: "", detail: "could not be read", detailKey: "app.audit.stats.detail-unread", tone: "unread", route: "" }
             else ({ title, titleKey, value: (.value | tostring), detail, tone,
@@ -390,6 +405,8 @@ spec:
     {{- /* The age of the figures: the oldest of the times ClickHouse gave with the four queries. No time (so no line) when one of them did not answer, or answered rows without one; a query that answered with no row at all has no time to give. */}}
     | ([ (.rows, .summary, .trend, .breakdown) | if type == "object" and ((.data | type) == "array") then [ .data[] | ((.now_s | num) // 0) ] else [ 0 ] end ]) as $times
     | (if ([ $times[][] ] | length > 0 and all(. > 0)) then ([ $times[][] ] | min) else null end) as $readS
+    {{- /* The sentence that no change was recorded: only when the count ANSWERED zero and the rest of the page could be read. A failed or missing answer is never "none". */}}
+    | (if $queried and ($failed | not) and .portalChangesError == null and ((.portalChanges | type) == "object") and ((.portalChanges.data | type) == "array") and ((.portalChanges.data[0].n | num) == 0) and ((.portalChanges.data | length) == 1) then (if $a.all then "app.audit.records.no-portal-changes-cluster" else "app.audit.records.no-portal-changes" end) else "" end) as $noChangesKey
     | ((($now / $b.size) | floor) * $b.size - ($b.n - 1) * $b.size) as $start
     | { success: "Success", failure: "Failure", denied: "Denied" } as $series
     | ([ range(0; $b.n) as $i | ($start + $i * $b.size) as $t
@@ -436,6 +453,8 @@ spec:
         moreKey: "app.audit.more.summary",
         noteDetailArgs: { previews: $c.previews, canOpen: ($canOpen | tostring), linked: $c.linked, shown: $shown, untraced: $c.untraced,
                           unread: $c.unread, checkOk: ($checkOk | tostring), matched: $matched, classified: $classifiedUnread },
+        noChangesKey: $noChangesKey,
+        noChanges: (if $noChangesKey == "" then "" else "No changes made in the portal were recorded in this period" + (if $a.all then "" else ", in the namespaces you can see" end) + ". If you expected some, ask your administrator whether recording is switched on." end),
         emptyKey: $emptyState.key,
         emptyArgs: $emptyState.args,
         moreArgs: { matched: $matched, over: (($matched > 200) | tostring) },

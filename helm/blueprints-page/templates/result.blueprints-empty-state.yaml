@@ -1,4 +1,4 @@
-{{/* /blueprints with no blueprint installed (BP-1): the real first-use state instead of an empty grid. The sentence under the title depends on
+{{/* /blueprints with no blueprint installed (BP-1): the real first-use state instead of an empty grid. The title and the sentence under it depend on
      what the caller can do about it (blueprints-list-state's mayInstall, their own access review): someone who may install is pointed at the
      Marketplace (the button under it); anyone else is told to ask an administrator. Drawn only when the read succeeded and found nothing. */}}
 kind: Result
@@ -15,11 +15,13 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     status: info
-    title: No blueprint installed yet
-    titleKey: app.blueprints.empty.title
+    title: No blueprint is offered to you yet
+    titleKey: app.blueprints.empty.title-user
     subTitle: Ask an administrator to install a blueprint; it will show up here.
     subTitleKey: app.blueprints.empty.subtitle-user
   widgetDataTemplate:
+    - forPath: titleKey
+      expression: '${ if (.mayInstall // false) then "app.blueprints.empty.title" else "app.blueprints.empty.title-user" end }'
     - forPath: subTitleKey
       expression: '${ if (.mayInstall // false) then "app.blueprints.empty.subtitle-admin" else "app.blueprints.empty.subtitle-user" end }'
   resourcesRefs:

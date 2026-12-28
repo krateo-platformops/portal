@@ -434,7 +434,36 @@ def check_alert_chip_says_only_what_the_read_said(chart):
     return f
 
 
-CHECKS = [check_actions_follow_access, check_close_step_follows_access, check_access_checks_have_teeth, check_composition_link, check_analysis_notice_per_reason, check_alert_pill_words, check_open_header_is_gray_once_the_alert_is_over, check_alert_chip_says_only_what_the_read_said]
+def check_close_dialog(chart):
+    """The Close dialog says that closing opens a new incident at the next check, only while the incident's alert is firing (state
+    word "alert": ALERT with a HyperDX alert behind it, not paused). OK, pending, not evaluated, paused or an alert that was not read: the usual sentence."""
+    f = []
+    ex = {'name': 'ten-1', 'namespace': TENANT}
+
+    def dialog(alert_obj, label):
+        out, _ = resolve(chart, incident(LABELS), alert_obj=alert_obj, label=label)
+        conf = tbi.resolved_widget(chart, 'Button', 'incident-detail-close', out, ex, f'{label}: close')['spec']['widgetData']['actions']['rest'][0]['confirmation']
+        return conf['messageKey'], conf['message']
+
+    def with_state(state, hdx='h1', paused=False):
+        a = alert(LABELS)
+        a['status'] = {'state': state, **({'hyperdxAlertId': hdx} if hdx else {})}
+        if paused:
+            a['metadata']['annotations']['krateo.io/paused'] = 'true'
+        return a
+
+    usual = 'app.incidents.close-confirm.message'
+    firing = 'app.incidents.close-confirm.message-firing'
+    for label, a, want in (('firing', with_state('ALERT'), firing), ('OK', with_state('OK'), usual), ('pending', with_state('PENDING'), usual),
+                           ('not evaluated (no HyperDX alert behind it)', with_state('ALERT', hdx=''), usual), ('paused', with_state('ALERT', paused=True), usual),
+                           ('the alert was not read', None, usual)):
+        key, msg = dialog(a, label)
+        expect(f, f'[{label}] the dialog message key', key, want)
+        expect(f, f'[{label}] the English literal beside the key stays the usual sentence', msg.startswith('Closing cannot be undone.'), True)
+    return f
+
+
+CHECKS = [check_actions_follow_access, check_close_step_follows_access, check_access_checks_have_teeth, check_composition_link, check_analysis_notice_per_reason, check_alert_pill_words, check_open_header_is_gray_once_the_alert_is_over, check_alert_chip_says_only_what_the_read_said, check_close_dialog]
 
 
 def main():

@@ -44,6 +44,9 @@ OWN_KEY_FIELDS = frozenset({'catalogKey'})
 # `<x>Key: <value without , or }>` where the value holds an "app.…" literal: a computed item naming its own message key (in a widgetDataTemplate).
 # `def fooKey: ...` is a jq function definition, not an object key.
 CONDITIONS_CELL = re.compile(r'kind\s*:\s*"conditions"')
+# A shared reason table included in an expression (`def <x>ReasonActions: {...};`, _reason-actions.tpl) is data the expression LOOKS UP, not fields it emits:
+# its `action`/`actionKey` pairs are renamed by whoever uses them (the conditions card: `hint`/`hintKey`). One line per table, so the line is left out.
+LOOKUP_TABLE = re.compile(r'def [A-Za-z0-9_]*ReasonActions\s*:[^\n]*')
 EMITTED = re.compile(r'(?<!def )"?\b([A-Za-z][A-Za-z0-9]*)Key"?\s*:\s*[^,}]*?"app\.')
 
 
@@ -99,7 +102,7 @@ def findings_in(docs, label):
                 last = re.split(r'[.\[\]]', target.rstrip(']'))[-1] if target else ''
                 if last.endswith('Key') and len(last) > 3:
                     bad(who, f'forPath {target}', last[:-3])
-                expression = str(t.get('expression') or '')
+                expression = LOOKUP_TABLE.sub('', str(t.get('expression') or ''))
                 for m in EMITTED.finditer(expression):
                     # A Table `kind: "conditions"` cell carries its pills as JSON text whose `typeKey` the Table resolves itself
                     # (tableConditions.ts: PILL_TRANSLATABLE), so `typeKey` beside `type` is read there.
@@ -128,7 +131,8 @@ def control():
           ('a translatable titleKey', w({'title': 'a', 'titleKey': 'app.x.y.z'})),
           ('a valueKey holding no message key', w({'columns': [{'valueKey': 'name'}]})),
           ('a data field in a RESTAction filter (not a widget field)', ra('{ rows: [ { caption: "a", captionKey: "app.x.y.z" } ] }')),
-          ('a translatable key in a filter', ra('{ rows: [ { title: "a", titleKey: "app.x.y.z", detail: "d", detailKey: "app.x.y.w" } ] }')))
+          ('a translatable key in a filter', ra('{ rows: [ { title: "a", titleKey: "app.x.y.z", detail: "d", detailKey: "app.x.y.w" } ] }')),
+          ('a shared reason table the expression looks up', w(tpl=[{'forPath': 'dataSource', 'expression': 'def compositionReasonActions: {"a": {"action": "b", "actionKey": "app.x.y.z"}};\n[]'}])))
     for name, docs in ok:
         if findings_in(docs, 'control'):
             problems.append(f'control: {name} was refused: {findings_in(docs, "control")}')

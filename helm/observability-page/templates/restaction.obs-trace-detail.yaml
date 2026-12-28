@@ -79,7 +79,7 @@ spec:
             service: (.svc // ""), span: (.span // ""), durationNs: (.dur_ns | tonumber? // 0),
             status: (.status // ""), message: ((.msg // "") | tostring | cap(1000)),
             httpStatus: ((.http // "") | tostring), user: (.sub // "") } ] as $spans
-    | (.spansError != null) as $failed
+    | (.spansError != null or ($valid and ((.spans | type) != "object"))) as $failed
     | (($spans | length) >= 1000) as $truncated
     | ($spans | map(.service | select(. != "")) | unique) as $services
     | [ $spans[] | select(.status == "Error") ] as $errors

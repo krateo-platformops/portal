@@ -313,6 +313,44 @@ rec, up = new_version(same, answer_has_crds=False)
 check('new version, an older render service: refused, nothing to submit', (up['state'], up['submit'], (up['failure'] or {}).get('summaryKey')), ('failed', None, 'app.blueprint-onboarding.refuse.gate-service-old'))
 
 
+# What the person reads on the failed line: the alert's text in their language when the catalog has its key, else the English beside it, then the details
+CATALOG = {
+    'en': {'app.blueprint-onboarding.newversion.failed-body': 'Nothing was submitted. Check the version, then try again.',
+           'app.blueprint-onboarding.refuse.title-gate': 'The chart declares a gate that is not valid'},
+    'it': {'app.blueprint-onboarding.newversion.failed-body': 'Non è stato inviato nulla. Controlla la versione e riprova.',
+           'app.blueprint-onboarding.refuse.title-gate': 'Il chart dichiara un gate non valido'},
+}
+
+
+def person(up, lang):
+    data = {'update': up}
+    key = tpl(NVF, data, 'descriptionKey')
+    return (CATALOG[lang].get(key) or tpl(NVF, data, 'description'), tpl(NVF, data, 'details'))
+
+
+def lookup_failed():
+    rec = A.rec(extra=sev, approved=APPROVED)
+    rec['data']['chart.url'] = URL
+    out = plain(RR['spec']['filter'], {'username': 'admin-a', 'name': rec['metadata']['name'][len('blueprint-record-'):], 'version': '9.9.9', 'record': rec,
+                                       'resolveUpdateError': [{'message': 'connection refused'}]})
+    return out['update']
+
+
+check('the alert has no static key to cover the computed text', 'descriptionKey' in NVF['spec']['widgetData'], False)
+refused = new_version(same, mutate=lambda r: r['values']['blueprintContract'].__setitem__('capabilities', 'x'))[1]
+novalues = new_version(same, mutate=lambda r: r.pop('values'))[1]
+for lang, generic, gate in (('en', CATALOG['en']['app.blueprint-onboarding.newversion.failed-body'], 'The chart declares a gate that is not valid'),
+                            ('it', CATALOG['it']['app.blueprint-onboarding.newversion.failed-body'], 'Il chart dichiara un gate non valido')):
+    read = [person(refused, lang), person(novalues, lang), person(lookup_failed(), lang)]
+    check(f'{lang}, a bad declaration: its own sentence', read[0][0], gate)
+    check(f'{lang}, unreadable values: the general line, then why', (read[1][0], "values couldn't be read" in read[1][1]), (generic, True))
+    check(f'{lang}, the look-up failed: the general line, then why', (read[2][0], read[2][1].startswith('The chart could not be resolved: ') and "values couldn't be read" not in read[2][1]), (generic, True))
+    print(f'READ {lang}: ' + ' | '.join(f'{d} [{x}]' for d, x in read))
+    check(f'{lang}: three different things to read', len(set(read)), 3)
+rec, up = new_version([], mutate=lambda r: r.update(values={}, crds=[]))
+check('values {} and no gate: New version is resolved, with the new digest to submit', (up['state'], up['submit'].get('chart.digest')), ('resolved', NEWD))
+
+
 # A declaration that cannot be read is refused
 def unreadable(label, mutate, key=None):
     rec, up = new_version(same, mutate=mutate)
@@ -519,6 +557,7 @@ take('gate: no operations', resolve_mut=gmut(lambda g: g[0].__setitem__('operati
 take('gate: operation twice', resolve_mut=gmut(lambda g: g[0]['operations'].append(dict(g[0]['operations'][0]))))
 take('gate: no covers', resolve_mut=gmut(lambda g: g[0].__setitem__('covers', [])))
 take('gate: forbidden group', resolve_mut=gmut(lambda g: g[0]['operations'].__setitem__(0, {'group': '', 'resource': 'secrets', 'verbs': ['delete']})))
+take('gate: a declaration that cannot be read', resolve_mut=lambda r: r['values']['blueprintContract'].__setitem__('capabilities', 'x'))
 take('gate: no verbs', resolve_mut=gmut(lambda g: g[0]['operations'][0].__setitem__('verbs', [])))
 take('gate: illegal verb', resolve_mut=gmut(lambda g: g[0]['operations'][0].__setitem__('verbs', ['get'])))
 take('gate: outside', resolve_mut=gmut(lambda g: g[0]['operations'].__setitem__(0, {'group': 'stranger.example.io', 'resource': 'things', 'verbs': ['delete']})))

@@ -54,5 +54,5 @@ spec:
       cpu:  (((.totals.data) // [])[0].cpu_cores // 0),
       mem:  (((.totals.data) // [])[0].mem_gib // 0),
       pods: (((.totals.data) // [])[0].pods // 0),
-      failed: (((.podsError // null) != null) or ((.totalsError // null) != null)),
-      extraKey: (if (((.podsError // null) != null) or ((.totalsError // null) != null)) then "app.observability.health.unread" else "" end) }
+      failed: (((.podsError // null) != null) or ((.totalsError // null) != null) or ((.pods | type) != "object") or ((.totals | type) != "object")),
+      extraKey: (if (((.podsError // null) != null) or ((.totalsError // null) != null) or ((.pods | type) != "object") or ((.totals | type) != "object")) then "app.observability.health.unread" else "" end) }

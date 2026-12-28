@@ -172,6 +172,18 @@ def main():
     _, c = view({'namespaces': nsl([]), 'allNamespaces': False})
     check('no grant: said, in the header too', (c['extra'], c['kids'], c['note'][0] == 'app.compositions.detail.audit-note-not-shared'),
           ('app.compositions.detail.audit-extra-not-shared', ['paragraph-composition-detail-audit-note'], True))
+    # NO ANSWER IS NOT A NO: access stages that FAILED (or never answered) are "could not be read", never "not shared with you"; the explicit
+    # no from the apiserver (a 403 or a 404 on a stage) is still "not shared", so these cases tell the two apart.
+    failed_note = ('app.compositions.detail.audit-extra-failed', ['paragraph-composition-detail-audit-note'], ('app.compositions.detail.audit-note-failed', 'warning'))
+    for label, extra in (('the namespaces stage failed', {'allNamespaces': False, 'namespacesError': [{'code': 500}]}),
+                         ('the cluster-scope check failed', {'namespaces': [], 'allNamespacesError': [{'code': 500}]}),
+                         ('both stages gave nothing and no error', {})):
+        _, c = view(extra)
+        check(f'{label}: the failed note', (c['extra'], c['kids'], c['note']), failed_note)
+    for label, extra in (('a 403 on the namespaces stage', {'allNamespaces': False, 'namespacesError': [{'code': 403}]}),
+                         ('a 404 on the cluster-scope check', {'namespaces': [], 'allNamespacesError': [{'code': 404}]})):
+        _, c = view(extra)
+        check(f'{label} is an answer: still not shared', c['extra'], 'app.compositions.detail.audit-extra-not-shared')
     _, c = view({'namespaces': nsl([NS]), 'allNamespaces': False, 'recordsError': ['connection refused']})
     check('ClickHouse failed: a warning, not an empty month', (c['extra'], c['note']),
           ('app.compositions.detail.audit-extra-failed', ('app.compositions.detail.audit-note-failed', 'warning')))

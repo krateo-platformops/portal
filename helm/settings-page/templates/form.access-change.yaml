@@ -88,15 +88,20 @@ spec:
     - forPath: initialValues
       expression: '${ if (.unread != false) then { roleName: "", roleNamespace: "", preset: "" } else { roleName: (.current.roleName // ""), roleNamespace: (.current.namespace // ""), preset: .currentPreset } end }'
     - forPath: submitDisabled
-      expression: '${ (.unread != false) }'
+      expression: '${ (.unread != false) or (.mayChange == false) }'
     - forPath: disabled
-      expression: '${ (.unread != false) }'
+      expression: '${ (.unread != false) or (.mayChange == false) }'
     - forPath: notices
-      expression: '${ if (.unread != false) then [ { type: "warning", title: "The current values couldn’t be read, so nothing can be saved. Close this and try again.", titleKey: "app.shared.edit.values-unread" } ] else [] end }'
+      expression: '${ if (.unread != false) then [ { type: "warning", title: "The current values couldn’t be read, so nothing can be saved. Close this and try again.", titleKey: "app.shared.edit.values-unread" } ] elif .mayChange == false then [ { type: "warning", title: "Giving them access needs a permission you don’t have. Ask an administrator.", titleKey: "app.settings.user-created.next-no-rights" } ] else [] end }'
   resourcesRefs:
-    items:
-      - id: patch-role
+    items: []
+  {{/* The Role read, in its namespace: the right is checked where the write goes. No grant read: no reference (Save is off then). */}}
+  resourcesRefsTemplate:
+    - iterator: ${ [ .current | objects ] }
+      template:
+        id: patch-role
         apiVersion: rbac.authorization.k8s.io/v1
         resource: roles
-        name: select-a-role
+        name: ${ .roleName }
+        namespace: ${ .namespace }
         verb: PATCH

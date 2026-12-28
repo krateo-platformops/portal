@@ -15,10 +15,24 @@ spec:
     variant: outlined
     allowedResources:
     - statistics
+    - paragraphs
     items:
     - resourceRefId: sp-build-version
+  apiRef:
+    name: sp-build-version
+    namespace: {{ $.Values.namespace }}
+  {{/* A panel whose read failed, or never happened, says so: an empty chart or a 0 reads as "nothing to show". */}}
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if (.failed // false) then [ { resourceRefId: "obs-unread" } ] else [ { resourceRefId: "sp-build-version" } ] end }'
   resourcesRefs:
     items:
+      - id: obs-unread
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: obs-unread
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
       - id: sp-build-version
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: sp-build-version

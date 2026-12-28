@@ -1,0 +1,23 @@
+{{/* IS THERE AN ACCESS REQUEST KIND HERE AT ALL (identity-lifecycle's account requests may not be installed). The API group's own discovery document, which every
+     authenticated caller may read; no request is read. notSetUp is true only on a clear answer: a 404 for the group, or a group that does not serve accessrequests.
+     Any other failure is no answer and the page stays as it is, so a refused read still shows as refused (restaction.access-requests). */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: access-requests-setup
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+  - name: kinds
+    path: /apis/identity.krateo.io/v1alpha1
+    verb: GET
+    headers:
+    - 'Accept: application/json'
+    continueOnError: true
+    errorKey: kindsError
+  filter: |
+    ((.kindsError // null) | if . == null then [] elif type == "array" then . else [.] end | [ .[] | if type == "object" then ((.code // 0) == 404 or ((.message // "") | tostring | test("404|not found|could not find"; "i"))) else (tostring | test("404|not found|could not find"; "i")) end ] | any) as $gone
+    | (.kinds.resources? // null) as $r
+    | { notSetUp: ($gone or ($r != null and ([ $r[].name ] | index("accessrequests")) == null)), q: (.q // "") }

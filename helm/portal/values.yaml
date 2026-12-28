@@ -123,7 +123,8 @@ marketplace:
   # own network, list them in marketplace.registries.blockedCidrs (the registries fetcher shares that list). The fetch follows redirects up to five times, to
   # https only. With the default marketplace.registries.apiServerEgress nothing needs
   # setting for an API server on 443 or 6443 (kubeadm and kind: 6443); another port is set with apiServerEgress port and apiServerPorts, or the run fails after 90 s
-  # saying so.
+  # saying so. A network that never matches the API server's address by an address rule (Cilium with its default settings) needs apiServerEgress port with
+  # apiServerPorts even when the port is 6443 (the port the API server itself listens on; one below 1024 is refused).
   # @schema
   # description: The host of the krateo-blueprints Helm repos (no path, no trailing slash). The fetcher reads the blueprints channel's index at <this>/charts/blueprints/index.yaml and every chart it adds installs from that base. Empty means https://krateo-blueprints.github.io. Set it to a mirror inside an installation that reaches the host only by a proxy or a copy.
   # type: string

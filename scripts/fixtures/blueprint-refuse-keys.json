@@ -9,6 +9,11 @@
     "en": "The chart declares a usage that is not valid",
     "it": "Il chart dichiara un usage non valido"
   },
+  "app.blueprint-onboarding.refuse.title-gate": {
+    "params": [],
+    "en": "The chart declares a gate that is not valid",
+    "it": "Il chart dichiara un gate non valido"
+  },
   "app.blueprint-onboarding.refuse.metering-annotation": {
     "params": [],
     "en": "The chart’s krateo.io/metering annotation must be adapter or host.",

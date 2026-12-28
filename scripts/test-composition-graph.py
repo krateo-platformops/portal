@@ -152,9 +152,28 @@ def main():
           [(n['uid'], n['kind'], n['state'], [p['uid'] for p in n['parentRefs']], n.get('exception')) for n in fc],
           [('g:a', 'Deployment', 'done', ['g:b'], {'label': 'NotReady'}), ('g:b', 'ConfigMap', 'waiting', [], None)])
     check('flowchart: no graph, no nodes', run(prog('FlowChart', 'flowchart-composition-detail-resources-graph', 'data'), {'graph': None}, body=''), [])
-    rw = lambda g: [i['resourceRefId'] for i in run(prog('Row', 'composition-detail-graph-row', 'items'), {'graph': g}, body='')]  # noqa: E731
-    check('row: the card only with something to say (nodes, or a refused topology); a null graph draws nothing', (rw(graph), rw(None), rw({'notice': 'invalid', 'nodes': []}), rw({'notice': '', 'nodes': []})),
-          (['card-composition-detail-resources-graph'], [], ['card-composition-detail-resources-graph'], []))
+    short = lambda out: [i['resourceRefId'].rsplit('-', 1)[1] for i in out]  # noqa: E731
+    cd = lambda g, **more: short(run(prog('Card', 'card-composition-detail-resources-graph', 'items'), dict({'graph': g}, **more), body=''))  # noqa: E731
+    check('card: something in it only with something to say (nodes, or a refused topology); a null graph leaves it empty', (cd(graph), cd(None), cd({'notice': 'invalid', 'nodes': []}), cd({'notice': '', 'nodes': []})),
+          (['graph', 'note'], [], ['note'], []))
+    check('card: ?resview=list empties it beside a graph, and not where only the refusal is to be read', (cd(graph, resview='list'), cd({'notice': 'invalid', 'nodes': []}, resview='list')), ([], ['note']))
+    widgets = {(d['kind'], d['metadata']['name']): d for d in docs if d.get('spec')}
+    card = widgets[('Card', 'card-composition-detail-resources-graph')]['spec']
+    check('card: with nothing in it, it is not drawn, and its cell is per ?resview', (card['widgetData'].get('hideWhenEmpty'), card['widgetData']['items'], 'resview' in card['keyExtras']), (True, [], True))
+    # THE LEVELS between the page and the graph: every one is one more read before the next can start.
+    kinds = {'cards': 'Card', 'flexes': 'Flex', 'rows': 'Row', 'flowcharts': 'FlowChart'}
+
+    def levels(start, goal):
+        seen, front, n = {start}, [start], 0
+        while front and goal not in front:
+            front = [(kinds[r['resource']], r['name']) for k in front for r in (widgets[k]['spec'].get('resourcesRefs') or {}).get('items') or []
+                     if r['resource'] in kinds and (kinds[r['resource']], r['name']) in widgets and (kinds[r['resource']], r['name']) not in seen]
+            seen.update(front)
+            n += 1
+        return n if goal in front else None
+    goal = ('FlowChart', 'flowchart-composition-detail-resources-graph')
+    check('levels: the Resources section mounts the graph card, the card the graph', levels(('Flex', 'composition-detail-resources'), goal), 2)
+    check('levels: from the page to the graph', levels(('Flex', 'page-composition-detail'), goal), 5)
     nt = lambda g: run(prog('Paragraph', 'composition-detail-resources-graph-note', 'textKey'), {'graph': g}, body='')  # noqa: E731
     check('note: declared, references, and a refused topology by its reason', (nt({'source': 'topology'}), nt({'source': 'refs'}), nt({'source': 'refs', 'notice': 'invalid', 'why': 'not-json'}), nt({'notice': 'invalid', 'why': 'unknown-node'})),
           ('app.compositions.resources-graph.declared', 'app.compositions.resources-graph.references', 'app.compositions.resources-graph.invalid-not-json', 'app.compositions.resources-graph.invalid-unknown-node'))

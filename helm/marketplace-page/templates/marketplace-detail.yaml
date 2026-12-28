@@ -194,8 +194,8 @@ spec:
         name: nsAccess
         iterator: >-
           {{- include "portal.fetchableDefs" . | nindent 10 }}
-          [ ((.nsAccess // []) | if type == "array" then . else [.] end | flatten | .[] | objects | ((.name // "") | tostring) | select(. != "") | { path: ("/api/v1/namespaces/" + .) } | select((.path | fetchablePath))) ]
-      path: ${ .path }
+          [ ((.nsAccess // []) | if type == "array" then . else [.] end | flatten | .[] | objects | ((.name // "") | tostring) | select(. != "") | { path: ("/api/v1/namespaces/" + .) } | (.path | fetchableTarget))]
+      path: ${ {{ include "portal.targetPath" . }} }
       verb: GET
       headers:
         - 'Accept: application/json'

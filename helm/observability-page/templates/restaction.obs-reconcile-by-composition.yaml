@@ -24,7 +24,7 @@ spec:
       errorKey: bycError
   {{/* ClickHouse FORMAT JSON => {meta, data:[{kind,name,reconciles,p95_ms,avg_ms}], rows}. */}}
   filter: >
-    ((.bycError // null) != null) as $failed
+    (((.bycError // null) != null) or ((.byc | type) != "object")) as $failed
     | { rows: ((.byc.data) // []),
         failed: $failed,
         emptyText: (if $failed then "These rows could not be read." else "" end),

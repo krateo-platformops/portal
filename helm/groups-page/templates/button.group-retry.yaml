@@ -1,0 +1,31 @@
+{{/* "Retry" under a read that failed (the service did not answer): reads groups-detail again, a GET that writes nothing, and the page draws from the new
+     answer. The page lists it only for that case: a refusal, an ended session and a service that is not set up are not repaired by reading again. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: group-retry
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [id, pageSize, refused]
+  widgetData:
+    label: Retry
+    labelKey: app.common.action.retry
+    type: default
+    icon: fa-rotate-right
+    clickActionId: retry
+    actions:
+      rest:
+        - id: retry
+          type: rest
+          resourceRefId: read
+          headers: []
+  resourcesRefs:
+    items:
+      - id: read
+        apiVersion: templates.krateo.io/v1
+        name: groups-detail
+        namespace: {{ $.Values.namespace }}
+        resource: restactions
+        verb: GET

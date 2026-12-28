@@ -669,7 +669,7 @@ def check_access_page_is_navigable():
     expect(f, 'Change sits beside Revoke', [i['resourceRefId'] for i in actions['spec']['widgetData']['items']], ['access-change', 'access-revoke'])
     form = CHART.get('Form', 'access-change')['spec']['widgetData']
     op = form['actions']['rest'][0]
-    expect(f, 'change patches the Role', (op['resourceRefId'], [i['verb'] for i in CHART.get('Form', 'access-change')['spec']['resourcesRefs']['items']]), ('patch-role', ['PATCH']))
+    expect(f, 'change patches the Role', (op['resourceRefId'], [t['template']['verb'] for t in CHART.get('Form', 'access-change')['spec']['resourcesRefsTemplate']]), ('patch-role', ['PATCH']))
     if 'confirmation' not in op:
         f.append('Change carries no confirmation')
     return f

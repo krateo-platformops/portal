@@ -49,7 +49,7 @@ spec:
     | ({ "1h": { size: 120, n: 30 }, "6h": { size: 900, n: 24 }, "24h": { size: 3600, n: 24 }, "7d": { size: 21600, n: 28 } }[$range]) as $b
     | ((now / $b.size | floor) * $b.size - ($b.n - 1) * $b.size) as $start
     | ((.seriesError // null) | errCause) as $err
-    | ($err != "") as $failed
+    | ($err != "" or ((.series | type) != "object")) as $failed
     | ((.seriesError // null) | readCause) as $cause
     | ((.series.data) // []) as $rows
     | (reduce $rows[] as $r ({}; .[($r.t | num | tostring)] = $r)) as $at

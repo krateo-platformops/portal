@@ -38,7 +38,7 @@ spec:
   widgetDataTemplate:
     - forPath: items
       expression: >-
-        ${ if ((.gone // false) or (.unreadable // false) or (.notKnown // false)) then
+        ${ if ((.gone // false) or (.unreadable // false) or (.notKnown // false) or (.notChecked // false) or (((.choose // []) | length) > 0)) then
              [ { resourceRefId: "composition-detail-page-header" }, { resourceRefId: "composition-detail-gone" } ]
            else
              [ { resourceRefId: "composition-detail-page-header" } ]

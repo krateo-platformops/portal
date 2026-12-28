@@ -55,7 +55,8 @@ resourcesRefsTemplate:
     {{ include "tenancy.ownerNamesDef" . }}
     (ownerNames(.tenantNamespaces.items // []) | map({ (.ns): .name }) | add // {}) as $named
     | [ .tenantNamespaces.items[]?
-      | { namespace: .metadata.name, user: ((.metadata.labels["krateo.io/tenant-user"] // "") | if type == "string" then . else "" end), name: ($named[.metadata.name] // "") } ]
+      | { namespace: .metadata.name, user: ((.metadata.labels["krateo.io/tenant-user"] // "") | if type == "string" then . else "" end), name: ($named[.metadata.name] // ""),
+          also: ([ .metadata.name, ((.metadata.annotations // {})["krateo.io/tenant-user"] // "") ] | map(select(type == "string" and . != ""))) } ]
 - name: groups
   dependsOn:
     name: ""

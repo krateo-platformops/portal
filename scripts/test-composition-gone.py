@@ -148,17 +148,23 @@ def main():
         'an empty by-name error list is not an error': resolve(errors={'foundSharedError': []}),
     }
     want = {'deleted': (True, False, False), 'unreadable: the found read was refused': (False, True, False),
-            'not known: a read failed although the access says yes': (False, False, True),
-            'not known: the definitions read failed': (False, False, True), 'not known: no kind was searched (empty crds)': (False, False, True),
+            'not known: a read failed although the access says yes': (False, False, False),
+            'not known: the definitions read failed': (False, False, False), 'not known: no kind was searched (empty crds)': (False, False, True),
             'a caller with no rights and an empty list is NOT gone': (False, True, False), 'not known: no answer from the access stage': (False, False, True),
             'present': (False, False, False),
             'present although another kind failed': (False, False, False),
             'no name or namespace asked for (the Phase-1 walk)': (False, False, False), 'a name but no namespace': (False, False, False),
             'empty error lists are not errors': (True, False, False),
-            'not known: the by-name read of a shared composition failed (it must not read as "no longer exists")': (False, False, True),
+            'not known: the by-name read of a shared composition failed (it must not read as "no longer exists")': (False, False, False),
             'present although the by-name read failed': (False, False, False), 'an empty by-name error list is not an error': (True, False, False)}
     for label, out in cases.items():
         check(f'RA flags, {label}', (out.get('gone'), out.get('unreadable'), out.get('notKnown')), want[label])
+
+    # A bare address (no ?apiVersion and ?kind) whose nothing-found came with a failed read says it COULD NOT BE CHECKED (test-composition-share-address.py): not "doesn't exist".
+    for label in ('not known: a read failed although the access says yes', 'not known: the definitions read failed',
+                  'not known: the by-name read of a shared composition failed (it must not read as "no longer exists")'):
+        check(f'RA notChecked, {label}', cases[label].get('notChecked'), True)
+    check('RA notChecked, deleted is not', cases['deleted'].get('notChecked'), False)
 
     # The errors are kept, as lists, on the two reads.
     check('crds keeps its errors', steps['crds'].get('errorKey'), 'crdsError')
@@ -208,9 +214,13 @@ def main():
     card = named(docs, 'Card', 'card-composition-detail-gone')
     check('the card holds the sentence only: the breadcrumb is the one way back (rule P1)',
           [i['resourceRefId'] for i in card['spec']['widgetData']['items']], ['paragraph-composition-detail-gone'])
-    check('no button anywhere in the gone card', [r['resource'] for r in card['spec']['resourcesRefs']['items']], ['paragraphs'])
-    check('no Button renders for the gone page', [d['metadata']['name'] for d in docs
-                                                   if d.get('kind') == 'Button' and 'gone' in d['metadata']['name']], [])
+    check('the gone card may also mount the list of kinds (a choice), the Retry (could not be checked) and the button that opens the one match, and nothing else',
+          [r['resource'] for r in card['spec']['resourcesRefs']['items']], ['paragraphs', 'paragraphs', 'listies', 'buttons', 'buttons'])
+    check('the only Button named for the gone page is the Retry', [d['metadata']['name'] for d in docs
+                                                             if d.get('kind') == 'Button' and 'gone' in d['metadata']['name']], ['composition-detail-gone-retry'])
+    mount = template(card, 'items')
+    check('the card mounts no Button and no list for gone, unreadable or notKnown',
+          [jq(mount, x) for x in (deleted, refused)], [[{'resourceRefId': 'paragraph-composition-detail-gone'}]] * 2)
 
     # WHERE IT RUNS (remote-deploy frame 11). The cluster is the blueprint's targetRef, read in the CD's
     # namespace; only a Down cluster changes the page: the pill reads Unknown, one warning Alert appears
@@ -270,7 +280,7 @@ def main():
     check('events: the empty list says "none", with its catalog key and English', (ev('abc')['titleKey'], ev('abc')['title']), ('app.compositions.events.none', 'No events recorded for this composition'))
     # a composition that cannot be matched to its events says so in a Paragraph (one row of the list is one line and cut the sentence), whole, with its key
     nc = named(docs, 'Paragraph', 'composition-detail-events-not-correlated')['spec']['widgetData']
-    check('events: not matched is a Paragraph with the sentence and its catalog key', (nc['textKey'], nc['text'].startswith('Events can’t be matched')), ('app.compositions.events.not-correlated', True))
+    check('events: not matched is a Paragraph with the sentence and its catalog key', (nc['textKey'], nc['text']), ('app.compositions.events.not-available', 'Events can’t be matched to this composition.'))
     evcard = named(docs, 'Card', 'card-composition-detail-events')
     evitems = lambda out: [i['resourceRefId'] for i in jq(template(evcard, 'items'), out)]
     check('events: the card shows the Paragraph when there are no events and no composition-id, the list otherwise',
@@ -538,7 +548,7 @@ def main():
           ['Not yet', 'Not yet', 'app.compositions.details.first-ready-none'])
     # a composition from before firstReadyTime existed, failing since: the field is missing although it WAS ready, so "Not yet" would be false. Without firstInstallStartedTime (younger than firstReadyTime) it is not certain.
     old = fr({'conditions': [{'type': 'Ready', 'status': 'False'}]}) or {}
-    check('details card: no first time and no install record (older than the tracking) says "before tracking", never Not yet', (old.get('value'), old.get('valueKey')), ('Before tracking', 'app.compositions.rollout.before-tracking'))
+    check('details card: no first time and no install record (older than the tracking) says "not recorded" (never Not yet, never a claim about before), with its own key', (old.get('value'), old.get('valueKey')), ('Not recorded', 'app.compositions.details.first-ready-not-recorded'))
     check('CONTROL details card: it did become ready at some point, the time wins over everything', (fr({'firstReadyTime': T, 'conditions': [{'type': 'Ready', 'status': 'False'}]}) or {}).get('value'), T)
     check('details card: a read that failed (no conditions at all) is never Not yet', [fr({'firstInstallStartedTime': T}), fr({'firstInstallStartedTime': T, 'conditions': []})], [None, None])
     check('details card: Ready now but not stamped yet, or no Ready condition at all, says nothing (never "Not yet" on a guess)', (fr({'conditions': [{'type': 'Ready', 'status': 'True'}]}), fr({}), fr({'conditions': []})), (None, None, None))
@@ -555,7 +565,7 @@ def main():
     for _n in ('built-from', 'details'):
         _rows = jq(template(named(docs, 'Descriptions', f'descriptions-composition-detail-{_n}'), 'items'), {'detail': {'metadata': {'uid': 'u', 'creationTimestamp': '2026-12-01T00:00:00Z', 'labels': {'krateo.io/composition-definition-name': 'bp'}}, 'kind': 'K', 'status': {'firstReadyTime': '2026-12-02T00:00:00Z'}}, 'builtFrom': {'installed': '1.0.0', 'chart': 'oci://x:1.0.0'}})
         check(f'{_n}: every row is set in the body font, the label beside the value (labelLayout inline), not the mono rail', ({r.get('valueStyle') for r in _rows}, named(docs, 'Descriptions', f'descriptions-composition-detail-{_n}')['spec']['widgetData']['labelLayout']), ({'text'}, 'inline'))
-    wl = lambda **kw: [(r['type'], r['status']) for r in jq(template(named(docs, 'Listy', 'list-composition-detail-conditions'), 'dataSource'), kw)]  # noqa: E731
+    wl = lambda **kw: [(r['type'], r['status']) for r in jq(template(named(docs, 'Listy', 'list-composition-detail-conditions'), 'dataSource').replace('select(.top)', 'select(true)'), kw)]  # noqa: E731  (every row, wherever the card puts it: the split is test-composition-conditions' to check)
     check('conditions: a workload reported healthy is a third row, Workload True', wl(conditions=[{'type': 'Ready', 'status': 'True'}, {'type': 'Synced', 'status': 'True'}], workloadHealthy=True), [('Ready', 'True'), ('Synced', 'True'), ('Workload', 'True')])
     check('conditions: none reported (null), or already synthesized unhealthy, adds no row of its own', (wl(conditions=[{'type': 'Ready', 'status': 'True'}], workloadHealthy=None), wl(conditions=[{'type': 'Workload', 'status': 'False'}], workloadHealthy=False)), ([('Ready', 'True')], [('Workload', 'False')]))
     check('upgrade: a definition the caller cannot list is never behind', (up('0.1.9', [])['target'], up('0.1.9', [])['behind']), ('', False))

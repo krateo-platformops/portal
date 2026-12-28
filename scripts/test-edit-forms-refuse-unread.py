@@ -88,6 +88,26 @@ def access_change():
         iv = wd['initialValues']
         refuses(f'access-change ({lbl})', wd, iv == {'roleName': '', 'roleNamespace': '', 'preset': ''})
         check(f'access-change ({lbl}): no preset "viewer" invented, the Role it would patch has no name', (iv['preset'], iv['roleName'], iv['roleNamespace']), ('', '', ''))
+    # A FORM THAT CHANGES ACCESS CHECKS THE RIGHT WHERE THE ROLE IS: the write reference names the Role read, in its namespace
+    # (a placeholder with no namespace was checked over the whole cluster, so only a cluster administrator could save, and nobody was told).
+    def refs(out):
+        data = dict(ex, **out)
+        got = []
+        for r in ch.get('Form', 'access-change')['spec'].get('resourcesRefsTemplate', []):
+            items = tbi.jq(r['iterator'].strip()[2:-1], data)
+            got += [{k: (tbi.jq(v[2:-1], it) if str(v).startswith('${') else v) for k, v in r['template'].items()} for it in items]
+        return got
+    out = tbi.resolve(ch, 'access-grants', ok, ex)
+    check('access-change: one PATCH reference, on the Role read, in its namespace',
+          [(r['id'], r['verb'], r['resource'], r['name'], r['namespace']) for r in refs(out)], [('patch-role', 'PATCH', 'roles', 'r', 'dev')])
+    check('access-change: no placeholder reference is left', ch.get('Form', 'access-change')['spec']['resourcesRefs']['items'], [])
+    stage = next(a for a in ch.get('RESTAction', 'access-grants')['spec']['api'] if a['name'] == 'mayChange')
+    check('access-change: the right asked is patch on that Role', (stage['access']['verb'], stage['access']['resource'], bool(stage['access'].get('namespace')), bool(stage['access'].get('name'))), ('patch', 'roles', True, True))
+    check('access-change: it is asked for the Role in the chosen namespace only', tbi.jq(stage['dependsOn']['iterator'], dict(ex, bindings=[{'subject': 'sam', 'namespace': 'other', 'roleName': 'o'}, {'subject': 'sam', 'namespace': 'dev', 'roleName': 'r'}])), [{'namespace': 'dev', 'name': 'r'}])
+    for lbl, may, locked in (('may patch it', [{'allowed': True}], False), ('may not', [{'allowed': False}], True), ('no answer', [], False)):
+        wd = form(ch, 'access-change', tbi.resolve(ch, 'access-grants', {**ok, 'mayChange': may}, ex), ex, 'ac-may-' + lbl)
+        check(f'access-change ({lbl}): locked only on a clear no', (wd.get('submitDisabled'), wd.get('disabled')), (locked, locked))
+        check(f'access-change ({lbl}): the reason, by key, only when locked', [n.get('titleKey') for n in (wd.get('notices') or [])], ['app.settings.user-created.next-no-rights'] if locked else [])
 
 
 def group_describe():

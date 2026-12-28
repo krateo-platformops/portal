@@ -131,7 +131,7 @@ def main():
     def graph_items(data):
         return [i['resourceRefId'] for i in jq(graph, data)]
     check('the legend is under the graph only where the graph is drawn and some resource has no signal', (graph_items({'graph': {'nodes': [1]}, 'total': 10, 'noSignal': {'count': 1}}), graph_items({'graph': {'nodes': []}, 'total': 10, 'noSignal': {'count': 1}}), graph_items({'graph': {'nodes': [1]}, 'total': 10, 'noSignal': {'count': 0}}), graph_items({'graph': {'nodes': [1]}, 'total': 10})),
-          (['flowchart-composition-detail-resources-graph', 'composition-detail-resources-graph-legend', 'composition-detail-resources-graph-note'], ['composition-detail-resources-graph-note'], ['flowchart-composition-detail-resources-graph', 'composition-detail-resources-graph-note'], ['flowchart-composition-detail-resources-graph', 'composition-detail-resources-graph-note']))
+          (['flowchart-composition-detail-resources-graph', 'composition-detail-resources-graph-legend', 'composition-detail-resources-graph-note'], [], ['flowchart-composition-detail-resources-graph', 'composition-detail-resources-graph-note'], ['flowchart-composition-detail-resources-graph', 'composition-detail-resources-graph-note']))
     legend = doc('Paragraph', 'composition-detail-resources-graph-legend')
     check('the legend carries the same numbers as the list', jq(tpl(legend, 'textParams'), {'total': 10, 'noSignal': {'count': 1}}), {'noSignal': 1, 'evaluated': 9})
     check('the legend names solid and dashed, as the graph draws a node without a signal (the key the frontend ships with the dashed outline)', jq(tpl(legend, 'textKey'), {}), 'app.compositions.resources-graph.legend-dashed')
@@ -154,13 +154,16 @@ def main():
     check('the switch is one of the card\'s own references, and the card allows its kind', ('composition-detail-resources-view' in [r['id'] for r in rel_card['spec']['resourcesRefs']['items']], 'segmenteds' in rel_card['spec']['widgetData']['allowedResources']), (True, True))
     seg = doc('Segmented', 'composition-detail-resources-view')['spec']['widgetData']
     check('the switch reads ?resview, Graph first and the default', (seg['queryParam'], seg['defaultValue'], [o['value'] for o in seg['options']]), ('resview', 'graph', ['graph', 'list']))
-    grow = tpl(doc('Row', 'composition-detail-graph-row'), 'items')
-    check('the graph shows by default and with ?resview=graph, and steps aside for ?resview=list', [len(jq(grow, dict(NODES, **x))) for x in ({}, {'resview': 'graph'}, {'resview': 'list'})], [1, 1, 0])
+    grow = tpl(doc('Card', 'card-composition-detail-resources-graph'), 'items')
+    check('the graph shows by default and with ?resview=graph, and steps aside for ?resview=list', [len(jq(grow, dict(NODES, **x))) for x in ({}, {'resview': 'graph'}, {'resview': 'list'})], [2, 2, 0])
     check('CONTROL: with no topology ?resview changes nothing (no graph either way)', [len(jq(grow, dict(NONE, **x))) for x in ({}, {'resview': 'list'})], [0, 0])
     check('the list is mounted in every view (the switch never removes the resources)', ['table-composition-detail-relations' in [i['resourceRefId'] for i in jq(tpl(rel_card, 'items'), dict(NODES, resources=[1], **x))] for x in ({}, {'resview': 'list'})], [True, True])
-    check('the switch partitions the cells that read it', [sorted(set(['resview']) & set((doc(k, n)['spec'].get('keyExtras') or []))) for k, n in (('Row', 'composition-detail-graph-row'), ('Card', 'card-composition-detail-relations'), ('Segmented', 'composition-detail-resources-view'))], [['resview']] * 3)
+    check('the switch partitions the cells that read it', [sorted(set(['resview']) & set((doc(k, n)['spec'].get('keyExtras') or []))) for k, n in (('Card', 'card-composition-detail-resources-graph'), ('Card', 'card-composition-detail-relations'), ('Segmented', 'composition-detail-resources-view'))], [['resview']] * 3)
     # 7. Workload, not evaluated: said where it is not known, in the catalog's words, and nowhere else
+    # Every row, wherever the card puts it (the list leads with some, the fold holds the rest): the split is test-composition-conditions' to check.
     conds = tpl(doc('Listy', 'list-composition-detail-conditions'), 'dataSource')
+    assert 'select(.top)' in conds
+    conds = conds.replace('select(.top)', 'select(true)')
 
     def wrow(phase, installed_done=False, **kw):
         data = dict({'conditions': [{'type': 'Ready', 'status': 'False', 'reason': 'Creating'}], 'workloadHealthy': None, 'rollout': {'phase': phase, 'stages': [{'key': 'installed', 'state': 'done' if installed_done else 'pending'}]}}, **kw)

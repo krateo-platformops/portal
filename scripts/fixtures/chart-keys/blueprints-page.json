@@ -19,8 +19,8 @@
       "app.blueprints.definitions.install-first"
     ],
     "Descriptions/descriptions-blueprint-detail-info items": [
+      "app.blueprints.detail.fact-compositions-unread",
       "app.blueprints.detail.inputs-title",
-      "app.blueprints.detail.inputs-unread",
       "app.blueprints.detail.versions-digest",
       "app.blueprints.detail.versions-held",
       "app.blueprints.detail.versions-installed",
@@ -31,7 +31,8 @@
       "app.blueprints.detail.versions-served-title",
       "app.blueprints.detail.versions-upgrade-policy",
       "app.blueprints.detail.versions-waiting",
-      "app.blueprints.detail.versions-waiting-line"
+      "app.blueprints.detail.versions-waiting-line",
+      "app.clusters.register-note.unread-reason"
     ],
     "Listy/blueprints-active-search dataSource": [
       "app.shared.filters.search"
@@ -493,11 +494,15 @@
       "app.shared.target-health.why-notready-reason",
       "app.shared.target-health.why-unprobed"
     ],
+    "RESTAction/upgrade-impact": [
+      "app.blueprints.impact.summary-not-compared"
+    ],
     "Table/blueprint-detail-inputs dataSource": [
       "app.blueprints.detail.inputs-required-flag"
     ]
   },
   "emittedPrefixes": [
+    "app.clusters.",
     "app.compositions.",
     "app.portal."
   ],
@@ -802,6 +807,9 @@
     "Paragraph/blueprint-detail-verdict-title": {
       "text": []
     },
+    "Paragraph/blueprint-impact-unread": {
+      "text": "app.blueprints.impact.summary-not-compared"
+    },
     "Paragraph/blueprints-filter-optional-label": {
       "text": "app.blueprints.filter.optional"
     },
@@ -813,7 +821,10 @@
         "app.blueprints.empty.subtitle-admin",
         "app.blueprints.empty.subtitle-user"
       ],
-      "title": "app.blueprints.empty.title"
+      "title": [
+        "app.blueprints.empty.title",
+        "app.blueprints.empty.title-user"
+      ]
     },
     "Result/blueprints-refused-state": {
       "subTitle": [
@@ -852,7 +863,8 @@
   },
   "keyPrefix": "app.blueprints.",
   "sharedPrefixes": [
-    "app.shared.",
-    "app.marketplace."
+    "app.clusters.",
+    "app.marketplace.",
+    "app.shared."
   ]
 }

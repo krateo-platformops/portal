@@ -529,14 +529,24 @@
       "app.shared.steps.who-you"
     ],
     "RESTAction/dashboard-inbox": [
+      "app.agents.status.not-ready",
       "app.alerts.detail.tag-paused",
       "app.alerts.state.firing",
       "app.alerts.state.not-evaluated-one",
       "app.alerts.state.ok",
       "app.alerts.state.pending",
+      "app.clusters.overview.open-cluster",
+      "app.clusters.pill.down",
+      "app.clusters.why.below",
+      "app.compositions.cards.open",
+      "app.compositions.menu.open-blueprint",
       "app.compositions.pill.creating",
       "app.compositions.pill.degraded",
       "app.compositions.pill.unknown",
+      "app.compositions.placement.title-mirror-failing",
+      "app.compositions.placement.title-not-found",
+      "app.compositions.placement.title-not-seeded",
+      "app.compositions.placement.title-unreachable",
       "app.compositions.rollout.not-ready",
       "app.compositions.rollout.paused",
       "app.compositions.rollout.ready",
@@ -681,7 +691,7 @@
       "app.audit.table.outcome-unknown",
       "app.audit.table.resource-on-server",
       "app.audit.table.trace-linked",
-      "app.audit.table.trace-none"
+      "app.audit.table.trace-not-arrived"
     ],
     "RESTAction/dashboard-returning": [
       "app.compositions.failure.retried",
@@ -948,9 +958,11 @@
     ]
   },
   "emittedPrefixes": [
+    "app.agents.",
+    "app.audit.",
+    "app.clusters.",
     "app.compositions.",
-    "app.shared.",
-    "app.audit."
+    "app.shared."
   ],
   "fields": {
     "Alert/dashboard-ai-budget-generic": {
@@ -1376,8 +1388,10 @@
   },
   "keyPrefix": "app.dashboard.",
   "sharedPrefixes": [
+    "app.agents.",
     "app.alerts.",
     "app.audit.",
+    "app.clusters.",
     "app.compositions."
   ]
 }

@@ -405,12 +405,12 @@ ALIGNED = [
     ('Row', 'blueprint-builder-toolbar', 'controller-builder-toolbar', {}),
     ('Listy', 'blueprint-builder-stats', 'controller-builder-stats', {}),
     ('Row', 'blueprint-builder-main', 'controller-builder-main',
-     {'bands': 'the Blueprint Builder is laid out in full-width bands (its list, the charts in one row, the notes), the Controller Builder keeps the two-column body (test-builders-overview)'}),
+     {'bands': 'both are laid out in the same full-width bands; the items differ by the builder\'s own last card (the notes, the RestDefinitions by API group), which test-builders-overview checks'}),
     ('Card', 'blueprint-builder-list-card', 'controller-builder-list-card',
      {'items': 'its RestDefinitions view mounts the registry table (test-builders-overview)',
       'allowedResources': 'the Blueprint Builder\'s empty list mounts the first-use Card (BLD-2b, test-builders-overview); a controller has none'}),
     ('Listy', 'blueprint-builder-cards-drafts', 'controller-builder-cards-drafts',
-     {'grid': 'the Blueprint Builder\'s cards sit two to a row from the medium width up (no useless empty space); the Controller Builder keeps one column'}),
+     {}),
     ('Table', 'blueprint-builder-table', 'controller-builder-table',
      {'rows': 'the Blueprint Builder table carries the certification path column and a next-step button per row (BLD-2, test-builders-overview)'}),
     ('PageHeader', 'blueprint-builder-page-header', 'controller-builder-page-header',
@@ -709,8 +709,18 @@ def check_failed_reads_say_so():
         expect(f, f'registry, {label}: readFailed', out['readFailed'], failed)
         wd = tbi.resolved_widget(CHART, 'Table', 'kog-restdefinitions', out, {}, f'registry table ({label})')['spec']['widgetData']
         expect(f, f'registry table, {label}: the empty sentence', (wd.get('emptyTextKey'), 'could not be read' in (wd.get('emptyText') or '')), ('app.builders.registry.unread', True) if failed else ('', False))
-        extra = tbi.resolved_widget(CHART, 'Card', 'controller-builder-groups-card', out, {}, f'registry card ({label})')['spec']['widgetData']['extra']
-        expect(f, f'registry card, {label}: the figure', extra, 'could not be read' if failed else ('1 RestDefinition' if resp['restdefs'].get('items') else '0 RestDefinitions'))
+        wd = tbi.resolved_widget(CHART, 'Card', 'controller-builder-groups-card', out, {}, f'registry card ({label})')['spec']['widgetData']
+        total = len(resp['restdefs'].get('items') or [])
+        expect(f, f'registry card, {label}: the figure (a key and its values)', (wd.get('extraKey'), wd.get('extraParams')),
+               ('app.builders.tile.caption-unread', {'count': 0, 'failed': 0}) if failed else ('app.builders.controller.groups-extra', {'count': total, 'failed': 0}))
+        # No card that only says "No data": the card is not drawn while the read worked and there are none; unread, it stays and says so (the key of the sentence the table uses).
+        card_wd = tbi.resolved_widget(CHART, 'Card', 'controller-builder-groups-card', out, {}, f'registry card hidden ({label})')['spec']['widgetData']
+        has_items = bool(resp['restdefs'].get('items'))
+        expect(f, f'registry card, {label}: drawn only when there are some or the read failed', card_wd.get('hidden'), (not failed) and (not has_items))
+        body = tbi.resolved_widget(CHART, 'Listy', 'controller-builder-groups', out, {}, f'registry groups ({label})')['spec']['widgetData']['dataSource']
+        note = tbi.resolved_widget(CHART, 'Card', 'controller-builder-groups-unread', out, {}, f'registry unread note ({label})')['spec']['widgetData']['hidden']
+        expect(f, f'registry groups, {label}: the groups list is empty when unread (no bar), the unread sentence is drawn only then',
+               (bool(body), note), (has_items and not failed, not failed))
     # The status words have their keys (the Italian page says them in Italian); an unkeyed word (Ready, Registering) stays as written.
     ra = CHART.get('RESTAction', 'controller-builder-deliverables')
     base = {'publishes': items(*files('publish-pet')), 'prs': items(), 'cds': items(cd('pet', ready='True')), 'installs': items(claim('pets', 'pet')), 'restdefs': items(), 'configs': items()}

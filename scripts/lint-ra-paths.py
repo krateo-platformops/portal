@@ -292,6 +292,10 @@ def main():
                     findings += 1
                     print(f'  FAIL {name}/{step["name"]}: `//` in the path expression — gate the step '
                           f'on its input instead (see this script\'s docstring)')
+                if expr is not None and re.fullmatch(r'\s*\.[A-Za-z_][A-Za-z0-9_.]*\s*', expr):
+                    findings += 1
+                    print(f'  FAIL {name}/{step["name"]}: the whole path is one value ({expr.strip()}); snowplow takes a value for ONE '
+                          f'segment and refuses it when it holds a `/` (#1123): write the path\'s fixed parts as text')
             for step in order(steps):
                 if step.get('access') is not None:
                     continue  # an `access` stage (snowplow#1730) has no path: it asks RBAC, it dials nothing

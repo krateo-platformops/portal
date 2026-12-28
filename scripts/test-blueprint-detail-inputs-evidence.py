@@ -8,11 +8,12 @@ blueprint-detail computes, over the chart as rendered:
   evidence     "Approved here" as the onboarding record and the rollout ConfigMap show it today: validated at the pinned digest,
                sandbox-tested at it, approved by a second person: each Met, Not met or No evidence, with the field it came from.
                "Krateo certified" has no row until the catalog carries publisher evidence. The panel is absent when the caller may read neither.
-BLUEPRINTS_CHART=<dir> without the change is the failing control. Uses `helm` and `jq`. Exit code = failures.
+BLUEPRINTS_CHART=<dir> without the change is the failing control. Uses `helm`, `jq`, and `git` and `go` for snowplow's path renderer. Exit code = failures.
 """
 if __name__ == '__main__':
     import _args
     _args.check()
+import importlib.util
 import json
 import _jqprog
 import os
@@ -26,6 +27,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 CHART = os.environ.get('BLUEPRINTS_CHART') or os.path.join(ROOT, 'helm', 'blueprints-page')
 JQ = os.environ.get('JQ', 'jq')
+# snowplow's own path renderer, from the snowplow the installer pins (snowplow-path.py: needs git and go).
+_spec = importlib.util.spec_from_file_location('spath', os.path.join(HERE, 'snowplow-path.py'))
+spath = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(spath)
 
 
 def render(chart):
@@ -347,9 +352,12 @@ def main():
     check('discovery is one group path, read as the caller, only for a plain group', (dstep['path'], 'endpointRef' in dstep, jq(dstep['dependsOn']['iterator'], {'compdef': cd(HEALTHY)}), jq(dstep['dependsOn']['iterator'], {'compdef': {'status': {'apiVersion': '../x/v1'}}})),
           ('${ "/apis/" + .group }', False, [{'group': 'composition.krateo.io'}], []))
     rstep = next(s for s in docs[('RESTAction', 'blueprint-detail')]['spec']['api'] if s['name'] == 'servedRes')
-    check('each served version of the group is asked for its resource list, as the caller; a path-shaped version is never read', (rstep['path'], 'endpointRef' in rstep,
-          [x['gv'] for x in jq(rstep['dependsOn']['iterator'], {'discovery': {'versions': [{'groupVersion': 'composition.krateo.io/v1-0-0'}, {'groupVersion': '../x/v1'}, {'groupVersion': 'composition.krateo.io/v2-0-0'}]}})]),
-          ('${ "/apis/" + .gv }', False, ['composition.krateo.io/v1-0-0', 'composition.krateo.io/v2-0-0']))
+    asked = jq(rstep['dependsOn']['iterator'], {'discovery': {'versions': [{'groupVersion': 'composition.krateo.io/v1-0-0'}, {'groupVersion': '../x/v1'}, {'groupVersion': 'composition.krateo.io/v2-0-0'}]}})
+    check('each served version of the group is asked for its resource list, as the caller; a path-shaped version is never read', ('endpointRef' in rstep, asked),
+          (False, [{'group': 'composition.krateo.io', 'version': 'v1-0-0'}, {'group': 'composition.krateo.io', 'version': 'v2-0-0'}]))
+    # WHAT IS DIALLED, rendered by snowplow's own path renderer: a value holding a `/` is escaped into one segment, and the read is refused.
+    check('the version list of each version is read at /apis/<group>/<version>', [spath.render(rstep['path'], item) for item in asked],
+          ['/apis/composition.krateo.io/v1-0-0', '/apis/composition.krateo.io/v2-0-0'])
     infod = docs[('Descriptions', 'descriptions-blueprint-detail-info')]
     labels = [r['label'] for r in jq(expr(infod, 'items'), dict(with_versions(['v1-3-0', 'v1-2-1'], held=['v1-2-1'], pending=['v1-1-0']), chart='shop'))]
     check('the Versions card shows the version rows', [l for l in labels if l in ('Served versions', 'Kept while in use', 'Waiting to be removed')], ['Served versions', 'Kept while in use', 'Waiting to be removed'])
@@ -363,7 +371,7 @@ def main():
     for label, extra in (('discovery refused', {'discoveryError': refused}), ('a version list failed', {'servedResError': [{'code': 503, 'reason': 'ServiceUnavailable', 'message': 'unavailable'}]})):
         un = with_versions(['v1-3-0'], **extra)
         srow = {r['label']: r for r in jq(expr(infod, 'items'), dict(un, chart='shop', currentVersion='1.3.0'))}['Served versions']
-        check(f'Versions, {label}: unread, never "stored and served"', (un['servedVersions']['unread'], srow['valueKey'], srow['value']), (True, 'app.blueprints.detail.inputs-unread', 'Could not be read right now'))
+        check(f'Versions, {label}: unread, never "stored and served"', (un['servedVersions']['unread'], srow['valueKey'], srow['value']), (True, 'app.clusters.register-note.unread-reason', 'The cluster could not be reached.' if 'discoveryError' not in extra else 'You don\'t have access.'))
     check('Versions, read: not unread', with_versions(['v1-3-0'])['servedVersions']['unread'], False)
     infc = docs[('Card', 'card-blueprint-detail-info')]
     check('Versions card: nothing newer says there is no update action; a newer one the actions; a failed definition neither', ([i['resourceRefId'] for i in jq(expr(infc, 'items'), {'currentVersion': '1.3.0', 'latestVersion': '1.3.0'})], [i['resourceRefId'] for i in jq(expr(infc, 'items'), {'currentVersion': '1.3.0', 'latestVersion': '1.4.0', 'updateAvailable': True})],

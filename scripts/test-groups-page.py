@@ -258,7 +258,7 @@ def check_an_empty_list_says_what_a_group_is_for_and_a_failed_read_does_not_look
     # a failed read or a missing service is not "no groups"
     for label, err in (('missing service', Err(NOT_CONFIGURED)), ('denied', Err(DENIED)), ('signed out', Err(NOT_SIGNED_IN)), ('unavailable', Err(UNAVAILABLE))):
         out, _ = resolve(chart, 'groups-list', {'groups': err}, {})
-        expect(f, f'{label}: its own sentence, never the empty one', ids(wd(chart, 'Flex', 'page-groups', out, {}, 'page-groups-failed-' + label)['items']), ['groups-header', 'groups-unavailable'])
+        expect(f, f'{label}: its own sentence, never the empty one', ids(wd(chart, 'Flex', 'page-groups', out, {}, 'page-groups-failed-' + label)['items']), ['groups-header', 'groups-unavailable'] + (['groups-retry'] if label == 'unavailable' else []))
     # control: groups that exist are the table
     expect(f, 'control: with groups the table is shown, not the empty sentence', ids(wd(chart, 'Flex', 'page-groups', listed(chart), {}, 'page-groups-full')['items']), ['groups-header', 'groups-table'])
     # control: a first page that is full but has more behind it is not "none"
@@ -276,7 +276,7 @@ def check_list_failures_are_not_an_empty_list(chart):
         expect(f, label + ' kind', (out['unavailable']['kind'], out['unavailable']['status']), (kind, st))
         expect(f, label + ' is a failure, not a list', (out['failed'], out['rows']), (True, []))
         items = ids(wd(chart, 'Flex', 'page-groups', out, {}, 'page-groups-' + label)['items'])
-        expect(f, label + ' page says it instead of the table', items, ['groups-header', 'groups-unavailable'])
+        expect(f, label + ' page says it instead of the table', items, ['groups-header', 'groups-unavailable'] + (['groups-retry'] if kind == 'failed' else []))
         r = wd(chart, 'Result', 'groups-unavailable', out, {}, 'groups-unavailable-' + label)
         expect(f, label + ' result status', r['status'], st)
         if kind == 'failed':
@@ -288,6 +288,80 @@ def check_list_failures_are_not_an_empty_list(chart):
     # control: a good answer is none of it
     ok = listed(chart)
     expect(f, 'control: a good read is not unavailable', (ok['failed'], ok['unavailable']['kind']), (False, ''))
+    return f
+
+
+# The states a person can be in front of an empty-looking page, each on the list and on one group.
+def _state(chart, groups):
+    """(list, group): what both RESTActions return when the groups service answers `groups` (None: the call was never made)."""
+    lst = resolve(chart, 'groups-list', {} if groups is None else {'groups': groups}, {})[0]
+    if groups is None:
+        one = resolve(chart, 'groups-detail', {}, {'id': 'g-orders'})[0]
+    else:
+        one = detail(chart, group=groups if isinstance(groups, Err) else full_group(), people=None, all=None)[0]
+    return lst, one
+
+
+def _pages(chart, lst, one, label):
+    a = ids(wd(chart, 'Flex', 'page-groups', lst, {}, 'state-list-' + label)['items'])
+    b = ids(wd(chart, 'Flex', 'page-group', one, {'id': 'g-orders'}, 'state-one-' + label)['items'])
+    return a, b
+
+
+def check_state_no_service_set_is_managed_elsewhere(chart):
+    """"Switched off" is only the empty setting: no address is configured, so nothing is asked."""
+    f = []
+    bare = tbi.Chart(tbi.render(CHART_DIR))
+    lst = resolve(bare, 'groups-list', {}, {})[0]
+    one = resolve(bare, 'groups-detail', {}, {'id': 'g-orders'})[0]
+    expect(f, 'setting empty: both say not configured', (lst['unavailable']['kind'], one['unavailable']['kind']), ('not-configured', 'not-configured'))
+    expect(f, 'setting empty: the calm sentence, never Retry', _pages(bare, lst, one, 'unset'), (['groups-header', 'groups-unavailable'], ['group-header', 'group-unavailable']))
+    r = wd(bare, 'Result', 'groups-unavailable', lst, {}, 'state-unset-result')
+    expect(f, 'setting empty: its keys', (r['status'], r['titleKey'], r['subTitleKey']), ('info', 'app.groups.unavailable-not-configured.title-service', 'app.groups.unavailable-not-configured.body-service'))
+    return f
+
+
+def check_state_not_read_is_a_failed_read(chart):
+    """The setting is filled and there is neither an answer nor an error: snowplow stopped the RESTAction before the call (the Secret with the address
+    missing or unreadable, the API server away, an earlier step that could not start). It is a read that failed: never "off", never "none"."""
+    f = []
+    lst, one = _state(chart, None)
+    expect(f, 'not read: both say the read failed', (lst['unavailable']['kind'], one['unavailable']['kind']), ('failed', 'failed'))
+    expect(f, 'not read: each with Retry, no empty list, no missing group', _pages(chart, lst, one, 'notread'), (['groups-header', 'groups-unavailable', 'groups-retry'], ['group-header', 'group-unavailable', 'group-retry']))
+    expect(f, 'not read: the cause is said by class', (lst['unavailableCause'], one['unavailableCause']), ('an unexpected error', 'an unexpected error'))
+    # an id that is not one asks nothing, and that is not a failed read
+    bad = resolve(chart, 'groups-detail', {}, {'id': '../x'})[0]
+    expect(f, 'control: a malformed id is a missing group', bad['unavailable']['kind'], 'missing')
+    return f
+
+
+def check_state_unreachable_is_neither_off_nor_empty(chart):
+    f = []
+    for label, err in (('503', Err(UNAVAILABLE)), ('no answer', Err('Get "http://svc/identity/v1/groups": dial tcp: connection refused'))):
+        lst, one = _state(chart, err)
+        expect(f, label + ': both say the read failed', (lst['unavailable']['kind'], one['unavailable']['kind']), ('failed', 'failed'))
+        expect(f, label + ': each with Retry', _pages(chart, lst, one, label), (['groups-header', 'groups-unavailable', 'groups-retry'], ['group-header', 'group-unavailable', 'group-retry']))
+    for name, ra, extras in (('groups-retry', 'groups-list', {}), ('group-retry', 'groups-detail', ID)):
+        d = chart.get('Button', name)
+        ref = d['spec']['resourcesRefs']['items'][0]
+        expect(f, name + ' reads ' + ra + ' again and writes nothing', (ref['name'], ref['verb'], d['spec']['widgetData']['labelKey'], _is_reread(d, d['spec']['widgetData']['actions']['rest'][0])), (ra, 'GET', 'app.common.action.retry', True))
+    return f
+
+
+def check_state_empty_is_no_groups_yet(chart):
+    f = []
+    lst, one = _state(chart, listing(items=[]))
+    expect(f, 'empty: a good read with nothing in it', (lst['failed'], lst['unavailable']['kind']), (False, ''))
+    expect(f, 'empty: "No groups yet", no Retry', [i for i in _pages(chart, lst, one, 'empty')[0] if i != 'groups-read-only'], ['groups-header', 'groups-empty'])
+    expect(f, 'control: the group that is there is shown', one['unavailable']['kind'], '')
+    return f
+
+
+def check_state_no_right_is_said_as_that(chart):
+    f = []
+    lst, one = _state(chart, Err(DENIED))
+    expect(f, 'no right: both say denied', (lst['unavailable']['kind'], one['unavailable']['kind']), ('denied', 'denied'))
+    expect(f, 'no right: no Retry, no empty list', _pages(chart, lst, one, 'denied'), (['groups-header', 'groups-unavailable'], ['group-header', 'group-unavailable']))
     return f
 
 
@@ -406,7 +480,7 @@ def check_detail_failures(chart):
     for label, err, kind in [('missing', Err(NOT_FOUND), 'missing'), ('denied', Err(DENIED), 'denied'), ('signed out', Err(NOT_SIGNED_IN), 'signed-out'), ('unavailable', Err(UNAVAILABLE), 'failed'), ('not configured', Err(NOT_CONFIGURED), 'not-configured')]:
         out, _ = detail(chart, group=err, people=None, all=None)
         expect(f, label, out['unavailable']['kind'], kind)
-        expect(f, label + ' draws a sentence, no people', ids(wd(chart, 'Flex', 'page-group', out, {'id': 'g-orders'}, 'page-group-' + label)['items']), ['group-header', 'group-unavailable'])
+        expect(f, label + ' draws a sentence, no people', ids(wd(chart, 'Flex', 'page-group', out, {'id': 'g-orders'}, 'page-group-' + label)['items']), ['group-header', 'group-unavailable'] + (['group-retry'] if kind == 'failed' else []))
         r = wd(chart, 'Result', 'group-unavailable', out, {'id': 'g-orders'}, 'group-unavailable-' + label)
         expect(f, label + ' has a key for title and body', bool(r['titleKey']) and bool(r['subTitleKey']), True)
         if kind == 'signed-out':
@@ -1537,6 +1611,12 @@ def _write_actions(node, where='', out=None):
     return out
 
 
+def _is_reread(d, a):
+    """A "Retry": a rest action whose target is a GET of a RESTAction, with no operations of its own. It changes nothing."""
+    ref = [r for r in (((d.get('spec') or {}).get('resourcesRefs') or {}).get('items') or []) if r.get('id') == a.get('resourceRefId')]
+    return len(ref) == 1 and ref[0].get('verb') == 'GET' and ref[0].get('resource') == 'restactions' and not a.get('ops')
+
+
 def write_problems(docs):
     """What every change the pages can make must be, as the chart declares it. A change to the groups goes to the groups service with the
     person's own token (the frontend sends it; there is no endpointRef, so no platform credential), confirmed first, and shows a waiting
@@ -1550,6 +1630,8 @@ def write_problems(docs):
             continue
         wd_ = (d.get('spec') or {}).get('widgetData')
         for where, kind, a in _write_actions(wd_):
+            if kind == 'rest' and _is_reread(d, a):
+                continue
             who = f'{d["kind"]}/{d["metadata"]["name"]}{where}'
             seen.append(f'{d["kind"]}/{d["metadata"]["name"]}')
             if kind == 'service':
@@ -1577,7 +1659,7 @@ def check_every_change_is_the_persons_own_confirmed_and_not_repeated(chart):
                 a.pop('loading', None)
                 a['payload'] = {'x': 1}
                 done.add('service')
-            if kind == 'rest' and 'rest' not in done:
+            if kind == 'rest' and 'rest' not in done and not _is_reread(d, a):
                 a['ops'][0]['endpointRef'] = {'name': 'platform'}
                 done.add('rest')
     got = write_problems(bad)
@@ -1719,7 +1801,8 @@ def check_against_the_served_crds(chart):
 CHECKS = [check_one_number_per_page, check_the_groups_below_that_could_not_be_read_are_said, check_take_access_away, check_take_access_away_and_revoke_share_one_define, check_list_rows, check_list_notes_explain_and_do_not_decide, check_list_read_only_and_banner, check_list_first_page, check_list_failures_are_not_an_empty_list, check_an_empty_list_says_what_a_group_is_for_and_a_failed_read_does_not_look_like_it,
           check_list_without_a_service, check_detail_reads_and_shape, check_detail_details_and_description, check_detail_banner_is_one_and_ordered,
           check_detail_delete_is_disabled_with_the_true_reason, check_detail_failures, check_people_that_were_not_read_are_not_an_empty_group, check_detail_malformed_id_dials_nothing, check_contract_1_6_shapes, check_give_access_is_for_this_group_only, check_delete_sends_the_confirmed_number, check_rule_of_another_kind, check_give_access_per_row, check_a_refused_delete_is_explained_from_fresh_data, check_people_changes, check_create_and_describe, check_every_refusal_has_its_sentence, check_a_leftover_role_is_compared_before_it_is_reused, check_the_services_own_answers_read_as_a_person_would, check_every_recorded_answer_is_read_or_said, check_every_refusal_the_service_sent_has_its_sentence, check_contract_1_9_and_1_10, check_presets_are_one_definition_with_settings_page, check_when_a_change_takes_effect, check_more_people_asks_for_a_bigger_page,
-          check_reads_are_as_the_caller_and_only_the_service, check_every_change_is_the_persons_own_confirmed_and_not_repeated, check_the_second_factor_answer_is_recorded_and_left_to_the_frontend, check_what_uses_the_group_is_decided_by_the_number_not_the_list, check_removing_yourself_or_the_last_person_is_warned_before, check_who_can_see_the_names_follows_the_reader_groups, check_a_protected_or_read_only_group_is_changed_by_nothing, check_nothing_is_cached_by_extras_it_does_not_read, check_no_product_name, check_list_page_phone_create_form_and_plain_missing_sentence, check_the_page_is_its_own_chart_with_readers]
+          check_reads_are_as_the_caller_and_only_the_service, check_every_change_is_the_persons_own_confirmed_and_not_repeated, check_the_second_factor_answer_is_recorded_and_left_to_the_frontend, check_what_uses_the_group_is_decided_by_the_number_not_the_list, check_removing_yourself_or_the_last_person_is_warned_before, check_who_can_see_the_names_follows_the_reader_groups, check_a_protected_or_read_only_group_is_changed_by_nothing, check_nothing_is_cached_by_extras_it_does_not_read, check_no_product_name, check_list_page_phone_create_form_and_plain_missing_sentence, check_the_page_is_its_own_chart_with_readers,
+          check_state_no_service_set_is_managed_elsewhere, check_state_not_read_is_a_failed_read, check_state_unreachable_is_neither_off_nor_empty, check_state_empty_is_no_groups_yet, check_state_no_right_is_said_as_that]
 
 
 def main():

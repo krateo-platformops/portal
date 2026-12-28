@@ -285,9 +285,19 @@ def main():
     check('the stages: drawn with a rollout; with none, or when the composition could not be read, nothing (no empty frame)',
           ([i['resourceRefId'] for i in run(stages, roll)], run(stages, {'rollout': None}), run(stages, {'rollout': None, 'readFailed': 'failed'}), run(stages, dict(roll, readFailed='denied'))),
           (['composition-detail-rollout-steps'], [], [], []))
-    check('the head, composition could not be read: one sentence saying so, nothing else',
+    check('the head, resources could not be read: the state from the page\'s own read, then the sentence saying the progress can\'t be read (never the state alone, never "unknown" beside a known state)',
           ([i['resourceRefId'] for i in run(flex, {'rollout': None, 'readFailed': 'failed'})], [i['resourceRefId'] for i in run(flex, {'rollout': None, 'readFailed': 'denied'})]),
-          (['composition-detail-rollout-unreadable'], ['composition-detail-rollout-unreadable']))
+          (['composition-detail-rollout-state', 'composition-detail-rollout-unreadable'], ['composition-detail-rollout-state', 'composition-detail-rollout-unreadable']))
+    # The state paragraph reads composition-detail (the read the header's pill comes from) and says that rollout's headline, by its own key and figures.
+    st_doc = next(d for d in docs if d['metadata']['name'] == 'composition-detail-rollout-state')
+    check('the state paragraph reads composition-detail, the read the pill beside the name comes from', st_doc['spec']['apiRef']['name'], 'composition-detail')
+    st = lambda path, data: run(program(docs, 'Paragraph', 'composition-detail-rollout-state', path), data)  # noqa: E731
+    failed_roll = {'rollout': {'headlineKey': 'app.compositions.rollout.failed-install', 'headline': 'Installation failed', 'headlineParams': {}}}
+    ready_roll = {'rollout': {'headlineKey': 'app.compositions.rollout.ready', 'headline': 'Ready', 'headlineParams': {}}}
+    check('the state paragraph says the page\'s own state: failed stays failed, ready stays ready',
+          [st('textKey', d) for d in (failed_roll, ready_roll)],
+          ['app.compositions.rollout.failed-install', 'app.compositions.rollout.ready'])
+    check('the state paragraph invents no state: with no rollout it says what the headline says then (cannot be assessed), and its literal text stays empty', (st('textKey', {}), st_doc['spec']['widgetData']['text']), ('app.compositions.rollout.unknown', ''))
     check('the unreadable sentence is a catalog key', next(d for d in docs if d['metadata']['name'] == 'composition-detail-rollout-unreadable')['spec']['widgetData']['textKey'], 'app.compositions.status.unreadable')
     # DET-1: the evidence line. 10 checked, 1 with no health signal (a Secret): 9 of 10 report, 9 healthy, the note names the 1.
     ev = lambda path, data: run(program(docs, 'Paragraph', 'composition-detail-status-evidence', path), data)  # noqa: E731

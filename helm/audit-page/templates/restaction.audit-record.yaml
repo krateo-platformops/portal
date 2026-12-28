@@ -115,7 +115,7 @@ spec:
                      else empty end),
                  (if $startedMs > 0 then { label: "Started (UTC)", labelKey: "app.audit.drawer.field-started", value: ($startedMs | tostring | auditUtc) } else empty end),
                  (if $resultMs > 0 then { label: "Result recorded (UTC)", labelKey: "app.audit.drawer.field-result-recorded", value: ($resultMs | tostring | auditUtc) }
-                  elif s("recRid") != "" and s("recPhase") == "intent" and .momentsError == null then { label: "Result", labelKey: "app.audit.drawer.field-result", value: "None recorded", valueKey: "app.audit.drawer.value-no-result" } else empty end),
+                  elif s("recRid") != "" and s("recPhase") == "intent" and .momentsError == null and ((.moments | type) == "object") then { label: "Result", labelKey: "app.audit.drawer.field-result", value: "None recorded", valueKey: "app.audit.drawer.value-no-result" } else empty end),
                  (if $peopleCount > 0 and .peopleError == null and .momentsError == null and (($memberKnown and (s("recAction") | test("^(group\\.delete|Group deleted)$"))) | not) then { label: "People", labelKey: "app.audit.drawer.field-people", value: ($peopleCount | tostring) } else empty end),
                  (if $memberKnown and (s("recAction") | test("^(group\\.delete|Group deleted)$")) then { label: "People in the group", labelKey: "app.audit.drawer.field-members", value: (if $memberCount == 0 then "nobody" elif $memberCount == 1 then "1 person" else ($memberCount | tostring) + " people" end), valueKey: "app.audit.drawer.members-count", valueParams: { count: $memberCount } } else empty end) ]) as $facts
     | (s("recAction") | ascii_downcase) as $act
@@ -134,7 +134,7 @@ spec:
         reason: ($reason // { code: "", key: "", text: "", params: {} }),
         facts: $facts,
         peopleCount: $peopleCount,
-        peopleRead: (s("recRid") == "" or (.peopleError == null and .momentsError == null)),
+        peopleRead: (s("recRid") == "" or (.peopleError == null and .momentsError == null and ((.moments | type) == "object") and ((.people | type) == "object"))),
         people: ($people | map(. + { action: (auditActionWords[.action] // .action), actionKey: (auditActionKeys[(auditActionWords[.action] // .action)] // ""), at: (.tsMs | tostring | auditUtc) })),
         peopleAtRecordTime: (($people | length) > 0 and ($people | all(((.tsMs / 1000) | floor) as $t | (($startedMs > 0) and ((($startedMs / 1000) | floor) == $t)) or (($resultMs > 0) and ((($resultMs / 1000) | floor) == $t))))),
         copyText: (($facts | map(.label + ": " + .value)) + (if $reason != null then ["Reason: " + $reason.text] else [] end) | join("\n")),

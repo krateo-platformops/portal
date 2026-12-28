@@ -213,6 +213,8 @@
           "app.observability.recon-tile.pending",
           "app.observability.recon-tile.pending-detail",
           "app.observability.recon-tile.traces-unread",
+          "app.observability.recon.traces-none-found",
+          "app.observability.recon.traces-not-installed",
           "app.observability.recon.traces-unread",
           "app.shared.composition-state.degraded",
           "app.shared.composition-state.drift",
@@ -861,6 +863,9 @@
         "Paragraph/obs-traces-user-label": {
           "text": "app.observability.traces.user-label"
         },
+        "Paragraph/obs-unread": {
+          "text": "app.observability.health.unread"
+        },
         "PieChart/obs-components-by-state": {
           "legendLabels[0].label": "app.observability.components-chip.ready",
           "legendLabels[1].label": "app.observability.components-chip.not-ready",
@@ -1220,6 +1225,8 @@
           "app.observability.recon-tile.pending",
           "app.observability.recon-tile.pending-detail",
           "app.observability.recon-tile.traces-unread",
+          "app.observability.recon.traces-none-found",
+          "app.observability.recon.traces-not-installed",
           "app.observability.recon.traces-unread",
           "app.shared.composition-state.degraded",
           "app.shared.composition-state.drift",
@@ -2019,6 +2026,9 @@
         },
         "Paragraph/obs-traces-user-label": {
           "text": "app.observability.traces.user-label"
+        },
+        "Paragraph/obs-unread": {
+          "text": "app.observability.health.unread"
         },
         "Paragraph/trace-detail-hyperdx-caption": {
           "text": "app.observability.trace.hyperdx-caption"

@@ -38,6 +38,9 @@
 {{ include "duration.label" . }}
 def num: if type == "string" then (tonumber? // null) elif type == "number" then . else null end;
 def failed($k): (.[$k] // null) | (. != null and . != [] and . != "");
+# NOT READ is a read that failed (its errorKey holds something) OR one that left no key at all (the step never started: neither data nor error).
+# A read that worked and found nothing leaves an empty list, which is "no samples".
+def down($k; $e): failed($e) or (has($k) | not);
 def commas: tostring | (if test("^[0-9]+$") then (explode | reverse | [recurse(if length > 3 then .[3:] else empty end) | .[0:3]] | map(reverse | implode) | reverse | join(",")) else . end);
 def epoch: ((.[0:10] + "T" + .[11:19] + "Z") | fromdateiso8601);
 def niceMax($x): if $x <= 0 then 1 else (($x | log10 | floor) as $e | pow(10; $e) as $b | ([1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10] | map(. * $b) | map(select(. >= $x)) | first)) end;

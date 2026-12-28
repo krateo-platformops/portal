@@ -1,0 +1,25 @@
+{{/* Said above the records when the period holds no record of a change made in the portal (`noChangesKey` of audit-records): quiet, never a warning. A reader who may not
+     read every namespace is told it of the namespaces they can see (its own key). Drawn only when the count answered zero. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: audit-no-changes
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): every page param rides the URL (krateo.io/filter-keys on page-audit), so every widget on /audit declares all of them. */}}
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, auditSignins]
+  apiRef:
+    name: audit-records
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    type: secondary
+  widgetDataTemplate:
+  - forPath: text
+    expression: '${ .noChanges // "" }'
+  - forPath: textKey
+    expression: '${ .noChangesKey // "" }'
+  resourcesRefs:
+    items: []

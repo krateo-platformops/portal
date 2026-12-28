@@ -81,9 +81,13 @@ spec:
     | ($c.version // "") as $from
     | ((.to // "") | if . == "" then $from else . end) as $to
     | (.impact // {}) as $d
+    # NOT READ: neither an answer nor an error (the render step could not start, or there was no chart source to send). An empty answer says
+    # "no changes"; this says nothing about changes, so it must never read as that.
+    | (.impactError == null and ((.impact | type) != "object")) as $unread
     | ((($d.error // "") | tostring) as $svc
        | if $svc != "" then $svc
          elif (.impactError != null) then ("The render service did not answer (" + (.impactError | readCause) + ")")
+         elif $unread then "The comparison couldn't be made"
          else "" end) as $err
     | ([ ($d.added // [])[]   | { kind: (.kind // ""), name: (.name // ""), namespace: (.namespace // ""), change: "added",    color: "green", detail: ("new object in " + $to) } ]
        + [ ($d.removed // [])[] | { kind: (.kind // ""), name: (.name // ""), namespace: (.namespace // ""), change: "removed",  color: "red",   detail: ("no longer rendered by " + $to) } ]
@@ -101,7 +105,7 @@ spec:
     | (if $sfCount > 0 then " · " + ($sfCount | tostring) + " form-field change" + (if $sfCount == 1 then "" else "s" end)
        elif ($d.valuesSchemaChanged // false) then " · values schema changed"
        else "" end) as $schemaTail
-    | (if $err != "" then [ { kind: "—", name: "render failed", namespace: "", change: "error", color: "red", detail: $err } ] else ($objRows + $schemaRows) end) as $rows
+    | (if $err != "" then [ { kind: "—", name: (if $unread then "not compared" else "render failed" end), namespace: "", change: "error", color: "red", detail: $err } ] else ($objRows + $schemaRows) end) as $rows
     | { added: ([ $objRows[] | select(.change == "added") ] | length),
         removed: ([ $objRows[] | select(.change == "removed") ] | length),
         modified: ([ $objRows[] | select(.change == "modified") ] | length) } as $n
@@ -113,7 +117,8 @@ spec:
         error: $err,
         rows: $rows,
         counts: $counts,
-        summary: (if $err != "" then "Preview failed — the render service reported an error (see below); the update itself is unaffected."
+        summary: (if $unread then ""
+                  elif $err != "" then "Preview failed — the render service reported an error (see below); the update itself is unaffected."
                   elif ($counts.total == 0 and $sfCount == 0) then "No manifest changes between " + $from + " and " + $to + " (chart defaults)." + (if $schemaChanged then " The values schema DID change." else "" end)
                   elif $counts.total == 0 then "No object changes between " + $from + " and " + $to + $schemaTail + " (see below)."
                   else (($counts.added | tostring) + " added · " + ($counts.removed | tostring) + " removed · " + ($counts.modified | tostring) + " modified"
@@ -122,3 +127,5 @@ spec:
         valuesSchemaChanged: $schemaChanged,
         valuesSchemaDiff: $sd
       }
+      {{/* A read that was not answered writes no sentence here: it is said by a paragraph of its own, named by this catalogue key, which the card draws in the place of the summary. */}}
+      + (if $unread then { summaryKey: "app.blueprints.impact.summary-not-compared" } else {} end)

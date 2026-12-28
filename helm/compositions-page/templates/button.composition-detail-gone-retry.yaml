@@ -1,0 +1,38 @@
+{{/* Retry, on the card a bare address gets when it could not be checked (composition-detail says `notChecked`): it runs the composition-detail read again (the call
+     the engine sends is the read itself, as the incidents page's Retry does), and the page's widgets refetch. snowplow has no per-request force-refresh, so a widget still
+     inside its external-cache-ttl cell can serve the same answer once more. (The Refresh button's own re-read goes to the composition's address, which a composition that
+     was not found does not have.) */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-gone-retry
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
+  keyExtras: [name, namespace, apiVersion, kind, plural]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Retry
+    labelKey: app.common.action.retry
+    type: default
+    size: middle
+    icon: fa-rotate-right
+    clickActionId: retry
+    actions:
+      rest:
+        - id: retry
+          type: rest
+          resourceRefId: read
+          headers: []
+  resourcesRefs:
+    items:
+      - id: read
+        apiVersion: templates.krateo.io/v1
+        name: composition-detail
+        namespace: {{ $.Values.namespace }}
+        resource: restactions
+        verb: GET

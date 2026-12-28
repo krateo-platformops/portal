@@ -1,0 +1,16 @@
+{{/* What /access-requests says where the kind is not served: one line under the header, in place of the search and the tables. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: access-requests-not-set-up
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [{{ include "accessrequests.keyExtras" $ }}]
+  widgetData:
+    text: "Account requests aren’t set up on this platform."
+    textKey: app.access-requests.page.not-set-up
+    type: secondary
+  resourcesRefs:
+    items: []

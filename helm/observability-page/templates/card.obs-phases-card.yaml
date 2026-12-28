@@ -38,7 +38,7 @@ spec:
   {{/* No phase timing in the window: one sentence says what is missing, in place of the empty list's "no data" box. */}}
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ { resourceRefId: "obs-perf-stats" }, (if ((.phases // []) | length) > 0 then { resourceRefId: "obs-reconcile-phases" } else { resourceRefId: "obs-phases-empty" } end) ] }'
+    expression: '${ [ { resourceRefId: "obs-perf-stats" }, (if ((.phases // []) | length) > 0 then { resourceRefId: "obs-reconcile-phases" } elif (.failed // false) then empty else { resourceRefId: "obs-phases-empty" } end) ] }'
   - forPath: extraKey
     expression: '${ if (.failed // false) then "app.observability.health.unread" else "app.observability.phases-extra.avg" end }'
   - forPath: extraParams

@@ -49,6 +49,10 @@ spec:
           loading:
             display: true
   widgetDataTemplate:
+    {{/* While the alert is still firing (alertStateWord "alert", from the incident's own Alert), the dialog says that closing opens a new incident at the next check
+         (alert-provider: a Closed incident takes no firing, so the next pass that finds the alert firing opens another). Any other state, or an alert that was not read: the usual text. Only the KEY is computed; the English literal beside it stays the usual sentence. */}}
+    - forPath: actions.rest[0].confirmation.messageKey
+      expression: '${ if (.alertStateWord // "") == "alert" then "app.incidents.close-confirm.message-firing" else "app.incidents.close-confirm.message" end }'
     - forPath: disabled
       expression: '${ (.patchAccess // "unchecked") == "no" }'
   resourcesRefs:

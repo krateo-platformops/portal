@@ -104,6 +104,8 @@ spec:
     | ([ (if $f.ns != "" then "namespace \"" + $f.ns + "\"" else empty end), (if $f.usr != "" then "user \"" + $f.usr + "\"" else empty end), (if $f.oc != "" then "outcome \"" + $f.oc + "\"" else empty end), (if $f.kd != "" then "kind \"" + $f.kd + "\"" else empty end), (if $f.nm != "" then "name \"" + $f.nm + "\"" else empty end) ]) as $chosen
     | (if ($accepted | not) then
          "This audit page refused the " + ([ (if ($f.ns | okNsFilter) then empty else "namespace" end), (if ($f.usr | okUser) then empty else "user" end), (if ($f.oc | okOutcome) then empty else "outcome" end), (if ($f.kd | okKind) then empty else "kind" end), (if ($f.nm | okName) then empty else "name" end), (if ($f.q | okQ) then empty else "search" end) ] | join(" and ")) + " filter in its address, because it holds characters the page does not accept, so nothing was read. Explain which values that filter takes."
+       elif $scope == "none" and $a.unread then
+         "The audit page could not check which namespaces' audit trails I may read, so it shows me no records. Explain what that means and what to check."
        elif $scope == "none" then
          "No namespace's audit trail has been shared with me, so the audit page shows me no records. Explain what access I need to read it and who can grant it."
        elif $failed then

@@ -152,6 +152,11 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-computed-english.py
 
+      # The same for a sentence written inside jq (a RESTAction filter, a helper), which a widget only copies: a new one fails; the ones already there are
+      # listed in scripts/fixtures/jq-sentences-known.json, which only shrinks.
+      - name: Sentences written in jq carry a catalog key
+        run: python3 scripts/lint-jq-sentences.py
+
       # A page asks for its widgets one round at a time (a container's answer names its children); every level of nesting is one more round that waits for the one
       # before it. The budget (scripts/render-depth-budget.json) is the depth each page root and each named branch has today; a page that grows a round fails, and the
       # test runs the lint over a chart of its own so that it is known to fail.
@@ -1071,6 +1076,11 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml, jsonschema" 2>/dev/null || pip3 install --user pyyaml jsonschema
           python3 scripts/test-groups-managers.py
+      - name: A list that couldn't be read says so (every RESTAction with an outside read, unanswered and empty)
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-unread-not-none.py
       - name: Edit forms wait until the current values are read (six forms, five charts)
         run: |
           set -euo pipefail
@@ -1687,6 +1697,13 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-audit.py
 
+      # The audit page's readers when the caller's access check failed: "could not check", never "not shared with me"; an answered no stays "not shared".
+      - name: Audit access unread
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-audit-access-unread.py
+
       # The incident header says what is in progress and since when (PageHeader `progress`), for each
       # state, over the chart's own jq; a control forces the Analyzing branch off and must fail.
       - name: Incident header progress
@@ -1839,6 +1856,13 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-forpath-parent.py
 
+      # snowplow prepares widgets ahead of their pages, with no parameters and nothing read: each must still fit its CRD.
+      - name: Widgets are valid without the page's parameters
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-empty-params.py
+
       # At most one page root is the portal's home (krateo.io/nav-home), and it is a page `/` can open.
       - name: One home page
         run: |
@@ -1990,6 +2014,22 @@ jobs:
       # The blueprint page's inputs table, About rows and certification evidence (BPD-2): the schema's properties, a row that says
       # "not declared" in its own label, and Approved here as the record and the rollout ConfigMap show it, Krateo certified
       # "not available yet". Runs the chart's own jq with a control.
+      # The paths the served versions are read at are rendered by the snowplow the installer pins: a jq model of the
+      # path does not escape a value the way snowplow does.
+      - name: Fetch the snowplow the installer pins
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/snowplow-path.py --checkout "$RUNNER_TEMP/snowplow"
+          echo "SNOWPLOW_SRC=$RUNNER_TEMP/snowplow" >> "$GITHUB_ENV"
+
+      # The Go snowplow's own go.mod declares, not a version typed here: it moves with the installer pin.
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v5 @ 2026-11-23
+        with:
+          go-version-file: ${{ runner.temp }}/snowplow/go/snowplow/go.mod
+          cache: false
+
       - name: Blueprint detail inputs, About and certification evidence, over the chart's own jq
         run: |
           set -euo pipefail
@@ -2115,12 +2155,14 @@ jobs:
         run: python3 scripts/test-reason-keys.py
 
       # portal#577: a composition that is gone and one the caller may not read are told apart by the
-      # RESTAction's errorKeys, and the header, page root and body follow. Over the chart's own jq.
+      # RESTAction's errorKeys, and the header, page root and body follow; an address without ?apiVersion and ?kind
+      # finds the kind from what the person can read. Over the chart's own jq.
       - name: Composition not found / not readable, over the chart's own jq
         run: |
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-composition-gone.py
+          python3 scripts/test-composition-share-address.py
 
       # A link into a composition's page names its kind (?apiVersion=&kind=), and the page loads exactly that
       # composition: two kinds may share a namespace and name. Over the chart's own jq.

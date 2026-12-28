@@ -11,6 +11,8 @@ spec:
     allowedResources:
       - buttons
     justify: center
+    gap: small
+    wrap: true
     items:
       - resourceRefId: blueprints-empty-marketplace
       - resourceRefId: blueprints-empty-builder

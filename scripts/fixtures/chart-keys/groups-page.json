@@ -37,12 +37,12 @@
       "app.groups.effect.hours",
       "app.groups.effect.minutes",
       "app.groups.effect.unknown",
-      "app.groups.group-access.confirm-message",
+      "app.groups.group-access.confirm-message-named",
       "app.groups.group-access.confirm-title",
       "app.groups.group-access.confirm-when",
       "app.groups.group-access.submit",
       "app.groups.group-action.disabled-full-names",
-      "app.groups.group-add.confirm-title",
+      "app.groups.group-add.confirm-title-named",
       "app.groups.group-add.rule-maybe",
       "app.groups.group-add.rule-warning",
       "app.groups.group-add.submit",
@@ -200,6 +200,9 @@
     "Button/group-people-show-more": {
       "label": "app.groups.group-people.show-more"
     },
+    "Button/group-retry": {
+      "label": "app.common.action.retry"
+    },
     "Button/groups-create": {
       "actions.openDrawer[0].title": "app.groups.group-create.drawer-title",
       "disabledReason": [
@@ -209,6 +212,9 @@
         "app.groups.group-action.disabled-full-names"
       ],
       "label": "app.groups.header.create"
+    },
+    "Button/groups-retry": {
+      "label": "app.common.action.retry"
     },
     "Card/group-bound-card": {
       "title": "app.groups.group-bound.title"
@@ -449,7 +455,7 @@
     "Table/group-people": {
       "actions.service[0].confirmation.message": "app.groups.group-people.remove-message-warn",
       "actions.service[0].confirmation.okLabel": "app.groups.group-people.remove",
-      "actions.service[0].confirmation.title": "app.groups.group-people.remove-title",
+      "actions.service[0].confirmation.title": "app.groups.group-people.remove-title-named",
       "actions.service[0].errorMessage": "app.groups.group-people.remove-error",
       "actions.service[0].errorMessageCases[0].key": "app.groups.refusal.too-many-people",
       "actions.service[0].errorMessageCases[10].key": "app.groups.refusal.wrong-origin",
@@ -488,6 +494,7 @@
   },
   "keyPrefix": "app.groups.",
   "sharedPrefixes": [
+    "app.common.",
     "app.shared."
   ]
 }

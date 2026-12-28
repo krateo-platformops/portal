@@ -164,6 +164,10 @@ def main():
     check('list: the page as before', items(state(['a'])), ['blueprints-page-header', 'blueprints-onboard-banner', 'blueprints-filterbar', 'blueprints-active-search', 'blueprints-results'])
     check('empty for someone who may install: sentence and the Marketplace', items(state([])), ['blueprints-page-header', 'blueprints-empty-state', 'blueprints-empty-action'])
     check('empty for anyone else: the sentence only (the header already has Ask Agentiko)', items(state([], may=DENY)), ['blueprints-page-header', 'blueprints-empty-state'])
+    empty = docs[('Result', 'blueprints-empty-state')]
+    words = lambda s: jq(expr(empty, 'titleKey'), s)
+    check('the title says it is not installed only to somebody who may install', words(state([])), 'app.blueprints.empty.title')
+    check('anyone else reads that none is offered to them yet', words(state([], may=DENY)), 'app.blueprints.empty.title-user')
     check('refused: the sentence and Reload, no list', items(state([], [{'code': 403}])), ['blueprints-page-header', 'blueprints-refused-state', 'blueprints-refused-action'])
     check('every mounted id is declared', all(i in [r['id'] for r in page['spec']['resourcesRefs']['items']] for s in (state(['a']), state([]), state([], [{'code': 403}])) for i in items(s)), True)
 
@@ -179,7 +183,8 @@ def main():
     empty = docs[('Result', 'blueprints-empty-state')]
     check('empty: admin and others read different sentences', (jq(expr(empty, 'subTitleKey'), state([])), jq(expr(empty, 'subTitleKey'), state([], may=DENY))),
           ('app.blueprints.empty.subtitle-admin', 'app.blueprints.empty.subtitle-user'))
-    check('empty: the title', empty['spec']['widgetData']['title'], 'No blueprint installed yet')
+    check('empty: before the state is read, the title is the one for somebody who may not install', (empty['spec']['widgetData']['title'], empty['spec']['widgetData']['titleKey']),
+          ('No blueprint is offered to you yet', 'app.blueprints.empty.title-user'))
     refused = docs[('Result', 'blueprints-refused-state')]
     check('refused: the sentence names the class', [jq(expr(refused, 'subTitleKey'), state([], [{'code': c}])) for c in (403, 503, 500)],
           ['app.blueprints.refused.denied', 'app.blueprints.refused.unreachable', 'app.blueprints.refused.unexpected'])

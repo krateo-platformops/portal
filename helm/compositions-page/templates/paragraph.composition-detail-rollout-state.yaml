@@ -1,0 +1,26 @@
+{{/* The Status card's head when composition-resources could not read the composition (readFailed): the state the page's OWN read gives, the same read the pill beside the
+     name comes from (composition-detail's rollout), so the card never says "can't tell" beside a known state. The sentence that the progress can't be read follows it
+     (composition-detail-rollout-unreadable). Only the headline: the resource counts are what could not be read, so none is drawn. With no rollout it says what the headline widget says
+     then ("Ready cannot be assessed"), never a state of its own. The sentence is the catalog's, by key; `text` stays an empty literal. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-rollout-state
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind, plural]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: ""
+    strong: true
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ .rollout.headlineKey // "app.compositions.rollout.unknown" }'
+    - forPath: textParams
+      expression: '${ .rollout.headlineParams // {} }'
+  resourcesRefs:
+    items: []

@@ -1261,6 +1261,20 @@ def _():
     check('no audit access: no ClickHouse call', it, [])
     check('no audit access: one sentence saying so, in the header too', (c['kids'], c['extra'], c['note'][0]),
           (['dashboard-recent-note'], 'app.dashboard.recent.extra-not-shared', 'app.dashboard.recent.note-not-shared'))
+    # NO ANSWER IS NOT A NO: the access stages FAILED is not "not shared with you". It is the failed note (a warning), and no call is made.
+    # Controls: an explicit no from the apiserver (a 403 or 404 on a stage) is still "not shared", so the case does tell the two apart.
+    for label, extra in (('the namespaces stage failed', {'namespaces': None, 'allNamespaces': False, 'namespacesError': [{'code': 500}]}),
+                         ('the cluster-scope check failed', {'namespaces': [], 'allNamespaces': None, 'allNamespacesError': [{'code': 500}]}),
+                         ('both stages gave nothing and no error', {})):
+        extra = {k: v for k, v in extra.items() if v is not None}
+        it, out, c = recent_changes(extra)
+        check(f'{label}: no call, the failed note, never "not shared"', (it, c['extra'], c['note'][0], c['note'][1]),
+              ([], 'app.dashboard.recent.extra-failed', 'app.dashboard.recent.note-failed', 'warning'))
+    for label, extra in (('a 403 on the namespaces stage', {'namespaces': [], 'allNamespaces': False, 'namespacesError': [{'code': 403}]}),
+                         ('a 404 on the cluster-scope check', {'namespaces': [], 'allNamespacesError': [{'code': 404}], 'namespacesError': None})):
+        extra = {k: v for k, v in extra.items() if v is not None}
+        it, out, c = recent_changes(extra)
+        check(f'{label} is an answer: still "not shared"', (c['extra'], c['note'][0]), ('app.dashboard.recent.extra-not-shared', 'app.dashboard.recent.note-not-shared'))
     it, out, c = recent_changes({'namespaces': nsl([NS]), 'allNamespaces': False, 'recent': ch_rows(8, 12)})
     check('namespace access: one call, narrowed, successful writes only', [(i['all'], i['acc'], i['r'], i['oc']) for i in it], [(False, [NS], '7d', 'success')])
     check('twelve this week, eight read: the eight lines, then See all to /audit', (c['extra'], c['kids'], len(c['lines']), c['footer']),
@@ -1677,14 +1691,17 @@ def _():
                     comps=[owned(placed('ledger', 'prod-us', 'TargetUnreachable'), 'bp-us'), owned(placed('checkout', 'prod-us', 'TargetUnreachable'), 'bp-us'), owned(placed('ok-one', 'prod-eu', 'Placed'), 'bp-eu')])
     cl = out['clusters']
     check('down: one row, no row per composition', [(r['title'], r['tag'], r['tone']) for r in cl['rows']],
-          [('Cluster prod-us is Down: Unreachable', 'Down', 'bad')])
+          [('prod-us is Down: Unreachable', 'Down', 'bad')])
     check('down: the reason is the shared map\'s, the message after it, the time is a browser token',
           [(r['meta'], r['body'], r['href'], r['cta']) for r in cl['rows']],
           [('2 compositions on it · Went down {ago:2026-11-30T10:00:00Z}', 'target discovery failed: dial tcp', f'/clusters/{NS}/prod-us', 'Open cluster')])
     check('down: counts', (cl['total'], cl['down'], cl['attention'], cl['groups'], cl['tone']), (3, 1, 1, 0, 'bad'))
     cards = cluster_cards(out)
+    check('down: the card names the key of its title, its tag and its button, so the three are said in the viewer\'s language',
+          [(r.get('titleKey'), r.get('titleParams', {}).get('name'), r.get('tagKey'), r.get('cardCtaKey')) for r in out['needs']['rows'] if r['source'] == 'clusters'],
+          [('app.shared.target-health.why-down', 'prod-us', 'app.clusters.pill.down', 'app.clusters.overview.open-cluster')])
     check('down: one red card to the cluster, listed among the others', [(c['primaryText'], c['navigateTo'], c['color'], c['cardCta']) for c in cards],
-          [('Cluster prod-us is Down: Unreachable', f'/clusters/{NS}/prod-us', 'red', 'Open cluster')])
+          [('prod-us is Down: Unreachable', f'/clusters/{NS}/prod-us', 'red', 'Open cluster')])
     check('down: the card offers Edit credentials for the target the row names, in the cluster page\'s own form',
           ([(r.get('label'), r.get('editNs'), r.get('editName'), r.get('labelKey')) for r in out['needs']['rows'] if r['source'] == 'clusters']),
           [('Edit credentials', NS, 'prod-us', 'app.dashboard.needs.edit-credentials')])
@@ -1706,7 +1723,7 @@ def _():
     names6 = [t[0] for t in page(out)['strip']]
     check('down: the clusters tile is the last, and every tile present keeps the canvas order (the order the sources are listed in does not decide it)', (names6[-1], names6 == [c for c in canon if c in names6]), ('Clusters needing attention', True))
     check('control (fails on the old listing order): agents come before compositions, which the old order had the other way round', ('Agent gateway gaps' in names6, (names6.index('Agent gateway gaps') < names6.index('Compositions not Ready')) if 'Agent gateway gaps' in names6 else None), (True, True))
-    check('down: the prompt names it', 'Cluster prod-us is Down' in page(out)['ask'][1], True)
+    check('down: the prompt names it', 'prod-us is Down' in page(out)['ask'][1], True)
     # NO CLOCK: nothing the clusters block computes reads `now` (the result is cached with now frozen).
     ra = open(os.path.join(REPO, 'helm', 'dashboard-page', 'templates', 'restaction.dashboard-inbox.yaml'), encoding='utf-8').read()
     section = ra[ra.index('# ── clusters:'):ra.index('| { total: ($tg')]
@@ -1771,7 +1788,7 @@ def _():
                   target('c', ready='Unknown', reason='Probing')], [])
     check('below the floor and not ready are rows; Ready=Unknown is not',
           [(r['title'], r['tag'], r['tone'], r['meta']) for r in bad['clusters']['rows']],
-          [('Cluster a runs v1.35.2, below the 1.36 floor', 'Below 1.36', 'warn', ''), ('Cluster b is not ready: Credential rejected', 'Not ready', 'warn', 'Became not ready {ago:2026-11-30T10:00:00Z}')])
+          [('a runs v1.35.2, below the 1.36 floor', 'Below 1.36', 'warn', ''), ('b is not ready: Credential rejected', 'Not ready', 'warn', 'Became not ready {ago:2026-11-30T10:00:00Z}')])
 
 
 @case('remote deploy: CredentialsNotExplicit is named, an unknown reason is the message, a healthy cluster is no row')
@@ -1781,7 +1798,7 @@ def _():
                   target('ok')], [])
     check('the row names the reason with its own words; an unknown reason says its message; the healthy one has no row',
           sorted((r['title'], r['tag']) for r in bad['clusters']['rows']),
-          [('Cluster e is Down: Credential not in the Secret', 'Down'), ('Cluster f is Down: a reason from the future', 'Down')])
+          [('e is Down: Credential not in the Secret', 'Down'), ('f is Down: a reason from the future', 'Down')])
 
 
 @case('remote deploy: no KubernetesTargets, an older core-provider, a failed read, a closed gate')
@@ -1794,7 +1811,7 @@ def _():
     check('the kind is not served (404): not installed, absent, never "could not be read"', ([s['key'] for s in absent['sources']].count('clusters'), absent['clusters']), (0, None))
     old = remote([target('prod-us', conn='Down', ready='False', reason='Unreachable')], [placed('a', 'prod-us', None), placed('b', None, None)])
     check('older core-provider (no placement): the cluster row stands, with no count it cannot know',
-          [(r['title'], r['meta']) for r in old['clusters']['rows']], [('Cluster prod-us is Down: Unreachable', 'Went down {ago:2026-11-30T10:00:00Z}')])
+          [(r['title'], r['meta']) for r in old['clusters']['rows']], [('prod-us is Down: Unreachable', 'Went down {ago:2026-11-30T10:00:00Z}')])
     broken = remote([], [], errors={'targetsError': [{'code': 403, 'reason': 'Forbidden', 'message': 'kubernetestargets is forbidden'}]})
     check('a failed read is never quiet: its own card, its tile is "—", nothing claims the clusters are fine',
           ([(c['primaryText'], c['secondaryText'], c['color']) for c in cluster_cards(broken)],
@@ -1865,7 +1882,7 @@ def _():
     check('not Ready is left alone: Unknown is not a failure', out['compositions']['notReady'], 0)
     check('on it: the Down cluster row counts the one its owner puts there; the unlabelled one is on no cluster, the other cluster\'s is not counted',
           [(r['title'], r['meta']) for r in out['clusters']['rows']],
-          [('Cluster cluster-b is Down: Unreachable', '1 composition on it · Went down {ago:2026-11-30T10:00:00Z}')])
+          [('cluster-b is Down: Unreachable', '1 composition on it · Went down {ago:2026-11-30T10:00:00Z}')])
     # Labels only (an older core-provider writes no placement): the definition's cluster, read as the list reads it.
     out = with_defs(defs, targets=targets, comps=[labelled('comp-a', 'def-a'), labelled('comp-b', 'def-b')])
     tiles = {t['key']: t['value'] for t in out['health']['tiles']}
@@ -1898,7 +1915,7 @@ def _():
     out = remote([target(f'c{i}', conn='Down', ready='False', reason='Unreachable') for i in range(7)], [])
     cards = cluster_cards(out)
     check('seven Down clusters: five cards and one that says how many more', [(c['primaryText'], c['navigateTo']) for c in cards][-2:],
-          [('Cluster c4 is Down: Unreachable', f'/clusters/{NS}/c4'), ('2 more remote-deploy problems', '/clusters')])
+          [('c4 is Down: Unreachable', f'/clusters/{NS}/c4'), ('2 more remote-deploy problems', '/clusters')])
     check('seven Down clusters: the tile counts all seven', [r for r in page(out)['strip'] if r[0] == 'Clusters needing attention'],
           [('Clusters needing attention', '7', 'of 7 clusters', 'red')])
 

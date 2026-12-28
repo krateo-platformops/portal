@@ -147,6 +147,11 @@ def shapes(toks, whole=True):
     return out
 
 
+def program(expr):
+    """the tokens of the program that OUTPUTS: what follows the last `;` outside every bracket and if. A literal inside a definition is a definition's, not the field's"""
+    return split_top(tokens(expr), {('sym', ';')})[-1]
+
+
 def obj_pairs(body):
     pairs = []
     for part in split_top(body, {('sym', ',')}):
@@ -318,7 +323,7 @@ def analyse(run, crds, doc, ras):
         expr = str(entry.get('expression', '')).strip()
         if expr.startswith('${') and expr.endswith('}'):
             expr = expr[2:-1]
-        run.walk(tokens(expr), node, (name, fp, fp), rafilt, ar.get('name', ''))
+        run.walk(program(expr), node, (name, fp, fp), rafilt, ar.get('name', ''))
 
 
 def controls():
@@ -342,10 +347,11 @@ def controls():
         ('a value in range', '{ label: "x", color: (if .a == "gold" then "red" else "blue" end) }'),
         ('a comparison is not an output', '{ label: "x", color: (if .a == "gold" then "red" else "blue" end) }'),
         ('a merge is not whole', '{ color: "red" } + { label: "x" }'),
+        ('a definition is not an output', 'def rows($a; $b): (.c // []) + (if .d then [ { color: "gold" } ] else [] end); { label: "x", color: "red" }'),
     ]
     for label, expr, filt, tier, want in cases:
         run = Run()
-        run.walk(tokens(expr), schema, ('control', 'fp', 'fp'), '{ ' + filt + ' }' if filt else '', 'RA')
+        run.walk(program(expr), schema, ('control', 'fp', 'fp'), '{ ' + filt + ' }' if filt else '', 'RA')
         hits = (run.tier1 if tier == 1 else run.tier2)
         other = (run.tier2 if tier == 1 else run.tier1)
         if not any(h[3] == want for h in hits) or any(h[3] == want for h in other):

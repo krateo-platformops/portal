@@ -321,6 +321,8 @@ spec:
     {{/* The definitions stage (`crds`) now names each served kind with its version and plural resource: a composition's plural is the entry for ITS kind and version (exact within the composition group), empty when none matches, so nothing ever builds a resource name from a guess. */}}
     {{/* THE KINDS THE PLURAL IS READ FROM: the definitions the caller may list (`crds`) and the kinds found by discovery (`sharedKinds`, which carry the kind). A person who may list no definition has an empty `crds`, and with it no plural for a composition they were only shared: no review of their right to change it, and "Change its values" stayed. */}}
     | (((.crds // []) | if type == "array" then . else [] end) + (((.sharedKinds // []) | flatten) | map(select(type == "object" and (.kind // "") != "")))) as $served
+    {{/* NO BLUEPRINT THE PERSON CAN SEE: the definitions stage (`crds`, a userAccessFilter list that snowplow reads as its own account and narrows to what the caller may list) answered, and the answer is an EMPTY list. A person who may list none gets exactly that, no error, the same as a platform with none installed, so "Create another" (a link to the blueprints) would lead nowhere for either. A failed or missing answer claims nothing: the card stays (`first.noBlueprint` is false). The same stage the plurals of the first composition come from; no extra read. */}}
+    | ((((.crds // null) | type == "array" and length == 0)) and ((((.crdsError // null) | (. != null and . != [] and . != "")) | not))) as $noBp
     {{/* Only the person's own compositions: one in a platform Namespace (tenancy.platformNamespaces) is not their first, their newest, or their Ready one, and is not counted in `owned`
          (the same rule as dashboard-layout's `owned`; Health keeps counting all of them). */}}
     {{/* THE ADDRESS OF THE CARD'S DELETE: the version the composition is ON (its label), when that version is served for its kind (the `labelServed` discovery), else the version it was read at.
@@ -358,7 +360,7 @@ spec:
         {{/* The platform's namespaces unread (tenancy.platformStage) is a failed read too: the compositions of the unlabelled platform namespaces would count as the person's own, so no figure comes from it. */}}
         compositionsFailed: ([ ({{ include "portal.compositionsRead" . }}).errors[] ]{{ if eq (include "tenancy.tenantsBy" .) "label" }} + [ (.platformCrdsError // empty), (.platformNsError // empty) ]{{ end }} | map(select(. != null and . != [] and . != "")) | length > 0),
         defaultGuide: guideSteps($rolls),
-        first: ($focus | if . == null then null else . + { may: $may, card: (if .ro.phase == "failed" then "failed" elif .ro.phase == "ready" then "ready" elif (["submitted", "accepted", "installing", "converging"] | any(. == $focus.ro.phase)) then "creating" else null end) } end),
+        first: ($focus | if . == null then null else . + { may: $may, noBlueprint: $noBp, card: (if .ro.phase == "failed" then "failed" elif .ro.phase == "ready" then "ready" elif (["submitted", "accepted", "installing", "converging"] | any(. == $focus.ro.phase)) then "creating" else null end) } end),
         steps: $out,
         counts: { done: ([ $chk[] | select(.done) ] | length), checkable: ($chk | length), unread: ([ $chk[] | select(.unread) ] | length) },
         allDone: (($chk | length) > 0 and ($chk | all(.[]; .done))),

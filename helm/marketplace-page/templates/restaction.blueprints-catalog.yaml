@@ -178,6 +178,8 @@ spec:
     # THE PUBLISHED LIST BEFORE THE MERGE (levelDefs, _levels.tpl): the tested versions, and whether it is the new list (any entry carries a maturity) or the old one.
     # Read BEFORE withLive, which turns an absent index into an empty object: a null index is an unread one.
     (.catalog == null) as $catNull
+    # A LATER REFRESH FAILED and the good list is kept: the moment of the list shown, for one line under the count.
+    | ((.catalogStatus | if type == "object" then . else {} end) | if .result == "Failed" then (.updatedAt // "") else "" end) as $staleSince
     # THE LIST NOT YET READ FROM THE LIVE INDEX (liveUnfetched): what the snapshot holds is shown, and nothing is called absent.
     | liveUnfetched as $unfetched
     | (.operators == null) as $opsNull
@@ -404,6 +406,8 @@ spec:
          "Help me choose operators to install on this platform: the Marketplace lists " + ($shown | length | tostring) + " operators"
          + (if $installError != "" then " (which are installed here could not be read: " + $installError + ")." else ", " + ($inst | length | tostring) + " of them installed here." end)
          + " Which should I install, and why?"
+       elif $unfetched then
+         "The Marketplace catalog could not be read: " + (if ($indexErrors | length) > 0 then ($indexErrors | join("; ")) else "the blueprints index could not be read" end) + ". Explain what that means and what to check."
        elif ($cards | length) == 0 and ($indexErrors | length) > 0 then
          "The Marketplace catalog could not be read: " + ($indexErrors | join("; ")) + ". Explain what that means and what to check."
        else
@@ -434,14 +438,15 @@ spec:
     # the list could not be read completely. Only a part that was read and is empty (never fetched) shows the snapshot with no note.
     | (liveErr != null) as $partsRefused
     | (if $section == "operators" then ($opsNull and ($operators | length) == 0) else ($catNull and ($outcomes | length) == 0) end) as $sectionUnread
-    # While the list is unread, a tab with nothing to show says that sentence in place of "no blueprint is declared" or "nothing matches", and draws no empty grid.
-    | ($section != "operators" and $unfetched and ($sectionUnread | not) and ($shown | length) == 0) as $nothingYet
-    | (if $sectionUnread then { key: "app.marketplace.grid.unread-title", params: {} } elif $nothingYet then { key: "app.marketplace.grid.unread-part", params: { part: "blueprints" } } else $countLine end) as $countLine
+    # NOTHING readable has its own sentence and draws no grid. Something readable but all hidden (community) keeps the count line that says so, with the note.
+    | ($section != "operators" and $unfetched and ($sectionUnread | not) and ($outcomes | length) == 0) as $nothingYet
+    | (if $sectionUnread then { key: "app.marketplace.grid.unread-title", params: {} } elif $nothingYet then { key: "app.marketplace.grid.unread-none", params: {} } else $countLine end) as $countLine
     # THE NOTE BELONGS TO THE TAB WHOSE INDEX WAS NOT READ: the Blueprints tab lists from the blueprints index and the Operators tab from the operators index, so the other tab is complete.
     | (if $sectionUnread then { key: "app.marketplace.grid.unread-text", params: {} }
        elif $nothingYet then { key: "", params: {} }
        elif $section == "operators" and $opsNull then { key: "app.marketplace.grid.unread-part", params: { part: "operators" } }
        elif $section != "operators" and ($catNull or $partsRefused or $unfetched) then { key: "app.marketplace.grid.unread-part", params: { part: "blueprints" } }
+       elif $section != "operators" and $staleSince != "" then { key: "app.marketplace.catalog.not-refreshed", params: { moment: ("{moment:" + $staleSince + "}") } }
        else { key: "", params: {} } end) as $indexNote
     | {
         askHref: (qstr($params) | . + (if test("\\?") then "&" else "?" end) + "ask=" + ($prompt | @uri)),

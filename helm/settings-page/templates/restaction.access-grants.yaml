@@ -51,11 +51,30 @@ spec:
           | { name: (.metadata.name // ""),
               namespace: (.metadata.namespace // ""),
               rules: (.rules // []) } ]
+    {{/* MAY THE CALLER CHANGE THE GRANT SHOWN? patch on THAT Role in ITS namespace (an `access` stage: the caller's own RBAC, nothing is written). Asked over the whole cluster it
+         was a no for everybody but a cluster administrator. No answer is not a no: the form stays usable and the apiserver decides. */}}
+    - name: mayChange
+      dependsOn:
+        name: bindings
+        iterator: >-
+          [ ((.username // "") | ascii_downcase | gsub("[^a-z0-9-]"; "-")) as $s
+          | (if (.ns // "") != "" then .ns else {{ .Release.Namespace | quote }} end) as $ns
+          | ([ (.bindings // [])[] | select(.subject == $s and .namespace == $ns) ] | first) // empty
+          | { namespace: .namespace, name: .roleName } | select(.namespace != "" and .name != "") ]
+      continueOnError: true
+      errorKey: mayChangeError
+      access:
+        verb: patch
+        group: rbac.authorization.k8s.io
+        resource: roles
+        namespace: ${ .namespace }
+        name: ${ .name }
   {{/* Join each binding to its Role's rules and summarize the rules server-side */}}
   {{/* ("verb/verb on resource,resource (group)" per rule). The ACTIVE-namespace */}}
   {{/* pair (.current) feeds the revoke button's DELETE refs. */}}
   filter: >
     {{- include "portal.readFailureDefs" . | nindent 4 }}
+    {{- include "portal.accessAnswerDefs" . | nindent 4 }}
     def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-");
     {{/* A read that failed is not "no grants". A 404 on a list is not a failure (the kind is not served: nothing to list), */}}
     {{/* anything else, a 403 first, is: the rows below would be empty for a reason the page cannot tell. */}}
@@ -85,6 +104,7 @@ spec:
           or (([ $roles[] | select(.namespace == $ns and .name == ($cur.roleName // "")) ] | length) == 0))) as $grantUnread
     | {
       unread: $grantUnread,
+      mayChange: (accessVerdict(.mayChange) != false),
       username: (.username // ""),
       ns: $ns,
       grants: $grants,

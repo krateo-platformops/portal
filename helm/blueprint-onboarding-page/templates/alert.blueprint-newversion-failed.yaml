@@ -20,7 +20,8 @@ spec:
     description: "Nothing was submitted. Check the version, then try again."
     details: ""
   widgetDataTemplate:
-  {{/* A refusal with a catalog key of its own (a critical-actions declaration that is not valid) is the description, in the reader's language; `details` then carries the title only. */}}
+  {{/* The key is computed and the text beside it is the fallback (no static descriptionKey, which would cover the computed text). A refusal with a catalog key of its own (a critical-actions
+     declaration that is not valid) is the description, in the reader's language; `details` then carries the title only. */}}
   - forPath: description
     expression: '${ if (.update.failure.summaryKey // "") != "" then .update.failure.summary else "Nothing was submitted. Check the version, then try again." end }'
   - forPath: descriptionKey

@@ -157,6 +157,18 @@ def main():
     failed = jq(prog, {'mayCreate': CREATOR, 'alert': al, 'seriesError': [{'code': 500}]})
     if failed['available'] or failed['reason'] != 'failed' or failed['data']:
         f.append(f'a failed read: {failed["reason"]!r}')
+    # NO ANSWER IS NOT A NO: a check that gave no answer is a signal that could not be read (the note with Retry), never `denied`; the series
+    # is still not read for it (fails closed), and an explicit no stays `denied`. Controls: the explicit no, and the explicit yes.
+    unanswered = jq(prog, {'alert': al, 'mayCreateError': [{'code': 500}]})
+    no_key = jq(prog, {'alert': al})
+    explicit_no = jq(prog, {'alert': al, 'mayCreate': [{'allowed': False}]})
+    for label, o in (('the check failed', unanswered), ('no check result at all', no_key)):
+        if o['available'] or o['data'] or o['reason'] != 'failed':
+            f.append(f'{label}: reason {o["reason"]!r}, available {o["available"]} (want a failed read, nothing drawn)')
+    if explicit_no['reason'] != 'denied' or explicit_no['available'] or explicit_no['data']:
+        f.append(f'an explicit no: reason {explicit_no["reason"]!r} (want denied: the control must differ from no answer)')
+    if jq(it, {'name': 'a1', 'namespace': 'team-a', 'alert': {'metadata': {'name': 'a1'}, 'spec': {'threshold': 5, 'interval': '5m'}}, 'mayCreateError': [{'code': 500}]}):
+        f.append('the telemetry is queried although the check gave no answer (the gate must fail closed)')
     na = jq(prog, {'mayCreate': CREATOR, 'alert': dict(al, spec={'metricRef': {'name': 'cpu'}, 'interval': '5m'})})
     if na['available'] or na['reason'] != 'metric':
         f.append(f'a metric alert: {na["reason"]!r}')

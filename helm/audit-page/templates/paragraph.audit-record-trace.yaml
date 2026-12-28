@@ -1,4 +1,4 @@
-{{/* The record has no kept trace (the drawer's note; audit-record-trace-restricted is the one for a trace kept but not the caller's to open). */}}
+{{/* No trace has arrived for the record; for a new one it can still come (the drawer's note; audit-record-trace-restricted is the one for a trace kept but not the caller's to open). */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -10,8 +10,8 @@ spec:
   {{/* The page's params (F6) and the row's own values, which the Table's View record action passes as request extras. */}}
   keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, auditSignins, recTime, recUser, recAction, recRawAction, recResource, recResourceBase, recResourceServer, recMemberGroup, recName, recNamespace, recOutcome, recCode, recGroup, recDenial, recStatus, recMethod, recGrant, recApprover, recIdpClient, recIdpCred, recIdpFields, recIdpBroker, recIdpAccount, recSubresource, recIncomplete, recRid, recPhase, recTraceKept, recTraceId]
   widgetData:
-    text: No trace was kept for this record.
-    textKey: app.audit.drawer.trace-none
+    text: No trace has arrived for this record. For a new record it can take a minute; reload the page then.
+    textKey: app.audit.drawer.trace-not-arrived
     type: secondary
   resourcesRefs:
     items: []
