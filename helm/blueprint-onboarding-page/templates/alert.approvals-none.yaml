@@ -1,0 +1,14 @@
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: approvals-none
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: []
+  widgetData:
+    type: success
+    showIcon: true
+    title: Nothing is waiting for approval
+    titleKey: app.blueprint-onboarding.waiting.none

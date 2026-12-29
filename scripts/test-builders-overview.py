@@ -80,7 +80,7 @@ RECORDS = {'items': [
 ]}
 
 
-def local_resource(publish, builder, failed=False, days=3, message='the branch builder/x already exists', reg=False):
+def local_resource(publish, builder, failed=False, days=3, message='create failed: made-up refusal', reg=False):
     if reg:
         lr = tbi.local_resource(publish, builder, 'compositiondefinition.yaml', '/',
                                 tbi.registration_file(publish[8:], f'oci://ghcr.io/krateo-blueprints/{publish[8:]}', '0.1.0'))
@@ -88,7 +88,8 @@ def local_resource(publish, builder, failed=False, days=3, message='the branch b
         lr = tbi.local_resource(publish, builder, 'Chart.yaml')
     lr['metadata']['creationTimestamp'] = ago(days)
     if failed:
-        lr['status']['conditions'] = [{'type': 'Synced', 'status': 'False', 'reason': 'ReconcileError', 'message': message}]
+        lr['status']['conditions'] = [{'type': 'Ready', 'status': 'False', 'reason': 'Creating'},
+                                      {'type': 'Synced', 'status': 'False', 'reason': 'ReconcileError', 'message': message}]
     return lr
 
 
@@ -139,7 +140,7 @@ def overview(key, extras=None, username='admin', **override):
 
 
 def rows(out):
-    return out['cardsHead'] + out['cardsDrafts'] + out['cardsTail']
+    return out['cardsHeadLead'] + out['cardsHead'] + out['cardsDraftsLead'] + out['cardsDrafts'] + out['cardsTailLead'] + out['cardsTail']
 
 
 def by_name(out):
@@ -159,12 +160,12 @@ def check_states_and_sources():
            sorted(t), sorted(['vendor-contracts', 'release-calendar', 'finops-weekly', 'old-landing', 'feat: incident-wall',
                               'team-costs', 'onboarding-hub']))
     expect(f, 'portal: states', {n: r['color'] for n, r in t.items()},
-           {'vendor-contracts': 'red', 'release-calendar': 'blue', 'finops-weekly': 'violet', 'old-landing': 'magenta',
+           {'vendor-contracts': 'orange', 'release-calendar': 'blue', 'finops-weekly': 'violet', 'old-landing': 'magenta',
             'feat: incident-wall': 'blue', 'team-costs': 'olive', 'onboarding-hub': 'gray'})
     expect(f, 'portal: an open change request says so, never PR', t['release-calendar']['label'], 'Change request open')
-    expect(f, 'portal: the source keeps its word', t['vendor-contracts']['label'], 'Publish failed')
-    expect(f, 'portal counts', {k: out['counts'][k] for k in ('failed', 'ready', 'draft', 'review', 'merged', 'closed', 'attention', 'all')},
-           {'failed': 1, 'ready': 1, 'draft': 1, 'review': 2, 'merged': 1, 'closed': 1, 'attention': 3, 'all': 7})
+    expect(f, 'portal: the source keeps its word, and says how far it got', t['vendor-contracts']['label'], 'Waiting · 0 of 1')
+    expect(f, 'portal counts', {k: out['counts'][k] for k in ('failed', 'waiting', 'ready', 'draft', 'review', 'merged', 'closed', 'attention', 'all')},
+           {'failed': 0, 'waiting': 1, 'ready': 1, 'draft': 1, 'review': 2, 'merged': 1, 'closed': 1, 'attention': 3, 'all': 7})
     bp = by_name(overview('blueprint', {'state': 'all'}))
     expect(f, 'blueprint: merged without a CD and with no registration file is merged; registered is live',
            {n: (r['label'], r['color']) for n, r in bp.items() if n in ('redis-cache', 'kafka-topic', 'postgres-ha')},
@@ -195,9 +196,9 @@ def check_chips_and_routes():
     out = overview('portal', {'range': '7d', 'q': ''})
     chips = [(c['label'], c['count'], c['active']) for c in out['stateChips']]
     expect(f, 'chips: Needs attention by default, then each state in triage order, then All', chips,
-           [('Needs attention', 3, True), ('Failed', 1, False), ('Ready to publish', 1, False), ('Draft', 1, False),
+           [('Needs attention', 3, True), ('Waiting', 1, False), ('Ready to publish', 1, False), ('Draft', 1, False),
             ('Change request open', 2, False), ('Merged', 1, False), ('Closed', 1, False), ('All', 7, False)])
-    expect(f, 'a chip keeps the range', out['stateChips'][1]['route'], '/portal-builder?state=failed&range=7d')
+    expect(f, 'a chip keeps the range', out['stateChips'][1]['route'], '/portal-builder?state=waiting&range=7d')
     expect(f, 'the default range is not written', overview('portal')['stateChips'][-1]['route'], '/portal-builder?state=all')
     table = overview('blueprint', {'view': 'table', 'q': 'redis'})
     expect(f, 'view chips keep the state and the search',
@@ -226,10 +227,10 @@ def check_full_list_shows_all():
     expect(f, 'Summary with no ?state still defaults to Needs attention', (out['state'], out['matched'], act(out)), ('attention', 3, ['Needs attention']))
     expect(f, 'Summary with no ?state -> Full list: no ?state, so All', vc(out),
            [('Summary', True, '/portal-builder'), ('Full list', False, '/portal-builder?view=table')])
-    out = overview('portal', {'view': 'table', 'state': 'failed'})
-    expect(f, 'Full list with ?state=failed: the picked state applies and is active', (out['matched'], act(out)), (1, ['Failed']))
+    out = overview('portal', {'view': 'table', 'state': 'waiting'})
+    expect(f, 'Full list with ?state=waiting: the picked state applies and is active', (out['matched'], act(out)), (1, ['Waiting']))
     expect(f, 'an explicit state is kept across the switch, both ways', vc(out),
-           [('Summary', False, '/portal-builder?state=failed'), ('Full list', True, '/portal-builder?state=failed&view=table')])
+           [('Summary', False, '/portal-builder?state=waiting'), ('Full list', True, '/portal-builder?state=waiting&view=table')])
     out = overview('portal', {'view': 'table', 'state': 'attention'})
     expect(f, 'Full list with ?state=attention: Needs attention applies and is active', (out['matched'], act(out)), (3, ['Needs attention']))
     expect(f, 'Full list -> Summary: an explicit Needs attention is the Summary default, left out', vc(out)[0][2], '/portal-builder')
@@ -246,11 +247,11 @@ def check_figures():
     f = []
     out = overview('portal')
     stats = {s['title']: (s['value'], s['tone']) for s in out['stats']}
-    expect(f, 'portal figures', stats, {'Publish failed': ('1', 'failed'), 'Needs a step': ('0', 'action'), 'Change request open': ('2', 'review'),
+    expect(f, 'portal figures', stats, {'Publish failed': ('0', 'failed'), 'Needs a step': ('0', 'action'), 'Change request open': ('2', 'review'),
                                         'Drafts': ('2', 'draft'), 'Merged': ('1', 'merged')})
     look = {s['title']: (s['color'], s['highlight']) for s in out['stats']}
     expect(f, 'colour and highlight are the data\'s: only a non-zero alarm is coloured and stands out', look,
-           {'Publish failed': ('red', True), 'Needs a step': ('', False), 'Change request open': ('', False),
+           {'Publish failed': ('', False), 'Needs a step': ('', False), 'Change request open': ('', False),
             'Drafts': ('', False), 'Merged': ('', False)})
     cap = {s['title']: s['caption'] for s in out['stats']}
     expect(f, 'oldest open', cap['Change request open'], 'oldest open {age:' + ago(12) + '}')
@@ -267,6 +268,26 @@ def check_figures():
     return f
 
 
+def check_a_blocking_reason_is_failed():
+    """No provider reason blocks a publish today, so the red path is reached with a made-up one put into the rule."""
+    f = []
+    spec = CH.get('RESTAction', 'portal-builder-overview')['spec']
+    saved = spec['filter']
+    expect(f, 'the rule is where the test puts the reason', saved.count('def blockingReasons: [];'), 1)
+    spec['filter'] = saved.replace('def blockingReasons: [];', 'def blockingReasons: ["ReconcileError"];')
+    try:
+        out = overview('portal')
+        stat = out['stats'][0]
+        expect(f, 'a publish that cannot go on is a red figure that opens its chip',
+               (stat['title'], stat['value'], stat['color'], stat['highlight'], stat['route']),
+               ('Publish failed', '1', 'red', True, '/portal-builder?state=failed'))
+        expect(f, 'and a red card saying how far it got', (out['cardsHead'][0]['label'], out['cardsHead'][0]['color']),
+               ('Publish failed · 0 of 1', 'red'))
+    finally:
+        spec['filter'] = saved
+    return f
+
+
 def check_cards():
     f = []
     out = overview('portal', {'state': 'all'})
@@ -274,11 +295,17 @@ def check_cards():
            ['vendor-contracts', 'team-costs', 'onboarding-hub', 'release-calendar', 'feat: incident-wall', 'finops-weekly', 'old-landing'])
     expect(f, 'only drafts in the drafts list', [r['name'] for r in out['cardsDrafts']], ['team-costs', 'onboarding-hub'])
     d = out['cardsDrafts'][0]
+    parts = ('Head', 'Drafts', 'Tail')
+    expect(f, 'one card to a row: no list is split', [out[f'cards{p}Lead'] for p in parts], [[], [], []])
+    bp = overview('blueprint', {'state': 'all'})
+    expect(f, 'two to a row: every list is even, and an odd one gave its first card a row of its own',
+           [(len(bp[f'cards{p}']) % 2, len(bp[f'cards{p}Lead']) <= 1) for p in parts], [(0, True)] * 3)
+    expect(f, 'CONTROL: the fixture has an odd list', any(bp[f'cards{p}Lead'] for p in parts), True)
     expect(f, 'a draft card resumes its record', (d['href'], d['recordName'], d['cta']),
            ('/portal-builder/compose?resume=draft-page-admin-team-costs', 'draft-page-admin-team-costs', 'Publish'))
     head = out['cardsHead'][0]
-    expect(f, 'a failed publish says why', (head['label'], head['icon'], head['description']),
-           ('Publish failed', 'fa-triangle-exclamation', 'The branch builder/x already exists.'))
+    expect(f, 'a waiting publish says why', (head['label'], head['icon'], head['description']),
+           ('Waiting · 0 of 1', 'fa-clock', 'Some files couldn’t be written yet. The platform keeps trying.'))
     rest = CH.get('Listy', 'portal-builder-cards-drafts')['spec']['widgetData']['actions']['rest'][0]
     target = next(r for r in CH.get('Listy', 'portal-builder-cards-drafts')['spec']['resourcesRefs']['items'] if r['id'] == rest['resourceRefId'])
     name = tbi.jq(rest['payloadToOverride'][0]['value'][2:-1].strip(), {'json': d})
@@ -286,7 +313,7 @@ def check_cards():
            (rest['requireConfirmation'], target['verb'], target['resource'], name, rest['payloadToOverride'][1]['value']),
            (True, 'DELETE', 'configmaps', 'draft-page-admin-team-costs', SANDBOX))
     # BLD-1: every DELETE of a draft carries the same label and opens a confirmation in the action's own words.
-    for name in [d['metadata']['name'] for d in CH.docs if d['kind'] == 'Listy' and (d['metadata']['name'].startswith('my-drafts-') or d['metadata']['name'].endswith('-builder-cards-drafts'))]:
+    for name in [d['metadata']['name'] for d in CH.docs if d['kind'] == 'Listy' and (d['metadata']['name'].startswith('my-drafts-') or d['metadata']['name'].endswith(('-builder-cards-drafts', '-builder-cards-drafts-lead')))]:
         w = CH.get('Listy', name)['spec']['widgetData']
         act = next(a for a in w['actions']['rest'] if a['id'] == 'discard')
         conf = act.get('confirmation', {})
@@ -343,9 +370,9 @@ def check_search_and_charts():
     expect(f, 'waiting longest, oldest first', [w['name'] for w in out['waiting']],
            ['feat: incident-wall', 'release-calendar', 'team-costs', 'vendor-contracts'])
     expect(f, 'by state', out['byState'], [{'state': s, 'count': c} for s, c in
-                                          (('Failed', 1), ('Ready to publish', 1), ('Draft', 1), ('Change request open', 2), ('Merged', 1), ('Closed', 1))])
+                                          (('Waiting', 1), ('Ready to publish', 1), ('Draft', 1), ('Change request open', 2), ('Merged', 1), ('Closed', 1))])
     expect(f, 'the donut\'s legend holds only the states it draws, each in the cards\' colour', out['byStateColors'],
-           {'Failed': 'red', 'Ready to publish': 'olive', 'Draft': 'gray', 'Change request open': 'blue', 'Merged': 'violet', 'Closed': 'magenta'})
+           {'Waiting': 'orange', 'Ready to publish': 'olive', 'Draft': 'gray', 'Change request open': 'blue', 'Merged': 'violet', 'Closed': 'magenta'})
     cards = {r['name']: r['color'] for r in rows(overview('portal', {'state': 'all'}))}
     expect(f, 'one state, one colour: card and slice', (cards['team-costs'], cards['finops-weekly']), ('olive', 'violet'))
     # CHART-1/CHART-3: the bucket that holds now is still filling (partial); time to merge has every bucket
@@ -475,7 +502,7 @@ def check_what_the_old_pages_had():
     expect(f, 'a bar opens the view', bars.get('navigateTo'), '/controller-builder?view=restdefs')
     # 3. Why a publish failed, in the Full list too.
     why = {r['name']: r['why'] for r in overview('portal', {'state': 'all', 'view': 'table'})['table']}
-    expect(f, 'a failed row says why', why['vendor-contracts'], 'The branch builder/x already exists.')
+    expect(f, 'a waiting row says why', why['vendor-contracts'], 'Some files couldn’t be written yet. The platform keeps trying.')
     expect(f, 'any other row is blank', why['release-calendar'], '')
     cols = [c['valueKey'] for c in CH.get('Table', 'portal-builder-table')['spec']['widgetData']['columns']]
     expect(f, 'the Full list has a Why column', cols[:3], ['name', 'status', 'why'])
@@ -486,14 +513,23 @@ def check_what_the_review_asked():
     """portal#510's review: each case the first version got wrong."""
     f = []
     t = lambda out: by_name(out)
-    # A failed blueprint publish: why, without the response body, and the refused file to open.
-    body = ('POST https://api.github.com/repos/krateo-blueprints/broken-bp/git/refs: 422 Unprocessable Entity '
-            '{"message":"Reference already exists","documentation_url":"https://docs.github.com"}')
-    pubs = {'items': PUBLISHES + [local_resource('publish-broken-bp', 'blueprint', failed=True, days=0.5, message=body)]}
-    row = t(overview('blueprint', {'state': 'all'}, publishes=pubs))['broken-bp']
-    expect(f, 'a failed blueprint says why, without the body, and opens the refused file', (row['label'], row['why'], row['href']),
-           ('Publish failed', 'POST https://api.github.com/repos/krateo-blueprints/broken-bp/git/refs: 422 Unprocessable Entity.',
-            f'/resources/{tbi.NS}/git.krateo.io/v1alpha1/localresources/publish-broken-bp-Chart.yaml-root'))
+    # A publish with no change request yet. Not synced is a wait that needs attention, with the provider's sentence and
+    # the file to open; neither that nor publishing is "In review".
+    refused = f'/resources/{tbi.NS}/git.krateo.io/v1alpha1/localresources/publish-slow-bp-Chart.yaml-root'
+    for what, synced, want in [
+        ('not synced yet', [], ('Publishing · 0 of 1', 'The files are being written to the branch.', '', False)),
+        ('not synced, the provider keeps trying', [{'type': 'Synced', 'status': 'False', 'reason': 'MadeUp', 'message': 'observe failed: something made up'}],
+         ('Waiting · 0 of 1', 'Some files couldn’t be written yet. The platform keeps trying.', refused, True)),
+    ]:
+        slow = local_resource('publish-slow-bp', 'blueprint', days=0.5)
+        slow['status']['conditions'] = [{'type': 'Ready', 'status': 'False', 'reason': 'MadeUp'}] + synced
+        pubs = {'items': PUBLISHES + [slow]}
+        out = overview('blueprint', {'state': 'all'}, publishes=pubs)
+        row = t(out)['slow-bp']
+        waits = 'slow-bp' in t(overview('blueprint', {'state': 'attention'}, publishes=pubs))
+        expect(f, f'{what}: label, sentence, link, needs attention', (row['label'], row['why'], row['href'], waits), want)
+        expect(f, f'{what}: counted under the same word as its pill, not in review',
+               [(c['label'], c['count']) for c in out['stateChips'] if c['label'] in ('Publishing', 'Waiting') and c['count']].count((want[0].split(' ')[0], 1)), 1)
     # A failed controller whose Ready kind needs credentials: the failure is its Why, not the note.
     broken = ctl.restdef('pets-store', 'pets', ready='False', gen='Store', synced='False')
     broken['status']['conditions'][-1]['message'] = 'cannot reach https://petstore.example.io: 401 Unauthorized <html><body>denied</body></html>'
@@ -560,7 +596,7 @@ def check_what_the_review_asked():
     return f
 
 
-CHECKS = [check_states_and_sources, check_what_the_review_asked, check_what_the_old_pages_had, check_drafts_are_the_callers, check_chips_and_routes, check_full_list_shows_all, check_figures, check_cards,
+CHECKS = [check_states_and_sources, check_what_the_review_asked, check_what_the_old_pages_had, check_drafts_are_the_callers, check_chips_and_routes, check_full_list_shows_all, check_figures, check_a_blocking_reason_is_failed, check_cards,
           check_search_and_charts, check_widgets_declare_the_page]
 
 CH = None
@@ -630,7 +666,11 @@ def check_onboarding_and_the_next_step():
     expect(f, 'CONTROL: certified and approved: counted once', (cert_rec['caption'], cert_rec['captionParams']), ('1 Approved here', {'count': 1}))
     expect(f, 'the Details cell no longer carries the English "in the marketplace"', ['marketplace' in (r.get('meta') or '') for r in rows(run({'items': []}))], [False] * len(rows(run({'items': []}))))
     tbl = CH.get('Table', 'blueprint-builder-table')['spec']['widgetData']['columns']
-    expect(f, 'the certification path column has a minimum width, so its heading is not cut', [c.get('minWidth', 0) >= 200 for c in tbl if c['valueKey'] == 'path'], [True])
+    # The publish sentence is long: its two columns wrap at a set width and the table takes the page's, not its content's.
+    # (The certification path heading is then whole without a minimum width of its own; seen in Italian at 1240.)
+    expect(f, 'the Details column wraps at a set width, and the table is not sized by its content',
+           ([(c.get('wrap'), c.get('width')) for c in tbl if c['valueKey'] == 'meta'], CH.get('Table', 'blueprint-builder-table')['spec']['widgetData']['fitContent']),
+           ([(True, 340)], False))
     expect(f, 'a merged row with a change request keeps the whole-row link as its step',
            (unread['redis-cache']['cta'], unread['redis-cache']['path']), ('Open change request', 'Community'))
     # The table: one button per row, drawn by the row's own cell.
@@ -672,7 +712,7 @@ def check_onboarding_and_the_next_step():
     expect(f, 'the canvas draws the figure as Change request open and the chip and the row as In review: the chip, the row and the card keep In review',
            (sorted({c['label'] for c in bpo['stateChips'] if 'review' in c['label'].lower() or 'request' in c['label'].lower()}), sorted({r['label'] for r in bpo['table'] if r['label'] in ('In review', 'Change request open')})),
            (['In review'], ['In review']))
-    expect(f, 'a to-onboard row is among the first cards and its button says Onboard', [(c['name'], c['cta']) for c in onb['cardsHead'] if c['name'] == 'kafka-topic'], [('kafka-topic', 'Onboard')])
+    expect(f, 'a to-onboard row is among the first cards and its button says Onboard', [(c['name'], c['cta']) for c in onb['cardsHeadLead'] + onb['cardsHead'] if c['name'] == 'kafka-topic'], [('kafka-topic', 'Onboard')])
     expect(f, 'the other hubs keep their table as it was', 'rowActions' in CH.get('Table', 'portal-builder-table')['spec']['widgetData'], False)
     return f
 

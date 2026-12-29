@@ -278,6 +278,18 @@ spec:
       group: rbac.authorization.k8s.io
       resource: rolebindings
       namespace: ${ .namespace }
+  {{/* Finishing a share writes its RoleBinding: asked in each namespace a shared pair lives in, not in the one the page is scoped to. */}}
+  - name: mayFinish
+    dependsOn:
+      name: sharedRoles
+      iterator: '[ (.sharedRoles // [])[] | {namespace: .namespace} ] | unique'
+    continueOnError: true
+    errorKey: mayFinishError
+    access:
+      verb: create
+      group: rbac.authorization.k8s.io
+      resource: rolebindings
+      namespace: ${ .namespace }
 {{- end }}
   filter: >
     {{- include "portal.readFailureDefs" $ctx | nindent 4 }}
@@ -294,6 +306,7 @@ spec:
     | ([]) as $roles
     | ([]) as $bindings
     | ([]) as $deniedNs
+    | ([]) as $unfinishableNs
     | ([]) as $errs
     | (false) as $unread
 {{- else }}
@@ -304,10 +317,12 @@ spec:
     | ([ ((.sharedRoles // []) | if type == "array" then . else [.] end)[] | objects ]) as $roles
     | ([ ((.sharedBindings // []) | if type == "array" then . else [.] end)[] | objects ]) as $bindings
     | ([ ((.mayRemove // []), (.mayRemoveBinding // [])) | [ . ] | flatten | .[] | objects | select(has("allowed") and .allowed != true) | .namespace ]) as $deniedNs
+    | ([ (.mayFinish // []) | [ . ] | flatten | .[] | objects | select(has("allowed") and .allowed != true) | .namespace ]) as $unfinishableNs
 {{- end }}
     | (shareBoundRole($bindings)) as $boundRole
     | (shareBoundName($bindings)) as $boundName
     | (shareDenied($deniedNs)) as $deniedBy
+    | (shareDenied($unfinishableNs)) as $unfinishableBy
     | (shareKinds($k)) as $kBy
     | def held($v): reduce ([ ($v // []) | [ . ] | flatten | .[] | objects | select(has("allowed")) ][]) as $a ({}; .[$a.namespace + "/" + $a.resource + "/" + $a.name] = ($a.allowed == true));
       held(.mayGet) as $hGet | held(.mayPatch) as $hPatch | held(.mayDelete) as $hDelete
@@ -315,8 +330,8 @@ spec:
       heldKind(.mayKindList) as $kList | heldKind(.mayKindPatch) as $kPatch | heldKind(.mayKindDelete) as $kDelete
     | (try ((.groupsCm.groups // "") | fromjson) catch null) as $map
 {{- if $fixed }}
-    | ({{ include "share.ops" (dict "ctx" $ctx "fixed" true "inert" false) | fromYamlArray | toJson }}) as $ops
-    | ({{ include "share.readFirst" (dict "ctx" $ctx "name" "composition-fresh-read" "picks" "@@C@@") | fromYaml | toJson }}) as $rf
+    | ({{ include "share.ops" (dict "ctx" $ctx "fixed" true "live" true "inert" false) | fromYamlArray | toJson }}) as $ops
+    | ({{ include "share.readFirst" (dict "ctx" $ctx "name" "composition-fresh-read" "live" true "picks" "@@C@@") | fromYaml | toJson }}) as $rf
 {{- end }}
     | {
 {{- if not $fixed }}
@@ -358,7 +373,8 @@ spec:
                      rights: (if ($r.verbs | index("delete")) != null then "delete" elif ($r.verbs | index("patch")) != null then "change" else "open" end),
                      state: shareState($boundRole; $r),
                      bindingElsewhere: shareElsewhere($boundName; $r),
-                     cannotRemove: ($deniedBy[($r.namespace | tojson)] == true) } ]
+                     cannotRemove: ($deniedBy[($r.namespace | tojson)] == true),
+                     cannotCreate: ($unfinishableBy[($r.namespace | tojson)] == true) } ]
                | sort_by(.namespace, .composition))
     }
 {{- if $fixed }}

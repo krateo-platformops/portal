@@ -1,0 +1,43 @@
+{{/* What waits for approval (the Approvals page): the onboarding records and the sandbox test results, both read as the caller. An approver needs `list` on the records
+     ConfigMaps for this; the blueprint-rollout side grants it, not this chart. A read that failed is said, and is never "nothing is waiting". */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: approvals-waiting
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  api:
+    - name: records
+      path: /api/v1/namespaces/{{ .Values.recordsNamespace }}/configmaps
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: recordsError
+      filter: '[ .records.items[]? | select((.metadata.name // "") | startswith("blueprint-record-")) | { name: (.metadata.name | ltrimstr("blueprint-record-")), data: ((.data // {}) | with_entries(select(.key | test("^(chart[.](version|digest|archiveDigest|by|at|metering|usage)|validated[.](version|digest)|approved[.](version|digest|metering|usage)|rejected[.](by|at|version|digest|reason))$")))) } ]'
+    - name: rollout
+      path: /api/v1/namespaces/krateo-system/configmaps/blueprint-rollout
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: rolloutError
+  filter: |
+    {{- include "portal.readFailureDefs" . | nindent 4 }}
+    {{- include "blueprint-onboarding.unfinishedDefs" . | nindent 4 }}
+    def failedWith($e): [ $e | if . == null then empty elif type == "array" then .[] else . end ];
+    ((.records | if type == "array" then . else null end)) as $records
+    | (([ (.rollout // empty) | [ . ] | flatten | .[] | objects | select(.kind == "ConfigMap") ] | first // {}) | (.data // {})) as $tests
+    | failedWith(.rolloutError) as $testErrors
+    | (($testErrors | length) > 0 and ([ $testErrors[] | objects | .code // empty ] | index(404)) == null) as $testsUnread
+    | (((.recordsError | errCause) != "") or $records == null or $testsUnread) as $unread
+    | ((.username // "") | if type == "string" then . else "" end) as $viewer
+    | (if $unread then [] else
+         [ unfinishedOf($records; $tests; false; $viewer)[] | select(.waits)
+           | { name, version, by, at, line, step, mine: (.openable == "true"), checkable: (if .openable == "true" then "false" else "true" end),
+               note: (if .openable == "true" then "Someone else has to approve it" else "" end),
+               noteKey: (if .openable == "true" then "app.blueprint-onboarding.progress.state-approve-mine" else "" end) } ]
+         | (map(select(.mine | not)) + map(select(.mine))) end) as $rows
+    | { unread: $unread, rows: $rows, count: ($rows | length) }

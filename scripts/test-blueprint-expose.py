@@ -163,15 +163,16 @@ def main():
     check('rollout unread: nothing is offered', (s['known'], s['canStage2']), (False, False))
     check('rollout 404 is normal', state(rollout=PASSED, errors={'rolloutError': [{'code': 404, 'message': 'not found'}]})['known'], True)
     # the tenant namespaces that could not be read are not "every tenant of the Stage 2 list was deleted" and not "0 tenants"
+    stage2_form = lambda s: 'blueprint-expose-form-stage-2' in [i['resourceRefId'] for i in tpl(DOCS[('Card', 'blueprint-expose-stage-2')], s, 'items')]  # noqa: E731
     TWO = {**PASSED, f'{NAME}.stage': 'selected', f'{NAME}.tenants': 'owner-0,owner-1'}
     for label, err in (('403', [{'code': 403, 'message': 'forbidden'}]), ('500', [{'code': 500, 'message': 'boom'}]), ('transport', ['dial tcp: connection refused'])):
         s = state(rollout=TWO, namespaces=[], selfservices={'items': []}, errors={'tenantNamespacesError': err})
-        check(f'tenant namespaces unread ({label}): nothing is said gone, nothing is offered, and why says what was not read',
-              (s['gone'], s['known'], s['canStage2'], s['canStage3'], s['why']), ([], False, False, False, 'The list of tenants could not be read, so its rollout cannot be changed.'))
+        check(f'tenant namespaces unread ({label}): nothing is said gone, the Stage 2 form stays (the name can be typed), Stage 3 does not',
+              (s['gone'], s['known'], stage2_form(s), s['canStage3'], s['why'], s['tenantsUnread']), ([], False, True, False, '', True))
     for ek in ('groupsError', 'versionsError', 'selfservicesError'):
         for label, err in (('403', [{'code': 403, 'message': 'forbidden'}]), ('500', [{'code': 500, 'message': 'boom'}])):
             s = state(rollout=TWO, errors={ek: err})
-            check(f'{ek} {label}: the count of tenants is not known, so nothing is offered (no "0 tenants" in the confirmation, no empty pick list)', (s['known'], s['canStage2'], s['canStage3'], s['whyReason']), (False, False, False, 'tenants'))
+            check(f'{ek} {label}: the count of tenants is not known, so nothing is offered (no "0 tenants" in the confirmation, no empty pick list)', (s['known'], stage2_form(s), s['canStage3'], s['whyReason'], s['tenantsUnread']), (False, True, False, '', True))
         s = state(rollout=TWO, errors={ek: [{'code': 404, 'message': 'the server could not find the requested resource'}]})
         check(f'control, {ek} 404 (the kind is not served here: no tenant can hold one): as before', (s['known'], s['canStage3']), (True, True))
     s = state(rollout=TWO, namespaces=[tenant_ns('tenant-0', 'owner-0')], errors={})
@@ -221,6 +222,25 @@ def main():
     check('nothing is offered while no SelfserviceKrateo is readable', options(nsl, {'items': []}), [])
     check('the same set counts for the Stage 3 confirm', state(namespaces=nsl, selfservices=ss)['total'], 2)
 
+    # --- the right to offer: greyed with its reason on a clear no only
+    form, button = DOCS[('Form', 'blueprint-expose-form-stage-2')], DOCS[('Button', 'blueprint-expose-enable-all')]
+    for label, answer, denied in (('a clear no', {'allowed': False, 'evaluated': True}, True), ('yes', {'allowed': True, 'evaluated': True}, False), ('not evaluated', {'allowed': False, 'evaluated': False}, False), ('no answer', None, False)):
+        so = state(rollout=PASSED, errors={} if answer is None else {'mayOffer': answer})
+        check(f'may offer, {label}', (so['offerDenied'], tpl(form, so, 'submitDisabled'), tpl(button, so, 'disabled'), [n['titleKey'].rsplit('.', 1)[1] for n in tpl(form, so, 'notices')], tpl(button, so, 'disabledReasonKey').rsplit('.', 1)[-1]),
+              (denied, denied, denied, ['offer-denied'] if denied else [], 'offer-denied' if denied else ''))
+    # --- the four combinations of "may not offer" and "the list could not be read": one notice, the one that can be acted on
+    for denied, unread in ((False, False), (False, True), (True, False), (True, True)):
+        errs = {'mayOffer': {'allowed': not denied, 'evaluated': True}}
+        if unread:
+            errs['selfservicesError'] = [{'code': 403, 'message': 'forbidden'}]
+        su = state(rollout=PASSED, errors=errs)
+        want = ['offer-denied'] if denied else (['tenants-unread-type'] if unread else [])
+        check(f'notices, denied={denied} unread={unread}: the notices, the locked fields, the locked button', ([n['titleKey'].rsplit('.', 1)[1] for n in tpl(form, su, 'notices')], tpl(form, su, 'disabled'), tpl(form, su, 'submitDisabled')), (want, denied, denied))
+    both = state(rollout=PASSED, errors={'mayOffer': {'allowed': False, 'evaluated': True}, 'selfservicesError': [{'code': 403, 'message': 'forbidden'}]})
+    notices = [t for t in form['spec']['widgetDataTemplate'] if t['forPath'] == 'notices'][0]['expression']
+    broken = notices.replace(' and .offerDenied != true', '')
+    check('control: the notice that also shows to a denied caller is caught', (broken != notices, [n['titleKey'].rsplit('.', 1)[1] for n in jq(expr(broken), both)]), (True, ['offer-denied', 'tenants-unread-type']))
+
     # --- a tenant whose namespace is gone stays on the list, is said to be gone, and is written back
     sg = state(rollout={**PASSED, f'{NAME}.stage': 'selected', f'{NAME}.tenants': 'owner-a,owner-gone'}, namespaces=[tenant_ns('tenant-a', 'owner-a')])
     check('a tenant whose namespace is gone is on the list and marked gone', (sg['tenants'], sg['gone']), (['owner-a', 'owner-gone'], ['owner-gone']))
@@ -269,7 +289,8 @@ def main():
     check('stage 2 form: not from a failed test', tpl(st(2), state(rollout={}), 'items'), [])
     check('stage 2 form: not at stage 3', tpl(st(2), state(rollout={**PASSED, f'{NAME}.stage': 'all'}), 'items'), [])
     check('stage 2 card shows the gone note with the form', [i['resourceRefId'] for i in tpl(st(2), sg, 'items')], ['blueprint-expose-gone', 'blueprint-expose-stage-2-current', 'blueprint-expose-form-stage-2'])
-    check('the gone note names the tenant', tpl(DOCS[('Alert', 'blueprint-expose-gone')], sg, 'description'), 'owner-gone is on the Stage 2 list but its namespace no longer exists.')
+    check('the gone note is written by catalog key, with the names and their number', (tpl(DOCS[('Alert', 'blueprint-expose-gone')], sg, 'descriptionKey'), tpl(DOCS[('Alert', 'blueprint-expose-gone')], sg, 'descriptionParams')), ('app.blueprint-onboarding.expose.gone-description', {'names': 'owner-gone', 'count': 1}))
+    check('the gone note names the tenant', tpl(DOCS[('Alert', 'blueprint-expose-gone')], sg, 'description'), 'This tenant on the list no longer exists: owner-gone')
     check('stage 3 button: only from stage 2', ([i['resourceRefId'] for i in tpl(st(3), s2, 'items')], tpl(st(3), state(rollout=PASSED), 'items')), (['blueprint-expose-enable-all'], []))
 
     # --- the writes, and raise-only

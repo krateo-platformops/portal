@@ -31,6 +31,12 @@ spec:
           successMessage: Blueprint version updated
           successMessageKey: app.blueprints.update.updated
           payload: {}
+          {{/* It always asks first: the words come from blueprint-detail's `confirm`, which knows the policy, the compositions and an approval still missing. */}}
+          confirmation:
+            title: "Update this blueprint?"
+            message: "Every composition of this blueprint may be upgraded. There is no button to go back."
+            okLabel: Update
+            okLabelKey: app.blueprints.update.ok
           loading:
             display: true
   widgetDataTemplate:
@@ -38,6 +44,8 @@ spec:
       expression: '${ { version: (.latestVersion // "") } }'
     - forPath: actions.rest[0].payload
       expression: '${ { spec: { chart: { version: (.latestVersion // "") } } } }'
+    - forPath: actions.rest[0].confirmation
+      expression: '${ .confirm }'
   resourcesRefs:
     items: []
   resourcesRefsTemplate:

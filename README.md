@@ -65,6 +65,10 @@ List each kind cluster-scope under a `userAccessFilter` instead (see `restaction
 
 - **Groups pages** read and change groups through the groups service that identity-lifecycle 0.21.0 or later provides (off by default there). Without it the pages say that groups are managed elsewhere and name the version; nothing is checked at install time, because the service is only needed where it is switched on.
 
+## Known limits
+
+- **Sandbox test values typed after a passed test**: "Not finished yet" and `/approvals` still show that version as waiting for approval, because the lists do not read each blueprint's typed values. The Approve step does: it says the values were changed or deleted after the last passed test and that the test must be run again, and offers no approval.
+
 ## Develop & release
 
 ```sh

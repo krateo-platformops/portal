@@ -106,17 +106,19 @@ spec:
       template:
         {{- $pod | nindent 8 }}
 ---
+{{- /* The first fill alone is told it is the first one: an API server it cannot reach ends it without failing, so the release is not held. */}}
+{{- $first := include "portal.catalogPartsPod" (dict "image" $image "env" (printf "%s\n%s\n- {name: FIRST_FILL, value: \"true\"}" (include "registries.env" .) (include "portal.catalogPartsEnv" .)) "resources" $r.resources "tmp" ($r.tmpSizeLimit | default "256Mi")) }}
 {{/* FIRST FILL. The hash covers the script, the settings and the image, so it runs again when any of them changes and never otherwise. */}}
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: {{ printf "marketplace-catalog-parts-%s" (printf "%s%s%s" ($pod | sha256sum) (.Files.Get "files/registries/registry-fetch.sh" | sha256sum) $ns | sha256sum | trunc 10) }}
+  name: {{ printf "marketplace-catalog-parts-%s" (printf "%s%s%s" ($first | sha256sum) (.Files.Get "files/registries/registry-fetch.sh" | sha256sum) $ns | sha256sum | trunc 10) }}
   namespace: {{ $ns }}
 spec:
   backoffLimit: 2
   activeDeadlineSeconds: {{ $r.jobDeadlineSeconds | default 600 }}
   template:
-    {{- $pod | nindent 4 }}
+    {{- $first | nindent 4 }}
 ---
 {{/* Its own policy (its pods carry their own label): DNS and the API server, and the port of the blueprints address (and 443 and 6443, below) on any address that is not */}}
 {{/* blocked, so a mirror inside the cluster works; nothing at all outside the cluster when marketplace.liveIndex is false. */}}

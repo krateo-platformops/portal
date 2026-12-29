@@ -69,12 +69,14 @@ spec:
             okLabelKey: app.settings.access-change.submit
           successMessage: Access changed. It takes effect within a few seconds.
           successMessageKey: app.settings.access-change.success
-          errorMessage: The access could not be changed. It may have been revoked or changed elsewhere; open the person's page again and retry.
-          errorMessageKey: app.settings.access-change.error
           loading:
             display: true
           ops:
             - resourceRefId: patch-role
+              errorMessageCases:
+                - status: "4xx"
+                  key: app.settings.access-change.error
+                  fallback: "The access could not be changed. It may have been revoked or changed elsewhere; open the person's page again and retry."
               payload:
                 apiVersion: rbac.authorization.k8s.io/v1
                 kind: Role

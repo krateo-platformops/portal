@@ -54,8 +54,20 @@ spec:
           {{- end }}
          elif .view == "table" then [ { resourceRefId: "{{ $key }}-builder-table" } ]
          else
-           (if ((.cardsHead // []) | length) > 0 then [ { resourceRefId: "{{ $key }}-builder-cards-head" } ] else [] end)
-           + (if ((.cardsDrafts // []) | length) > 0 then [ { resourceRefId: "{{ $key }}-builder-cards-drafts" }, { resourceRefId: "drafts-no-timer-note" } ] else [] end)
+           {{- if eq $key "blueprint" }}
+           (if ((.cardsHeadLead // []) | length) > 0 then [ { resourceRefId: "{{ $key }}-builder-cards-head-lead" } ] else [] end)
+           {{- else }}
+           []
+           {{- end }}
+           + (if ((.cardsHead // []) | length) > 0 then [ { resourceRefId: "{{ $key }}-builder-cards-head" } ] else [] end)
+           {{- if eq $key "blueprint" }}
+           + (if ((.cardsDraftsLead // []) | length) > 0 then [ { resourceRefId: "{{ $key }}-builder-cards-drafts-lead" } ] else [] end)
+           {{- end }}
+           + (if ((.cardsDrafts // []) | length) > 0 then [ { resourceRefId: "{{ $key }}-builder-cards-drafts" } ] else [] end)
+           + (if ((.cardsDraftsLead // []) + (.cardsDrafts // []) | length) > 0 then [ { resourceRefId: "drafts-no-timer-note" } ] else [] end)
+           {{- if eq $key "blueprint" }}
+           + (if ((.cardsTailLead // []) | length) > 0 then [ { resourceRefId: "{{ $key }}-builder-cards-tail-lead" } ] else [] end)
+           {{- end }}
            + (if ((.cardsTail // []) | length) > 0 then [ { resourceRefId: "{{ $key }}-builder-cards-tail" } ] else [] end)
            + (if (.more // 0) > 0 then [ { resourceRefId: "{{ $key }}-builder-more" } ] else [] end)
          end)
@@ -72,6 +84,11 @@ spec:
     {{- include "builders.ref" (dict "ctx" $ "id" "drafts-no-timer-note" "resource" "paragraphs") | nindent 4 }}
     {{- include "builders.ref" (dict "ctx" $ "id" (printf "%s-builder-cards-tail" $key) "resource" "listies") | nindent 4 }}
     {{- include "builders.ref" (dict "ctx" $ "id" (printf "%s-builder-table" $key) "resource" "tables") | nindent 4 }}
+    {{- if eq $key "blueprint" }}
+    {{- range $part := list "head-lead" "drafts-lead" "tail-lead" }}
+    {{- include "builders.ref" (dict "ctx" $ "id" (printf "%s-builder-cards-%s" $key $part) "resource" "listies") | nindent 4 }}
+    {{- end }}
+    {{- end }}
     {{- include "builders.ref" (dict "ctx" $ "id" (printf "%s-builder-empty" $key) "resource" "paragraphs") | nindent 4 }}
     {{- if eq $key "blueprint" }}
     {{- include "builders.ref" (dict "ctx" $ "id" "blueprint-builder-first-use" "resource" "cards") | nindent 4 }}

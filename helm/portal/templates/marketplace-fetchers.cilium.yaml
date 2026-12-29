@@ -1,0 +1,30 @@
+{{/* The Marketplace's two fetchers on Cilium: one rule that ADDS the cluster's API server to what their NetworkPolicies open (registries.ciliumApiServerPorts). */}}
+{{- $names := list }}
+{{- if include "portal.catalogPartsEnabled" . }}{{ $names = append $names "marketplace-catalog-parts" }}{{ end }}
+{{- if include "registries.enabled" . }}{{ $names = append $names "marketplace-registry-fetch" }}{{ end }}
+{{- if $names }}
+{{- with include "registries.ciliumApiServerPorts" . }}
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: marketplace-fetchers-api-server
+  namespace: {{ $.Release.Namespace }}
+spec:
+  endpointSelector:
+    matchExpressions:
+    - key: app.kubernetes.io/name
+      operator: In
+      values:
+      {{- range $names }}
+      - {{ . }}
+      {{- end }}
+  egress:
+  - toEntities:
+    - kube-apiserver
+    toPorts:
+    - ports:
+      {{- range splitList "," . }}
+      - {port: {{ . | quote }}, protocol: TCP}
+      {{- end }}
+{{- end }}
+{{- end }}

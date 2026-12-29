@@ -1,0 +1,22 @@
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: approvals-ask-agentiko
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: []
+  widgetData:
+    label: Ask Agentiko →
+    labelKey: app.blueprint-onboarding.header.ask-agentiko
+    intent: agentiko
+    size: middle
+    clickActionId: ask
+    actions:
+      navigate:
+        - id: ask
+          type: navigate
+          path: /approvals?ask=Which%20blueprints%20are%20waiting%20for%20approval%2C%20and%20what%20should%20I%20check%20in%20each%3F
+  resourcesRefs:
+    items: []

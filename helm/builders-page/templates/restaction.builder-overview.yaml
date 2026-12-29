@@ -81,21 +81,21 @@ spec:
       def median: sort | if length == 0 then null elif length % 2 == 1 then .[(length / 2) | floor] else ((.[(length / 2) - 1] + .[length / 2]) / 2) end;
       # A provider's message as a sentence: its first line, without the response body an upstream
       # error carries after it (JSON, HTML), at most 140 characters.
-      def clean: str | split("\n")[0] | sub("\\s*[{<\\[].*$"; "") | sub("[\\s:;,.-]+$"; "") | if length > 140 then .[0:139] + "…" else . end;
+      def clean: str | (split("\n")[0] // "") | sub("\\s*[{<\\[].*$"; "") | sub("[\\s:;,.-]+$"; "") | if length > 140 then .[0:139] + "…" else . end;
       def failedBecause($fallback): (.reason // "" | clean) as $r | if $r == "" then $fallback else ($r[0:1] | ascii_upcase) + $r[1:] + "." end;
       .
-    | [ "failed", "action", "onboard", "ready", "draft", "review", "merged", "live", "unread", "closed" ] as $order
-    | [ "failed", "action", "onboard", "ready", "draft" ] as $attention
-    | { failed: "Failed", action: "Needs a step", onboard: "To onboard", ready: "Ready to publish", draft: "Draft", review: $cfg.review,
+    | [ "failed", "waiting", "action", "onboard", "publishing", "ready", "draft", "review", "merged", "live", "unread", "closed" ] as $order
+    | [ "failed", "waiting", "action", "onboard", "ready", "draft" ] as $attention
+    | { failed: "Failed", waiting: "Waiting", action: "Needs a step", onboard: "To onboard", publishing: "Publishing", ready: "Ready to publish", draft: "Draft", review: $cfg.review,
         merged: "Merged", live: $cfg.live, unread: "Not readable", closed: "Closed" } as $names
-    | { failed: "fa-triangle-exclamation", action: "fa-circle-exclamation", onboard: "fa-clipboard-check", ready: "fa-paper-plane", draft: "fa-pen",
+    | { failed: "fa-triangle-exclamation", waiting: "fa-clock", action: "fa-circle-exclamation", onboard: "fa-clipboard-check", publishing: "fa-code-pull-request", ready: "fa-paper-plane", draft: "fa-pen",
         review: "fa-code-pull-request", merged: "fa-code-merge", live: "fa-circle-check", unread: "fa-circle-question", closed: "fa-circle-xmark" } as $icons
-    | $cfg.colors as $colors
+    | ($cfg.colors + { waiting: $cfg.colors.action }) as $colors
     | {"Resume": "app.builders.step.resume", "Publish": "app.builders.step.publish", "Install": "app.builders.step.install", "See why": "app.builders.step.see-why", "Open change request": "app.builders.step.open-change-request", "Onboard": "app.builders.step.onboard", "Open blueprint": "app.builders.step.open-blueprint", "Open": "app.builders.step.open"} as $CTK
-    | {"Failed": "app.builders.state.failed", "Needs a step": "app.builders.state.action", "To onboard": "app.builders.state.onboard", "Ready to publish": "app.builders.state.ready", "Draft": "app.builders.state.draft", "In review": "app.builders.state.review", "Merged": "app.builders.state.merged", "Not readable": "app.builders.state.not-readable", "Closed": "app.builders.state.closed", "Registered": "app.builders.state.registered", "To install": "app.builders.state.to-install", "Closed · install if merged": "app.builders.state.closed-install-if-merged", "Publish failed": "app.builders.state.publish-failed", "Reconciling": "app.builders.state.reconciling", "Pushed": "app.builders.state.pushed", "Publishing": "app.builders.state.publishing", "Needs attention": "app.builders.state.attention", "All": "app.builders.state.all", "Merged · next step": "app.builders.state.merged-next-step", "Closed · merge not reported": "app.builders.state.closed-merge-unknown", "Ready": "app.builders.state.controller-ready", "Change request open": "app.builders.state.change-request-open"} as $LK
+    | {"Failed": "app.builders.state.failed", "Needs a step": "app.builders.state.action", "To onboard": "app.builders.state.onboard", "Ready to publish": "app.builders.state.ready", "Draft": "app.builders.state.draft", "In review": "app.builders.state.review", "Merged": "app.builders.state.merged", "Not readable": "app.builders.state.not-readable", "Closed": "app.builders.state.closed", "Registered": "app.builders.state.registered", "To install": "app.builders.state.to-install", "Closed · install if merged": "app.builders.state.closed-install-if-merged", "Publish failed": "app.builders.state.publish-failed", "Reconciling": "app.builders.state.reconciling", "Pushed": "app.builders.state.pushed", "Publishing": "app.builders.state.publishing", "Waiting": "app.builders.state.waiting", "Needs attention": "app.builders.state.attention", "All": "app.builders.state.all", "Merged · next step": "app.builders.state.merged-next-step", "Closed · merge not reported": "app.builders.state.closed-merge-unknown", "Ready": "app.builders.state.controller-ready", "Change request open": "app.builders.state.change-request-open"} as $LK
     | {"Previewed with your permissions. Open it to publish the change request.": "app.builders.row.desc-draft-ready", "Not previewed yet. Resume it, then preview it against this cluster.": "app.builders.row.desc-draft-new", "The publish failed before a change request was opened. Open it to see which file was refused.": "app.builders.row.desc-publish-failed", "Closed, and the provider does not report whether it merged. If it did, install it so it shows on the Blueprints page.": "app.builders.row.desc-closed-install", "Merged. Install it, so it shows on the Blueprints page.": "app.builders.row.desc-merged-install", "{{ include "portal.tenancyText" (list $ "Registered, and not approved here yet. Onboard it: validate and test it, approve it, then expose it to tenants." "Registered, and not approved here yet. Onboard it: validate and test it, approve it, then expose it to organizations.") }}": "{{ include "portal.tenancyKey" (list $ "app.builders.row.desc-to-onboard") }}", "Registered.": "app.builders.row.desc-live", "Registered, and in the marketplace.": "app.builders.row.desc-live-market", "Registered. Approved here.": "app.builders.row.desc-live-approved", "Registered, and in the marketplace. Approved here.": "app.builders.row.desc-live-market-approved", "Merged. Its CompositionDefinition exists and core-provider is still reconciling it.": "app.builders.row.desc-reconciling", "Merged.": "app.builders.row.desc-merged", "Closed without merging.": "app.builders.row.desc-closed", "The branch is pushed. The change request opens next.": "app.builders.row.desc-pushed", "Committing the files.": "app.builders.row.desc-publishing", "Waiting for a review.": "app.builders.row.desc-review"} as $DK
     | {"Krateo certified": "app.builders.path.certified", "Approved here": "app.builders.path.approved", "Onboarding": "app.builders.path.onboarding", "Registered": "app.builders.path.registered", "Community": "app.builders.path.community"} as $PK
-    | {"Failed": "app.builders.state.failed", "Needs a step": "app.builders.state.action", "To onboard": "app.builders.state.onboard", "Ready to publish": "app.builders.state.ready", "Draft": "app.builders.state.draft", "In review": "app.builders.state.review", "Merged": "app.builders.state.merged", "Not readable": "app.builders.state.not-readable", "Closed": "app.builders.state.closed", "Registered": "app.builders.state.registered", "To install": "app.builders.state.to-install", "Closed · install if merged": "app.builders.state.closed-install-if-merged", "Publish failed": "app.builders.state.publish-failed", "Reconciling": "app.builders.state.reconciling", "Pushed": "app.builders.state.pushed", "Publishing": "app.builders.state.publishing", "Needs attention": "app.builders.state.attention", "All": "app.builders.state.all", "Drafts": "app.builders.tile.drafts", "Change request open": "app.builders.tile.review-open", "Ready": "app.builders.state.controller-ready"} as $TK
+    | {"Failed": "app.builders.state.failed", "Needs a step": "app.builders.state.action", "To onboard": "app.builders.state.onboard", "Ready to publish": "app.builders.state.ready", "Draft": "app.builders.state.draft", "In review": "app.builders.state.review", "Merged": "app.builders.state.merged", "Not readable": "app.builders.state.not-readable", "Closed": "app.builders.state.closed", "Registered": "app.builders.state.registered", "To install": "app.builders.state.to-install", "Closed · install if merged": "app.builders.state.closed-install-if-merged", "Publish failed": "app.builders.state.publish-failed", "Reconciling": "app.builders.state.reconciling", "Pushed": "app.builders.state.pushed", "Publishing": "app.builders.state.publishing", "Waiting": "app.builders.state.waiting", "Needs attention": "app.builders.state.attention", "All": "app.builders.state.all", "Drafts": "app.builders.tile.drafts", "Change request open": "app.builders.tile.review-open", "Ready": "app.builders.state.controller-ready"} as $TK
     | {"the publish failed": "app.builders.tile.caption-publish-failed", "registered, not approved here": "app.builders.tile.caption-not-approved", "merged, installed, not approved": "app.builders.tile.caption-onboard", "no change request opened": "app.builders.tile.caption-no-change-request", "tag a release, then install": "app.builders.tile.caption-tag-install", "a definition or the publish failed": "app.builders.tile.caption-def-or-publish-failed", "register, install or credentials": "app.builders.tile.caption-register-install-credentials"} as $CK
     | now as $now
     # THE VIEW: the Summary (""), the Full list ("table"), or one the builder adds (builders.overviews
@@ -166,7 +166,9 @@ spec:
            | (.state == "closed" and (.next // "") != "") as $mergeUnknown
            | (if .state == "failed" then "failed" elif (.next // "") != "" then "action" elif .state == "merged" then "merged"
               elif .state == "closed" then "closed" else "review" end) as $bk
-           | { name: (if (.title // "") != "" then .title else (.name // "") end), recordName: "", bucket: $bk,
+           | { src: { total: .filesTotal, done: (.filesDone // 0), message: (.syncMessage // ""), file: (.syncFile // ""), behind: (.behindMessage // ""), behindFile: (.behindFile // ""),
+                      st: ({ pending: "publishing", waiting: "waiting", failed: "failed", pushed: "pushed" }[.state // ""] // "") },
+               name: (if (.title // "") != "" then .title else (.name // "") end), recordName: "", bucket: $bk,
                label: (if $bk == "action" then (if $mergeUnknown then "Closed · merge not reported" else "Merged · next step" end)
                        elif $bk == "review" then (if .state == "pushed" then "Pushed" elif .state == "pending" then "Publishing" else "Change request open" end)
                        else (.stateLabel // "") end),
@@ -191,7 +193,9 @@ spec:
            | (.chart // "") as $chart
            | ($approvedNames | index($chart) != null) as $approved
            | ($bk == "live" and $recsKnown and ($approved | not)) as $toOnboard
-           | { name: $chart, recordName: "", bucket: (if $toOnboard then "onboard" else $bk end),
+           | { src: { total: .filesTotal, done: (.filesDone // 0), message: (.syncMessage // ""), file: (.syncFile // ""), behind: (.behindMessage // ""), behindFile: (.behindFile // ""),
+                      st: ({ "Publishing": "publishing", "Waiting": "waiting", "Publish failed": "failed", "Pushed": "pushed" }[.status // ""] // "") },
+               name: $chart, recordName: "", bucket: (if $toOnboard then "onboard" else $bk end),
                label: (if $toOnboard then "To onboard"
                        elif $bk == "action" then (if $mergeUnknown then "Closed · install if merged" else "To install" end)
                        elif .status == "In review" then $cfg.review else (.status // "") end),
@@ -226,7 +230,9 @@ spec:
            | (if .status == "Failed" or .status == "Publish failed" then "failed" elif (.next // "") != "" then "action" elif .status == "Ready" then "live" elif .status == "Not readable" then "unread"
               elif (.status | IN("Merged", "Registering", "Registered", "Installed")) then "merged" elif .status == "Closed" then "closed" else "review" end) as $bk
            | ((.nextNote // "") | str | if . == "" then "" else (.[0:1] | ascii_upcase) + .[1:] end) as $note
-           | { name: (.chart // ""), recordName: "", bucket: $bk,
+           | { src: { total: .filesTotal, done: (.filesDone // 0), message: (.syncMessage // ""), file: (.syncFile // ""), behind: (.behindMessage // ""), behindFile: (.behindFile // ""),
+                      st: ({ "Publishing": "publishing", "Waiting": "waiting", "Publish failed": "failed", "Pushed": "pushed" }[.status // ""] // "") },
+               name: (.chart // ""), recordName: "", bucket: $bk,
                label: (if $bk == "action" then (if $mergeUnknown then "Closed · register if merged" else (.next // "") end) else (.status // "") end),
                meta: ([ (if (.version // "—") != "—" then .version else empty end), (.pr // ""), (if (.gvk // "—") != "—" then .gvk else empty end) ]
                       | map(select(. != "")) | join(" · ")),
@@ -253,11 +259,34 @@ spec:
                cta: (if $bk == "action" then (.next // "") elif $bk == "live" then "Open" elif $bk == "failed" then "See why"
                      elif (.url // "") != "" then "Open change request" else "Open" end),
                ref: (.pr // ""), next: (.next // ""), detail: (.gvk // ""), draft: false } ]
-       end) as $published
+       end) as $listed
+    # A PUBLISH THAT HAS NOT REACHED ITS CHANGE REQUEST says how far it is. While files are still being written it is
+    # "Publishing"; one whose remaining files are all not synced is "Waiting", which needs attention; neither is "In review".
+    # A row says it in one sentence of ours, in the reader's language, and names no cause. What the provider wrote is
+    # never on the row: it is on the page behind "See why" (the refused file's conditions).
+    | ($listed | map((.src // {}) as $s | del(.src) | . + { sentence: false }
+        | if ($s.st // "") == "" or $s.total == null then .
+          elif $s.st == "pushed" then (if .bucket == "review" then .bucket = "publishing" else . end)
+          else { done: $s.done, total: $s.total } as $n | (($s.done | tostring) + " of " + ($s.total | tostring)) as $of
+            | if $s.st == "publishing" then . + { bucket: "publishing", sentence: true, short: "Publishing", shortKey: "app.builders.state.publishing",
+                    label: ("Publishing · " + $of), labelKey: "app.builders.row.label-publishing", labelParams: $n,
+                    description: "The files are being written to the branch.", descriptionKey: "app.builders.row.desc-publishing-files", descParamsOwn: {} }
+              elif $s.st == "waiting" then . + { bucket: "waiting", sentence: true, short: "Waiting", shortKey: "app.builders.state.waiting",
+                    label: ("Waiting · " + $of), labelKey: "app.builders.row.label-waiting", labelParams: $n, cta: "See why", ctaKey: "app.builders.step.see-why",
+                    description: "Some files couldn’t be written yet. The platform keeps trying.", descriptionKey: "app.builders.row.desc-waiting", descParamsOwn: {} }
+              else . + { sentence: true, label: ("Publish failed · " + $of), labelKey: "app.builders.row.label-publish-failed", labelParams: $n,
+                         short: "Publish failed", shortKey: "app.builders.state.publish-failed",
+                         # The file's name is the object's own (fileName under the repository path), never read out of a message.
+                         description: (if ($s.file // "") == "" then "Publishing stopped before a change request was opened." else $s.file + " can’t be written, so publishing stopped." end),
+                         descriptionKey: (if ($s.file // "") == "" then "app.builders.row.desc-publish-stopped" else "app.builders.row.desc-publish-stopped-file" end),
+                         descParamsOwn: (if ($s.file // "") == "" then {} else { file: $s.file } end) }
+              end
+          end)) as $published
     | [ ($drafts + $published)[] | . + { order: (.bucket as $k | $order | index($k)), ts: (.at | epoch), mts: (.mergedAt | epoch), color: $colors[.bucket],
-                                       labelKey: ($LK[.label] // ""), pathKey: ($PK[.path // ""] // ""), metaKey: (.metaKey // ""), metaParams: (.metaParams // {}), ctaKey: ($CTK[.cta // ""] // "") }
+                                       labelKey: (.labelKey // $LK[.label] // ""), labelParams: (.labelParams // {}), pathKey: ($PK[.path // ""] // ""), metaKey: (.metaKey // ""), metaParams: (.metaParams // {}), ctaKey: ($CTK[.cta // ""] // "") }
       + (.description as $d
-         | if $DK[$d] != null then { descKey: $DK[$d], descParams: {} }
+         | if .descriptionKey != null then { descKey: .descriptionKey, descParams: .descParamsOwn }
+           elif $DK[$d] != null then { descKey: $DK[$d], descParams: {} }
            elif ($d | endswith(". Waiting for a review.")) then { descKey: "app.builders.row.desc-review-titled", descParams: { title: ($d | rtrimstr(". Waiting for a review.")) } }
            else { descKey: "", descParams: {} } end) ] as $everything
     # THE SEARCH narrows everything below: the list, the figures, the donut, the charts.
@@ -272,13 +301,20 @@ spec:
     | 48 as $cap
     | def age: if .ts == null then "" else "{ago:" + (.ts | todate) + "}" end;
       def card: (age) as $ag
-                | { name, recordName, label, labelKey, tone: .bucket, color, icon: $icons[.bucket], meta,
+                | { name, recordName, label, labelKey, labelParams, tone: .bucket, color, icon: $icons[.bucket], meta,
                     description, descKey, descParams, metaKey, metaParams, ctaKey, foot: ([ .place, $ag ] | map(select(. != "")) | join(" · ")), href, cta }
                   + (if .place == "your draft · only you see it"
                      then (if $ag != "" then { footKey: "app.builders.row.foot-draft", footParams: { when: $ag } } else { footKey: "app.builders.row.foot-draft-no-time", footParams: {} } end)
                      else { footKey: "", footParams: {} } end);
       .
     | $shown[0:$cap] as $first
+    # NO HALF-EMPTY ROW. Where the cards sit two to a row (the Blueprint Builder), a list with an odd number of them gives its
+    # first card a list of its own, which is one column wide: the card takes the whole row.
+    | def lead: if $cfg.key == "blueprint" and (length % 2) == 1 then .[0:1] else [] end;
+      def rest: .[(lead | length):];
+      [ $first[] | select(.order < 5) | card ] as $head
+    | [ $first[] | select(.draft) | card ] as $drafted
+    | [ $first[] | select(.order >= 7) | card ] as $tail
     # THE WINDOW. Days for 7d and 30d, weeks for 90d; the last bucket is the current one.
     | (if $range == "7d" then { size: 86400, n: 7 } elif $range == "90d" then { size: 604800, n: 13 } else { size: 86400, n: 30 } end) as $w
     | ((($now / $w.size) | floor) * $w.size - ($w.n - 1) * $w.size) as $start
@@ -351,11 +387,12 @@ spec:
         viewChips: ([ { label: "Summary", labelKey: "app.builders.view.summary", active: ($view == ""), route: href(if $explicit then $state else "attention" end; $range; "") },
                       { label: "Full list", labelKey: "app.builders.view.full-list", active: $tableView, route: href(if $explicit then $state else "all" end; $range; "table") } ]
                     + [ $cfg.views[] | { label, active: ($view == .key), route: href(if $explicit then $state else "attention" end; $range; .key) } ]),
-        cardsHead: [ $first[] | select(.order < 3) | card ],
-        cardsDrafts: [ $first[] | select(.draft) | card ],
-        cardsTail: [ $first[] | select(.order >= 5) | card ],
-        table: [ $shown[] | { name, label, labelKey, pathKey, metaKey, metaParams, color,
-                              why: (if .bucket == "failed" then (.description // "") else "" end),
+        cardsHeadLead: ($head | lead), cardsHead: ($head | rest),
+        cardsDraftsLead: ($drafted | lead), cardsDrafts: ($drafted | rest),
+        cardsTailLead: ($tail | lead), cardsTail: ($tail | rest),
+        table: [ $shown[] | { name, label, labelKey, labelParams, pathKey, metaKey, metaParams, color,
+                              why: (if .bucket == "failed" or .sentence then (.description // "") else "" end),
+                              whyKey: (if .sentence then (.descKey // "") else "" end), whyParams: (if .sentence then (.descParams // {}) else {} end),
                               meta, next, ref, at, mergedAt, href,
                               cta: (.cta // ""), path: (.path // ""), ns: (.ns // ""), recordName: (.recordName // "") } ],
         byState: [ $order[] | { state: $names[.], count: ($counts[.] // 0) } | select(.count > 0) ],
@@ -368,8 +405,8 @@ spec:
         ttmKey: (if $ttmAll == null then "app.builders.chart.ttm-none" else "app.builders.chart.ttm-median" end),
         ttmParams: (if $ttmAll == null then { range: $range } else (($ttmAll * 86400) | (if . < 3600 then { n: ((. / 60) | floor), unit: "min" } elif . < 172800 then { n: ((. / 3600) | floor), unit: "h" } else { n: ((. / 86400) | floor), unit: "days" } end) + { range: $range }) end),
         ttmText: (if $ttmAll == null then "no merge in " + $rangeText else "median " + (($ttmAll * 86400) | durlabel) + " in " + $rangeText end),
-        waiting: ([ $rows[] | select(.bucket | IN("failed", "action", "onboard", "ready", "review")) | select(.ts != null) ] | sort_by(.ts) | .[0:5]
-                  | map({ name, why: .label, whyKey: ($LK[.label] // ""), whyParams: {}, age: ("{age:" + (.ts | todate) + "}"), href, tone: .bucket, color })),
+        waiting: ([ $rows[] | select(.bucket | IN("failed", "waiting", "action", "onboard", "ready", "publishing", "review")) | select(.ts != null) ] | sort_by(.ts) | .[0:5]
+                  | map({ name, why: (.short // .label), whyKey: (.shortKey // $LK[.label] // ""), whyParams: {}, age: ("{age:" + (.ts | todate) + "}"), href, tone: .bucket, color })),
         emptyText: (if ($stateValid | not) then "That is not a state a " + $cfg.noun + " can be in. Choose a chip above."
                     elif $unread and $counts.all == 0 then "What the " + $cfg.title + " built could not be read (" + $readCause + "). Reload the page, or ask an administrator for access."
                     elif $q != "" and $counts.all == 0 then "Nothing matches \"" + $qRaw + "\". Clear the search to see everything."

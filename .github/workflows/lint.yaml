@@ -562,6 +562,10 @@ jobs:
             "Every RESTAction's steps run in an order that loses none and waits for what they read" "python3 scripts/lint-restaction-step-order.py" \
             "No navigate path is entirely a bare \${word}" "python3 scripts/lint-action-paths.py"
 
+      # A set of writes says only what its failed write says: a sentence on the action is never shown.
+      - name: The refusal sentence of a set of writes stands on the write
+        run: python3 scripts/lint-set-refusals.py
+
       # A Table that reads a RESTAction with a POST step does not offer its export: snowplow sends no POST step in an export, so the file
       # held only "Preview unavailable" or only the header row (Settings > Access preview, a blueprint's upgrade impact).
       - name: A table whose rows come from a POST step does not offer its export
@@ -736,6 +740,8 @@ jobs:
           # The three builder pages as dashboards (mockup A4): each row's lifecycle state, the
           # chips, the figures, the cards and the charts, over the overview RESTActions' own jq.
           python3 scripts/test-builders-overview.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+          # How far a publish is, and when it waits for a login.
+          python3 scripts/test-builder-publish-state.py
 
       # Deleting a publish must never delete its GitHub repository: the Repository CR carries
       # krateo.io/deletion-policy: orphan. Runs its own control (annotation removed => must fail).
@@ -1174,6 +1180,8 @@ jobs:
           python3 scripts/test-confirmation-change-keys.py
           python3 scripts/lint-tab-keys.py
           python3 scripts/test-blueprint-onboard-start.py
+          python3 scripts/test-onboard-rights.py
+          python3 scripts/test-approvals.py
           python3 scripts/test-blueprint-sandbox-values.py
           python3 scripts/test-onboard-prereq.py
 
@@ -2531,6 +2539,14 @@ jobs:
 
       - name: The Share drawer writes what the Access page writes (one definition, two charts)
         run: python3 scripts/test-share-drawer.py
+
+      - name: A form gives every hidden field its write reads a value (else the submit is refused)
+        run: python3 scripts/test-form-hidden-values.py
+
+      - name: The Share confirmation says who gets what from the form's own answers (confirmation.fields)
+        run: python3 scripts/test-share-confirmation.py
+      - name: sharing and granting are judged where the object is
+        run: python3 scripts/test-share-rights.py
 
       - name: Composition detail pages for a person who holds one composition by name
         run: python3 scripts/test-composition-shared-detail.py

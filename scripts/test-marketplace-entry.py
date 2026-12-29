@@ -58,6 +58,23 @@ def checks(chart):
     expect('versions note: nothing to say when the index lists several', nk(['1.4.0', '1.3.0'], [cd('1.3.0')]), ('', ''))
     up = detail(chart, ['1.3.0'], [cd()], [])
     expect('no update when current', up['updateTo'], '')
+    # THE PLATFORM'S OWN definitions offer no update, on the page or on the tile; with another definition of the chart, the update is that one's.
+    def own(c, name=None, ns=None):
+        c = copy.deepcopy(c)
+        c['metadata'].setdefault('labels', {})['app.kubernetes.io/managed-by'] = 'krateo-installer'
+        if name: c['metadata'].update(name=name, namespace=ns)
+        return c
+    tile = lambda cds: next(x for x in tbi.resolve(chart, 'blueprints-catalog', {'catalog': tbi.snapshot_catalog({'bp': [entry(v, {'krateo.io/kind': 'outcome'}) for v in ('1.4.0', '1.3.0')]}), 'compdefs': {'items': cds}}, {'community': '1'})['cards'] if x['name'] == 'bp')
+    pf = detail(chart, ['1.4.0', '1.3.0'], [own(cd())], [])
+    expect('platform: no update on the page', (pf['platform'], pf['updateTo'], pf['updateHref']), (True, '', ''))
+    expect('platform: no update on the tile', (tile([own(cd())])['installedVersion'], tile([own(cd())])['offeredVersion']), ('1.3.0', '1.3.0'))
+    theirs = cd()
+    theirs['metadata'].update(name='mine', namespace='team-a')
+    both = [own(cd(), 'bp', 'aaa'), theirs]
+    mx = detail(chart, ['1.4.0', '1.3.0'], both, [])
+    expect('platform and another: the update is the other one\'s', (mx['platform'], mx['updateTo'], mx['updateHref']), (False, '1.4.0', '/blueprints/team-a/mine'))
+    expect('platform and another: the tile says the other one', (tile(both)['installedName'], tile(both)['installedVersion'], tile(both)['offeredVersion']), ('mine', '1.3.0', '1.4.0'))
+    expect('a definition made from the Marketplace offers it', (detail(chart, ['1.4.0', '1.3.0'], [cd()], [])['platform'], tile([cd()])['offeredVersion']), (False, '1.4.0'))
     expect('installed, no compositions', up['compositionsState'], 'empty')
     err = detail(chart, ['1.3.0'], [cd()], 'ERROR')
     expect('refused list is said, not none', err['compositionsState'], 'failed')

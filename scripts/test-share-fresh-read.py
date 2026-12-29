@@ -12,6 +12,11 @@ WHAT IT CHECKS, on the charts rendered from this tree, with SNOWPLOW'S OWN jq (a
      with the name); created again, same name (the last speaks); two picks, one created again (nothing is written for either: the check fails as a whole); the check that cannot
      be worked out does not hold.
   4. THE WRITE builds the reference from the read: the apiVersion and the UID are the ones of `.read.fresh`, not the ones the list carried.
+  5. the final filter and the real answer of GET /call.
+  6. WITHOUT THE RIGHT TO READ CRDs (a person who was given access in one namespace): the whole read against a made-up cluster (_share_press.py).
+  7. THE COMPOSITION ITSELF IS READ (`live`) by "Finish sharing" in both tables: when the first read says one thing and the composition itself another, nothing is written.
+  8. the Access page's form with `live` switched on (one line of its template, in a copy of the chart): several compositions, one read each. It is off in the chart;
+     this holds the switch ready.
 Usage: test-share-fresh-read.py   Exit code = failed checks.
 """
 if __name__ == '__main__':
@@ -74,6 +79,21 @@ def non_reads(doc):
         if verb != 'GET' or 'payload' in step or 'body' in step:
             bad.append(step.get('name'))
     return bad
+
+
+def flipped(chart_dir):
+    """The settings chart with `live` on in its form, in a copy."""
+    import shutil
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        copy_ = os.path.join(tmp, 'settings-page')
+        shutil.copytree(chart_dir, copy_)
+        path = os.path.join(copy_, 'templates', '_share-form.tpl')
+        text = open(path, encoding='utf-8').read()
+        assert text.count('{{- $live := $fixed -}}') == 1, 'the switch is not where this test expects it'
+        with open(path, 'w', encoding='utf-8') as fh:
+            fh.write(text.replace('{{- $live := $fixed -}}', '{{- $live := true -}}'))
+        return jqtime.render(copy_, [])
 
 
 def main():
@@ -174,7 +194,7 @@ def main():
     ok = got.startswith('/call?resource=restactions&apiVersion=templates.krateo.io/v1&name=access-fresh-read&namespace=') and 'extras=' in got
     expect('the read is a GET on /call for the settings chart\'s RESTAction', ok, True)
     extras = json.loads(__import__('urllib.parse', fromlist=['x']).unquote(got.split('extras=')[1]))
-    expect('the extras carry name, namespace and plural of each pick', extras, {'picks': [{'name': 'a', 'ns': 'ns1', 'plural': 'orders'}, {'name': 'b', 'ns': 'ns1', 'plural': 'orders'}]})
+    expect('the extras carry name, namespace, plural and the version the page carried of each pick', extras, {'picks': [{'name': 'a', 'ns': 'ns1', 'plural': 'orders', 'version': 'v1-1-0'}, {'name': 'b', 'ns': 'ns1', 'plural': 'orders', 'version': 'v1-1-0'}]})
     expect('a form with nothing picked (a whole blueprint) reads nothing in particular and holds', tuple(holds(i, [], ans([])) for i in (0, 1, 2, 3)), ([True], [True], [True], [True]))
 
     # ---- 4. the write builds the reference from the read
@@ -224,6 +244,79 @@ def main():
     expect('REAL answer (nc1, no right on the composition): the unread sentence, not "gone"', (holds(1, picks[:1], nc1), holds(2, picks[:1], nc1)), ([False], [True]))
     gone_only = dict(sh1, unread=[])
     expect('REAL answer shape with only the deleted one left: the gone sentence, with its name', (holds(2, picks[:2], gone_only), param(2, picks[:2], gone_only)), ([False], ['order-b']))
+
+    # ---- 6. without the right to read CRDs
+    import _share_press as sp
+    ev = lambda prog, x: run(prog, x)['outputs'][0]
+    ra = ras['access-fresh-read']
+    V1, V2 = 'v1-0-0', 'v1-1-0'
+    here = {('ns1', 'a'): ('u1', V1)}
+    moved = {('ns1', 'a'): ('u1', V2)}
+    pv = lambda name, version=V1: dict(pick(name), version=version)
+    shape = lambda s: ([(i['uid'], i['apiVersion'].split('/')[1]) for i in s['items']], [g['name'] for g in s['gone']], [u['name'] for u in s['unread']])
+    got = lambda cluster, picks=None: shape(sp.fresh_answer(ev, ra, picks or [pv('a')], cluster)['status'])
+    C = sp.Cluster
+    expect('no CRD right, the version is the page\'s: read through it', got(C([V1], here, crds=False, defs=False)), ([('u1', V1)], [], []))
+    expect('no CRD right, the version moved and the old one is still served: read through the one its label names', got(C([V1, V2], moved, crds=False, defs=False)), ([('u1', V2)], [], []))
+    expect('no CRD right, the page\'s version is not served any more: unread, never gone', got(C([V2], moved, crds=False, defs=False)), ([], [], ['a']))
+    expect('no CRD right, created again: the read has the new UID', got(C([V1], {('ns1', 'a'): ('u2', V1)}, crds=False, defs=False)), ([('u2', V1)], [], []))
+    expect('no CRD right, deleted: gone', got(C([V1], {}, crds=False, defs=False)), ([], ['a'], []))
+    expect('no CRD right, no right on the composition: unread', got(C([V1], here, crds=False, defs=False, denied=['a'])), ([], [], ['a']))
+    expect('no CRD right, a composition without the label: unread', got(C([V1], {('ns1', 'a'): ('u1', '')}, crds=False, defs=False)), ([], [], ['a']))
+    expect('no CRD right, a page that carried no version: unread', got(C([V1], here, crds=False, defs=False), [pick('a')]), ([], [], ['a']))
+    expect('no CRD right but the definitions are readable: a label version that is waiting to be removed is not taken', got(C([V1, V2], here, crds=False, ending=[V1])), ([], [], ['a']))
+    expect('no CRD right, two picks, one created again and one as it was: both are read', got(C([V1], {('ns1', 'a'): ('u1', V1), ('ns1', 'b'): ('u9', V1)}, crds=False, defs=False), [pv('a'), pv('b')]), ([('u1', V1), ('u9', V1)], [], []))
+    expect('with the CRD, no right on the definitions: the label version, as before', got(C([V1, V2], moved, defs=False)), ([('u1', V2)], [], []))
+    expect('with the CRD and the definitions: the version that stays, whatever the page carried', got(C([V1, V2], here, ending=[V1])), ([('u1', V2)], [], []))
+    expect('with the CRD, the page\'s version ended: read through the served one', got(C([V2], moved)), ([('u1', V2)], [], []))
+
+    # ---- 7. "Finish sharing" reads the composition itself
+    for chart, table, ra_name in (('compositions-page', 'composition-share-who', 'composition-fresh-read'), ('settings-page', 'access-shared', 'access-fresh-read')):
+        doc = next(d for d in docs[chart] if d.get('kind') == 'Table' and d['metadata']['name'] == table)
+        finish = next(a for a in doc['spec']['widgetData']['actions']['rest'] if a['id'] == 'finish-sharing')
+        owner = next(o['value'] for o in finish['payloadToOverride'] if o['name'] == 'metadata.ownerReferences')
+        row = {'ownerApiVersion': f'composition.krateo.io/{V1}', 'kind': 'Orders', 'ownerPlural': 'orders', 'namespace': 'ns1', 'composition': 'a', 'ownerUid': 'u1'}
+
+        def result(at_fresh, at_live=None, row=row, finish=finish, owner=owner, ra=ras[ra_name]):
+            r = sp.press(ev, ra, finish['readFirst'], row, at_fresh, at_live)
+            return r['stopped'] or [(x['uid'], x['apiVersion'].split('/')[1], x['name'], x['kind']) for x in ev(strip(owner), {'json': row, 'read': r['read']})]
+        t = f'{table}, finish'
+        expect(f'{t}: two reads, the RESTAction then the composition itself', [r['name'] for r in finish['readFirst']['reads']], ['fresh', 'live'])
+        expect(f'{t}: as the page carried it: the reference is the composition\'s', result(C([V1], here)), [('u1', V1, 'a', 'Orders')])
+        expect(f'{t}: the version moved: the reference has the live version', result(C([V1, V2], moved, ending=[V1])), [('u1', V2, 'a', 'Orders')])
+        expect(f'{t}: the composition itself was created again since the first read: nothing is written', result(C([V1], here), C([V1], {('ns1', 'a'): ('u2', V1)})), 'recreated')
+        expect(f'{t}: the composition itself was deleted since the first read: nothing is written', result(C([V1], here), C([V1], {})), 'read-failed 404')
+        expect(f'{t}: its version ended since the first read: nothing is written', result(C([V1], here), C([V2], moved)), 'read-failed 404')
+        expect(f'{t}: the read of the composition is refused: nothing is written', result(C([V1], here), C([V1], here, denied=['a'])), 'read-failed 403')
+        expect(f'{t}: the answer already knows that it is gone: the gone sentence stays', result(C([V1], {})), 'gone')
+        expect(f'{t}: it could not be read: the unread sentence stays', result(C([V1], here, denied=['a'])), 'unread')
+        expect(f'{t}: without the right to read CRDs', result(C([V1], here, crds=False, defs=False)), [('u1', V1, 'a', 'Orders')])
+        expect(f'{t}: without the right to read CRDs, created again since the first read: nothing is written', result(C([V1], here, crds=False, defs=False), C([V1], {('ns1', 'a'): ('u2', V1)})), 'recreated')
+        blind = copy.deepcopy(finish['readFirst'])
+        old = next(a for a in form['spec']['widgetData']['actions']['rest'])['readFirst']['mustHold'][3]['that']
+        blind['reads'] = blind['reads'][:1]
+        blind['mustHold'][3]['that'] = old.replace('(.json.compositions // [])', '[ [.json.ownerApiVersion, .json.kind, .json.ownerPlural, .json.namespace, .json.composition, .json.ownerUid] | join("|") ]')
+        expect(f'CONTROL {t}: without the read of the composition itself the write goes', sp.press(ev, ras[ra_name], blind, row, C([V1], here), C([V1], {}))['stopped'], '')
+        asked = sp.press(ev, ras[ra_name], finish['readFirst'], row, C([V1], here))['asked'][1]
+        expect(f'{t}: the live read asks /call for the object, by name', asked, f'/call?resource=orders&apiVersion=composition.krateo.io%2F{V1}&namespace=ns1&name=a')
+
+    # ---- 8. the Access page's form with the switch on
+    expect('the Access page\'s form: `live` is off (one read)', len(rf['reads']), 1)
+    on = next(d for d in flipped(os.path.join(root, 'helm', 'settings-page')) if d.get('kind') == 'Form' and d['metadata']['name'] == 'access-share')['spec']['widgetData']['actions']['rest'][0]
+    on_owner = next(o['value'] for op in on['ops'] if op['resourceRefId'] == 'create-role' for o in op['payloadToOverride'] if o['name'] == 'metadata.ownerReferences')
+    two = {'compositions': [token('a', 'u1', f'composition.krateo.io/{V1}'), token('b', 'u2', f'composition.krateo.io/{V1}')]}
+    both = {('ns1', 'a'): ('u1', V1), ('ns1', 'b'): ('u2', V1)}
+
+    def many(at_fresh, at_live=None, submitted=two):
+        r = sp.press(ev, ras['access-fresh-read'], on['readFirst'], submitted, at_fresh, at_live)
+        return r['stopped'] or [[(x['uid'], x['apiVersion'].split('/')[1]) for x in ev(strip(on_owner), {'json': dict(submitted, compositions=c, subjectKind='User', subjectName='alice'), 'read': r['read']})] for c in submitted['compositions']]
+    expect('switched on: one live read per pick', on['readFirst']['reads'][1].get('each'), 'compositions')
+    expect('switched on, two picks as they were: each reference is its own', many(C([V1], both)), [[('u1', V1)], [('u2', V1)]])
+    expect('switched on, one of two created again since the first read: nothing for both', many(C([V1], both), C([V1], {**both, ('ns1', 'b'): ('u9', V1)})), 'recreated')
+    expect('switched on, one of two deleted since the first read: nothing for both', many(C([V1], both), C([V1], {('ns1', 'a'): ('u1', V1)})), 'read-failed 404')
+    expect('switched on, one of two known to be gone: the gone sentence', many(C([V1], {('ns1', 'a'): ('u1', V1)})), 'gone')
+    lost = {'fresh': sp.fresh_answer(ev, ras['access-fresh-read'], [pv('a'), pv('b')], C([V1], both)), 'live': []}
+    expect('switched on, no live answer at all for the picks: the last check stops it', ev(strip(on['readFirst']['mustHold'][3]['that']), {'json': two, 'read': lost}), False)
     print(f'\n{FAILED} failure(s)')
     sys.exit(FAILED)
 

@@ -6,6 +6,8 @@
 //
 // Protocol: one JSON object per line on stdin, {"program": <jq program>, "input": <value>}; one JSON object per
 // line on stdout: {"outputs": [<every value the program yields>]} or {"error": <snowplow's own error text>}.
+// With "cpu": true in the request the answer also has "cpu": the processor seconds this process spent on running the program
+// (not on reading the input): the time of a busy machine's other work is not in it.
 package main
 
 import (
@@ -14,6 +16,7 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"syscall"
 
 	"github.com/krateo-platformops/snowplow/internal/support/jq"
 )
@@ -39,6 +42,7 @@ func run(line []byte) map[string]any {
 	var req struct {
 		Program string `json:"program"`
 		Input   any    `json:"input"`
+		CPU     bool   `json:"cpu"`
 	}
 	if err := json.Unmarshal(line, &req); err != nil {
 		return map[string]any{"error": "bad request: " + err.Error()}
@@ -47,6 +51,7 @@ func run(line []byte) map[string]any {
 	if err != nil {
 		return map[string]any{"error": "compile: " + err.Error()}
 	}
+	began := cpuSeconds()
 	outs := []any{}
 	iter := code.Run(req.Input)
 	for {
@@ -59,5 +64,16 @@ func run(line []byte) map[string]any {
 		}
 		outs = append(outs, v)
 	}
+	if req.CPU {
+		return map[string]any{"outputs": outs, "cpu": cpuSeconds() - began}
+	}
 	return map[string]any{"outputs": outs}
+}
+
+func cpuSeconds() float64 {
+	var u syscall.Rusage
+	if err := syscall.Getrusage(syscall.RUSAGE_SELF, &u); err != nil {
+		panic(err)
+	}
+	return float64(u.Utime.Nano()+u.Stime.Nano()) / 1e9
 }

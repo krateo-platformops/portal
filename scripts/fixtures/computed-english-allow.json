@@ -1,8 +1,4 @@
 {
- "blueprint-onboarding-page Alert/blueprint-expose-gone description": {
-  "sentence": " is on the Stage 2 list but its namespace no longer exists.",
-  "reason": "Administrators only (the onboarding pages); keyed after the texts ordinary people see, in the 1.8.246 line."
- },
  "blueprint-onboarding-page Alert/blueprint-sandbox-notallowed description": {
   "sentence": "Only members of the approver groups (by default, admins) can run a sandbox test. You are signed in as ",
   "reason": "Administrators only (the onboarding pages); keyed after the texts ordinary people see, in the 1.8.246 line."

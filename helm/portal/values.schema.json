@@ -160,13 +160,13 @@
             },
             "apiServerEgress": {
               "type": "string",
-              "enum": ["address", "port"],
-              "description": "How the fetcher's network policy lets it reach the Kubernetes API server. address (the default): by address, through apiServerCidrs or the open rule. port: by port only, to any address (apiServerPorts), for a cluster whose network treats the API server's address as the node itself, where no address rule ever matches it and the fetcher's results are never written. With the default the catalog channel's pods may reach ports 443 and 6443 (the metadata addresses always excluded), which covers the API server of kind, kubeadm and managed clusters; an API server on another port needs port with apiServerPorts, or the catalog run fails after 90 s and its log names the address and port it did not reach."
+              "enum": ["address", "port", "cilium"],
+              "description": "How the fetcher's network policy lets it reach the Kubernetes API server. address (the default): by address, through apiServerCidrs or the open rule. port: by port only, to any address (apiServerPorts), for a cluster whose network treats the API server's address as the node itself, where no address rule ever matches it and the fetcher's results are never written. cilium: as address, plus a CiliumNetworkPolicy that opens the API server to the two fetchers only, on 443 and 6443 or apiServerPorts; it fails where the cluster has no Cilium kind. With address and no apiServerCidrs that rule is added by itself where the cluster has the kind. With the default the catalog channel's pods may reach ports 443 and 6443 (the metadata addresses always excluded), which covers the API server of kind, kubeadm and managed clusters; an API server on another port needs port with apiServerPorts, or the catalog run fails after 90 s and its log names the address and port it did not reach."
             },
             "apiServerPorts": {
               "type": "array",
               "items": {"type": "integer"},
-              "description": "The ports of the Kubernetes API server, used only with apiServerEgress port, and required there (6443 on most clusters). They are opened to every address, the blocked ones included, so a port below 1024 is refused: cloud metadata services and every website answer on those."
+              "description": "The ports of the Kubernetes API server, used with apiServerEgress port (required there) or cilium (optional) (6443 on most clusters). They are opened to every address, the blocked ones included, so a port below 1024 is refused: cloud metadata services and every website answer on those."
             },
             "resources": {
               "type": "object",
@@ -339,6 +339,35 @@
       "additionalProperties": false,
       "description": "The order of the sidebar's groups, top to bottom, by the group name a page root declares in krateo.io/nav-group. Within a group, entries follow their krateo.io/nav-order. A group a page declares that is not listed goes after the listed ones; a page with no group, after those. No schema default: the default lives in values.yaml.",
       "properties": {
+        "accessChecks": {
+          "type": "object",
+          "title": "accessChecks",
+          "description": "Checks a page root can require for its menu entry with krateo.io/nav-requires: name to the request the caller must be allowed to make.",
+          "properties": {
+            "approval-records": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["verb", "resource"],
+              "properties": {
+                "verb": { "type": "string", "minLength": 1 },
+                "group": { "type": "string" },
+                "resource": { "type": "string", "minLength": 1 },
+                "namespace": { "type": "string" }
+              }
+            }
+          },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["verb", "resource"],
+            "properties": {
+              "verb": { "type": "string", "minLength": 1 },
+              "group": { "type": "string" },
+              "resource": { "type": "string", "minLength": 1 },
+              "namespace": { "type": "string" }
+            }
+          }
+        },
         "groupOrder": {
           "type": "array",
           "title": "groupOrder",

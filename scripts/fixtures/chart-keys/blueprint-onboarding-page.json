@@ -3,14 +3,17 @@
   "dataKeys": [
     "Alert/blueprint-approve-gate description",
     "Alert/blueprint-approve-waiting description",
+    "Alert/blueprint-expose-gone description",
     "Alert/blueprint-newversion-failed description",
     "Alert/blueprint-onboard-failed description",
     "Alert/blueprint-onboard-failed title",
+    "Button/blueprint-onboard-continue-validate label",
     "Card/blueprint-expose-stage-1 extra",
     "Card/blueprint-expose-stage-2 extra",
     "Card/blueprint-expose-stage-3 extra",
     "Paragraph/blueprint-approve-beside text",
-    "Paragraph/blueprint-expose-stage-2-current text"
+    "Paragraph/blueprint-expose-stage-2-current text",
+    "Paragraph/blueprint-onboard-registered text"
   ],
   "emitted": {
     "Alert/blueprint-sandbox-values-status rowItems": [
@@ -109,6 +112,25 @@
       "app.blueprint-onboarding.expose.stage-2-confirm-alert-list",
       "app.blueprint-onboarding.expose.stage-2-confirm-alert-none"
     ],
+    "Form/blueprint-expose-form-stage-2 notices": [
+      "app.blueprint-onboarding.expose.offer-denied",
+      "app.blueprint-onboarding.expose.tenants-unread-type"
+    ],
+    "Form/blueprint-newversion-form notices": [
+      "app.blueprint-onboarding.record.denied"
+    ],
+    "Form/blueprint-register-form notices": [
+      "app.blueprint-onboarding.register.denied"
+    ],
+    "Form/blueprint-reject-form notices": [
+      "app.blueprint-onboarding.record.denied"
+    ],
+    "Form/blueprint-sandbox-values-form notices": [
+      "app.blueprint-onboarding.sandbox-values.denied"
+    ],
+    "Form/blueprint-validate-form notices": [
+      "app.blueprint-onboarding.record.denied"
+    ],
     "Listy/blueprint-sandbox-prereq-list dataSource": [
       "app.marketplace.install.prereq-state-declared",
       "app.marketplace.install.prereq-state-didyoumean",
@@ -125,12 +147,22 @@
     "Listy/blueprint-start-criteria dataSource": [
       "app.blueprint-onboarding.start.crit-no-evidence"
     ],
+    "RESTAction/approvals-waiting": [
+      "app.blueprint-onboarding.progress.state-approve",
+      "app.blueprint-onboarding.progress.state-approve-mine",
+      "app.blueprint-onboarding.progress.state-failed",
+      "app.blueprint-onboarding.progress.state-rejected",
+      "app.blueprint-onboarding.progress.state-sandbox",
+      "app.blueprint-onboarding.progress.state-validate"
+    ],
     "RESTAction/blueprint-expose-state": [
       "app.blueprint-onboarding.expose.badge-live",
       "app.blueprint-onboarding.expose.badge-off",
+      "app.blueprint-onboarding.expose.gone-description",
       "app.blueprint-onboarding.expose.stage-2-current"
     ],
     "RESTAction/blueprint-onboard-render": [
+      "app.blueprint-onboarding.approve-only.open",
       "app.blueprint-onboarding.approve.beside-contract-never",
       "app.blueprint-onboarding.approve.beside-failed",
       "app.blueprint-onboarding.approve.beside-none",
@@ -184,6 +216,13 @@
       "app.blueprint-onboarding.label.status",
       "app.blueprint-onboarding.label.tested-digest",
       "app.blueprint-onboarding.newversion.stays-until",
+      "app.blueprint-onboarding.progress.state-approve",
+      "app.blueprint-onboarding.progress.state-approve-mine",
+      "app.blueprint-onboarding.progress.state-failed",
+      "app.blueprint-onboarding.progress.state-rejected",
+      "app.blueprint-onboarding.progress.state-sandbox",
+      "app.blueprint-onboarding.progress.state-validate",
+      "app.blueprint-onboarding.progress.why",
       "app.blueprint-onboarding.rail.test-unread",
       "app.blueprint-onboarding.refuse.gate-capabilities-count",
       "app.blueprint-onboarding.refuse.gate-capability-unnamed",
@@ -217,8 +256,19 @@
       "app.blueprint-onboarding.refuse.usage-too-many",
       "app.blueprint-onboarding.refuse.usage-unit-format",
       "app.blueprint-onboarding.refuse.usage-unit-required",
+      "app.blueprint-onboarding.register.continue",
       "app.blueprint-onboarding.register.gate-levels-unknown",
+      "app.blueprint-onboarding.register.next-approve",
+      "app.blueprint-onboarding.register.next-approve-mine",
+      "app.blueprint-onboarding.register.next-approved",
+      "app.blueprint-onboarding.register.next-failed",
+      "app.blueprint-onboarding.register.next-rejected",
+      "app.blueprint-onboarding.register.next-running",
+      "app.blueprint-onboarding.register.next-sandbox",
+      "app.blueprint-onboarding.register.next-tests-unread",
+      "app.blueprint-onboarding.register.pinned-next",
       "app.blueprint-onboarding.sandbox.cleaning-up-for",
+      "app.blueprint-onboarding.sandbox.continue",
       "app.blueprint-onboarding.sandbox.in-phase",
       "app.blueprint-onboarding.sandbox.row-values",
       "app.blueprint-onboarding.sandbox.status-installing",
@@ -245,6 +295,7 @@
       "app.blueprint-onboarding.validate.check-chart-renders",
       "app.blueprint-onboarding.validate.check-digest-pin",
       "app.blueprint-onboarding.validate.check-values-match-schema",
+      "app.blueprint-onboarding.validate.continue",
       "app.blueprint-onboarding.validate.result-error",
       "app.blueprint-onboarding.validate.result-errors",
       "app.blueprint-onboarding.validate.result-moved",
@@ -272,6 +323,7 @@
       "app.marketplace.detail.row-unchecked"
     ],
     "RESTAction/blueprint-onboard-state": [
+      "app.blueprint-onboarding.approve-only.open",
       "app.blueprint-onboarding.approve.beside-contract-never",
       "app.blueprint-onboarding.approve.beside-failed",
       "app.blueprint-onboarding.approve.beside-none",
@@ -325,6 +377,13 @@
       "app.blueprint-onboarding.label.status",
       "app.blueprint-onboarding.label.tested-digest",
       "app.blueprint-onboarding.newversion.stays-until",
+      "app.blueprint-onboarding.progress.state-approve",
+      "app.blueprint-onboarding.progress.state-approve-mine",
+      "app.blueprint-onboarding.progress.state-failed",
+      "app.blueprint-onboarding.progress.state-rejected",
+      "app.blueprint-onboarding.progress.state-sandbox",
+      "app.blueprint-onboarding.progress.state-validate",
+      "app.blueprint-onboarding.progress.why",
       "app.blueprint-onboarding.rail.test-unread",
       "app.blueprint-onboarding.refuse.gate-capabilities-count",
       "app.blueprint-onboarding.refuse.gate-capability-unnamed",
@@ -358,8 +417,19 @@
       "app.blueprint-onboarding.refuse.usage-too-many",
       "app.blueprint-onboarding.refuse.usage-unit-format",
       "app.blueprint-onboarding.refuse.usage-unit-required",
+      "app.blueprint-onboarding.register.continue",
       "app.blueprint-onboarding.register.gate-levels-unknown",
+      "app.blueprint-onboarding.register.next-approve",
+      "app.blueprint-onboarding.register.next-approve-mine",
+      "app.blueprint-onboarding.register.next-approved",
+      "app.blueprint-onboarding.register.next-failed",
+      "app.blueprint-onboarding.register.next-rejected",
+      "app.blueprint-onboarding.register.next-running",
+      "app.blueprint-onboarding.register.next-sandbox",
+      "app.blueprint-onboarding.register.next-tests-unread",
+      "app.blueprint-onboarding.register.pinned-next",
       "app.blueprint-onboarding.sandbox.cleaning-up-for",
+      "app.blueprint-onboarding.sandbox.continue",
       "app.blueprint-onboarding.sandbox.in-phase",
       "app.blueprint-onboarding.sandbox.row-values",
       "app.blueprint-onboarding.sandbox.status-installing",
@@ -386,6 +456,7 @@
       "app.blueprint-onboarding.validate.check-chart-renders",
       "app.blueprint-onboarding.validate.check-digest-pin",
       "app.blueprint-onboarding.validate.check-values-match-schema",
+      "app.blueprint-onboarding.validate.continue",
       "app.blueprint-onboarding.validate.result-error",
       "app.blueprint-onboarding.validate.result-errors",
       "app.blueprint-onboarding.validate.result-moved",
@@ -497,6 +568,12 @@
   },
   "emittedPrefixes": [],
   "fields": {
+    "Alert/approvals-none": {
+      "title": "app.blueprint-onboarding.waiting.none"
+    },
+    "Alert/approvals-unread": {
+      "title": "app.blueprint-onboarding.waiting.failed"
+    },
     "Alert/blueprint-approve-contract-failed": {
       "description": [
         "app.blueprint-onboarding.approve.contract-failed-approved",
@@ -522,6 +599,7 @@
       "title": "app.blueprint-onboarding.approve.alert-title"
     },
     "Alert/blueprint-expose-gone": {
+      "description": [],
       "title": "app.blueprint-onboarding.expose.gone-title"
     },
     "Alert/blueprint-expose-level": {
@@ -535,7 +613,6 @@
     "Alert/blueprint-expose-why": {
       "description": [
         "app.blueprint-onboarding.expose.why-approve",
-        "app.blueprint-onboarding.expose.why-tenants",
         "app.blueprint-onboarding.expose.why-test",
         "app.blueprint-onboarding.expose.why-unread"
       ],
@@ -681,6 +758,9 @@
     "Alert/blueprint-start-read-failed": {
       "title": "app.blueprint-onboarding.start.read-failed"
     },
+    "Alert/blueprint-start-tests-unread": {
+      "title": "app.blueprint-onboarding.approve.test-unread"
+    },
     "Alert/blueprint-validate-result": {
       "description": [
         "app.blueprint-onboarding.validate.alert-invalid",
@@ -713,6 +793,12 @@
         "app.blueprint-onboarding.validate.sandbox-oversize-title"
       ]
     },
+    "Button/approvals-ask-agentiko": {
+      "label": "app.blueprint-onboarding.header.ask-agentiko"
+    },
+    "Button/approvals-retry": {
+      "label": "app.common.action.retry"
+    },
     "Button/blueprint-approve-again": {
       "label": "app.blueprint-onboarding.approve.check-again"
     },
@@ -731,10 +817,16 @@
     "Button/blueprint-contract-off": {
       "actions.rest[0].confirmation.okLabel": "app.blueprint-onboarding.contract.switch-off",
       "actions.rest[0].confirmation.title": "app.blueprint-onboarding.contract.switch-off-title",
+      "disabledReason": [
+        "app.blueprint-onboarding.record.denied"
+      ],
       "label": "app.blueprint-onboarding.contract.switch-off"
     },
     "Button/blueprint-contract-optin": {
       "actions.rest[0].confirmation.okLabel": "app.blueprint-onboarding.contract.opt-in-ok",
+      "disabledReason": [
+        "app.blueprint-onboarding.record.denied"
+      ],
       "label": "app.blueprint-onboarding.contract.opt-in-words"
     },
     "Button/blueprint-contract-rerun": {
@@ -748,6 +840,9 @@
       "actions.rest[0].confirmation.okLabel": "app.blueprint-onboarding.expose.enable-all",
       "actions.rest[0].confirmation.title": "app.blueprint-onboarding.expose.enable-all-confirm-title-named",
       "actions.rest[0].successMessage": "app.blueprint-onboarding.expose.enabled-all",
+      "disabledReason": [
+        "app.blueprint-onboarding.expose.offer-denied"
+      ],
       "label": "app.blueprint-onboarding.expose.enable-all"
     },
     "Button/blueprint-newversion-cancel": {
@@ -763,7 +858,7 @@
       "label": "app.blueprint-onboarding.validate.continue"
     },
     "Button/blueprint-onboard-continue-validate": {
-      "label": "app.blueprint-onboarding.register.continue"
+      "label": []
     },
     "Button/blueprint-reject-open": {
       "actions.openDrawer[0].title": "app.blueprint-onboarding.reject.drawer-title",
@@ -775,6 +870,9 @@
     },
     "Button/blueprint-rejected-again": {
       "actions.rest[0].successMessage": "app.blueprint-onboarding.reject.again-done",
+      "disabledReason": [
+        "app.blueprint-onboarding.record.denied"
+      ],
       "label": "app.blueprint-onboarding.reject.again"
     },
     "Button/blueprint-sandbox-run": {
@@ -824,6 +922,12 @@
     "Button/blueprint-validate-again": {
       "label": "app.blueprint-onboarding.validate.again"
     },
+    "Card/approvals-waiting-card": {
+      "extra": [
+        "app.blueprint-onboarding.start.installed-count"
+      ],
+      "title": "app.blueprint-onboarding.progress.state-approve"
+    },
     "Card/blueprint-expose-stage-1": {
       "extra": [],
       "title": "app.blueprint-onboarding.expose.stage-1"
@@ -850,6 +954,10 @@
         "app.blueprint-onboarding.start.installed-count"
       ],
       "title": "app.blueprint-onboarding.start.installed-title"
+    },
+    "Card/blueprint-start-unfinished": {
+      "extra": "app.blueprint-onboarding.start.installed-count",
+      "title": "app.blueprint-onboarding.progress.title"
     },
     "Descriptions/blueprint-approve-facts": {
       "title": "app.blueprint-onboarding.approve.facts-title"
@@ -956,11 +1064,23 @@
       "actions.rest[0].successMessage": "app.blueprint-onboarding.validate.validated",
       "buttonConfig.primary.label": "app.blueprint-onboarding.validate.submit"
     },
+    "Listy/approvals-waiting-list": {
+      "itemTemplate.rowActions[0].label": "app.blueprint-onboarding.waiting.check"
+    },
     "Listy/blueprint-approve-checks": {
       "header": "app.blueprint-onboarding.approve.checks-title"
     },
     "Listy/blueprint-start-list": {
       "itemTemplate.rowActions[0].label": "app.blueprint-onboarding.start.onboard"
+    },
+    "Listy/blueprint-start-unfinished-list": {
+      "itemTemplate.rowActions[0].label": "app.blueprint-onboarding.progress.continue",
+      "itemTemplate.rowActions[1].label": "app.blueprint-onboarding.approve-only.open",
+      "itemTemplate.rowActions[2].label": "app.blueprint-onboarding.progress.why"
+    },
+    "PageHeader/approvals-header": {
+      "subtitle": "app.blueprint-onboarding.approve-only.subtitle",
+      "title": "app.blueprint-onboarding.approve-only.title"
     },
     "PageHeader/blueprint-newversion-header": {
       "subtitle": "app.blueprint-onboarding.newversion.subtitle"
@@ -1006,7 +1126,9 @@
       "text": "app.blueprint-onboarding.newversion.pending-other"
     },
     "Paragraph/blueprint-onboard-registered": {
-      "text": "app.blueprint-onboarding.register.pinned-next"
+      "text": [
+        "app.blueprint-onboarding.register.pinned-next"
+      ]
     },
     "Paragraph/blueprint-rejected-stays": {
       "text": "app.blueprint-onboarding.reject.stays"

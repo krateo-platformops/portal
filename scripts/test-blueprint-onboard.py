@@ -669,9 +669,57 @@ def main():
           ('PATCH', 'configmaps', RECORDS, 'blueprint-record-blueprint-a'))
     voffer = lambda s: jq(expr(vref['iterator']), s)  # noqa: E731
     check('Validate is offered only for a valid chart and a caller with a username', (len(voffer(okst)), voffer(vstate(validate=OK, username='')), voffer(vstate(validate={'error': tmpl_err})), voffer(vstate(validate={**OK, 'digest': 'sha256:' + 'ee' * 32}))), (1, [], [], []))
-    check('after Validate the page shows the result', jq(expr(vf['spec']['widgetDataTemplate'][1]['expression']), okst), '/blueprints/onboard?name=blueprint-a&step=validate')
+    check('after Validate the page shows the result', jq(expr(next(t['expression'] for t in vf['spec']['widgetDataTemplate'] if t['forPath'] == 'actions.rest[0].onSuccessNavigateTo')), okst), '/blueprints/onboard?name=blueprint-a&step=validate')
     cont = DOCS[('Button', 'blueprint-onboard-continue-validate')]
     check('Continue to validate opens step 2', tpl(cont, state({'name': 'blueprint-a'}, record=record()), 'actions.navigate[0].path'), '/blueprints/onboard?name=blueprint-a&step=validate')
+    # --- what comes next follows the record's state (one row per state; the state is the start page's own, unfinishedOf)
+    def nxt(data=None, rollout=None, username='admin-b', record_error=None, run=False, may=True, approvers=None):
+        r = None if record_error else record()
+        if r:
+            r['data'].update(data or {})
+        extras = {'name': 'blueprint-a'}
+        if rollout:
+            extras['rollout'] = {'kind': 'ConfigMap', 'metadata': {'name': 'blueprint-rollout'}, 'data': rollout}
+        if record_error:
+            extras['recordError'] = record_error
+        if run:
+            extras['sbxRequest'] = {'kind': 'ConfigMap', 'metadata': {'name': 'run-blueprint-a', 'uid': '11111111-2222-3333-4444-555555555555', 'creationTimestamp': '2026-12-06T10:00:00Z'}, 'data': {'blueprint': 'blueprint-a'}}
+        if approvers is not None:
+            extras['approverSettings'] = {'kind': 'ConfigMap', 'metadata': {'name': 'blueprint-rollout-settings'}, 'data': {'approverGroups': json.dumps(approvers)}}
+            extras['groups'] = ['admins']
+        st = state(extras, record=r, username=username, may=may)
+        n = st.get('next') or {}
+        return n.get('code'), n.get('textKey', '').replace('app.blueprint-onboarding.', ''), n.get('labelKey', '').replace('app.blueprint-onboarding.', ''), n.get('path', '').split('step=')[-1], ids(st)
+
+    validated = {'validated.version': '0.3.1', 'validated.digest': DIGEST}
+    passed = {'blueprint-a.tested-digest': DIGEST, 'blueprint-a.last-test': 'Passed;run-1;2026-12-04T10:00:00Z'}
+    failed = {'blueprint-a.tested-digest': DIGEST, 'blueprint-a.last-test': 'Failed;run-1;2026-12-04T10:00:00Z'}
+    rejected = {'rejected.by': 'admin-b', 'rejected.at': '2026-12-05T10:00:00Z', 'rejected.version': '0.3.1', 'rejected.digest': DIGEST, 'rejected.reason': 'no'}
+    approved = {**validated, 'approved.version': '0.3.1', 'approved.digest': DIGEST, 'approved.by': 'admin-b', 'approved.at': '2026-12-05T10:00:00Z'}
+    with_button = ['blueprint-onboard-registered', 'blueprint-onboard-pin', 'blueprint-contract-box', 'blueprint-onboard-continue-validate']
+    for label, got, want in (
+            ('registered', nxt(), ('validate', 'register.pinned-next', 'register.continue', 'validate', with_button)),
+            ('validated', nxt(validated), ('sandbox', 'register.next-sandbox', 'validate.continue', 'sandbox', with_button)),
+            ('tested', nxt(validated, passed), ('approve', 'register.next-approve', 'sandbox.continue', 'approve', with_button)),
+            ('tested, by its submitter', nxt(validated, passed, username='admin-a'), ('approve-mine', 'register.next-approve-mine', 'approve-only.open', 'approve', with_button)),
+            # order when two states apply (the state logic's own): approved > rejected > running > failed > tested > validated > registered
+            ('validated, a run asked for', nxt(validated, run=True), ('running', 'register.next-running', 'approve-only.open', 'sandbox', with_button)),
+            ('failed before, a run asked for', nxt(validated, failed, run=True), ('running', 'register.next-running', 'approve-only.open', 'sandbox', with_button)),
+            ('approved and a run left over', nxt(approved, passed, run=True), ('approved', 'register.next-approved', 'approve-only.open', 'approve', with_button)),
+            ('approved and also rejected', nxt({**approved, **rejected}, passed), ('approved', 'register.next-approved', 'approve-only.open', 'approve', with_button)),
+            ('an older version approved, the current one rejected', nxt({**validated, **rejected, 'approved.version': '0.3.0', 'approved.digest': 'sha256:' + 'aa' * 32, 'approved.by': 'admin-b', 'approved.at': '2026-12-01T10:00:00Z'}, passed), ('rejected', 'register.next-rejected', 'progress.why', 'approve', with_button)),
+            ('tested, the caller may not patch the records', nxt(validated, passed, may=False), ('approve-mine', 'register.next-approve-mine', 'approve-only.open', 'approve', with_button)),
+            ('tested, the caller is in no approver group', nxt(validated, passed, approvers=['release-approvers']), ('approve-mine', 'register.next-approve-mine', 'approve-only.open', 'approve', with_button)),
+            ('tested, the right could not be read', nxt(validated, passed, may={'evaluated': False}), ('approve', 'register.next-approve', 'sandbox.continue', 'approve', with_button)),
+            ('an approved version and a newer one submitted', nxt({**approved, 'approved.version': '0.3.0', 'approved.digest': 'sha256:' + 'aa' * 32, 'validated.version': '', 'validated.digest': ''}), ('validate', 'register.pinned-next', 'register.continue', 'validate', with_button)),
+            ('test failed', nxt(validated, failed), ('failed', 'register.next-failed', 'progress.why', 'sandbox', with_button)),
+            ('rejected', nxt({**validated, **rejected}, passed), ('rejected', 'register.next-rejected', 'progress.why', 'approve', with_button)),
+            ('approved', nxt(approved, passed), ('approved', 'register.next-approved', 'approve-only.open', 'approve', with_button))):
+        check(f'what comes next, {label}', got, want)
+    unread = state({'name': 'blueprint-a', 'recordError': [{'code': 403, 'message': 'forbidden'}]})
+    check('a record that could not be read: nothing comes next, the alert says why', (unread['state'], unread.get('next')), ('unread', None))
+    st404 = state({'name': 'blueprint-a', 'recordError': [{'code': 404, 'message': 'not found'}]})
+    check('control: a record that is simply not there is still the form', (st404['state'], st404.get('next')), ('form', None))
     check('the registered card offers it', ids(state({'name': 'blueprint-a'}, record=record())), ['blueprint-onboard-registered', 'blueprint-onboard-pin', 'blueprint-contract-box', 'blueprint-onboard-continue-validate'])
     check('the page shows step 2 on ?step=validate and step 1 otherwise', ([i['resourceRefId'] for i in tpl(DOCS[('Flex', 'page-blueprint-onboard')], vstate(validate=OK), 'items')][-1], [i['resourceRefId'] for i in tpl(DOCS[('Flex', 'page-blueprint-onboard')], state({'name': 'blueprint-a'}), 'items')][-1]),
           ('blueprint-onboard-validate', 'blueprint-onboard-register'))
@@ -685,14 +733,14 @@ def main():
     # A Card's widgetData requires `items` (Card.crd.yaml at the declared floor, and Card.tsx maps it): the Stage 1 card once had none,
     # which the apiserver refuses and the widget cannot draw. Every Card this chart renders carries the list.
     check('every Card carries items', sorted(k[1] for k, d in DOCS.items() if k[0] == 'Card' and not isinstance(at(d, 'spec', 'widgetData', 'items'), list)), [])
-    check('the buttons are exactly the ones that lead somewhere (no back button: the breadcrumb is the way back)', sorted(k[1] for k in DOCS if k[0] == 'Button'), ['blueprint-approve-again', 'blueprint-approve-continue-expose', 'blueprint-approve-go-sandbox', 'blueprint-contract-disabled', 'blueprint-contract-disabled-off', 'blueprint-contract-off', 'blueprint-contract-optin', 'blueprint-contract-rerun', 'blueprint-contract-rerun-off', 'blueprint-expose-enable-all', 'blueprint-newversion-cancel', 'blueprint-onboard-ask-agentiko', 'blueprint-onboard-continue-approve', 'blueprint-onboard-continue-sandbox', 'blueprint-onboard-continue-validate', 'blueprint-reject-open', 'blueprint-reject-self', 'blueprint-rejected-again', 'blueprint-sandbox-run', 'blueprint-sandbox-run-off', 'blueprint-sandbox-values-change', 'blueprint-sandbox-values-change-off', 'blueprint-sandbox-values-clear', 'blueprint-sandbox-values-clear-off', 'blueprint-sandbox-values-set', 'blueprint-sandbox-values-set-off', 'blueprint-start-retry', 'blueprint-validate-again'])
+    check('the buttons are exactly the ones that lead somewhere (no back button: the breadcrumb is the way back)', sorted(k[1] for k in DOCS if k[0] == 'Button'), ['approvals-ask-agentiko', 'approvals-retry', 'blueprint-approve-again', 'blueprint-approve-continue-expose', 'blueprint-approve-go-sandbox', 'blueprint-contract-disabled', 'blueprint-contract-disabled-off', 'blueprint-contract-off', 'blueprint-contract-optin', 'blueprint-contract-rerun', 'blueprint-contract-rerun-off', 'blueprint-expose-enable-all', 'blueprint-newversion-cancel', 'blueprint-onboard-ask-agentiko', 'blueprint-onboard-continue-approve', 'blueprint-onboard-continue-sandbox', 'blueprint-onboard-continue-validate', 'blueprint-reject-open', 'blueprint-reject-self', 'blueprint-rejected-again', 'blueprint-sandbox-run', 'blueprint-sandbox-run-off', 'blueprint-sandbox-values-change', 'blueprint-sandbox-values-change-off', 'blueprint-sandbox-values-clear', 'blueprint-sandbox-values-clear-off', 'blueprint-sandbox-values-set', 'blueprint-sandbox-values-set-off', 'blueprint-start-retry', 'blueprint-validate-again'])
 
     # --- two RESTActions from one definition: the GETs the page watches, and the same plus the render-service calls
     # an `access` stage (the caller's own access review, as the admin-access helpers declare it) has no verb and no endpoint: it is not a request at all
     non_get = lambda ra: sorted(s['name'] for s in ra['spec']['api'] if 'access' not in s and (s.get('verb') != 'GET' or 'endpointRef' in s))  # noqa: E731
     check('blueprint-onboard-state declares no stage that is not a GET and no endpointRef (snowplow never stores a RESTAction that declares one)', non_get(RA), [])
     check('blueprint-onboard-state declares its reads: the eight, the stamp of the typed values, and the ones that check the chart\'s requirements before Run', sorted(s['name'] for s in RA['spec']['api']),
-          sorted(['approverSettings', 'mayDecide', 'rollout', 'record', 'sbxJob', 'sbxPod', 'sbxRequest', 'sbxTyped', 'startInstalled', 'startRecords',
+          sorted(['approverSettings', 'mayCreateRecord', 'mayDecide', 'rollout', 'record', 'sbxJob', 'sbxPod', 'sbxRequest', 'sbxTyped', 'startInstalled', 'startRecords', 'startRollout',
                   'prCatalog', 'components', 'crds', 'providers', 'providerGroups', 'providerKinds', 'reqNamespaceAccess', 'reqNamespaces']))
     check('blueprint-onboard-render declares the four POSTs (one is the new-version look), each through the render endpoint', [(s['name'], s.get('verb'), (s.get('endpointRef') or {}).get('name')) for s in RR['spec']['api'] if 'access' not in s and s.get('verb') != 'GET'],
           [('resolve', 'POST', 'blueprint-render-endpoint'), ('resolveUpdate', 'POST', 'blueprint-render-endpoint'), ('validateInspect', 'POST', 'blueprint-render-endpoint'), ('validate', 'POST', 'blueprint-render-endpoint')])

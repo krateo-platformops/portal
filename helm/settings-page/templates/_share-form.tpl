@@ -37,6 +37,9 @@
 {{- define "share.form" -}}
 {{- $ctx := .ctx -}}{{- $fixed := .fixed -}}{{- $name := .name -}}
 {{- $fresh := ternary "composition-fresh-read" "access-fresh-read" $fixed -}}
+{{/* Whether the composition itself is read right before the write (_share-fresh-read.tpl): in the window, which has one. The Access page's form may name many, one read each (`each`), and a
+     frontend that refuses `each` when the field is not drawn (a whole blueprint is shared) cannot do it: there it stays off until settings-page requires one that can. */}}
+{{- $live := $fixed -}}
 kind: Form
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -98,30 +101,49 @@ spec:
           successMessageKey: app.settings.access-share.success
           errorMessage: "Sharing did not finish. Part of it may be written: open the list below, it shows what is left to finish."
           errorMessageKey: app.settings.access-share.error
-          {{/* The words of the one write confirmation that opens anyway: what the person decides, in a sentence; the technical facts (the Role and the
-               RoleBinding, as they will be sent) are folded under "What will be sent". The sentence is the same for every choice because the form's own
-               answers cannot fill it: the person is a typed name or a group's composite value, and the level sits in a different field by scope. */}}
-          confirmation:
-            title: Share access?
-            titleKey: app.settings.access-share.confirm-title
-            message: "This gives the person or group you named the level you chose on what you picked, and nothing else in the namespace. It creates a role and a role binding for each composition, or one pair for a whole blueprint. It stays shared until someone stops it, even if you no longer have access yourself."
-            messageKey: app.settings.access-share.confirm-message
-            alert:
-              type: info
-              message: "If you chose a whole blueprint, compositions created later are included until you stop sharing."
-              messageKey: app.settings.access-share.confirm-kind
-            okLabel: Share
-            okLabelKey: app.settings.access-share.submit
+          {{/* The words of the one write confirmation that opens anyway: written in widgetDataTemplate below (`actions.rest[0].confirmation`), because its
+               fields depend on what the groups service answered. */}}
           loading:
             display: true
 {{- if not $fixed }}
           {{/* The compositions are read again as the button is pressed; the references the write carries come from that read (share.readFirst, _share-fresh-read.tpl). */}}
           readFirst:
-{{- include "share.readFirst" (dict "ctx" $ctx "name" $fresh "picks" "(.json.compositions // [])") | nindent 12 }}
+{{- include "share.readFirst" (dict "ctx" $ctx "name" $fresh "live" $live "each" "compositions" "picks" "(.json.compositions // [])") | nindent 12 }}
 {{- end }}
           ops:
-{{- include "share.ops" (dict "ctx" $ctx "fixed" $fixed "inert" $fixed) | nindent 12 }}
+{{- include "share.ops" (dict "ctx" $ctx "fixed" $fixed "live" $live "inert" $fixed) | nindent 12 }}
   widgetDataTemplate:
+    {{/* THE WRITE CONFIRMATION says who gets what: its sentence is a catalog message whose placeholders the Form fills from the answers (`confirmation.fields`, frontend 1.8.245),
+         "Share with maria.rossi?" / "maria.rossi can open, change and delete shop, orders-db, billing-api and 2 more". Which fields exist depends on the groups service: a form that offers a person
+         only has no kind of subject and no group; where a group is typed (`free`) the group's name is the same field as the person's. The kind of subject, the scope and the rights are asked
+         as their constants (`as: value`) because the sentence chooses its words by them in the catalog message (ICU select). The compositions are named by their option titles, the first
+         three and "and N more". The notice about compositions created later is part of the sentence, said only when a whole blueprint is chosen. The literal title and message are what an
+         older frontend, or a field that cannot be read, shows: never a placeholder on screen. */}}
+    - forPath: actions.rest[0].confirmation
+      expression: >-
+        ${ (.groups.mode // "person") as $m
+           | ($m != "person") as $sub
+           | { title: {{ if $fixed }}("Share " + (.compositionName // "") + "?"){{ else }}"Share access?"{{ end }},
+               titleKey: (if $sub then "app.settings.access-share.confirm-with-subject-title" else "app.settings.access-share.confirm-with-person-title" end),
+{{- if $fixed }}
+               message: ("This gives the " + (if $sub then "person or group" else "person" end) + " you named the level you chose on " + (.compositionName // "") + ", and nothing else in the namespace. It creates a role and a role binding. It stays shared until someone stops it, even if you no longer have access yourself."),
+               messageKey: (if $sub then "app.settings.access-share.confirm-with-subject-message-fixed" else "app.settings.access-share.confirm-with-person-message-fixed" end),
+               messageParams: { composition: (.compositionName // "") },
+{{- else }}
+               message: "This gives the person or group you named the level you chose on what you picked, and nothing else in the namespace. It creates a role and a role binding for each composition, or one pair for a whole blueprint. It stays shared until someone stops it, even if you no longer have access yourself.",
+               messageKey: (if $sub then "app.settings.access-share.confirm-with-subject-message" else "app.settings.access-share.confirm-with-person-message" end),
+{{- end }}
+               okLabel: "Share", okLabelKey: "app.settings.access-share.submit",
+               fields: ( [ {param: "name", field: "subjectName"} ]
+                         + (if $m == "set" then [ {param: "subjectKind", field: "subjectKind", as: "value"}, {param: "group", field: "group"} ]
+                            elif $m == "free" then [ {param: "subjectKind", field: "subjectKind", as: "value"}, {param: "group", field: "subjectName"} ]
+                            else [] end)
+{{- if $fixed }}
+                         + [ {param: "rights", field: "rights", as: "value"} ] ) } }
+{{- else }}
+                         + [ {param: "scope", field: "scope", as: "value"}, {param: "compositions", field: "compositions", maxItems: 3, moreKey: "app.settings.access-share.confirm-more"},
+                             {param: "kind", field: "kind"}, {param: "rights", field: "rights", as: "value"}, {param: "kindRights", field: "kindRights", as: "value"} ] ) } }
+{{- end }}
     - forPath: stringSchema
       expression: >-
         ${ (.groups // {mode: "person", options: []}) as $g
@@ -153,13 +175,10 @@ spec:
     {{/* The same read-again, with the composition of the page written into it by the RESTAction (restaction composition-share, `readFirst`). */}}
     - forPath: actions.rest[0].readFirst
       expression: '${ .readFirst }'
-    {{/* The sentence of the one write confirmation names the composition. */}}
-    - forPath: actions.rest[0].confirmation
-      expression: '${ (.compositionName // "") as $c | ((.groups.mode // "person") == "person") as $one | { title: ("Share " + $c + "?"), titleKey: "app.compositions.share.confirm-title", titleParams: { composition: $c }, message: (if $one then ("This gives the person you named the level you chose on " + $c + ", and nothing else in the namespace. It creates a role and a role binding. It stays shared until someone stops it, even if you no longer have access yourself.") else ("This gives the person or group you named the level you chose on " + $c + ", and nothing else in the namespace. It creates a role and a role binding. It stays shared until someone stops it, even if you no longer have access yourself.") end), messageKey: (if $one then "app.compositions.share.confirm-message-person" else "app.compositions.share.confirm-message" end), messageParams: { composition: $c }, okLabel: "Share", okLabelKey: "app.settings.access-share.submit" } }'
 {{- end }}
     - forPath: initialValues
 {{- if $fixed }}
-      expression: '${ { subjectKind: "User", subjectName: "", rights: "open" } }'
+      expression: '${ { subjectKind: "User", subjectName: "", scope: "chosen", rights: "open" } }'
 {{- else }}
       expression: '${ { subjectKind: "User", subjectName: (.username // ""), scope: "chosen", rights: "open", kindRights: "open", compositions: [] } }'
 {{- end }}
@@ -175,15 +194,25 @@ spec:
 {{- end }}
     - forPath: notices
       expression: '${ if (.deniedCreateRole // false) then [{type: "warning", title: "You need permission to create roles and role bindings in this namespace to share a composition. Ask an admin for access.", titleKey: "app.settings.access-share.cannot-share"}] else [] end }'
+  {{/* ONE DEFINITION FOR BOTH DOORS (the Access page and the window on a composition's page): the right to write is asked in ONE namespace known when the page is
+       built (the composition's; on the Access page the namespace the page is on), never over the whole cluster, where a person who may share in their own namespace
+       would have the write silently not sent. Each write goes to its composition's namespace, and the apiserver decides it. */}}
   resourcesRefs:
-    items:
-      - id: create-role
+    items: []
+  resourcesRefsTemplate:
+    - iterator: '${ [ { namespace: (.ns // "") } | select(.namespace != "") ] }'
+      template:
+        id: create-role
         apiVersion: rbac.authorization.k8s.io/v1
         resource: roles
+        namespace: '${ .namespace }'
         verb: POST
-      - id: create-rolebinding
+    - iterator: '${ [ { namespace: (.ns // "") } | select(.namespace != "") ] }'
+      template:
+        id: create-rolebinding
         apiVersion: rbac.authorization.k8s.io/v1
         resource: rolebindings
+        namespace: '${ .namespace }'
         verb: POST
 {{- end -}}
 
@@ -277,6 +306,8 @@ spec:
 {{- end -}}
 {{- define "share.ops" -}}
 {{- $t := include "share.opsChosen" .ctx -}}
+{{/* `live`: the reference is made from the read of the composition itself (share.readFirst with the same `live`), not from the RESTAction's answer. */}}
+{{- if .live -}}{{- $t = replace (include "share.readItems" (dict "live" false)) (include "share.readItems" (dict "live" true)) $t -}}{{- end -}}
 {{- if .fixed -}}
 {{- $t = regexReplaceAll "(?m)^  fanOutPath: compositions\n" $t "" -}}
 {{- $t = replace "(.json.compositions | split(\"|\"))" "(@@C@@ | split(\"|\"))" $t -}}

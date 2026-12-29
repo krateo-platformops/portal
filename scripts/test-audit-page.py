@@ -2967,6 +2967,16 @@ def check_stats_grid_and_people_table(c):
     expect(p, 'when they repeat the record\'s time, the line under the name goes', [r[0].get('secondaryText') for r in ts['dataSource']], [None, None, None])
     expect(p, 'every row has a person and an action cell', sorted({len(r) for r in t['dataSource']}), [2])
     expect(p, 'the action cell carries the catalog key', {r[1].get('stringValueKey') for r in t['dataSource']}, {'app.audit.action.membership-leave'})
+    # More people than a page: the card asks for a page (without it the request carries none and the pager is not drawn), and the next page holds the next people.
+    def people_ref(docs):
+        return next(i for i in docs.get('Card', 'audit-record')['spec']['resourcesRefs']['items'] if i['id'] == 'audit-record-people')
+    size = c.get('Table', 'audit-record-people')['spec']['widgetData']['pagination']['pageSize']
+    expect(p, 'the drawer asks for the people a page at a time, a page being the table\'s own', people_ref(c).get('slice'), {'page': 1, 'perPage': size})
+    expect(p, 'CONTROL: a card that asks for no page is seen by this check', people_ref(staged_text('card.audit-record.yaml', 'resource: tables\n      verb: GET\n      slice:\n        page: 1\n        perPage: 50\n', 'resource: tables\n      verb: GET\n')).get('slice'), None)
+    many = dict(d, peopleCount=120, people=[dict(d['people'][0], name=f'person-{n:03d}') for n in range(120)])
+    for page, first, count in ((1, 'person-000', 50), (2, 'person-050', 50), (3, 'person-100', 20)):
+        tp = tbi.resolved_widget(c, 'Table', 'audit-record-people', dict(many, slice={'page': page, 'perPage': size, 'offset': (page - 1) * size}), {}, 'people')['spec']['widgetData']
+        expect(p, f'page {page} of 120 people', (tp['dataSource'][0][0]['stringValue'], len(tp['dataSource']), tp['pagination']), (first, count, {'total': 120, 'pageSize': size, 'current': page}))
     return p
 
 

@@ -230,7 +230,15 @@ def card(name, ns, state, reason='', origin='added'):
     color = {'ready': '', 'failed': 'red', 'installing': 'orange', 'paused': 'gray', 'unobserved': 'gray'}[state]
     return {'metadata': {'name': name, 'namespace': ns}, 'provisions': name.title(), 'readyState': state,
             'readyColor': color, 'readyReason': reason, 'origin': origin,
-            'originTag': 'Added' if origin == 'added' else '', 'version': '1.0.0'}
+            'originTag': 'Added' if origin == 'added' else '', 'version': '1.0.0', 'resource': name}
+
+
+def may_in_own_namespace(cds):
+    """The access reads of a caller who may create each blueprint in the namespace it is defined in, and nowhere else."""
+    rows = [(c.get('resource') or c['status']['resource'], c['metadata']['namespace']) for c in cds]
+    spaces = sorted({n for _, n in rows})
+    return {'namespaces': spaces, 'clusterAccess': [{'resource': r, 'allowed': False} for r, _ in rows],
+            'nsAccess': [{'resource': r, 'namespace': n, 'allowed': n == own} for r, own in rows for n in spaces]}
 
 
 CARDS = [card('web-app', 'krateo-system', 'ready'), card('redis', 'team-alpha', 'failed', 'ReconcileError'),
@@ -254,9 +262,9 @@ check('blueprints: filtered -> the filtered view', prompt,
       'Review the blueprints installed on this platform (origin Platform; name or kind matching "kaf"): 1 blueprint — '
       '0 ready, 0 failing to reconcile, 1 still installing. None is failing to reconcile. Tell me whether any still '
       'installing looks stuck, and what each blueprint lets me create.')
-_, prompt = ask(jq(cards_prog, {'compdefs': CARDS, 'projects': 'nowhere'})['askHref'])
+_, prompt = ask(jq(cards_prog, {'compdefs': CARDS, 'projects': 'nowhere', **may_in_own_namespace(CARDS)})['askHref'])
 check('blueprints: a filter with no cards -> says so', prompt,
-      'No installed blueprint is in view (namespace nowhere); 3 are installed outside it. Tell me whether that is expected.')
+      'No installed blueprint is in view (can be created in namespace nowhere); 3 are installed outside it. Tell me whether that is expected.')
 _, prompt = ask(jq(cards_prog, {'compdefs': []})['askHref'])
 check('blueprints: none installed -> says so', prompt.startswith('No blueprint is installed on this platform yet.'), True)
 refused = jq(cards_prog, {'compdefsError': ERR403})
@@ -279,7 +287,7 @@ def cd(name, kind, labels=None, conditions=READY, ns='krateo-system'):
     return {'apiVersion': 'core.krateo.io/v1alpha1', 'kind': 'CompositionDefinition',
             'metadata': {'name': name, 'namespace': ns, 'labels': labels or {}},
             'spec': {'chart': {'url': f'oci://ghcr.io/x/{name}', 'version': '0.1.0'}},
-            'status': {'kind': kind, 'conditions': conditions}}
+            'status': {'kind': kind, 'resource': name, 'conditions': conditions}}
 
 
 CDS = {'items': [cd('frontend', 'Frontend', {'krateo.io/composition-kind': 'Installer', 'krateo.io/tier': 'platform'}),
@@ -315,7 +323,7 @@ check('chips: All, Platform, Added with their counts', chips(),
 check('chips: ?origin=added -> active, counts unchanged', chips(origin='added'),
       [('Any', 5, False, '/blueprints'), ('Krateo platform', 3, False, '/blueprints?origin=platform'), ('Added by your team', 2, True, '/blueprints?origin=added')])
 # q=a keeps installer, acme-feedback and rds-chart (name or kind); both namespaces are in scope.
-check('chips: counts follow q and projects, routes keep them', chips(q='a', projects='team-alpha,krateo-system'),
+check('chips: counts follow q and projects, routes keep them', chips(q='a', projects='team-alpha,krateo-system', **may_in_own_namespace(staged_list)),
       [('Any', 3, True, '/blueprints?q=a&projects=team-alpha%2Ckrateo-system'),
        ('Krateo platform', 1, False, '/blueprints?origin=platform&q=a&projects=team-alpha%2Ckrateo-system'),
        ('Added by your team', 2, False, '/blueprints?origin=added&q=a&projects=team-alpha%2Ckrateo-system')])
@@ -356,7 +364,7 @@ check('grid: a card from an older blueprints-cards (no tier) reads blueprint',
 # One filled button per page: the page header's Create is the filled one, so the cards' Create is the default style (it was
 # primary on 2026-12-04); no card action is filled.
 _acts = [(a['label'], a.get('type')) for a in grid['spec']['widgetData']['itemTemplate']['rowActions']]
-check('blueprints grid: Create is a default button, none of the card actions is filled', _acts, [('Create', 'default')] + [('Not ready', 'default')] * 6)
+check('blueprints grid: Create is a default button, none of the card actions is filled', _acts, [('Create', 'default')] * 2 + [('Not ready', 'default')] * 6)
 check('blueprints grid: at most one filled action', sum(1 for _, t in _acts if t == 'primary') <= 1, True)  # BP-1: a disabled Not ready per reason class, on a tile that is not Ready
 
 # --- /blueprints/{namespace}/{name} ----------------------------------------------------------------

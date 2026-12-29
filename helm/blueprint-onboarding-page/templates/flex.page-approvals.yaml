@@ -1,0 +1,43 @@
+{{/* /approvals: the blueprint versions waiting for a second person. The first page of somebody who only approves. In the menu only for a caller who may list the
+     onboarding records (krateo.io/nav-requires, the portal chart's nav.accessChecks); the namespace's own RBAC decides who can open it, as for /blueprints/onboard. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: page-approvals
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/nav-group": "Operations"
+    "krateo.io/nav-group-key": "app.portal.nav-group.operations"
+    "krateo.io/nav-icon": "fa-circle-check"
+    "krateo.io/nav-label": "Approvals"
+    "krateo.io/nav-label-key": "app.blueprint-onboarding.nav.label"
+    "krateo.io/nav-order": "1"
+    "krateo.io/nav-path": "/approvals"
+    "krateo.io/nav-requires": "approval-records"
+    "krateo.io/scope-ignored": "true"
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: []
+  widgetData:
+    allowedResources:
+    - pageheaders
+    - cards
+    vertical: true
+    gap: middle
+    items:
+    - resourceRefId: approvals-header
+    - resourceRefId: approvals-waiting-card
+  resourcesRefs:
+    items:
+    - id: approvals-header
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: approvals-header
+      namespace: {{ $.Values.namespace }}
+      resource: pageheaders
+      verb: GET
+    - id: approvals-waiting-card
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: approvals-waiting-card
+      namespace: {{ $.Values.namespace }}
+      resource: cards
+      verb: GET

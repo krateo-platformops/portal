@@ -259,7 +259,8 @@ def local_resource(publish, builder, file_name, path='/', content='x: 1\n'):
             'spec': {'fromResource': {'fileName': file_name, 'fromString': content},
                      'toRepo': {'url': f'https://github.com/krateo-blueprints/{publish[8:]}.git',
                                 'branch': f'builder/{publish[8:]}', 'path': path}},
-            'status': {'conditions': [{'type': 'Synced', 'status': 'True', 'reason': 'ReconcileSuccess'}]}}
+            'status': {'conditions': [{'type': 'Ready', 'status': 'True', 'reason': 'Available'},
+                                      {'type': 'Synced', 'status': 'True', 'reason': 'ReconcileSuccess'}]}}
 
 
 def pull_request(publish, number, state, merged=ABSENT, repo=None, head=None, merged_at=ABSENT):

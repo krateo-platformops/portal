@@ -27,9 +27,11 @@ spec:
     - forPath: items
       expression: >-
         ${ [ { resourceRefId: "paragraph-marketplace-detail-installed" } ]
+        + (if (.platform // false) then [ { resourceRefId: "paragraph-marketplace-detail-platform" } ] else [] end)
         + (if (.compositionsState // "none") == "listed" then [ { resourceRefId: "list-marketplace-detail-compositions" }, { resourceRefId: "button-marketplace-detail-compositions-link" } ]
            elif (.compositionsState // "none") == "none" then []
            elif (.operator // false) and (.compositionsState // "") == "empty" then []
+           elif (.platform // false) and (.compositionsState // "") == "empty" then []
            else [ { resourceRefId: "paragraph-marketplace-detail-compositions-note" } ] end) }
   resourcesRefs:
     items:
@@ -50,6 +52,12 @@ spec:
         name: marketplace-detail-compositions-link
         namespace: {{ $.Values.namespace }}
         resource: buttons
+        verb: GET
+      - id: paragraph-marketplace-detail-platform
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-detail-platform-version
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
         verb: GET
       - id: paragraph-marketplace-detail-compositions-note
         apiVersion: widgets.templates.krateo.io/v1beta1
@@ -78,6 +86,22 @@ spec:
       expression: '${ .installedKey // "app.marketplace.detail.installed-none" }'
     - forPath: textParams
       expression: '${ .installedParams // {} }'
+  resourcesRefs:
+    items: []
+---
+{{/* One of the platform's own: said where the installed version is, and no update is offered. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-detail-platform-version
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: Comes with the platform. Its version changes with the platform’s updates.
+    textKey: app.blueprints.update.version-set-there
+    type: secondary
   resourcesRefs:
     items: []
 ---
@@ -459,7 +483,7 @@ spec:
     - forPath: labelParams
       expression: '${ { version: (.updateTo // "") } }'
     - forPath: actions
-      expression: '${ { navigate: [ { id: "update", type: "navigate", path: (if (.blueprintHref // "") != "" then .blueprintHref else "/blueprints" end) } ] } }'
+      expression: '${ { navigate: [ { id: "update", type: "navigate", path: (if (.updateHref // "") != "" then .updateHref else "/blueprints" end) } ] } }'
   resourcesRefs:
     items: []
 ---

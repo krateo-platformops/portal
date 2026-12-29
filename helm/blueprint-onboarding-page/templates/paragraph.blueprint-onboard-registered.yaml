@@ -14,8 +14,11 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     text: 'Pinned. Next: validate.'
-    textKey: app.blueprint-onboarding.register.pinned-next
   widgetDataTemplate:
+  - forPath: text
+    expression: '${ .next.text // "" }'
+  - forPath: textKey
+    expression: '${ .next.textKey // "app.blueprint-onboarding.register.pinned-next" }'
   - forPath: textParams
     expression: '${ { name: .name, version: (.pin.version // "") } }'
   resourcesRefs:

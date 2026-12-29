@@ -303,6 +303,23 @@ check('every labelled entry has a nav-order below 1000 (the group position is ad
 check('no two sidebar entries share a nav-order', {k: v for k, v in _orders.items() if len(v) > 1} == {}, str({k: v for k, v in _orders.items() if len(v) > 1}))
 
 
+# --- the top of Operations as shipped: Dashboard, Approvals, Compositions ---------------------------------------
+_top = [{'metadata': {'name': _d['metadata']['name'], 'namespace': _d['metadata'].get('namespace', ''), 'annotations': dict(_d['metadata']['annotations'])}}
+        for _d in tbi.render_portal_and_pages()
+        if ((_d.get('metadata') or {}).get('annotations') or {}).get('krateo.io/nav-path') in ('/dashboard', '/approvals', '/compositions') and _d['metadata']['annotations'].get('krateo.io/nav-label')]
+
+
+def _listed(pages):
+    return [i['path'] for i in sorted(run_on({'pages': pages})['items'], key=lambda i: i.get('order', 0)) if i.get('label')]
+
+
+check('the menu starts Dashboard, Approvals, Compositions', _listed(_top) == ['/dashboard', '/approvals', '/compositions'], str(_listed(_top)))
+# While an update rolls, the older dashboard page (order 1) can stand beside the new Approvals page (order 1).
+_old = [{'metadata': {**p['metadata'], 'annotations': {**p['metadata']['annotations'], **({'krateo.io/nav-order': '1'} if p['metadata']['annotations']['krateo.io/nav-path'] == '/dashboard' else {})}}} for p in _top]
+check('with both on order 1 nothing is lost', sorted(_listed(_old)) == ['/approvals', '/compositions', '/dashboard'], str(_listed(_old)))
+check('...and the start page is still the Dashboard', homes_of(_old) == ['/dashboard'], str(homes_of(_old)))
+
+
 # --- sidebar badges: nav-badge-ref names a RESTAction returning {count}; nav-badge is a fixed number ---------------------
 steps = {x['name']: x for x in ra['spec']['api']}
 check('the pages step keeps its own filter, and the RESTAction has exactly one top-level filter',

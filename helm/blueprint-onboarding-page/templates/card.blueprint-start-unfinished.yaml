@@ -1,0 +1,46 @@
+{{/* Start state of /blueprints/onboard, "Not finished yet": the registered blueprints whose submitted version is not approved, each with the way back to its step.
+     The page draws this card only when there is at least one. An unreadable list of records is said by the card below (one read, one warning). */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-start-unfinished
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Not finished yet
+    titleKey: app.blueprint-onboarding.progress.title
+    titleVariant: eyebrow
+    variant: outlined
+    extra: ""
+    extraKey: app.blueprint-onboarding.start.installed-count
+    extraParams: {}
+    allowedResources:
+    - listies
+    - alerts
+    items: []
+  widgetDataTemplate:
+  - forPath: extraParams
+    expression: '${ { count: (.start.unfinished.count // 0) } }'
+  - forPath: items
+    expression: '${ (if (.start.unfinished.testsUnread // false) then [ { resourceRefId: "blueprint-start-tests-unread" } ] else [] end) + [ { resourceRefId: "blueprint-start-unfinished-list" } ] }'
+  resourcesRefs:
+    items:
+    - id: blueprint-start-unfinished-list
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-start-unfinished-list
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: blueprint-start-tests-unread
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprint-start-tests-unread
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET

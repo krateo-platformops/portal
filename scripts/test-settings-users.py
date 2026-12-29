@@ -434,8 +434,8 @@ def check_reset_password_never_leaks():
     outside_ops = _json.dumps({k: v for k, v in act.items() if k != 'ops'})
     if '.json.password' in outside_ops:
         f.append('a message or confirmation reads the typed password')
-    for key in ('successMessage', 'errorMessage'):
-        if '${' in act[key]:
+    for key, text in (('successMessage', act['successMessage']), ('refusal', ops[0]['errorMessageCases'][0]['fallback'])):
+        if '${' in text:
             f.append(f'{key} is computed: it could carry the typed value')
     if any(k in _json.dumps(form.get('widgetDataTemplate')) for k in ('.password', 'password:')):
         f.append('a template expression reads the password')
@@ -844,8 +844,8 @@ def check_result_page_after_add_user():
     cases = lambda act, n: [(c.get('status'), c['key']) for c in act['ops'][n].get('errorMessageCases', [])]
     expect(f, 'each create error is said by which write failed and its status, never by the server words (both actions)',
            [(cases(a, 0), cases(a, 1)) for a in form],
-           [([('409', 'app.settings.user-create.error-taken'), ('403', 'app.settings.user-create.error-denied')],
-             [('409', 'app.settings.user-create.error-user-taken'), ('403', 'app.settings.user-create.error-user-denied'), (None, 'app.settings.user-create.error-stored')])] * 2)
+           [([('409', 'app.settings.user-create.error-taken'), ('403', 'app.settings.user-create.error-denied'), ('4xx', 'app.settings.user-create.error-password')],
+             [('409', 'app.settings.user-create.error-user-taken'), ('403', 'app.settings.user-create.error-user-denied'), ('4xx', 'app.settings.user-create.error-stored')])] * 2)
     # Two attempts, one after the other: the first stops after the Secret (the last case of the second write), and the second then meets that very
     # Secret (409 on the first write). Each message must lead the person out of the other: the first says to delete the Secret BEFORE trying
     # again, and the second explains the 409 may be that halfway attempt and names the same Secret.

@@ -63,6 +63,7 @@ STUB = r'''#!/bin/sh
 # kubectl stub that KEEPS ConfigMaps in $FIX/cm/<name>.json and records every patch in $FIX/log
 case "$1" in
   get)
+    [ "$2 $3" = "--raw /version" ] && { echo '{}'; exit 0; }
     [ "$2" = configmap ] || exit 1
     if [ -f "$FIX/cm/$3.json" ]; then cat "$FIX/cm/$3.json"; else echo "NotFound" >&2; exit 1; fi ;;
   patch)
@@ -223,6 +224,33 @@ def main():
                                          (['marketplace.registries.apiServerEgress=port', 'marketplace.registries.apiServerPorts={6443}'], [443], 3)):
         egs = next(d for d in tbi.render(os.path.join(REPO, 'helm', 'portal'), sets) if d['kind'] == 'NetworkPolicy' and d['metadata']['name'] == 'marketplace-catalog-parts')['spec']['egress']
         expect([p['port'] for p in egs[-1]['ports']] == want_ports and len(egs) == want_rules, f'{sets[0].split("=")[0].split(".")[-1]}: the outside rule keeps {want_ports} and the API server has its own rule: {egs[-1]["ports"]} {len(egs)}')
+    # the CiliumNetworkPolicy: additional, only where the cluster has the kind or the value asks for it
+    cil = ['--api-versions', 'cilium.io/v2/CiliumNetworkPolicy']
+    cnp = lambda ds: [d for d in ds if d['kind'] == 'CiliumNetworkPolicy']
+    portal = os.path.join(REPO, 'helm', 'portal')
+    on = tbi.render(portal, [], cil)
+    stable = lambda ds: [d for d in ds if d['kind'] not in ('CiliumNetworkPolicy', 'Secret')]   # a Secret's password is drawn anew at every render
+    expect(not cnp(docs) and stable(on) == stable(docs), 'without the Cilium kind there is no CiliumNetworkPolicy, and with it nothing else changes')
+    want_cnp = lambda names, ports: {'endpointSelector': {'matchExpressions': [{'key': 'app.kubernetes.io/name', 'operator': 'In', 'values': names}]},
+                                     'egress': [{'toEntities': ['kube-apiserver'], 'toPorts': [{'ports': [{'port': p, 'protocol': 'TCP'} for p in ports]}]}]}
+    both = ['marketplace-catalog-parts', 'marketplace-registry-fetch']
+    expect(len(cnp(on)) == 1 and cnp(on)[0]['spec'] == want_cnp(both, ['443', '6443']), f'with the kind: the two fetchers, the API server only, 443 and 6443 {cnp(on)}')
+    one = cnp(tbi.render(portal, ['marketplace.registries.enabled=false'], cil))
+    expect(len(one) == 1 and one[0]['spec'] == want_cnp(both[:1], ['443', '6443']), 'registries off: the catalog fetcher alone')
+    own = cnp(tbi.render(portal, ['marketplace.registries.apiServerEgress=cilium', 'marketplace.registries.apiServerPorts={7443}'], cil))
+    expect(len(own) == 1 and own[0]['spec'] == want_cnp(both, ['7443']), 'apiServerEgress cilium with apiServerPorts: those ports, a port as given')
+    for sets in (['marketplace.registries.apiServerCidrs={10.0.0.1/32}'], ['marketplace.registries.apiServerEgress=port', 'marketplace.registries.apiServerPorts={6443}']):
+        expect(not cnp(tbi.render(portal, sets, cil)), f'the API server chosen by hand ({sets[0]}): no CiliumNetworkPolicy')
+    try:
+        tbi.render(portal, ['marketplace.registries.apiServerEgress=cilium'])
+        why = ''
+    except SystemExit as e:
+        why = str(e)
+    expect('does not serve cilium.io/v2' in why, f'apiServerEgress cilium without the kind refuses the install: {why[:200]}')
+    flag = [any(e['name'] == 'FIRST_FILL' for e in ev) for ev in envs]
+    expect(sorted(flag) == [False, True] and any(d['kind'] == 'Job' and d['metadata']['name'].startswith('marketplace-catalog-parts-') and any(e['name'] == 'FIRST_FILL' for e in d['spec']['template']['spec']['containers'][0]['env']) for d in docs),
+           'only the first-fill Job is told it is the first fill')
+
     dash = tbi.render_portal_and_pages()
     ra = next(d for d in dash if d['kind'] == 'RESTAction' and d['metadata']['name'] == 'dashboard-first-creates')
     expect(any(s['name'] == 'createsIndex' and s['path'].endswith('/configmaps/' + want[-1]) for s in ra['spec']['api']), 'the dashboard reads creates.json from the status object')
@@ -340,6 +368,13 @@ def main():
             fresh(fix)
             p, log = run(fix, port, stub='#!/bin/sh\nexit 143\n')   # busybox's `timeout` ends 128 + SIGTERM = 143 where GNU's says 124
             expect(p.returncode != 0 and 'Kubernetes API server at ' in p.stderr and ' did not answer kubectl' in p.stderr, f'the same sentence when `timeout` answers 143 (busybox, the fetcher image): rc={p.returncode}')
+            # the first fill: no answer at all ends it 0 and writes nothing; a server that answers and refuses still fails it
+            fresh(fix)
+            p, log = run(fix, port, extra={'FIRST_FILL': 'true'}, stub='#!/bin/sh\nexit 143\n')
+            expect(p.returncode == 0 and not log and 'ends without filling the parts' in p.stderr, f'first fill, API server not reached: ends 0, writes nothing, says so: rc={p.returncode} {p.stderr[-200:]}')
+            refusing = '#!/bin/sh\n[ "$2" = --raw ] && exit 0\necho Forbidden >&2\nexit 1\n'
+            p, log = run(fix, port, extra={'FIRST_FILL': 'true'}, stub=refusing)
+            expect(p.returncode != 0, f'first fill, API server answers and refuses: still fails: rc={p.returncode} {p.stderr[-200:]}')
         else:
             print('SKIP no `timeout` on this machine: the blocked-API-server case was NOT checked here')
 

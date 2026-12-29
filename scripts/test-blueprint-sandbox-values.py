@@ -194,12 +194,12 @@ def sv(**kw):
 def main():
     # ---- the reads: literal paths, as the caller, gated on a record; the contract is the only place the names live
     check('the RESTAction reads the record, the approver settings, the saved values, the platform statement, and asks the render service to inspect the pinned chart',
-          sorted(STAGES), ['approverSettings', 'inspect', 'record', 'sbxCaps', 'sbxValues'])
+          sorted(STAGES), ['approverSettings', 'inspect', 'mayCreateValues', 'record', 'sbxCaps', 'sbxValues'])
     check('the saved values are read from sandbox-values-<name> in the records namespace; the statement from the sandbox namespace',
           (STAGES['sbxValues']['path'], STAGES['sbxCaps']['path']),
           ('${ "/api/v1/namespaces/' + RECORDS + '/configmaps/blueprint-sandbox-values-" + .name }', f'/api/v1/namespaces/{SANDBOX}/configmaps/blueprint-sandbox-capabilities'))
     check('only the inspect stage is not a GET, and it goes through the shared render endpoint with the pinned chart',
-          sorted(n for n, s in STAGES.items() if s.get('verb') != 'GET'), ['inspect'])
+          sorted(n for n, s in STAGES.items() if s.get('verb') != 'GET' and 'access' not in s), ['inspect'])
     check('the inspect stage is a POST of the pinned chart to /inspect through blueprint-render-endpoint', (STAGES['inspect']['endpointRef']['name'], STAGES['inspect']['path'], STAGES['inspect']['verb']),
           ('blueprint-render-endpoint', '/inspect', 'POST'))
     check('blueprint-onboard-state (the live one) gained one GET, the stamp of the saved values, and no render result: no stage but GETs, none of the panel\'s keys', ([s['name'] for s in STATE_RA['spec']['api'] if 'sbx' in s['name'].lower() and s['name'] not in ('sbxRequest', 'sbxJob', 'sbxPod')], [s['verb'] for s in STATE_RA['spec']['api'] if s['name'] == 'sbxTyped'], 'sandboxValues:' in STATE_RA['spec']['filter']), (['sbxTyped'], ['GET'], False))

@@ -52,6 +52,13 @@ spec:
   widgetDataTemplate:
   - forPath: actions.rest[0].confirmation.alert
     expression: '${ (.tenants // []) as $t | if ($t | length) == 0 then { type: "info", message: "{{ include "portal.tenancyText" (list $ "No tenant is on the list yet." "No organization is on the list yet.") }}", messageKey: "{{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.expose.stage-2-confirm-alert-none") }}" } else { type: "info", message: "Already on the list:", messageKey: "app.blueprint-onboarding.expose.stage-2-confirm-alert-list", items: (($t[0:5] | map({ label: . })) + (if ($t | length) > 5 then [ { label: ("and " + (($t | length) - 5 | tostring) + " more") } ] else [] end)) } end }'
+  - forPath: submitDisabled
+    expression: '${ .offerDenied == true }'
+  {{/* A person who may not offer gets the fields locked too and only that reason: "you can type the name" would lead nowhere. */}}
+  - forPath: disabled
+    expression: '${ .offerDenied == true }'
+  - forPath: notices
+    expression: '${ (if .offerDenied == true then [ { type: "warning", title: "Offering a blueprint needs a permission you don’t have.", titleKey: "app.blueprint-onboarding.expose.offer-denied" } ] else [] end) + (if .tenantsUnread == true and .offerDenied != true then [ { type: "info", title: "{{ include "portal.tenancyText" (list $ "The list of tenants couldn’t be read. You can type the name." "The list of organizations couldn’t be read. You can type the name.") }}", titleKey: "{{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.expose.tenants-unread-type") }}" } ] else [] end) }'
   - forPath: buttonConfig.primary.labelKey
     expression: '${ if .stage >= 2 then "{{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.expose.stage-2-add-tenants") }}" else "app.blueprint-onboarding.expose.stage-2-enable" end }'
   - forPath: actions.rest[0].payloadToOverride

@@ -13,6 +13,8 @@ spec:
     name: blueprint-onboard-state
     namespace: {{ $.Values.namespace }}
   widgetData:
+    {{/* Shown only while the button is locked for a missing permission (disabled, disabledReasonKey below). */}}
+    disabledReason: Changing this blueprint’s record needs a permission you don’t have.
     label: Opt in to the platform contract (v2)
     labelKey: app.blueprint-onboarding.contract.opt-in-words
     type: link
@@ -38,6 +40,7 @@ spec:
           okLabel: Opt in
           okLabelKey: app.blueprint-onboarding.contract.opt-in-ok
   widgetDataTemplate:
+  {{- include "blueprint-onboarding.deniedButton" (dict "flag" ".denied.patch" "key" "app.blueprint-onboarding.record.denied") | nindent 2 }}
   - forPath: actions.rest[0].payload
     expression: '${ (.contract.optInPatch // {}) + {{ include "blueprint.rvMeta" . }} }'
   - forPath: actions.rest[0].confirmation.title

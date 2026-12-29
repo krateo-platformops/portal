@@ -57,12 +57,14 @@ expect = tbi.expect
 # ---------------------------------------------------------------------------------------------
 
 def lr(publish, builder='controller', file_name='restdefinition.yaml', path='/apis/pet', synced='True',
-       reason='ReconcileSuccess', created='2026-09-30T16:17:00Z'):
+       reason='ReconcileSuccess', created='2026-09-30T16:17:00Z', message='', ready=None):
+    ready = synced if ready is None else ready
     return {'metadata': {'name': f'{publish}-000', 'namespace': NS, 'creationTimestamp': created,
                          'labels': {'krateo.io/builder': builder, 'krateo.io/publish': publish}},
             'spec': {'fromResource': {'fileName': file_name}, 'toRepo': {'path': path, 'branch': 'builder/' + publish[8:]}},
             'status': {'targetBranch': 'builder/' + publish[8:],
-                       'conditions': [{'type': 'Synced', 'status': synced, 'reason': reason}]}}
+                       'conditions': [{'type': 'Ready', 'status': ready, 'reason': 'Available' if ready == 'True' else 'Creating'},
+                                      {'type': 'Synced', 'status': synced, 'reason': reason, 'message': message}]}}
 
 
 def files(publish, **kw):
@@ -165,11 +167,11 @@ def check_the_ladder():
     base = {'publishes': items(*files(P)), 'prs': items(), 'cds': items(), 'installs': items(),
             'restdefs': items(), 'configs': items()}
     cases = [
-        ('publishing', {'publishes': items(*files(P, synced='False', reason='Creating'))},
+        ('publishing', {'publishes': items(*files(P, ready='False'))},
          ('Publishing', 'orange', '', '')),
         # A failed row opens the object whose condition says why: here the refused file.
-        ('publish failed', {'publishes': items(*files(P, synced='False', reason='ReconcileError'))},
-         ('Publish failed', 'red', '', f'/resources/{NS}/git.krateo.io/v1alpha1/localresources/publish-pet-000')),
+        ('publish waiting', {'publishes': items(*files(P, synced='False', reason='ReconcileError'))},
+         ('Waiting', 'orange', '', f'/resources/{NS}/git.krateo.io/v1alpha1/localresources/publish-pet-000')),
         ('pushed, no change request (publish-pet today)', {}, ('Pushed', 'orange', '', '')),
         ('change request open', {'prs': items(pr(P))},
          ('Change request open', 'orange', '', 'https://github.com/krateo-platformops/pet/pull/7')),
@@ -275,7 +277,7 @@ def check_the_ladder():
                (status, color, nxt, href))
         tbi.resolved_widget(CHART, 'Table', RA, out, {}, f'{RA} ({label})')
         # Every status word of the ladder is a keyed word (Italian says it in Italian), Ready alone stays as written.
-        words = {'Publishing': 'publishing', 'Publish failed': 'publish-failed', 'Pushed': 'pushed', 'Failed': 'failed', 'Registered': 'registered', 'Merged': 'merged', 'Closed': 'closed',
+        words = {'Publishing': 'publishing', 'Waiting': 'waiting', 'Publish failed': 'publish-failed', 'Pushed': 'pushed', 'Failed': 'failed', 'Registered': 'registered', 'Merged': 'merged', 'Closed': 'closed',
                  'Installed': 'installed', 'Registering': 'registering', 'Configure credentials': 'configure-credentials', 'Change request open': 'change-request-open', 'Not readable': 'not-readable'}
         expect(f, f'{label}: the status word is keyed', row['statusKey'], ('app.builders.state.' + words[status]) if status in words else '')
         if label == 'installed, definitions unreadable':
@@ -730,7 +732,7 @@ def check_failed_reads_say_so():
                               ('registered', {'installs': items()}, ('Registered', 'app.builders.state.registered')),
                               ('registering', {'cds': items(cd('pet', ready='False', synced='True')), 'installs': items()}, ('Registering', 'app.builders.state.registering')),
                               ('change request open', {'cds': items(), 'installs': items(), 'prs': items(pr('publish-pet'))}, ('Change request open', 'app.builders.state.change-request-open')),
-                              ('publishing', {'cds': items(), 'installs': items(), 'publishes': items(*files('publish-pet', synced='False', reason='Creating'))}, ('Publishing', 'app.builders.state.publishing'))):
+                              ('publishing', {'cds': items(), 'installs': items(), 'publishes': items(*files('publish-pet', ready='False'))}, ('Publishing', 'app.builders.state.publishing'))):
         _, _, out = gates.resolve(ra, {}, {**base, **resp})
         r = the_row(out)
         expect(f, f'status word and key, {label}', (r['status'], r['statusKey']), want)

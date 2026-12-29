@@ -41,6 +41,9 @@ TRANSLATABLE = frozenset(TRANSLATABLE_FIELD_NAMES)
 # Fields that are a message key BY THEIR OWN NAME, read by the widget that declares them (Button `drafts.catalogKey`, Form
 # `preview.catalogKey`: previewSentence), not by the sibling-key rule. Nothing sits beside a `catalog` to be translated.
 OWN_KEY_FIELDS = frozenset({'catalogKey'})
+# An entry of a Form action's `confirmation.fields` ({param, field, ...}) names its own messages: `moreKey` ("and N more") and `emptyKey`, read by the
+# Form (confirmationFields.ts), not by the sibling-key rule. Only inside such an entry: a `moreKey` anywhere else is judged like any other.
+CONFIRMATION_FIELD = re.compile(r'\{\s*"?param"?\s*:[^{}]*\}')
 # `<x>Key: <value without , or }>` where the value holds an "app.…" literal: a computed item naming its own message key (in a widgetDataTemplate).
 # `def fooKey: ...` is a jq function definition, not an object key.
 CONDITIONS_CELL = re.compile(r'kind\s*:\s*"conditions"')
@@ -82,6 +85,8 @@ def findings_in(docs, label):
                         walk(json.loads(v), who, f'{path}{k}.')
                     except ValueError:
                         pass
+                elif k in ('moreKey', 'emptyKey') and 'param' in node and 'field' in node:
+                    continue
                 elif k.endswith('Key') and len(k) > 3 and isinstance(v, str) and v.startswith('app.'):
                     bad(who, f'{path}{k}', k[:-3])
                 else:
@@ -102,7 +107,7 @@ def findings_in(docs, label):
                 last = re.split(r'[.\[\]]', target.rstrip(']'))[-1] if target else ''
                 if last.endswith('Key') and len(last) > 3:
                     bad(who, f'forPath {target}', last[:-3])
-                expression = LOOKUP_TABLE.sub('', str(t.get('expression') or ''))
+                expression = CONFIRMATION_FIELD.sub('', LOOKUP_TABLE.sub('', str(t.get('expression') or '')))
                 for m in EMITTED.finditer(expression):
                     # A Table `kind: "conditions"` cell carries its pills as JSON text whose `typeKey` the Table resolves itself
                     # (tableConditions.ts: PILL_TRANSLATABLE), so `typeKey` beside `type` is read there.
@@ -121,10 +126,12 @@ def control():
                        ('a forPath captionKey', w(tpl=[{'forPath': 'captionKey', 'expression': '${ "app.x.y.z" }'}])),
                        ('a nested forPath captionKey', w(tpl=[{'forPath': 'actions.rest[0].captionKey', 'expression': '${ "app.x.y.z" }'}])),
                        ('a captionKey in a template expression', w(tpl=[{'forPath': 'dataSource', 'expression': '${ [{caption: "a", captionKey: "app.x.y.z"}] }'}])),
+                       ('a moreKey outside a confirmation field', w(tpl=[{'forPath': 'dataSource', 'expression': '${ [{more: "a", moreKey: "app.x.y.z"}] }'}])),
                        ('a captionKey in a Form stringSchema', w({'stringSchema': json.dumps({'properties': {'a': {'caption': 'c', 'captionKey': 'app.x.y.z'}}})}))):
         if not findings_in(docs, 'control'):
             problems.append(f'control: {name} was NOT refused')
-    ok = (('a `<x>Key` a `…KeyField` names', w({'descriptionKeyField': 'descKey'}, [{'forPath': 'dataSource', 'expression': '${ [{desc: "a", descKey: "app.x.y.z"}] }'}])),
+    ok = (('a moreKey of a confirmation field', w(tpl=[{'forPath': 'actions.rest[0].confirmation', 'expression': '${ {fields: [{param: "a", field: "a", maxItems: 3, moreKey: "app.x.y.z"}]} }'}])),
+          ('a `<x>Key` a `…KeyField` names', w({'descriptionKeyField': 'descKey'}, [{'forPath': 'dataSource', 'expression': '${ [{desc: "a", descKey: "app.x.y.z"}] }'}])),
           ('a typeKey in a conditions cell, which the Table resolves itself', w(tpl=[{'forPath': 'dataSource', 'expression': '${ [{kind: "conditions", stringValue: ([{type: "Paused", typeKey: "app.x.y.z"}] | tojson)}] }'}])),
           ('catalogKey, a message key by its own name', w({'drafts': {'catalogKey': 'app.x.y.z'}})),
           ('a nested forPath titleKey, judged by its last segment, not the whole path', w(tpl=[{'forPath': 'actions.rest[0].confirmation.titleKey', 'expression': '${ "app.x.y.z" }'}])),

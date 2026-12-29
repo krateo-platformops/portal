@@ -23,18 +23,12 @@ spec:
     items: []
   widgetDataTemplate:
     - forPath: items
-      expression: '${ if (.rolloutUnread // false) then [ { resourceRefId: (if .rolloutCause == "denied" then "blueprints-rollout-unread-denied" else "blueprints-rollout-unread-failed" end) } ] elif (.notOnboarded // 0) > 0 then [ { resourceRefId: "blueprints-onboard-alert" }, { resourceRefId: "blueprints-onboard-review" } ] else [] end }'
+      expression: '${ if (.rolloutUnread // false) then (if .rolloutCause == "denied" then [] else [ { resourceRefId: "blueprints-rollout-unread-failed" } ] end) elif (.notOnboarded // 0) > 0 then [ { resourceRefId: "blueprints-onboard-alert" }, { resourceRefId: "blueprints-onboard-review" } ] else [] end }'
   resourcesRefs:
     items:
       - id: blueprints-onboard-alert
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: blueprints-onboard-alert
-        namespace: {{ $.Values.namespace }}
-        resource: alerts
-        verb: GET
-      - id: blueprints-rollout-unread-denied
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: blueprints-rollout-unread-denied
         namespace: {{ $.Values.namespace }}
         resource: alerts
         verb: GET

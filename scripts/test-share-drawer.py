@@ -39,6 +39,7 @@ def load(name, fn):
 
 
 tbi = load('tbi', 'test-builder-install.py')
+press = load('press', '_share_press.py')
 fails = []
 
 
@@ -69,7 +70,8 @@ def fresh_read(tokens):
     for t in tokens:
         av, kind, _plural, ns, name, uid = t.split('|')
         items.append({'name': name, 'ns': ns, 'kind': kind, 'uid': uid, 'apiVersion': av})
-    return {'fresh': {'status': {'items': items}}}
+    live = [{'apiVersion': i['apiVersion'], 'kind': i['kind'], 'metadata': {'name': i['name'], 'namespace': i['ns'], 'uid': i['uid']}} for i in items]
+    return {'fresh': {'status': {'items': items}}, 'live': live[0] if len(live) == 1 else live}  # the window reads the composition itself (`live`), one object
 
 
 def written(chart, form, submitted, given=None, tokens=None):
@@ -121,9 +123,32 @@ READ = drawer_read(create=True)            # what the server reads for the page 
 SERVED = drawer_ops(READ)                  # the drawer's ops, as the form's template writes them from that read
 RF = READ.get('readFirst') or {}
 expect('the drawer reads the composition again: the RESTAction names its own chart\'s read, the composition of the page is in the checks', ('name=composition-fresh-read&' in RF['reads'][0]['path'], any('@@C@@' in json.dumps(x) for x in (RF['reads'], RF['mustHold'])), all(VALUE in c['that'] for c in RF['mustHold'][-1:])), (True, False, True))
-_there = {'read': {'fresh': {'status': {'gone': [], 'unread': [], 'items': [{'name': 'alpha', 'ns': 'team-a', 'kind': 'Widget', 'uid': 'uid-a', 'apiVersion': AV}]}}}}
-_again = {'read': {'fresh': {'status': {'gone': [], 'unread': [], 'items': [{'name': 'alpha', 'ns': 'team-a', 'kind': 'Widget', 'uid': 'uid-other', 'apiVersion': AV}]}}}}
-expect('the drawer\'s checks: it holds when the composition is as the page carried it; the last stops a composition created again; the third one that is gone', ([tbi.jq(c['that'].strip()[2:-1], dict(x, json={})) for x in (_there, _again) for c in RF['mustHold']], [tbi.jq(c['that'].strip()[2:-1], {'json': {}, 'read': {'fresh': {'status': {'gone': [{'name': 'alpha', 'ns': 'team-a', 'plural': 'widgets'}], 'unread': [], 'items': []}}}}) for c in RF['mustHold']]), ([True, True, True, True, True, True, True, False], [True, True, False, False]))
+RAF = COMPS.get('RESTAction', 'composition-fresh-read')
+OWNER = next(o['value'] for op in SERVED if op['resourceRefId'] == 'create-role' for o in op['payloadToOverride'] if o['name'] == 'metadata.ownerReferences')
+C, HERE_ = press.Cluster, {('team-a', 'alpha'): ('uid-a', 'v1')}
+AGAIN = {('team-a', 'alpha'): ('uid-other', 'v1')}
+
+
+def pressed(at_fresh, at_live=None):
+    """What one press of Share in the window ends in: why it stopped, or the reference the Role carries."""
+    r = press.press(tbi.jq, RAF, RF, {'subjectKind': 'User', 'subjectName': 'grace', 'rights': 'open'}, at_fresh, at_live)
+    return r['stopped'] or [(x['uid'], x['apiVersion'], x['name']) for x in tbi.jq(press.strip(OWNER), {'json': {'subjectKind': 'User', 'subjectName': 'grace', 'rights': 'open'}, 'read': r['read']})]
+
+
+for what, clusters, want in (
+        ('as the page carried it: the write goes, with the composition\'s reference', (C(['v1'], HERE_),), [('uid-a', AV, 'alpha')]),
+        ('the version moved: the reference has the live version', (C(['v1', 'v2'], {('team-a', 'alpha'): ('uid-a', 'v2')}, ending=['v1']),), [('uid-a', f'{GROUP}/v2', 'alpha')]),
+        ('created again: stopped', (C(['v1'], AGAIN),), 'recreated'),
+        ('gone: stopped with the gone sentence', (C(['v1'], {}),), 'gone'),
+        ('could not be read: stopped with the unread sentence', (C(['v1'], HERE_, denied=['alpha']),), 'unread'),
+        ('the first read says one thing, the composition itself another (created again): stopped', (C(['v1'], HERE_), C(['v1'], AGAIN)), 'recreated'),
+        ('the first read finds it, the read of the composition itself does not (deleted): stopped', (C(['v1'], HERE_), C(['v1'], {})), 'read-failed 404'),
+        ('the first read finds it, the read of the composition itself is refused: stopped', (C(['v1'], HERE_), C(['v1'], HERE_, denied=['alpha'])), 'read-failed 403'),
+        ('without the right to read CRDs or definitions: the write goes', (C(['v1'], HERE_, crds=False, defs=False),), [('uid-a', AV, 'alpha')]),
+        ('without the right to read CRDs, the version moved and the old one is served: the live version', (C(['v1', 'v2'], {('team-a', 'alpha'): ('uid-a', 'v2')}, crds=False, defs=False),), [('uid-a', f'{GROUP}/v2', 'alpha')]),
+        ('without the right to read CRDs, the page\'s version ended: stopped', (C(['v2'], {('team-a', 'alpha'): ('uid-a', 'v2')}, crds=False, defs=False),), 'unread')):
+    expect('the drawer, ' + what, pressed(*clusters), want)
+expect('the drawer: every reference it writes comes from the composition itself, none from the RESTAction\'s answer', ('.read.live' in OWNER, '.read.fresh' in json.dumps(SERVED)), (True, False))
 for level in ('open', 'change', 'delete'):
     for person in ({'subjectKind': 'User', 'subjectName': 'grace'}, {'subjectKind': 'Group', 'group': 'ops~ops-a,ops-b~Operators'}):
         page = dict(person, scope='chosen', rights=level, kindRights='open', kind='', compositions=[VALUE])
@@ -150,11 +175,12 @@ expect('the refusal of a level speaks of this one composition, by a key of its o
 # the confirmation names the composition
 conf = tbi.jq(COMPS.expression('Form', 'composition-share', 'actions.rest[0].confirmation'), READ)
 conf_set = tbi.jq(COMPS.expression('Form', 'composition-share', 'actions.rest[0].confirmation'), drawer_read(create=True, groupsCm={'data': {'groups': json.dumps([{'id': 'ops', 'label': 'Operators', 'names': ['ops-a']}])}}))
-expect('confirmation: with no group named it speaks of the person only; with groups it says "person or group" (another key)',
-       (' group' in conf['message'], conf['messageKey'], 'person or group' in conf_set['message'], conf_set['messageKey']),
-       (False, 'app.compositions.share.confirm-message-person', True, 'app.compositions.share.confirm-message'))
-expect('confirmation: names the composition in its title and its sentence', ('alpha' in conf['title'], 'alpha' in conf['message'], conf['titleParams'], conf['messageParams']),
-       (True, True, {'composition': 'alpha'}, {'composition': 'alpha'}))
+expect('confirmation: with no group named it has no kind of subject; with groups it has (another key)',
+       (conf['messageKey'], [e['param'] for e in conf['fields']], conf_set['messageKey'], [e['param'] for e in conf_set['fields']]),
+       ('app.settings.access-share.confirm-with-person-message-fixed', ['name', 'rights'],
+        'app.settings.access-share.confirm-with-subject-message-fixed', ['name', 'subjectKind', 'group', 'rights']))
+expect('confirmation: the composition is named in the sentence by a parameter the chart writes; the words say who and what level (scripts/test-share-confirmation.py holds the rest)',
+       (conf['messageParams'], conf.get('titleParams'), 'alpha' in conf['message'], 'alpha' in conf['title']), ({'composition': 'alpha'}, None, True, True))
 # CONTROL: one byte changed in a served op is seen, and a planted rule is seen
 page_one = dict({'subjectKind': 'User', 'subjectName': 'grace'}, scope='chosen', rights='open', compositions=[VALUE])
 drawer_one = {'subjectKind': 'User', 'subjectName': 'grace', 'rights': 'open'}
@@ -346,7 +372,9 @@ expect('rows: the same row actions as the Access page (id, label, key, when show
 # The two pages read again through their own RESTAction (one per chart, rendered from the same define): the name is the only difference allowed.
 same_name = lambda x: re.sub(r'namespace=[a-z0-9-]*', 'namespace=NS', json.dumps(x, sort_keys=True).replace('composition-fresh-read', 'access-fresh-read'))
 expect('rows: the same writes, words and confirmations as the Access page, action by action (the read-again names its own chart\'s RESTAction)', same_name(DT['widgetData']['actions']), same_name(ACC['widgetData']['actions']))
-expect('rows: the same three writes are declared', [(r['id'], r['verb'], r['resource']) for r in DT['resourcesRefs']['items']], [(r['id'], r['verb'], r['resource']) for r in ACC['resourcesRefs']['items']])
+written_refs = lambda t: [(r['template']['id'], r['template']['verb'], r['template']['resource']) for r in t['resourcesRefsTemplate']]
+expect('rows: the same three writes are declared', written_refs(DT), written_refs(ACC))
+expect('rows: no reference without a namespace', (DT['resourcesRefs']['items'], ACC['resourcesRefs']['items']), ([], []))
 expect('rows: three actions, stop, remove and finish', [a['actionId'] for a in DT['widgetData']['rowActions']], ['stop-sharing', 'remove-share', 'finish-sharing'])
 expect('rows: the exemption of the delete and create writes is declared like the Access page\'s', {k: v for k, v in COMPS.get('Table', 'composition-share-who')['metadata']['annotations'].items() if k.startswith('krateo.io/admin-write')}, {k: v for k, v in SETTINGS.get('Table', 'access-shared')['metadata']['annotations'].items() if k.startswith('krateo.io/admin-write')})
 

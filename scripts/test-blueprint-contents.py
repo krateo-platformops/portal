@@ -263,18 +263,18 @@ def upgrades_failures(by, prog):
             print(f'FAIL upgrades, {label}: got {got!r}, want {want!r}')
 
     labels, up = row('Manual', [comp('a', 'v0-2-0'), comp('b')])
-    check('Manual, none behind: the meaning, no link', up, {'label': 'Upgrade policy', 'labelKey': 'app.blueprints.detail.versions-upgrade-policy', 'valueStyle': 'text', 'value': manual})
+    check('Manual, none behind: the meaning, no link', up, {'label': 'Upgrade policy', 'labelKey': 'app.blueprints.detail.versions-upgrade-policy', 'valueStyle': 'text', 'valueKey': 'app.blueprints.detail.upgrade-policy-manual', 'valueParams': {'behind': 0}, 'value': manual})
     check('the row follows Latest in registry', labels[:4], ['Installed', 'Latest in registry', 'Served versions', 'Upgrade policy'])
-    check('Automatic: one word', row('Automatic')[1], {'label': 'Upgrade policy', 'labelKey': 'app.blueprints.detail.versions-upgrade-policy', 'valueStyle': 'text', 'value': 'Automatic'})
-    check('Paused: its word', row('Paused')[1], {'label': 'Upgrade policy', 'labelKey': 'app.blueprints.detail.versions-upgrade-policy', 'valueStyle': 'text', 'value': 'Paused'})
+    check('Automatic: one word', row('Automatic')[1], {'label': 'Upgrade policy', 'labelKey': 'app.blueprints.detail.versions-upgrade-policy', 'valueStyle': 'text', 'valueKey': 'app.blueprints.detail.upgrade-policy-automatic', 'valueParams': {'behind': 0}, 'value': 'Automatic'})
+    check('Paused: its word', row('Paused')[1], {'label': 'Upgrade policy', 'labelKey': 'app.blueprints.detail.versions-upgrade-policy', 'valueStyle': 'text', 'valueKey': 'app.blueprints.detail.upgrade-policy-paused', 'valueParams': {'behind': 0}, 'value': 'Paused'})
     check('no upgradePolicy (older core-provider): no row', row(None, [comp('a', 'v0-1-0')])[1], None)
     behind = [comp('a', 'v0-1-0'), comp('b', 'v0-1-0'), comp('c', 'v0-2-0'), comp('d')]
     check('two behind: counted, linked to the kind', row('Manual', behind)[1],
-          {'label': 'Upgrade policy', 'labelKey': 'app.blueprints.detail.versions-upgrade-policy', 'valueStyle': 'text', 'value': manual + ' · 2 compositions on an older version',
+          {'label': 'Upgrade policy', 'labelKey': 'app.blueprints.detail.versions-upgrade-policy', 'valueStyle': 'text', 'valueKey': 'app.blueprints.detail.upgrade-policy-manual', 'valueParams': {'behind': 2}, 'value': manual + ' · 2 compositions on an older version',
            'href': '/compositions?kind=AcmeFeedback&status=all&scope=all'})
     check('one behind: singular', (row('Automatic', [comp('a', 'v0-1-0')])[1] or {}).get('value'), 'Automatic · 1 composition on an older version')
     check('compositions unreadable: nothing about them', row('Manual', behind, compsError=[{'message': 'forbidden'}])[1],
-          {'label': 'Upgrade policy', 'labelKey': 'app.blueprints.detail.versions-upgrade-policy', 'valueStyle': 'text', 'value': manual})
+          {'label': 'Upgrade policy', 'labelKey': 'app.blueprints.detail.versions-upgrade-policy', 'valueStyle': 'text', 'valueKey': 'app.blueprints.detail.upgrade-policy-manual', 'valueParams': {'behind': 0}, 'value': manual})
     return bad
 
 

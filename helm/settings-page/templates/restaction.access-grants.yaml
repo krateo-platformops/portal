@@ -69,6 +69,29 @@ spec:
         resource: roles
         namespace: ${ .namespace }
         name: ${ .name }
+    {{/* MAY THE CALLER GRANT in the namespace the page is on (the one the form starts with)? Create a Role AND a RoleBinding there. No answer is not a no. */}}
+    - name: mayGrantRole
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: (if (.ns // "") != "" then .ns else {{ .Release.Namespace | quote }} end) } ]'
+      continueOnError: true
+      errorKey: mayGrantRoleError
+      access:
+        verb: create
+        group: rbac.authorization.k8s.io
+        resource: roles
+        namespace: ${ .namespace }
+    - name: mayGrantBinding
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: (if (.ns // "") != "" then .ns else {{ .Release.Namespace | quote }} end) } ]'
+      continueOnError: true
+      errorKey: mayGrantBindingError
+      access:
+        verb: create
+        group: rbac.authorization.k8s.io
+        resource: rolebindings
+        namespace: ${ .namespace }
   {{/* Join each binding to its Role's rules and summarize the rules server-side */}}
   {{/* ("verb/verb on resource,resource (group)" per rule). The ACTIVE-namespace */}}
   {{/* pair (.current) feeds the revoke button's DELETE refs. */}}
@@ -105,6 +128,7 @@ spec:
     | {
       unread: $grantUnread,
       mayChange: (accessVerdict(.mayChange) != false),
+      mayGrant: (accessVerdict(.mayGrantRole) != false and accessVerdict(.mayGrantBinding) != false),
       username: (.username // ""),
       ns: $ns,
       grants: $grants,

@@ -260,3 +260,51 @@ page:
   chart: false
   followIn: All, above
 {{- end -}}
+
+{{/*
+  portal.builderPublishState — a jq definition over one publish's files (the projected
+  LocalResources, each with `published`, `behind`, `synced` (the Synced status), `syncReason` and `syncMsg`):
+
+    publishState -> { n, total, pushed, failed, waiting, file }
+
+  A FILE COUNTS WHEN IT IS PUBLISHED (portal.builderPartPublished below). For one that is not, the
+  Synced condition's STATUS AND REASON say the rest, never the wording of a message:
+    any of them Synced=True, or with none yet    still publishing, whatever the others say: a file that lost the race
+                             for the branch is Synced=False for a moment while the rest are being written
+    all of them Synced=False waiting: it needs attention, the provider keeps trying by itself
+    one behind               (Ready=True for an earlier generation) still publishing: the new content is on its way
+    failed                   only with a reason that says it cannot go on (blockingReasons). The
+                             provider has none today: every error is the one retried reason.
+
+    file  the file that stops or waits, for its message and its link (null while publishing goes on)
+*/}}
+{{- define "portal.builderPublishState" -}}
+def blockingReasons: [];
+def cannotGoOn($status; $reason): $status == "False" and (blockingReasons | index([$reason])) != null;
+def publishState:
+  . as $files
+  | [ $files[] | select(.published | not) ] as $left
+  | ([ $left[] | select(cannotGoOn(.synced // ""; .syncReason // "")) ] | first // null) as $stop
+  | (if ($left | length) > 0 and all($left[]; .synced == "False" and (.behind | not)) then $left[0] else null end) as $held
+  | { n: (($files | length) - ($left | length)), total: ($files | length), pushed: (($left | length) == 0),
+      failed: ($stop != null),
+      waiting: ($stop == null and $held != null),
+      file: ($stop // $held) };
+{{- end -}}
+
+{{/*
+  portal.builderPartPublished — a jq boolean over one LocalResource: Ready is True for the current
+  generation. Where the object says which generation it observed (on the condition, else on the
+  status) it must be the current one; where it says none, Ready's status is all there is to read.
+  Without a generation a changed object could show an earlier Ready=True. A publish does not change
+  objects: it POSTs a claim named after the publish, which the cluster refuses while one of that name
+  exists, so its files are new objects (claimed again only after a delete). A claim edited by hand is
+  not covered, and nothing in today's status would prove which content Ready speaks of.
+*/}}
+{{- define "portal.builderPartBehind" -}}
+(([ (.status.conditions // [])[] | select((.type // "") == "Ready") ] | first // {}) as $ready | ($ready.status // "") == "True" and (($ready.observedGeneration // .status.observedGeneration // .metadata.generation) != .metadata.generation))
+{{- end -}}
+
+{{- define "portal.builderPartPublished" -}}
+(([ (.status.conditions // [])[] | select((.type // "") == "Ready") ] | first // {}) as $ready | ($ready.status // "") == "True" and (($ready.observedGeneration // .status.observedGeneration // .metadata.generation) == .metadata.generation))
+{{- end -}}

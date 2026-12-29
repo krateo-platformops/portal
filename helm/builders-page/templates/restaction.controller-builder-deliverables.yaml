@@ -68,6 +68,12 @@
       | select(((.metadata.labels["krateo.io/builder"]) // "") == "controller")
       | { publish: ((.metadata.labels["krateo.io/publish"]) // ""),
           branch: (((.status.targetBranch) // (.spec.toRepo.branch)) // ""),
+          # The file's path in the repository, shown beside the provider's message.
+          file: ([ (.spec.toRepo.path // ""), (.spec.fromResource.fileName // "") ] | map(ltrimstr("/") | rtrimstr("/") | select(. != "")) | join("/")),
+          # Published or not: what portal.builderPublishState counts.
+          published: {{ include "portal.builderPartPublished" . }},
+          behind: {{ include "portal.builderPartBehind" . }},
+          readyMsg: ([ (.status.conditions // [])[] | select((.type // "") == "Ready") ] | first // {} | (.message // "")),
           synced: ([ (.status.conditions // [])[] | select((.type // "") == "Synced") ] | first // {} | (.status // "")),
           syncReason: ([ (.status.conditions // [])[] | select((.type // "") == "Synced") ] | first // {} | (.reason // "")),
           syncMsg: ([ (.status.conditions // [])[] | select((.type // "") == "Synced") ] | first // {} | (.message // "")),
@@ -247,6 +253,7 @@
 {{- end }}
 {{- define "builders.controllerDeliverablesFilter" -}}
 {{- include "portal.builderPrEnding" . }}
+{{- include "portal.builderPublishState" . | nindent 0 }}
 # Register (create the CompositionDefinition) is offered exactly when the blueprint RA offers
 # Install, for the same reasons: the definitions could be read, the publish carries its root
 # registration file, none exists yet, and the change request ended in a merge (or closed
@@ -274,8 +281,9 @@ def configured($rd): any(configsOf($rd)[]; ((.secrets // []) | length) > 0);
      | .[0] as $p0
      | ($p0.publish | sub("^publish-"; "")) as $chart
      | ( [ $cds[] | select(.name == $chart) ] | first ) as $cd
-     | (all(.[]; .synced == "True")) as $pushed
-     | (any(.[]; .syncReason == "ReconcileError")) as $failed
+     | publishState as $ps
+     | $ps.pushed as $pushed
+     | $ps.failed as $failed
      | (any(.[]; .reg == true)) as $hasReg
      | ( [ $prs[] | select(((.publish) // "") == ($p0.publish // "")) ] | first ) as $pr
      | ending($pr) as $end
@@ -294,7 +302,7 @@ def configured($rd): any(configsOf($rd)[]; ((.secrets // []) | length) > 0);
              | { msg, href: ("/compositions/" + .namespace + "/" + .name + (if ((.av // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end)) })
          elif ($cd != null and $cd.failed) then
              { msg: $cd.msg, href: ("/resources/" + $cd.namespace + "/core.krateo.io/v1alpha1/compositiondefinitions/" + $cd.name) }
-         elif ($failed and $pr == null) then ([ .[] | select(.syncReason == "ReconcileError") ][0]
+         elif ($ps.file != null and $pr == null) then ($ps.file
              | { msg: (.syncMsg // ""), href: ("/resources/" + ((.ns // "") | if . == "" then "{{ $.Release.Namespace }}" else . end)
                                                + "/git.krateo.io/v1alpha1/localresources/" + (.lrName // "")) })
          else null end ) as $failure
@@ -344,7 +352,15 @@ def configured($rd): any(configsOf($rd)[]; ((.secrets // []) | length) > 0);
                   elif ($end == "closed" or $end == "closed?") then "Closed"
                   elif ($pr != null and (($pr.number) // 0) > 0) then "Change request open"
                   elif $pushed then "Pushed"
-                  elif $failed then "Publish failed" else "Publishing" end),
+                  elif $failed then "Publish failed"
+                  elif $ps.waiting then "Waiting" else "Publishing" end),
+         filesDone: $ps.n,
+         filesTotal: $ps.total,
+         syncMessage: (($ps.file.syncMsg) // ""),
+         syncFile: (($ps.file.file) // ""),
+         # A part whose Ready speaks of an earlier generation: what Ready says, under "Details".
+         behindMessage: ((first(.[] | select(.behind and (.readyMsg != ""))) // {}) | (.readyMsg // "")),
+         behindFile: ((first(.[] | select(.behind and (.readyMsg != ""))) // {}) | (.file // "")),
          statusColor: (if $broken then "red"
                        elif ($allReady and $needsCreds) then "orange"
                        elif $allReady then "green"
@@ -371,6 +387,7 @@ def configured($rd): any(configsOf($rd)[]; ((.secrets // []) | length) > 0);
          # then the step the Next cell names; then the install, once there is one; then the change
          # request; else nothing.
          rowHref: (if $failure != null then $failure.href
+                   elif $ps.waiting and ($pr == null) then ("/resources/" + (($ps.file.ns // "") | if . == "" then "{{ $.Release.Namespace }}" else . end) + "/git.krateo.io/v1alpha1/localresources/" + ($ps.file.lrName // ""))
                    elif registerable($cd; $end; $hasReg) then ("/marketplace/" + $chart + "/install")
                    elif $installable then ("/blueprints/" + $cd.namespace + "/" + $chart + "/new")
                    elif ($allReady and $needsCreds) then ("/controller-builder/configure/" + $unconfigured[0].namespace + "/" + $unconfigured[0].name)
@@ -383,7 +400,7 @@ def configured($rd): any(configsOf($rd)[]; ((.secrets // []) | length) > 0);
          # The merge date (portal.builderPrMergedAt), only when the change request merged.
          mergedAt: (if $end == "merged" then (($pr.mergedAt) // "") else "" end),
          age: ($p0.created // "") } ]) as $claimRows
-| ({"Publishing": "app.builders.state.publishing", "Publish failed": "app.builders.state.publish-failed", "Pushed": "app.builders.state.pushed", "Failed": "app.builders.state.failed", "Registered": "app.builders.state.registered", "Merged": "app.builders.state.merged", "Closed": "app.builders.state.closed", "Installed": "app.builders.state.installed", "Registering": "app.builders.state.registering", "Configure credentials": "app.builders.state.configure-credentials", "Change request open": "app.builders.state.change-request-open", "Not readable": "app.builders.state.not-readable"}) as $statusKeys
+| ({"Publishing": "app.builders.state.publishing", "Waiting": "app.builders.state.waiting", "Publish failed": "app.builders.state.publish-failed", "Pushed": "app.builders.state.pushed", "Failed": "app.builders.state.failed", "Registered": "app.builders.state.registered", "Merged": "app.builders.state.merged", "Closed": "app.builders.state.closed", "Installed": "app.builders.state.installed", "Registering": "app.builders.state.registering", "Configure credentials": "app.builders.state.configure-credentials", "Change request open": "app.builders.state.change-request-open", "Not readable": "app.builders.state.not-readable"}) as $statusKeys
 | ($claimRows | map(. + {statusKey: ($statusKeys[.status] // "")}) | sort_by(.age // "") | reverse) as $rows
 | { rows: $rows,
     counts: { total: ($rows | length),

@@ -1,0 +1,15 @@
+{{/* What the Versions card says of one of the platform's own definitions, where another blueprint has its update actions: nothing on the page leads to one. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-platform-version
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: Comes with the platform. Its version changes with the platform’s updates.
+    textKey: app.blueprints.update.version-set-there
+    type: secondary
+  resourcesRefs:
+    items: []

@@ -89,12 +89,44 @@ spec:
           successMessageKey: app.settings.access-grant.success
           errorMessage: Grant failed. If this person already has access in that namespace (409), use Change on their existing grant.
           errorMessageKey: app.settings.access-grant.error-exists
+          {{/* The one write confirmation says who gets what, where: placeholders the Form fills from its own answers (`confirmation.fields`). The literals stand for a catalog without the keys. */}}
+          confirmation:
+            title: Give access?
+            titleKey: app.settings.access-grant.confirm-title-named
+            message: This gives the person or group you named the preset you chose, in the namespace you chose. It creates a role and a role binding.
+            messageKey: app.settings.access-grant.confirm-message-named
+            fields:
+              - param: name
+                field: subjectName
+              - param: subjectKind
+                field: subjectKind
+                as: value
+              - param: preset
+                field: preset
+              - param: namespace
+                field: namespace
+            okLabel: Grant access
+            okLabelKey: app.settings.access-grant.submit
           loading:
             display: true
           ops:
             {{/* Role FIRST (dependency order; stop-on-first-error means a Role */}}
             {{/* failure dispatches no binding). */}}
             - resourceRefId: create-role
+              errorMessage: Grant failed. If this person already has access in that namespace (409), use Change on their existing grant.
+              errorMessageKey: app.settings.access-grant.error-exists
+              errorMessageCases:
+                - status: "403"
+                  key: app.settings.user-created.give-access-denied
+                  fallback: "Giving access needs permission to create roles and role bindings, which you don’t have."
+                {{/* A 409 on the ROLE does not say there is access: the role may be left over from a try whose binding was refused. It says what is true either way, and nothing is bound:
+                     the role there may carry other rights than the level chosen. */}}
+                - status: "409"
+                  key: app.settings.access-grant.role-exists
+                  params:
+                    name: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); "krateo-access-" + (.json.subjectName | slug) + "-" + .json.namespace }'
+                    namespace: '${ .json.namespace }'
+                  fallback: "A role named {name} already exists in {namespace}, so no access was given now. If this person is in the existing grants, use Change. If not, the role was left over from an earlier attempt: ask an administrator to delete it, then grant again."
               payload:
                 apiVersion: rbac.authorization.k8s.io/v1
                 kind: Role
@@ -108,6 +140,12 @@ spec:
                 - name: rules
                   value: '${ {{ include "access.presetRules" . }} }'
             - resourceRefId: create-rolebinding
+              errorMessage: Grant failed. If this person already has access in that namespace (409), use Change on their existing grant.
+              errorMessageKey: app.settings.access-grant.error-exists
+              errorMessageCases:
+                - status: "403"
+                  key: app.settings.access-grant.denied-rolebindings
+                  fallback: "You may not create role bindings in that namespace. The role was created but is bound to nobody: nobody has the access yet. Ask an administrator."
               payload:
                 apiVersion: rbac.authorization.k8s.io/v1
                 kind: RoleBinding
@@ -127,20 +165,27 @@ spec:
   widgetDataTemplate:
     - forPath: initialValues
       expression: '${ { subjectKind: "User", subjectName: (.username // ""), namespace: (.ns // {{ .Release.Namespace | quote }}) } }'
+    {{/* Locked with its reason only on a clear no in the namespace the page is on. */}}
+    - forPath: submitDisabled
+      expression: '${ .mayGrant == false }'
+    - forPath: notices
+      expression: '${ if .mayGrant == false then [{type: "warning", title: "Giving access needs permission to create roles and role bindings, which you don’t have.", titleKey: "app.settings.user-created.give-access-denied"}] else [] end }'
+  {{/* THE RIGHT IS ASKED IN THE NAMESPACE THE PAGE IS ON (the one the form starts with), never over the whole cluster: a person who may grant there would have the write
+       silently not sent. Each op writes to the namespace typed in the form (the built payload's), and the apiserver decides it. */}}
   resourcesRefs:
-    items:
-      {{/* POST collections — namespaced targets; the frontend injects name+namespace */}}
-      {{/* into each op's /call path from that op's built payload metadata */}}
-      {{/* (updateNameNamespace), so the refs stay name-free like every create form. */}}
-      {{/* `allowed` is checked cluster-wide (these refs name no namespace; readerGroups is `admins`, who
-           are cluster-wide); a caller who can create only in a different, user-chosen namespace is blocked here. The real gate is the apiserver and /call RBAC on the chosen namespace.
-           If such callers appear, make resourceRefId a submit-time jq expression (see portal #639/#640
-           discussion). */}}
-      - id: create-role
+    items: []
+  resourcesRefsTemplate:
+    - iterator: '${ [ { namespace: (.ns // "") } | select(.namespace != "") ] }'
+      template:
+        id: create-role
         apiVersion: rbac.authorization.k8s.io/v1
         resource: roles
+        namespace: '${ .namespace }'
         verb: POST
-      - id: create-rolebinding
+    - iterator: '${ [ { namespace: (.ns // "") } | select(.namespace != "") ] }'
+      template:
+        id: create-rolebinding
         apiVersion: rbac.authorization.k8s.io/v1
         resource: rolebindings
+        namespace: '${ .namespace }'
         verb: POST

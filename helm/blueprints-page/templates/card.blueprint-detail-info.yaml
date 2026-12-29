@@ -32,9 +32,9 @@ spec:
   widgetDataTemplate:
     {{/* The update actions (BPD-2) under the rows, only for a caller who may update while the catalog lists a newer version. */}}
     - forPath: items
-      expression: '${ [ { resourceRefId: "descriptions-blueprint-detail-info" } ] + (if (.updateAvailable // false) and (.may.update != false) then [ { resourceRefId: "blueprint-detail-update-actions" }, { resourceRefId: "blueprint-detail-update-note" } ] elif ((.currentVersion // "") != "") and ((.currentVersion // "") == (.latestVersion // "")) and ((.definitionAlert // null) == null) then [ { resourceRefId: "blueprint-detail-update-none" } ] else [] end) }'
+      expression: '${ [ { resourceRefId: "descriptions-blueprint-detail-info" } ] + (if (.platform // false) then [ { resourceRefId: "blueprint-detail-platform-version" } ] elif (.updateAvailable // false) and (.may.update != false) then [ { resourceRefId: "blueprint-detail-update-actions" } ] elif ((.currentVersion // "") != "") and ((.currentVersion // "") == (.latestVersion // "")) and ((.definitionAlert // null) == null) then [ { resourceRefId: "blueprint-detail-update-none" } ] else [] end) }'
     - forPath: extraKey
-      expression: '${ if (.definitionAlert // null) != null then "" elif .updateAvailable then "app.blueprints.detail.versions-update-available" elif (.latestVersion // "") != "" then "app.blueprints.detail.versions-uptodate" else "" end }'
+      expression: '${ if (.definitionAlert // null) != null or (.platform // false) then "" elif .updateAvailable then "app.blueprints.detail.versions-update-available" elif (.latestVersion // "") != "" then "app.blueprints.detail.versions-uptodate" else "" end }'
     - forPath: extraParams
       expression: '${ { latest: (.latestVersion // "") } }'
     {{/* A value of the Card CRD's extraStatus list ("orange" is not in it, and a value outside it has the whole card refused). */}}
@@ -54,9 +54,9 @@ spec:
         namespace: {{ $.Values.namespace }}
         resource: paragraphs
         verb: GET
-      - id: blueprint-detail-update-note
+      - id: blueprint-detail-platform-version
         apiVersion: widgets.templates.krateo.io/v1beta1
-        name: blueprint-detail-update-note
+        name: blueprint-detail-platform-version
         namespace: {{ $.Values.namespace }}
         resource: paragraphs
         verb: GET

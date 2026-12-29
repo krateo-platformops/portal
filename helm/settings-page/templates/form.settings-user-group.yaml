@@ -88,8 +88,6 @@ spec:
             okLabelKey: app.settings.user-group.submit
           successMessage: Group changed. It applies the next time they sign in.
           successMessageKey: app.settings.user-group.success
-          errorMessage: The group could not be changed. Check that the account still exists, then try again.
-          errorMessageKey: app.settings.user-group.error
           loading:
             display: true
           ops:
@@ -106,8 +104,6 @@ spec:
             okLabelKey: app.settings.user-group.admins-confirm-ok
           successMessage: Group changed. It applies the next time they sign in.
           successMessageKey: app.settings.user-group.success
-          errorMessage: The group could not be changed. Check that the account still exists, then try again.
-          errorMessageKey: app.settings.user-group.error
           loading:
             display: true
           ops:

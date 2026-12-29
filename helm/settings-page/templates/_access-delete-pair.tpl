@@ -9,14 +9,19 @@
   Arguments (a dict):
     bindingId  the resourcesRefs id of the DELETE of the RoleBinding
     roleId     the resourcesRefs id of the DELETE of the Role
+    words      the catalog key stem of the two refusal sentences (`<words>.refused-binding`, `<words>.refused-role`), in the page's own namespace
     row        true: the names come from the clicked row (`.json.bindingName`, `.json.roleName`, `.json.namespace`), and the Role is kept when
                the row says another binding still uses it (`.json.roleShared` is "true"); false: no override, the refs already carry the names
 
-  Used as: ops:{{ include "access.deletePairOps" (dict "bindingId" "x" "roleId" "y" "row" false) | nindent 12 }}
+  Used as: ops:{{ include "access.deletePairOps" (dict "bindingId" "x" "roleId" "y" "row" false "words" "app.x.y") | nindent 12 }}
   Free of single quotes outside its own single-quoted scalars.
 */}}
 {{- define "access.deletePairOps" -}}
 - resourceRefId: {{ .bindingId }}
+  errorMessageCases:
+    - status: "4xx"
+      key: {{ .words }}.refused-binding
+      fallback: "Nothing was removed: the access is still in place. Refresh the page and try again, or ask someone allowed to manage access."
 {{- if .row }}
   payloadToOverride:
     - name: metadata.name
@@ -25,6 +30,10 @@
       value: '${ .json.namespace }'
 {{- end }}
 - resourceRefId: {{ .roleId }}
+  errorMessageCases:
+    - status: "4xx"
+      key: {{ .words }}.refused-role
+      fallback: "The access is removed. Its role was left behind and gives nothing unless someone assigns it. Ask an administrator to delete the role before this access is given again."
 {{- if .row }}
   when: '${ (.json.roleShared // "false") != "true" }'
   payloadToOverride:

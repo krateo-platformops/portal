@@ -146,8 +146,9 @@ def check_form_fields_and_writes():
     expect(f, 'a plain save creates', ops(acts['submit']), ['create-invitation'])
     expect(f, 'a replacement withdraws the old invitation first, then creates', ops(acts['submit-replace']), ['delete-invitation', 'create-invitation'])
     expect(f, 'when the create still answers 409 (the same name, the old object not gone yet) the sentence says the earlier invitation is still being withdrawn',
-           (acts['submit-replace']['errorMessage'], acts['submit-replace']['errorMessageKey']),
-           ('The earlier invitation for this name is still being withdrawn. Try again in a moment.', 'app.settings.invite.replace-conflict'))
+           [(c.get('status'), c['key']) for c in acts['submit-replace']['ops'][1]['errorMessageCases']],
+           [('409', 'app.settings.invite.replace-conflict'), ('4xx', 'app.settings.invite.replace-create-failed')])
+    expect(f, 'sending again after a create that failed does not stop on the invitation already withdrawn', acts['submit-replace']['ops'][0].get('okStatuses'), ['404'])
     expect(f, 'the selector picks the replacement by the hidden mode', raw['spec']['widgetData']['submitActionSelector'], {'field': 'mode', 'default': 'submit', 'map': {'replace': 'submit-replace'}})
     create = [o for o in acts['submit']['ops'] if o['resourceRefId'] == 'create-invitation'][0]
     names = {o['name'] for o in create['payloadToOverride']}

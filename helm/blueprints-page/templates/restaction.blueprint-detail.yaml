@@ -431,6 +431,9 @@ spec:
     {{/* THE VERSION TO SHOW: a chart installed from a URL names none in its spec, so the one core-provider read the installed chart at (status.contents.chartVersion) is shown.
          Shown only: the catalog match and the update preview stay on the spec's own. */}}
     | (if $cur != "" then $cur else (($d.status.contents.chartVersion // "") | tostring) end) as $shownVer
+    # THE PLATFORM'S OWN definitions, whose version changes with the platform's updates and never from a page: released by Helm into the portal's namespace, or managed by the installer.
+    | (((($d.metadata.annotations // {})["meta.helm.sh/release-namespace"] // "") == {{ .Release.Namespace | quote }})
+       or ((($d.metadata.labels // {})["app.kubernetes.io/managed-by"] // "") == "krateo-installer")) as $platform
     # THE OPERATOR'S DEFINITIONS: lock = creating it would fail (kinds missing or partial), never for an unread kind (marketplace.definitionsLockDefs).
     | (((.operators.entries[$bp]? // []) | map(objects)) as $ov | (([ $ov[] | select(.version == $cur) ] | first) // $ov[0] // null)) as $opEntry
     | ([ (.defCrds // []) | (if type == "array" then . else [.] end) | flatten | .[] | objects | select((.metadata? // null) != null) | select(any((.status.conditions // [])[]?; .type == "Established" and .status == "True")) | .metadata.name ]) as $defsFound
@@ -718,6 +721,29 @@ spec:
     | $evx.certified as $certified
     | $evx.groups as $evGroups
     | $evx.rows as $evidenceRows
+    # THE ONE CONFIRMATION OF AN UPDATE: what happens to the compositions depends on spec.upgradePolicy. Automatic (or none) moves every one; Manual moves none until the
+    # annotation krateo.io/upgrade-to-version names the new version; Paused moves none. A number of compositions that could not be read is said, never left out.
+    | ((($d.spec.upgradePolicy // "") | tostring) as $pol
+       | (($d.metadata.annotations // {})["krateo.io/upgrade-to-version"] // "") as $approved
+       | (if $pol == "Paused" then "paused"
+          elif $pol == "Manual" and $approved != "v\($latest | gsub("\\."; "-"))" then "manual"
+          elif $compsError != "" then "move-unread"
+          else "move" end) as $mode
+       | ($recState == "found" and $latest != "" and waitingApproval($rd; $latest)) as $waits
+       | ("Every composition of this blueprint is upgraded to " + $latest + " and keeps its inputs. Resources the new version changes or drops are changed or removed. Inputs it no longer has are removed.") as $moves
+       | ({ name: $bpName, from: $cur, to: $latest }) as $p
+       | { title: ("Update " + $bpName + " from " + $cur + " to " + $latest + (if $waits then ", not yet approved here?" else "?" end)),
+           titleKey: (if $waits then "app.blueprints.update.confirm-title-waiting" else "app.blueprints.update.confirm-title" end),
+           titleParams: $p,
+           message: (if $mode == "move" then $moves + " Compositions you can see: " + ($nComps | tostring) + "."
+                     elif $mode == "move-unread" then $moves + " How many compositions there are couldn\u2019t be read."
+                     elif $mode == "manual" then "Existing compositions stay on their version: this blueprint\u2019s update policy is Manual. They move when someone approves " + $latest + " on the definition. New ones use " + $latest + "."
+                     else "Existing compositions stay on their version: this blueprint\u2019s update policy is Paused. New ones use " + $latest + "." end),
+           messageKey: (if $mode == "move" then "app.blueprints.update.confirm-move" elif $mode == "move-unread" then "app.blueprints.update.confirm-move-unread" elif $mode == "manual" then "app.blueprints.update.confirm-manual" else "app.blueprints.update.confirm-paused" end),
+           messageParams: { to: $latest, count: $nComps },
+           okLabel: (if $waits then "Update anyway" else "Update" end),
+           okLabelKey: (if $waits then "app.blueprints.update.waiting-ok" else "app.blueprints.update.ok" end) }
+         + (if ($mode | startswith("move")) then { note: "There is no button to go back.", noteKey: "app.blueprints.update.confirm-no-way-back" } else {} end)) as $confirm
         | {
         presence: $presence,
         askHref: $askHref,
@@ -767,6 +793,7 @@ spec:
           ({ title: "Version", titleKey: "app.blueprints.detail.fact-version" }
            + (if $shownVer == "" then { text: "—", color: "gray" }
               elif $cur == "" then { text: $shownVer, color: "gray" }
+              elif $platform then { text: $cur }
               elif $latest != "" and $latest != $cur then { text: $cur, color: "orange", detail: ($latest + " is available. {changes}"), detailKey: "app.blueprints.detail.fact-version-update-link", detailParams: { latest: $latest, changes: "{changes}" } }
               elif $latest == $cur and $liveFailed then { text: $cur, color: "gray", detail: "Same as the catalog’s latest. The live registry could not be read, so a newer version may exist.", detailKey: "app.blueprints.detail.fact-version-current-unchecked" }
               elif $latest == $cur then { text: $cur, color: "green", detail: "Up to date with the catalog.", detailKey: "app.blueprints.detail.fact-version-current" }
@@ -828,6 +855,12 @@ spec:
              record was read, so only for people who may see it. */}}
         waiting: { show: ($recState == "found" and $apb != "" and $apd != "" and $chd != "" and $chd != $apd and (($rd["chart.version"] // "") | tostring) != ""),
                    version: (($rd["chart.version"] // "") | tostring), href: ("/blueprints/onboard?name=" + $bpName) },
+        {{/* The version the record says is approved here, and the way to submit the registry's newer one: for who may write the record (hidden on an explicit no only, as the controls
+             above), never once that version has been submitted (the waiting row above says it then). */}}
+        approvedRecord: (if $recState == "found" and (($rd["approved.by"] // "") | tostring) != "" then (($rd["approved.version"] // "") | tostring) else "" end),
+        submitLatest: { show: ($recState == "found" and (($rd["approved.by"] // "") | tostring) != "" and $latest != "" and $cur != "" and (($latest | withLiveVer) > ($cur | withLiveVer))
+                               and $latest != (($rd["approved.version"] // "") | tostring) and $latest != (($rd["chart.version"] // "") | tostring) and shown(.mayDecide)),
+                        version: $latest, href: ("/blueprints/onboard?name=" + ($bpName | @uri) + "&version=" + ($latest | @uri)) },
         # The health roll-up over the compositions (BPD-1): one bar, the share that is Ready, before the list.
         rollup: { show: ($compsError == "" and $nComps > 0), state: (if $compsError != "" then (if (([ (.compsError // null), (.compsSharedError // null) ]) | readCauseKind) == "denied" then "denied" else "unread" end) elif $nComps == 0 then "none" else "list" end), percent: (if $nComps == 0 then 0 else (($nReady * 100 / $nComps) | floor) end),
                   color: (if $nBad > 0 then "red" elif $nReady < $nComps then "orange" else "green" end),
@@ -931,8 +964,10 @@ spec:
           | (($d.status.kind // "") | tostring) as $kind
           | (if $compsError != "" or $served == "" then 0
              else [ {{ include "portal.twinMerge" (dict "base" "(.comps.items // [])" "shared" "(.compsShared.items // [])" "key" ".metadata.uid") }}[]? | objects | ((.metadata.labels // {})["krateo.io/composition-version"] // "") | tostring | select(. != "" and . != $served) ] | length end) as $behind
-          | if $policy == "" then {line: "", href: ""}
+          | if $policy == "" then {line: "", href: "", key: "", params: {}}
             else {
+              key: (if $policy == "Automatic" then "app.blueprints.detail.upgrade-policy-automatic" elif $policy == "Manual" then "app.blueprints.detail.upgrade-policy-manual" elif $policy == "Paused" then "app.blueprints.detail.upgrade-policy-paused" else "" end),
+              params: { behind: $behind },
               line: ((if $policy == "Manual" then "Manual · New versions wait: each composition keeps its version until it is moved to a new one." else $policy end)
                      + (if $behind > 0 then " · " + ($behind | tostring) + (if $behind == 1 then " composition" else " compositions" end) + " on an older version" else "" end)),
               href: (if $behind > 0 and $kind != "" then "/compositions?kind=" + ($kind | @uri) + "&status=all&scope=all" else "" end)
@@ -955,6 +990,8 @@ spec:
         chartUrl: ($chart.url // ""),
         currentVersion: $shownVer,
         availableVersions: $avail,
+        platform: $platform,
+        confirm: $confirm,
         latestVersion: $latest,
         {{/* The newest catalog version is waiting for approval here (the record's submission, not the approved one): the Update's confirmation says so. False with no record or one that could not be read. */}}
         latestWaiting: ($recState == "found" and $latest != "" and waitingApproval($rd; $latest)),
@@ -963,7 +1000,7 @@ spec:
         latestKeyParams: $latestKeyed.params,
         # Newer by version number, not merely different: an installed version above the catalog's
         # (a prerelease, a chart from elsewhere) is not an update to an older one.
-        updateAvailable: ($latest != "" and $cur != "" and (($latest | withLiveVer) > ($cur | withLiveVer))),
+        updateAvailable: (($platform | not) and $latest != "" and $cur != "" and (($latest | withLiveVer) > ($cur | withLiveVer))),
         ready: $ready,
         synced: $synced,
         created: ($d.metadata.creationTimestamp // ""),

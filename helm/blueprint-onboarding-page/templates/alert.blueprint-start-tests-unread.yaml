@@ -1,0 +1,25 @@
+{{/* "Not finished yet", the sandbox test results could not be read: the rows that depend on them carry no state, and this says why, with Retry. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-start-tests-unread
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, run, step, url, version]
+  widgetData:
+    type: warning
+    showIcon: true
+    title: The sandbox test result could not be read. Check again in a moment.
+    titleKey: app.blueprint-onboarding.approve.test-unread
+    actions:
+      - resourceRefId: blueprint-start-retry
+  resourcesRefs:
+    items:
+      - id: blueprint-start-retry
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-start-retry
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

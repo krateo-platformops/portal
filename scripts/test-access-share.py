@@ -400,10 +400,10 @@ def check_shared_list_keeps_who_at_phone_width():
 def check_confirmations_say_what_the_person_decides():
     """The write confirmation of Share and of Finish carry words of their own (title, message, OK label, each with its catalog key), so the technical facts fold under "What will be sent"."""
     f = []
-    action = CHART.get('Form', RA)['spec']['widgetData']['actions']['rest'][0]
-    c = action.get('confirmation') or {}
-    expect(f, 'share confirmation keys', [c.get('titleKey'), c.get('messageKey'), c.get('okLabelKey'), (c.get('alert') or {}).get('messageKey')],
-           ['app.settings.access-share.confirm-title', 'app.settings.access-share.confirm-message', 'app.settings.access-share.submit', 'app.settings.access-share.confirm-kind'])
+    # The share confirmation is computed (widgetDataTemplate), from what the groups service answered; scripts/test-share-confirmation.py holds its fields.
+    c = tbi.jq(CHART.expression('Form', RA, 'actions.rest[0].confirmation'), {'groups': {'mode': 'person'}})
+    expect(f, 'share confirmation keys', [c.get('titleKey'), c.get('messageKey'), c.get('okLabelKey')],
+           ['app.settings.access-share.confirm-with-person-title', 'app.settings.access-share.confirm-with-person-message', 'app.settings.access-share.submit'])
     expect(f, 'share confirmation has English literals beside its keys', [bool(c.get('title')), bool(c.get('message')), bool(c.get('okLabel'))], [True, True, True])
     table = CHART.get('Table', 'access-shared')['spec']['widgetData']
     fin = [a for a in table['actions']['rest'] if a['id'] == 'finish-sharing'][0].get('confirmation') or {}
@@ -517,7 +517,7 @@ def check_a_row_without_a_binding_offers_remove_first_and_finish_with_care():
             bindings.append((a['id'], bool(a.get('confirmation'))))
     expect(f, 'the actions that write a RoleBinding all confirm', sorted(bindings), [('finish-sharing', True), ('stop-sharing', True)])
     share = CHART.get('Form', RA)['spec']['widgetData']['actions']['rest'][0]
-    expect(f, 'the share form confirms too, with the sentence that it stays shared', 'stays shared until someone stops it' in (share.get('confirmation') or {}).get('message', ''), True)
+    expect(f, 'the share form confirms too, with the sentence that it stays shared', 'stays shared until someone stops it' in tbi.jq(CHART.expression('Form', RA, 'actions.rest[0].confirmation'), {'groups': {'mode': 'person'}}).get('message', ''), True)
     # CONTROL: an action without a confirmation would be listed as False
     if [('x', bool({}.get('confirmation')))] != [('x', False)]:
         f.append('control: a missing confirmation was read as present')

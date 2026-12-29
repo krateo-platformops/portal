@@ -68,6 +68,7 @@ spec:
         - { name: 'data["chart.at"]', value: '${ now | todate }' }
         onSuccessNavigateTo: '${ "/blueprints/onboard?name=" + (.json.metadata.name | ltrimstr("blueprint-record-")) }'
   widgetDataTemplate:
+  {{- include "blueprint-onboarding.deniedForm" (dict "flag" ".denied.create" "text" "Registering a blueprint needs a permission you don’t have." "key" "app.blueprint-onboarding.register.denied") | nindent 2 }}
   - forPath: actions.rest[0].payload
     expression: '${ { apiVersion: "v1", kind: "ConfigMap", metadata: { name: ("blueprint-record-" + .name), namespace: .recordsNamespace } } }'
   {{/* With no chart resolved there is no pin, and nothing to register: the write is not offered (resourcesRefsTemplate below) and the value stays the literal. */}}

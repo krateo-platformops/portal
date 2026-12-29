@@ -35,6 +35,15 @@ spec:
       continueOnError: true
       errorKey: approverSettingsError
     {{/* The values a person typed for this blueprint's sandbox test, and the platform's statement that its runner reads them (_sandbox-values-contract.tpl). */}}
+    {{/* MAY THE CALLER SAVE TEST VALUES THE FIRST TIME (create in the values namespace)? No dependsOn: no further round of reads. A saved object is patched. */}}
+    - name: mayCreateValues
+      access:
+        verb: create
+        group: ""
+        resource: configmaps
+        namespace: {{ include "blueprint-onboarding.sv.ns" . }}
+      continueOnError: true
+      errorKey: mayCreateValuesError
     - name: sbxValues
       dependsOn:
         name: record

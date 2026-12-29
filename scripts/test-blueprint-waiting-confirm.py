@@ -5,7 +5,7 @@ confirmation says it, in one sentence, and only when a record exists and exactly
 WHAT IT PINS
   - the one rule, `waitingApproval($rd; $version)`, stands byte for byte in marketplace-page (_approved.tpl) and blueprints-page (_approved.tpl, a COPIED FROM copy of the marketplace file);
   - the rule over the cases: no record, another version, approved at this digest (oci and https), approved at an older digest, never approved;
-  - Update: the Versions card and the header place the WAITING variant of the button (with the confirmation, by key, with the version) only when state `latestWaiting` is true, the plain one otherwise (which has none);
+  - Update: one button per place, which always asks; the confirmation says the approval is missing (title and OK label) only for a record that was read;
   - Install: the form picks `submit-waiting` (the plain write plus the confirmation) only for a plain install of a waiting version; a projected one keeps its own.
 WHAT THIS CANNOT TEST: the apiserver or Kyverno, and how the dialog is drawn. Usage: test-blueprint-waiting-confirm.py. Exit code = failed checks.
 """
@@ -55,21 +55,12 @@ def tpl(doc, state, path):
         if t['forPath'] == path: return jq(t['expression'].strip()[2:-1], state)
     raise KeyError(path)
 
+# One button per place, which always asks; its words are blueprint-detail's `confirm`, whose waiting variant is in the filter (test-blueprint-detail-inputs-evidence runs it).
 for base in ('latest', 'header'):
-    plain, wait = BP[('Button', f'blueprint-detail-update-{base}')], BP[('Button', f'blueprint-detail-update-{base}-waiting')]
-    pa, wa = plain['spec']['widgetData']['actions']['rest'][0], wait['spec']['widgetData']['actions']['rest'][0]
-    check(f'update {base}: the plain button has no confirmation of its own', 'confirmation' not in pa, True)
-    check(f'update {base}: the waiting one says it, by key', (wa['confirmation']['messageKey'], wa['confirmation']['okLabelKey'], wa['confirmation']['titleKey']), ('app.blueprints.update.waiting-message', 'app.blueprints.update.waiting-ok', 'app.blueprints.update.waiting-title'))
-    check(f'update {base}: the waiting one is otherwise the same write', ({k: v for k, v in wa.items() if k != 'confirmation'}, wait['spec']['widgetData']['label']), ({k: v for k, v in pa.items()}, plain['spec']['widgetData']['label']))
-    check(f'update {base}: the version rides in the confirmation', (tpl(wait, {'latestVersion': '1.4.0'}, 'actions.rest[0].confirmation.messageParams'), tpl(wait, {'latestVersion': '1.4.0'}, 'actions.rest[0].confirmation.titleParams')), ({'version': '1.4.0'}, {'version': '1.4.0'}))
-hdr = BP[('Flex', 'blueprint-detail-actions')]
-st = {'updateAvailable': True, 'may': {'update': True}, 'definitionAlert': None}
-pick = lambda s: [i['resourceRefId'] for i in tpl(hdr, s, 'items') if 'update' in i['resourceRefId']]  # noqa: E731
-check('header: the waiting variant only when the newest version waits', (pick(dict(st, latestWaiting=True)), pick(dict(st, latestWaiting=False)), pick(st)), (['blueprint-detail-update-header-waiting'], ['blueprint-detail-update-header'], ['blueprint-detail-update-header']))
-card = BP[('Flex', 'blueprint-detail-update-actions')]
-cp = lambda s: [i['resourceRefId'] for i in tpl(card, s, 'items')]  # noqa: E731
-check('Versions card: the same', (cp({'latestWaiting': True}), cp({})), (['blueprint-detail-update-latest-waiting', 'blueprint-detail-update-preview'], ['blueprint-detail-update-latest', 'blueprint-detail-update-preview']))
-check('both variants are declared where they are placed', ({r['id'] for r in hdr['spec']['resourcesRefs']['items']} >= {'blueprint-detail-update-header', 'blueprint-detail-update-header-waiting'}, {r['id'] for r in card['spec']['resourcesRefs']['items']} >= {'blueprint-detail-update-latest', 'blueprint-detail-update-latest-waiting'}), (True, True))
+    btn = BP[('Button', f'blueprint-detail-update-{base}')]
+    check(f'update {base}: has a confirmation before the chart is rendered into it', 'confirmation' in btn['spec']['widgetData']['actions']['rest'][0], True)
+    check(f'update {base}: filled from the state', tpl(btn, {'confirm': {'title': 'x'}}, 'actions.rest[0].confirmation'), {'title': 'x'})
+    check(f'update {base}: no second button for a waiting version', ('Button', f'blueprint-detail-update-{base}-waiting') in BP, False)
 
 # Install
 form = MP[('Form', 'blueprint-install')]
@@ -85,6 +76,7 @@ check('install: the records are read as the caller, tolerating a refusal', [(s['
 check('install: the answer carries `waiting`', 'waiting:' in ra['filter'] and 'waitingApproval(' in ra['filter'], True)
 dd = BP[('RESTAction', 'blueprint-detail')]['spec']['filter']
 check('blueprint-detail: the state carries latestWaiting, only for a record that was read', 'latestWaiting: ($recState == "found"' in dd, True)
+check('blueprint-detail: the confirmation says a waiting version, only for a record that was read', all(w in dd for w in ('($recState == "found" and $latest != "" and waitingApproval($rd; $latest)) as $waits', 'app.blueprints.update.confirm-title-waiting', 'app.blueprints.update.waiting-ok')), True)
 
 if failures:
     print('FAILED: blueprint waiting confirm -', len(failures), 'failure(s)')

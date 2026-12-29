@@ -18,6 +18,10 @@ spec:
     titleKey: {{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.expose.gone-title") }}
   widgetDataTemplate:
   - forPath: description
-    expression: '${ (.gone // []) as $g | ($g | join(", ")) + (if ($g | length) == 1 then " is on the Stage 2 list but its namespace no longer exists." else " are on the Stage 2 list but their namespaces no longer exist." end) }'
+    expression: '${ (.gone // []) as $g | (if ($g | length) == 1 then "{{ include "portal.tenancyText" (list $ "This tenant on the list no longer exists: " "This organization on the list no longer exists: ") }}" else "{{ include "portal.tenancyText" (list $ "These tenants on the list no longer exist: " "These organizations on the list no longer exist: ") }}" end) + ($g | join(", ")) }'
+  - forPath: descriptionKey
+    expression: '${ .goneKey // "" }'
+  - forPath: descriptionParams
+    expression: '${ (.gone // []) as $g | { names: ($g | join(", ")), count: ($g | length) } }'
   resourcesRefs:
     items: []
