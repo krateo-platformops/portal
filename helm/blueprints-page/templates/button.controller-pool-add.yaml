@@ -1,0 +1,40 @@
+{{/* "Add a blueprint": opens the form that moves one into this pool. Locked with its reason when none the caller can read could join. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: controller-pool-add
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [poolNamespace, poolName]
+  apiRef:
+    name: controller-pool
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Add a blueprint
+    labelKey: app.blueprints.pool.add
+    type: default
+    size: middle
+    disabledReason: No other blueprint you can change could join this pool.
+    disabledReasonKey: app.blueprints.pool.add-none
+    clickActionId: open-add
+    actions:
+      openDrawer:
+        - id: open-add
+          type: openDrawer
+          resourceRefId: add-form
+          title: Add a blueprint
+          titleKey: app.blueprints.pool.add
+          size: large
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ (.eligible // 0) == 0 }'
+  resourcesRefs:
+    items:
+      - id: add-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: controller-pool-add
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET

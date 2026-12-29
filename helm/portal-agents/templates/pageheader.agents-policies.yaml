@@ -45,6 +45,10 @@ spec:
   widgetDataTemplate:
     {{/* Was paragraph.agents-policies-subtitle's `forPath: text`, lifted verbatim and re-indented. */}}
     {{/* The policy kind is not served: the page says it once, in the alert below the header (agents-policy-kind-absent). The subtitle must not call that a failed read. */}}
+    - forPath: subtitleKey
+      expression: '${ .subtitleKey // "" }'
+    - forPath: subtitleParams
+      expression: '${ { policies: (.total // 0), roles: (.roleCount // 0), gateways: (.gatewayCount // 0), routes: (.routeCount // 0), services: (.serviceCount // 0), selectors: (.selectorCount // 0), routesRead: (if .routesReadable == false then "no" else "yes" end) } }'
     - forPath: subtitle
       expression: >-
         ${ (.total // 0) as $n | (.roleCount // 0) as $r | (.gatewayCount // 0) as $g

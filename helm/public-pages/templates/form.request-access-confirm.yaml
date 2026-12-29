@@ -123,6 +123,7 @@ spec:
             message: "Too many requests right now. Wait a moment and try again."
             messageKey: app.public.request-access-confirm.check-rate-limited
             retryAfterMessage: "Too many requests right now. Try again in {retryAfter}."
+            retryAfterMessageKey: app.public.request-access.confirm-busy
         {{/* `retry`, a 5xx, no answer: a warning, never available (F9). */}}
         otherwise:
           validateStatus: warning
@@ -203,6 +204,7 @@ spec:
             description: "Wait a moment and try again. Your username is still here."
             descriptionKey: app.public.request-access-confirm.send-rate-limited-text
             retryAfterDescription: "Try again in {retryAfter}. Your username is still here."
+            retryAfterDescriptionKey: app.public.request-access.confirm-busy-username
       {{/* `retry` (its try is given back), a 5xx, no answer: about SENDING, not checking (2.8). */}}
       otherwise:
         alert:

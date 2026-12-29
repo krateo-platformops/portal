@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """The dashboard's "Since your previous sign-in" line (read-only), over the chart's OWN jq.
 
-authn stamps `previousLogin` in the person's own `login-times-<h>` ConfigMap (a get-only read); the RESTAction `dashboard-since` counts, as the caller, what arrived and what
-cleared after it from the records' own timestamps, reading no clock. Checks the read (the ConfigMap's path and hash, absent / refused / unreadable / first login), the counts
-(boundaries, a record type the caller cannot read), and the widgets (what each state draws, every sentence by catalog key).
+One answer for everybody with the same rights: per series how many events each UTC day has, and with the extra `sessionDay` the times of that day and the number after it. The
+time of the previous sign-in is held by the browser, which counts (`widgetData.sessionPick`, frontend); this test counts as the browser does and compares with counting the full
+list. Checks the reads (no name of the caller anywhere), the series (boundaries, offsets, fractions, a series the caller cannot read is absent), the measurement switch and the widgets.
 
 Usage: test-dashboard-since.py. Exit code = failed checks.
 """
@@ -11,9 +11,10 @@ if __name__ == '__main__':
     import _args
     _args.check()
 import _jqprog
-import hashlib
+import datetime
 import json
 import os
+import random
 import subprocess
 import tempfile
 
@@ -23,7 +24,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 JQ = os.environ.get('JQ', 'jq')
 NS = 'krateo-system'
-USER = 'dana'
 failures = []
 
 
@@ -47,31 +47,47 @@ def render(chart):
         return [x for x in yaml.safe_load_all(p.stdout) if isinstance(x, dict)]
 
 
-def render_with(chart, setting):
-    with tempfile.TemporaryDirectory() as tmp:
-        d = os.path.join(tmp, 'chart')
-        subprocess.run(['cp', '-r', os.path.join(REPO, 'helm', chart), d], check=True)
-        m = os.path.join(d, 'Chart.yaml')
-        t = open(m, encoding='utf-8').read()
-        for ph in ('CHART_VERSION', 'SOURCE_REF', 'APP_VERSION'):
-            t = t.replace(ph, '0.0.0-test')
-        open(m, 'w', encoding='utf-8').write(t)
-        p = subprocess.run(['helm', 'template', 'd', d, '--namespace', NS, '--set', setting], capture_output=True, text=True, check=False)
-        if p.returncode != 0:
-            raise RuntimeError(p.stderr)
-        return [x for x in yaml.safe_load_all(p.stdout) if isinstance(x, dict)]
-
-
 def named(docs, kind, name):
     return next(d for d in docs if d.get('kind') == kind and d.get('metadata', {}).get('name') == name)
 
 
 def jq(program, data):
-    shim = f'def sha256: {json.dumps(hashlib.sha256(USER.encode()).hexdigest())}; '
-    p = subprocess.run(_jqprog.argv(JQ, shim + program), input=json.dumps(data), capture_output=True, text=True, check=False)
+    p = subprocess.run(_jqprog.argv(JQ, program), input=json.dumps(data), capture_output=True, text=True, check=False)
     if p.returncode != 0:
         raise AssertionError(f'jq failed: {p.stderr.strip()[:300]}')
     return json.loads(p.stdout)
+
+
+DAY = 86400000
+
+
+def utc_day(ms):
+    return datetime.datetime.fromtimestamp(ms // 1000, datetime.timezone.utc).strftime('%Y-%m-%d')
+
+
+def iso(ms, offset=0):
+    """RFC 3339 of an instant, with milliseconds when it has them, written `offset` minutes east of UTC."""
+    t = datetime.datetime.fromtimestamp(ms // 1000, datetime.timezone(datetime.timedelta(minutes=offset)))
+    frac = f'.{ms % 1000:03d}' if ms % 1000 else ''
+    zone = 'Z' if offset == 0 else f"{'+' if offset > 0 else '-'}{abs(offset) // 60:02d}:{abs(offset) % 60:02d}"
+    return t.strftime('%Y-%m-%dT%H:%M:%S') + frac + zone
+
+
+def ms_of(text):
+    return round(datetime.datetime.fromisoformat(text.replace('Z', '+00:00')).timestamp() * 1000)
+
+
+def browser_count(run_filter, key, value):
+    """What the frontend's sessionPick does with the two answers, for the series `key` and the previous sign-in `value` (ms)."""
+    first = run_filter(None)['series'].get(key)
+    if first is None:
+        return None
+    day = utc_day(value)
+    after = sum(n for d, n in first['days'].items() if d > day) - sum(n for d, n in first.get('minusDays', {}).items() if d > day)
+    if first['days'].get(day, 0) + first.get('minusDays', {}).get(day, 0) == 0 and after > 0:
+        return after
+    part = run_filter(day)['series'][key]
+    return part['later'] + sum(t > value for t in part['times']) - part.get('minusLater', 0) - sum(t > value for t in part.get('minus', []))
 
 
 def unwrap(e):
@@ -84,139 +100,140 @@ def main():
     stages = {s['name']: s for s in ra['spec']['api']}
     T0 = '2026-12-10T10:00:00Z'
 
-    def run(prev=T0, cm=True, err=None, inc=None, prop=None, user=USER, projects=None, tg=None, cps=None, shared=None):
-        d = {'username': user}
-        if projects is not None:
-            d['projects'] = projects
-        if cm:
-            d['loginCm'] = {'metadata': {'name': 'login-times-x'}, 'data': {'previousLogin': prev, 'lastLogin': '2026-12-14T10:00:00Z'}}
-        if err is not None:
-            d['loginError'] = err
-        if inc is not None:
-            d['incidents'] = inc
-        if prop is not None:
-            d['proposals'] = prop
-        if tg is not None:
-            d['targets'] = tg
-        if cps is not None:
-            d['allCompositions'] = cps
-        if shared is not None:
-            d['sharedCompositions'] = shared
-        return jq(ra['spec']['filter'], d)
+    def data(inc=None, prop=None, projects=None, tg=None, cps=None, shared=None, day=None):
+        d = {}
+        for name, value in (('projects', projects), ('incidents', inc), ('proposals', prop), ('targets', tg), ('allCompositions', cps), ('sharedCompositions', shared), ('sessionDay', day)):
+            if value is not None:
+                d[name] = value
+        return d
 
-    def widget(kind, name, out):
-        w = named(docs, kind, name)
-        data = json.loads(json.dumps(w['spec']['widgetData']))
-        for e in w['spec'].get('widgetDataTemplate', []):
-            data[e['forPath']] = jq(unwrap(e['expression']), out)
-        return data
+    def run(**kw):
+        return jq(ra['spec']['filter'], data(**kw))['series']
 
-    st = stages['loginCm']
-    check('the read: the person\'s own ConfigMap by the hash of the username, in the login-times namespace, a GET that continues on error',
-          ('unset/configmaps/login-times-' in st['path'] or 'configmaps/login-times-' in st['path'].replace('\\(', '').replace('"', ''), st['verb'], st['continueOnError']), (True, 'GET', True))
-    check('with the namespace value empty (no default) the read is skipped: the iterator yields nothing', st['dependsOn']['iterator'], '[]')
-    set_docs = render_with('dashboard-page', 'loginTimes.namespace=krateo-login-times')
-    set_st = {s['name']: s for s in named(set_docs, 'RESTAction', 'dashboard-since')['spec']['api']}['loginCm']
-    check('with it set, the read runs for a caller with a username, at that namespace', (set_st['dependsOn']['iterator'], 'krateo-login-times/configmaps/login-times-' in set_st['path']),
-          ('[ select((.username // "") != "") | { username: .username } ]', True))
-    check('no secret is read, no clock', ['secrets' in s['path'] for s in stages.values()] + ['now' in ra['spec']['filter'].split()], [False] * (len(stages) + 1))
+    def since(value=T0, **kw):
+        """Per series the count since `value`, as the browser counts it."""
+        v = ms_of(value)
+        return {k: browser_count(lambda day: jq(ra['spec']['filter'], data(day=day, **kw)), k, v) for k in run(**kw)}
 
-    INC = [{'at': '2026-12-11T00:00:00Z', 'cleared': ''}, {'at': '2026-12-01T00:00:00Z', 'cleared': '2026-12-12T00:00:00Z'}, {'at': T0, 'cleared': T0}, {'at': '', 'cleared': ''}]
+    check('no sign-in ConfigMap is read, no secret, no clock, and nothing of who the caller is',
+          ('loginCm' in stages, any('secrets' in s['path'] for s in stages.values()), 'now' in ra['spec']['filter'].split(), 'username' in yaml.safe_dump(ra['spec'])), (False, False, False, False))
+
+    INC = [{'ns': 'a', 'at': '2026-12-11T00:00:00Z', 'cleared': ''}, {'ns': 'a', 'at': '2026-12-01T00:00:00Z', 'cleared': '2026-12-12T00:00:00Z'},
+           {'ns': 'a', 'at': T0, 'cleared': T0}, {'ns': 'a', 'at': 'soon', 'cleared': ''}]
     PROP = [{'created': '2026-12-13T00:00:00Z', 'decided': ''}, {'created': '2026-12-09T00:00:00Z', 'decided': '2026-12-11T00:00:00Z'}]
-    o = run(inc=INC, prop=PROP)
-    check('counted after the previous sign-in: new, cleared; an instant equal to it is not after it; an empty one counts for nothing',
-          (o['state'], o['previousLogin'], o['since']), ('ready', T0, {'incidents': {'new': 1, 'cleared': 1}, 'proposals': {'new': 1, 'decided': 1}, 'clusters': None, 'compositions': None}))
-    check('a record type the caller cannot read is null, not zero', run(inc=INC)['since'], {'incidents': {'new': 1, 'cleared': 1}, 'proposals': None, 'clusters': None, 'compositions': None})
-    # ?projects= narrows the incidents counted to the tenants chosen, by the incident's namespace; no selection is every namespace read.
-    TEN = [{'ns': 'team-a', 'at': '2026-12-11T00:00:00Z', 'cleared': ''}, {'ns': 'team-a', 'at': '2026-12-12T00:00:00Z', 'cleared': '2026-12-13T00:00:00Z'},
-           {'ns': 'team-b', 'at': '2026-12-11T00:00:00Z', 'cleared': ''}, {'ns': NS, 'at': '2026-12-11T00:00:00Z', 'cleared': ''},
-           {'ns': NS, 'at': '2026-12-12T00:00:00Z', 'cleared': ''}]
-    new_cleared = lambda p: (lambda i: (i['new'], i['cleared']))(run(inc=TEN, projects=p)['since']['incidents'])
-    check('?projects: no selection counts every namespace', (new_cleared(None), new_cleared('')), ((5, 1), (5, 1)))
-    check('?projects=team-a counts its own', new_cleared('team-a'), (2, 1))
-    check('?projects=team-b counts its own', new_cleared('team-b'), (1, 0))
-    check('?projects=team-a,team-b counts both, never the platform namespace', new_cleared('team-a,team-b'), (3, 1))
-    check('?projects=krateo-system counts the platform namespace alone', new_cleared(NS), (2, 0))
-    check('?projects=team-c (none of its own) counts 0, not the platform\'s', new_cleared('team-c'), (0, 0))
-    check('?projects: a record type the caller cannot read stays null, selection or not', run(prop=PROP, projects='team-a')['since']['incidents'], None)
-    # CLUSTERS THAT WENT DOWN and COMPOSITIONS THAT ARE READY AGAIN, counted from the timestamps the objects carry
+    check('counted after the previous sign-in: new, cleared; an instant equal to it is not after it; an empty or unreadable time counts for nothing',
+          since(inc=INC, prop=PROP), {'incidents-new': 1, 'incidents-cleared': 1, 'proposals-new': 1, 'proposals-decided': 1})
+    check('a series the caller cannot read is absent, not zero', sorted(run(inc=INC)), ['incidents-cleared', 'incidents-new'])
+    check('the answer without a day: events per UTC day', run(inc=INC)['incidents-new'], {'days': {'2026-12-01': 1, '2026-12-10': 1, '2026-12-11': 1}})
+    check('the answer of a day: the times of that day and the number after it', run(inc=INC, day='2026-12-10')['incidents-new'], {'times': [ms_of(T0)], 'later': 1})
+    check('a day that is not a day is no day', run(inc=INC, day='yesterday')['incidents-new'], run(inc=INC)['incidents-new'])
+    check('an offset and a fraction are the same instant in UTC', run(inc=[{'ns': 'a', 'at': '2026-12-11T00:30:00.25+02:00', 'cleared': ''}, {'ns': 'a', 'at': '2026-12-09T20:00:00-05:30', 'cleared': ''}], day='2026-12-10')['incidents-new'],
+          {'times': [ms_of('2026-12-10T01:30:00Z'), ms_of('2026-12-10T22:30:00.250Z')], 'later': 0})
+
+    TEN = [{'ns': ns, 'at': '2026-12-11T00:00:00Z', 'cleared': ''} for ns in ('team-a', 'team-a', 'team-b', NS, NS)]
+    new = lambda p: since(inc=TEN, projects=p)['incidents-new']
+    check('?projects narrows the incidents counted, no selection counts every namespace', [new(p) for p in (None, '', 'team-a', 'team-b', 'team-a,team-b', NS, 'team-c')], [5, 5, 2, 1, 3, 2, 0])
+
     TG = [{'conn': 'Down', 'since': '2026-12-11T00:00:00Z'}, {'conn': 'Down', 'since': '2026-12-01T00:00:00Z'}, {'conn': 'Healthy', 'since': '2026-12-12T00:00:00Z'}, {'conn': 'Down', 'since': ''}, {'conn': 'Down', 'since': T0}]
-    check('a cluster that is Down now and whose Ready last changed after the previous sign-in counts; Down since before, Healthy, no time or the very instant do not',
-          run(tg=TG)['since']['clusters'], {'down': 1})
+    check('a cluster Down now whose Ready last changed after the previous sign-in counts', since(tg=TG), {'clusters-down': 1})
     comp = lambda ns, first, ready, ltt, **k: {'name': 'c', 'ns': ns, 'st': ({'firstReadyTime': first} if first else {}), 'conditions': [{'type': 'Ready', 'status': ready, 'lastTransitionTime': ltt}], **k}  # noqa: E731
-    CPS = [comp('team-a', '2026-12-01T00:00:00Z', 'True', '2026-12-12T00:00:00Z'),  # was Ready before, Ready again after: counts
-           comp('team-a', '2026-12-11T00:00:00Z', 'True', '2026-12-12T00:00:00Z'),  # first Ready after the sign-in: not "again"
-           comp('team-a', '', 'True', '2026-12-12T00:00:00Z'),                      # no firstReadyTime: not counted, not guessed
-           comp('team-b', '2026-12-01T00:00:00Z', 'False', '2026-12-12T00:00:00Z'),  # not Ready now
-           comp('team-b', '2026-12-01T00:00:00Z', 'True', '2026-12-05T00:00:00Z'),   # Ready since before
-           comp('team-b', '2026-12-01T00:00:00Z', 'True', '2026-12-13T00:00:00Z')]
-    check('a composition is "ready again" only with a first Ready on or before the previous sign-in and a Ready=True that last changed after it',
-          run(cps=CPS)['since']['compositions'], {'ready': 2})
-    # A caller with no list right who holds ONE composition by name (portal.sharedCompositionsStage) sees it counted, as the list and the counts do; without the share it is not.
+    CPS = [comp('team-a', '2026-12-01T00:00:00Z', 'True', '2026-12-12T00:00:00Z'),
+           comp('team-a', '2026-12-11T00:00:00Z', 'True', '2026-12-12T00:00:00Z'),
+           comp('team-a', '', 'True', '2026-12-12T00:00:00Z'),
+           comp('team-b', '2026-12-01T00:00:00Z', 'False', '2026-12-12T00:00:00Z'),
+           comp('team-b', '2026-12-01T00:00:00Z', 'True', '2026-12-05T00:00:00Z'),
+           comp('team-b', '2026-12-01T00:00:00Z', 'True', '2026-12-13T00:00:00Z'),
+           comp('team-b', '2026-12-12T00:00:00Z', 'True', '2026-12-12T00:00:00Z')]
+    check('"ready again": a first Ready on or before the previous sign-in and a Ready=True that last changed after it', since(cps=CPS), {'compositions-ready': 2})
     ONE = comp('team-a', '2026-12-01T00:00:00Z', 'True', '2026-12-12T00:00:00Z', kind='Widget', name='mine')
-    check('a composition shared by name counts for a caller who may not list', run(cps=[], shared=[ONE])['since']['compositions'], {'ready': 1})
-    check('CONTROL: the same caller with no share counts none', run(cps=[])['since']['compositions'], {'ready': 0})
-    check('a share alone (the list read refused) still counts, and neither read leaves the line out', (run(shared=[ONE])['since']['compositions'], run()['since']['compositions']), ({'ready': 1}, None))
-    check('a composition the list and the share both reach is counted once', run(cps=[ONE], shared=[ONE])['since']['compositions'], {'ready': 1})
-    check('?projects narrows the compositions counted to the tenants chosen', (run(cps=CPS, projects='team-a')['since']['compositions'], run(cps=CPS, projects='team-b')['since']['compositions']), ({'ready': 1}, {'ready': 1}))
-    check('CONTROL: a type that was not read (no stage answer) is null, never zero', (run(inc=INC)['since']['clusters'], run(inc=INC)['since']['compositions']), (None, None))
+    check('a composition shared by name counts for a caller who may not list; counted once when both reach it', (since(cps=[], shared=[ONE]), since(shared=[ONE]), since(cps=[ONE], shared=[ONE]), since(cps=[])),
+          ({'compositions-ready': 1}, {'compositions-ready': 1}, {'compositions-ready': 1}, {'compositions-ready': 0}))
+    check('?projects narrows the compositions counted', (since(cps=CPS, projects='team-a'), since(cps=CPS, projects='team-b')), ({'compositions-ready': 1}, {'compositions-ready': 1}))
+    check('nothing read at all: no series', run(), {})
+
+    # THE SPLIT EQUALS THE FULL LIST, 1,000 random cases over this filter: times around midnight UTC and over weeks, written with offsets and fractions, the sign-in on and next to them.
+    rnd = random.Random(20261226)
+    start = ms_of('2026-11-01T00:00:00Z')
+    moment = lambda: start + rnd.randrange(20) * DAY + rnd.choice([0, 1, DAY - 1, rnd.randrange(DAY), rnd.randrange(DAY)])  # noqa: E731
+    written = lambda ms: iso(ms, rnd.choice([0, 0, 60, 120, -330, 840]))  # noqa: E731
+    cases, day_reads, lines = 0, 0, 0
+    for i in range(1000):
+        recs = [sorted([moment(), moment()]) for _ in range(rnd.randrange(30))]
+        recs = [r for r in recs if r[0] < r[1]]
+        flat = [t for r in recs for t in r]
+        value = rnd.choice(flat) + rnd.choice([-1, 0, 1]) if flat and rnd.randrange(2) else moment()
+        if i % 2 == 0:
+            kw = {'cps': [comp('a', written(a), 'True', written(b), name=str(n)) for n, (a, b) in enumerate(recs)]}
+            key, want = 'compositions-ready', sum(a <= value < b for a, b in recs)
+        else:
+            kw = {'inc': [{'ns': 'a', 'at': written(a), 'cleared': written(b)} for a, b in recs]}
+            key, want = rnd.choice([('incidents-new', sum(a > value for a, _ in recs)), ('incidents-cleared', sum(b > value for _, b in recs))])
+        asked = []
+
+        def answer(day, kw=kw, asked=asked):
+            asked.append(day)
+            return jq(ra['spec']['filter'], data(day=day, **kw))
+
+        got = browser_count(answer, key, value)
+        check(f'random case {i} ({key}, previous sign-in {iso(value)})', got, want)
+        cases, day_reads, lines = cases + 1, day_reads + (len(asked) > 1), lines + (want > 0)
+    check('the random cases ran, and cover both reads and both outcomes', (cases, 100 < day_reads < 900, 100 < lines < 950), (1000, True, True))
+    print(f'random cases: {cases}, with a day read: {day_reads}, with a count above 0: {lines}')
+
     gc = stages.get('gateClusters', {})
     tit = stages['targets']['dependsOn']['iterator']
-    check('clusters are read behind the Clusters page gate, as the caller, narrowed to their grants, only for a named caller',
+    check('clusters are read behind the Clusters page gate, as the caller, narrowed to their grants',
           (gc.get('verb'), gc.get('continueOnError'), gc.get('path') == next(x for x in named(docs, 'RESTAction', 'dashboard-inbox')['spec']['api'] if x['name'] == 'gateClusters')['path'], stages['targets']['path'], (stages['targets'].get('userAccessFilter') or {}).get('verb'),
-           jq(tit, {'username': USER, 'gateClusters': [True]}), jq(tit, {'username': USER, 'gateClusters': []}), jq(tit, {'username': '', 'gateClusters': [True]})),
-          ('GET', True, True, '/apis/core.krateo.io/v1alpha1/kubernetestargets', 'list', [True], [], []))
+           jq(tit, {'gateClusters': [True]}), jq(tit, {'gateClusters': []})),
+          ('GET', True, True, '/apis/core.krateo.io/v1alpha1/kubernetestargets', 'list', [True], []))
     check('the compositions are the shared two stages: the kinds, then one cached list of them as the caller',
           (stages['crds']['path'], stages['allCompositions']['dependsOn']['name'], (stages['allCompositions'].get('userAccessFilter') or {}).get('verb')), ('/apis/core.krateo.io/v1alpha1/compositiondefinitions', 'crds', 'list'))
     g = stages.get('gateIncidents', {})
     check('incidents are read across every namespace the caller may read, narrowed to their grants, behind the Incidents page gate',
           (stages['incidents']['path'], (stages['incidents'].get('userAccessFilter') or {}).get('verb'), stages['incidents']['dependsOn']['name'], g.get('verb'), g.get('continueOnError')),
           ('/apis/observability.krateo.io/v1alpha1/incidents', 'list', 'gateIncidents', 'GET', True))
-    it = stages['incidents']['dependsOn']['iterator']  # on a chart with no gate this is the old iterator: the cases below then fail one by one
-    check('the incidents stage runs only for a named caller whose Incidents page it is',
-          (jq(it, {'username': USER, 'gateIncidents': [True]}), jq(it, {'username': USER, 'gateIncidents': []}), jq(it, {'username': '', 'gateIncidents': [True]}), jq(it, {'username': USER})),
-          ([True], [], [], []))
+    it = stages['incidents']['dependsOn']['iterator']
+    check('the incidents stage runs only for a caller whose Incidents page it is', (jq(it, {'gateIncidents': [True]}), jq(it, {'gateIncidents': []}), jq(it, {})), ([True], [], []))
     gr = stages.get('gateReviews', {})
     check('proposals are listed behind the Platform review page gate: the gate reads the page, the list iterates over it',
           (stages['proposals']['dependsOn']['name'], gr.get('verb'), gr.get('continueOnError'), gr.get('path') == next(x for x in named(docs, 'RESTAction', 'dashboard-inbox')['spec']['api'] if x['name'] == 'gateReviews')['path']),
           ('gateReviews', 'GET', True, True))
     pit = stages['proposals']['dependsOn']['iterator']
-    check('the proposals stage runs only for a named caller whose Reviews page it is: without the page no request to review.krateo.io at all',
-          (jq(pit, {'username': USER, 'gateReviews': [True]}), jq(pit, {'username': USER, 'gateReviews': []}), jq(pit, {'username': '', 'gateReviews': [True]}), jq(pit, {'username': USER})),
-          ([True], [], [], []))
+    check('the proposals stage runs only for a caller whose Reviews page it is: without the page no request to review.krateo.io at all',
+          (jq(pit, {'gateReviews': [True]}), jq(pit, {'gateReviews': []}), jq(pit, {})), ([True], [], []))
     check('the gate is [true] when the page is the caller\'s, [] when not or unreadable', (jq(gr['filter'], {'gateReviews': {'metadata': {'name': 'page-reviews'}}}), jq(gr['filter'], {}), jq(gr['filter'], {'gateReviews': {}})), ([True], [], []))
-    check('a first login (empty previousLogin): no summary', (run(prev='', inc=INC, prop=PROP)['since'], run(prev='', inc=INC)['state']), (None, 'ready'))
-    check('a previousLogin that is not a time: none', run(prev='soon', inc=INC, prop=PROP)['since'], None)
-    check('no ConfigMap (404) or no error at all: absent, no summary', [(run(cm=False, err={'code': 404})['state'], run(cm=False)['state'])], [('absent', 'absent')])
-    check('403 is refused, other failures unreadable', (run(cm=False, err={'code': 403})['state'], run(cm=False, err={'code': 500})['state']), ('refused', 'unreadable'))
-    check('no username: anonymous', run(user='', cm=False)['state'], 'anonymous') if False else None
 
-    def items(out):
-        return [i['resourceRefId'] for i in widget('Flex', 'dashboard-since', out)['items']]
-    check('what the section draws: the title and list with data; the note when refused or unreadable; nothing for a first login, an absent record or no readable type',
-          (items(o), items(run(cm=False, err={'code': 403})), items(run(cm=False, err={'code': 500})), items(run(prev='', inc=INC)), items(run(cm=False)), items(run())),
-          (['dashboard-since-title', 'dashboard-since-list'], ['dashboard-since-note'], ['dashboard-since-note'], [], [], []))
-    rows = widget('Listy', 'dashboard-since-list', o)['dataSource']
-    check('each sentence by catalog key with its count; the literal beside it', [(r['descriptionKey'], r['descriptionParams']['count'], r['description']) for r in rows], [
-        ('app.dashboard.since.incidents-new', 1, '1 new incident'), ('app.dashboard.since.proposals-new', 1, '1 proposal arrived'),
-        ('app.dashboard.since.incidents-cleared', 1, '1 incident cleared'), ('app.dashboard.since.proposals-decided', 1, '1 proposal decided')])
-    check('each part is a link to its page', [r['href'] for r in rows], ['/incidents', '/reviews', '/incidents', '/reviews'])
-    more = widget('Listy', 'dashboard-since-list', run(tg=TG, cps=CPS))['dataSource']
-    check('clusters that went down and compositions that are ready again: a chip each, by key with the count, the literal beside it, linking to their pages',
-          [(r['descriptionKey'], r['descriptionParams']['count'], r['description'], r['href']) for r in more],
-          [('app.dashboard.since.clusters-down', 1, '1 cluster went down', '/clusters'), ('app.dashboard.since.compositions-ready', 2, '2 compositions are ready again', '/compositions')])
-    check('a section made only of these two is drawn', items(run(tg=TG, cps=CPS)), ['dashboard-since-title', 'dashboard-since-list'])
-    flex = widget('Flex', 'dashboard-since', o)
-    check('one line that wraps: horizontal, wrapping, the parts as chips', (flex.get('vertical'), flex.get('wrap')), (False, True))
-    quiet = run(inc=[{'at': T0, 'cleared': ''}], prop=[])
-    check('nothing new, but the types were read: nothing is drawn at all, no empty space', items(quiet), [])
-    t = widget('Paragraph', 'dashboard-since-title', o)
-    check('the title takes the instant as a time token the browser writes', (t['textKey'], t['textParams']), ('app.dashboard.since.title', {'when': '{moment:' + T0 + '}'}))
-    check('the note by key', [widget('Paragraph', 'dashboard-since-note', run(cm=False, err={'code': c}))['textKey'] for c in (403, 500)], ['app.dashboard.since.refused', 'app.dashboard.since.unreadable'])
+    def widget(kind, name, out):
+        w = named(docs, kind, name)
+        d = json.loads(json.dumps(w['spec']['widgetData']))
+        for e in w['spec'].get('widgetDataTemplate', []):
+            d[e['forPath']] = jq(unwrap(e['expression']), out)
+        return d
+
+    out = jq(ra['spec']['filter'], data(inc=INC, prop=PROP, tg=TG, cps=CPS))
+    listy = widget('Listy', 'dashboard-since-list', out)
+    check('each sentence by catalog key, in order, each a link to its page', [(r['descriptionKey'], r['href']) for r in listy['dataSource']], [
+        ('app.dashboard.since.incidents-new', '/incidents'), ('app.dashboard.since.proposals-new', '/reviews'), ('app.dashboard.since.incidents-cleared', '/incidents'),
+        ('app.dashboard.since.proposals-decided', '/reviews'), ('app.dashboard.since.clusters-went-down', '/clusters'), ('app.dashboard.since.compositions-ready-again', '/compositions')])
+    check('each line has its entry for the browser: same series, the count written into the line, the line removed at 0',
+          [(e['value'], e['key'], e['into'], e['removeWhenZero'], sorted(k for k in e if k.endswith(('ays', 'imes')))) for e in listy['sessionPick']],
+          [('previousLogin', k, f'dataSource.{n}.descriptionParams.count', f'dataSource.{n}', ['days', 'minusDays'] if k == 'compositions-ready' else ['days'])
+           for n, k in enumerate(['incidents-new', 'proposals-new', 'incidents-cleared', 'proposals-decided', 'clusters-down', 'compositions-ready'])])
+    some = widget('Listy', 'dashboard-since-list', jq(ra['spec']['filter'], data(tg=TG)))
+    check('a series that was not read has no line and no entry', ([r['href'] for r in some['dataSource']], [e['key'] for e in some['sessionPick']]), (['/clusters'], ['clusters-down']))
+    flex = named(docs, 'Flex', 'dashboard-since')['spec']
+    check('the box is decided by the list alone and draws nothing without it; no read of its own',
+          (flex['widgetData']['hideWhenEmpty'], flex['widgetData']['hideWhenEmptyDecidedBy'], [i['resourceRefId'] for i in flex['widgetData']['items']], 'apiRef' in flex, listy.get('hideWhenEmpty')),
+          (True, ['dashboard-since-list'], ['dashboard-since-title', 'dashboard-since-list'], False, True))
+    check('one line that wraps', (flex['widgetData']['vertical'], flex['widgetData']['wrap']), (False, True))
+    t = named(docs, 'Paragraph', 'dashboard-since-title')['spec']
+    check('the title is static and takes the moment from the session', (t['widgetData']['textKey'], t['widgetData']['sessionPick'], 'apiRef' in t),
+          ('app.dashboard.since.title', [{'value': 'previousLogin', 'into': 'textParams.when', 'format': '{moment:{value}}'}], False))
+    l = named(docs, 'Listy', 'dashboard-since-list')['spec']
+    check('the list asks for the day and reads nothing of who the caller is', ('sessionDay' in l['keyExtras'], 'identityContext' in l), (True, False))
     root = named(docs, 'Flex', 'page-dashboard')
     check('the operator dashboard places it under the trial banner', 'resourceRefId: "dashboard-trial" }, { resourceRefId: "dashboard-ai-budget-slot" }, { resourceRefId: "dashboard-since"' in
           [e['expression'] for e in root['spec']['widgetDataTemplate'] if e['forPath'] == 'items'][0], True)
-    check('every widget of it reads as the person', [named(docs, k, n)['spec']['identityContext'] for k, n in (('Flex', 'dashboard-since'), ('Listy', 'dashboard-since-list'), ('Paragraph', 'dashboard-since-title'), ('Paragraph', 'dashboard-since-note'))], [['username']] * 4)
     for line in failures:
         print(f'FAIL  {line}')
     print(f'{"FAILED" if failures else "ok"}: dashboard since ({len(failures)} failure(s))')

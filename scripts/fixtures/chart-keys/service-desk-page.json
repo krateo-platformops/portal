@@ -10,6 +10,9 @@
       "app.service-desk.replies-start.done",
       "app.service-desk.replies-start.failed"
     ],
+    "Listy/service-desk-active-search dataSource": [
+      "app.service-desk.toolbar.search-chip"
+    ],
     "RESTAction/request-raise-context": [
       "app.service-desk.raise-description.description",
       "app.service-desk.raise-description.description-composition",
@@ -351,6 +354,9 @@
       "ariaLabel": "app.service-desk.view.aria",
       "options[0].label": "app.service-desk.view.summary",
       "options[1].label": "app.service-desk.view.full-list"
+    },
+    "Steps/request-timeline": {
+      "items[0].title": "app.service-desk.request-timeline.saved"
     },
     "Table/service-desk-requests": {
       "columns[0].title": "app.service-desk.table.column-subject",

@@ -45,6 +45,7 @@ spec:
                mutating verbs anyway; saying so here keeps the intent readable. */}}
           requireConfirmation: true
           successMessage: Rollout restarted — replacement pods are starting
+          successMessageKey: app.observability.component.restarted
           loading:
             display: true
   widgetDataTemplate:
@@ -60,7 +61,7 @@ spec:
                                        message: "Its pods are replaced one by one (a rolling restart). The component can be briefly unavailable while that happens.",
                                        messageKey: "app.observability.components.restart-confirm-message",
                                        okLabel: "Restart", okLabelKey: "app.observability.component.restart" },
-                       successMessage: "Rollout restarted — replacement pods are starting",
+                       successMessage: "Rollout restarted — replacement pods are starting", successMessageKey: "app.observability.component.restarted",
                        payloadToOverride: [ { name: "spec.template.metadata.annotations[\"kubectl.kubernetes.io/restartedAt\"]", value: "{now}" } ],
                        loading: { display: true } } ] } }
   resourcesRefs:

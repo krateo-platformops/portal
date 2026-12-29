@@ -157,6 +157,11 @@ jobs:
       - name: Sentences written in jq carry a catalog key
         run: python3 scripts/lint-jq-sentences.py
 
+      # Every visible text of a widget, static, templated or built in jq, has a catalog key or a reasoned exception; what is not decided yet
+      # stands, counted, in scripts/fixtures/untranslated-text-baseline.json, which only goes down.
+      - name: No new English text without a catalog key
+        run: python3 scripts/lint-untranslated-text.py
+
       # A page asks for its widgets one round at a time (a container's answer names its children); every level of nesting is one more round that waits for the one
       # before it. The budget (scripts/render-depth-budget.json) is the depth each page root and each named branch has today; a page that grows a round fails, and the
       # test runs the lint over a chart of its own so that it is known to fail.
@@ -1991,6 +1996,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-blueprint-detail-controls.py
 
+      # How a blueprint's controller runs: each value and who set it, what a caller cannot read, the lock, the patch the settings form writes and the page of a
+      # shared pool. Runs the chart's own jq, step filters included, over objects shaped as core-provider writes them.
+      - name: How a blueprint's controller runs, its settings and its pool, over the chart's own jq
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-blueprint-controller.py
+
       # The blueprint page's top (BPD-1): one verdict, four facts, the conditions as a checklist and the
       # compositions' health roll-up. Runs the chart's own jq; only a controller that is not running
       # disables Create, and a False that core-provider writes on a healthy definition is no problem.
@@ -2094,6 +2107,7 @@ jobs:
           python3 scripts/test-marketplace-entry.py
           python3 scripts/test-marketplace-where.py
           python3 scripts/test-marketplace-evidence.py
+          python3 scripts/test-approved-digest.py
           python3 scripts/test-marketplace-approval-reads.py
           python3 scripts/test-marketplace-levels.py
           python3 scripts/test-marketplace-cluster-prereq.py

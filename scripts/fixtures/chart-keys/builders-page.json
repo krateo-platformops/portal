@@ -1,14 +1,18 @@
 {
   "dataKeys": [
+    "Card/blueprint-builder-drafts-card extra",
     "Card/blueprint-builder-trend-card extra",
     "Card/blueprint-builder-ttm-card extra",
+    "Card/controller-builder-drafts-card extra",
     "Card/controller-builder-trend-card extra",
     "Card/controller-builder-ttm-card extra",
+    "Card/portal-builder-drafts-card extra",
     "Card/portal-builder-trend-card extra",
     "Card/portal-builder-ttm-card extra",
     "Card/unowned-drafts-card extra",
     "Paragraph/blueprint-builder-empty text",
     "Paragraph/controller-builder-empty text",
+    "Paragraph/controller-configure-note text",
     "Paragraph/portal-builder-empty text",
     "Table/kog-restdefinitions emptyText"
   ],
@@ -50,6 +54,7 @@
       "app.builders.chart.range",
       "app.builders.chart.ttm-median",
       "app.builders.chart.ttm-none",
+      "app.builders.drafts.only-yours",
       "app.builders.empty.attention",
       "app.builders.empty.bad-state",
       "app.builders.empty.no-match",
@@ -163,6 +168,7 @@
       "app.builders.chart.range",
       "app.builders.chart.ttm-median",
       "app.builders.chart.ttm-none",
+      "app.builders.drafts.only-yours",
       "app.builders.empty.attention",
       "app.builders.empty.bad-state",
       "app.builders.empty.no-match",
@@ -255,8 +261,14 @@
       "app.builders.view.full-list",
       "app.builders.view.summary"
     ],
+    "RESTAction/controller-configure-formdef": [
+      "app.builders.configure.note"
+    ],
     "RESTAction/kog-restdefinitions": [
       "app.builders.registry.unread"
+    ],
+    "RESTAction/my-drafts": [
+      "app.builders.drafts.only-yours"
     ],
     "RESTAction/portal-builder-overview": [
       "app.builders.changes.if-merged-tag-then-install",
@@ -264,6 +276,7 @@
       "app.builders.chart.range",
       "app.builders.chart.ttm-median",
       "app.builders.chart.ttm-none",
+      "app.builders.drafts.only-yours",
       "app.builders.empty.attention",
       "app.builders.empty.bad-state",
       "app.builders.empty.no-match",
@@ -393,6 +406,7 @@
       "title": "app.builders.blueprint.deliverables-title"
     },
     "Card/blueprint-builder-drafts-card": {
+      "extra": [],
       "headerLeft": "app.builders.drafts.subtitle",
       "title": "app.builders.drafts.title"
     },
@@ -426,6 +440,7 @@
       "title": "app.builders.controller.deliverables-title"
     },
     "Card/controller-builder-drafts-card": {
+      "extra": [],
       "headerLeft": "app.builders.drafts.subtitle",
       "title": "app.builders.drafts.title"
     },
@@ -461,6 +476,7 @@
       "title": "app.builders.chart.by-state-title"
     },
     "Card/portal-builder-drafts-card": {
+      "extra": [],
       "title": "app.builders.drafts.title"
     },
     "Card/portal-builder-list-card": {
@@ -548,6 +564,7 @@
       "actions.rest[0].confirmation.okLabel": "app.builders.drafts.discard",
       "actions.rest[0].confirmation.title": "app.builders.drafts.discard-confirm-title-named",
       "actions.rest[0].errorMessage": "app.builders.drafts.remove-error",
+      "actions.rest[0].successMessage": "app.builders.drafts.discarded",
       "itemTemplate.rowActions[0].label": "app.builders.drafts.resume",
       "itemTemplate.rowActions[1].label": "app.builders.drafts.discard"
     },
@@ -556,6 +573,7 @@
       "actions.rest[0].confirmation.okLabel": "app.builders.drafts.discard",
       "actions.rest[0].confirmation.title": "app.builders.drafts.discard-confirm-title-named",
       "actions.rest[0].errorMessage": "app.builders.drafts.remove-error",
+      "actions.rest[0].successMessage": "app.builders.drafts.removed",
       "itemTemplate.rowActions[0].label": "app.builders.drafts.discard"
     },
     "Listy/my-drafts-controller": {
@@ -563,6 +581,7 @@
       "actions.rest[0].confirmation.okLabel": "app.builders.drafts.discard",
       "actions.rest[0].confirmation.title": "app.builders.drafts.discard-confirm-title-named",
       "actions.rest[0].errorMessage": "app.builders.drafts.remove-error",
+      "actions.rest[0].successMessage": "app.builders.drafts.discarded",
       "itemTemplate.rowActions[0].label": "app.builders.drafts.resume",
       "itemTemplate.rowActions[1].label": "app.builders.drafts.discard"
     },
@@ -571,6 +590,7 @@
       "actions.rest[0].confirmation.okLabel": "app.builders.drafts.discard",
       "actions.rest[0].confirmation.title": "app.builders.drafts.discard-confirm-title-named",
       "actions.rest[0].errorMessage": "app.builders.drafts.remove-error",
+      "actions.rest[0].successMessage": "app.builders.drafts.removed",
       "itemTemplate.rowActions[0].label": "app.builders.drafts.discard"
     },
     "Listy/my-drafts-page": {
@@ -578,6 +598,7 @@
       "actions.rest[0].confirmation.okLabel": "app.builders.drafts.discard",
       "actions.rest[0].confirmation.title": "app.builders.drafts.discard-confirm-title-named",
       "actions.rest[0].errorMessage": "app.builders.drafts.remove-error",
+      "actions.rest[0].successMessage": "app.builders.drafts.discarded",
       "itemTemplate.rowActions[0].label": "app.builders.drafts.resume",
       "itemTemplate.rowActions[1].label": "app.builders.drafts.discard"
     },
@@ -586,6 +607,7 @@
       "actions.rest[0].confirmation.okLabel": "app.builders.drafts.discard",
       "actions.rest[0].confirmation.title": "app.builders.drafts.discard-confirm-title-named",
       "actions.rest[0].errorMessage": "app.builders.drafts.remove-error",
+      "actions.rest[0].successMessage": "app.builders.drafts.removed",
       "itemTemplate.rowActions[0].label": "app.builders.drafts.discard"
     },
     "Listy/portal-builder-cards-drafts": {
@@ -668,6 +690,11 @@
     },
     "Paragraph/controller-builder-range-label": {
       "text": "app.builders.range.label"
+    },
+    "Paragraph/controller-configure-note": {
+      "text": [
+        "app.builders.configure.note-generic"
+      ]
     },
     "Paragraph/drafts-no-timer-note": {
       "text": "app.builders.drafts.no-timer"

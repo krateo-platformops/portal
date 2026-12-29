@@ -1,6 +1,5 @@
-# portal — LLM doc index (pinned: 1.6.0)
-# One line per file; regenerate the pin on release. Read files at the tag matching the
-# deployed chart version (the derived Portal API version is the chart version, dots→dashes).
+# portal: LLM doc index. Read the files at the tag you run.
+# One line per file. The derived Portal API version is the chart version, dots→dashes.
 docs/index.md: the map — what the portal blueprint chart is + links to the whole bundle
 docs/overview.md: what the chart deploys and how it works — widget/RA content plane, composition model, routes, discovered page visibility, demo-system
 docs/usage.md: installer path, CompositionDefinition registration, Portal CR instantiation, local helm-template loop

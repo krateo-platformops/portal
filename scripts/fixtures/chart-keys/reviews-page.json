@@ -11,6 +11,7 @@
       "app.reviews.trend.series-runs-failed"
     ],
     "Button/reviews-run-now actions": [
+      "app.reviews.run-now.failed",
       "app.reviews.run-now.success"
     ],
     "Form/review-open-pr-form actions.rest[0].confirmation": [
@@ -333,6 +334,15 @@
     "Card/reviews-trend-card": {
       "title": "app.reviews.trend.title"
     },
+    "Descriptions/review-open-pr-facts": {
+      "items[0].label": "app.reviews.facts.branch"
+    },
+    "Descriptions/review-proposal-facts-list": {
+      "items[0].label": "app.reviews.columns.proposal"
+    },
+    "Descriptions/review-run-facts-list": {
+      "items[0].label": "app.reviews.facts.started"
+    },
     "Dropdown/review-proposal-more": {
       "ariaLabel": "app.reviews.more-actions.aria"
     },
@@ -433,6 +443,9 @@
       "panelFooter": "app.reviews.filters.panel-footer",
       "placeholder": "app.reviews.filters.all",
       "prefix": "app.reviews.repo.prefix"
+    },
+    "Steps/review-run-steps-list": {
+      "items[0].title": "app.reviews.steps.gather"
     },
     "Table/platform-proposals": {
       "actions.openDrawer[0].title": "app.reviews.open-pr.drawer-title",

@@ -15,8 +15,9 @@ WHAT IT CHECKS, on the charts rendered from this tree, with SNOWPLOW'S OWN jq (a
   5. the final filter and the real answer of GET /call.
   6. WITHOUT THE RIGHT TO READ CRDs (a person who was given access in one namespace): the whole read against a made-up cluster (_share_press.py).
   7. THE COMPOSITION ITSELF IS READ (`live`) by "Finish sharing" in both tables: when the first read says one thing and the composition itself another, nothing is written.
-  8. the Access page's form with `live` switched on (one line of its template, in a copy of the chart): several compositions, one read each. It is off in the chart;
-     this holds the switch ready.
+  8. the Access page's form reads each picked composition itself too: several compositions, one read each; the version moved or the composition gone between the two reads;
+     and a whole blueprint shared, where the picker is not drawn and nothing is read.
+     Parts 3 and 4 look at the first read and its checks alone, on a copy of the chart whose form reads only once.
 Usage: test-share-fresh-read.py   Exit code = failed checks.
 """
 if __name__ == '__main__':
@@ -81,8 +82,8 @@ def non_reads(doc):
     return bad
 
 
-def flipped(chart_dir):
-    """The settings chart with `live` on in its form, in a copy."""
+def read_once(chart_dir):
+    """The settings chart with `live` off in its form, in a copy."""
     import shutil
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
@@ -90,9 +91,9 @@ def flipped(chart_dir):
         shutil.copytree(chart_dir, copy_)
         path = os.path.join(copy_, 'templates', '_share-form.tpl')
         text = open(path, encoding='utf-8').read()
-        assert text.count('{{- $live := $fixed -}}') == 1, 'the switch is not where this test expects it'
+        assert text.count('{{- $live := true -}}') == 1, 'the switch is not where this test expects it'
         with open(path, 'w', encoding='utf-8') as fh:
-            fh.write(text.replace('{{- $live := $fixed -}}', '{{- $live := true -}}'))
+            fh.write(text.replace('{{- $live := true -}}', '{{- $live := $fixed -}}'))
         return jqtime.render(copy_, [])
 
 
@@ -154,7 +155,7 @@ def main():
     expect('a kind with no served version: none', one({'picks': [pick('a')], 'crd': [crd('orders', [], '')], 'defs': [], 'label': []}), [])
 
     # ---- 3. the four checks of the Access page's form
-    form = next(d for d in docs['settings-page'] if d.get('kind') == 'Form' and d['metadata']['name'] == 'access-share')
+    form = next(d for d in read_once(os.path.join(root, 'helm', 'settings-page')) if d.get('kind') == 'Form' and d['metadata']['name'] == 'access-share')
     action = form['spec']['widgetData']['actions']['rest'][0]
     rf = action['readFirst']
     expect('the form reads once, through the settings chart\'s RESTAction', [r['name'] for r in rf['reads']], ['fresh'])
@@ -300,9 +301,8 @@ def main():
         asked = sp.press(ev, ras[ra_name], finish['readFirst'], row, C([V1], here))['asked'][1]
         expect(f'{t}: the live read asks /call for the object, by name', asked, f'/call?resource=orders&apiVersion=composition.krateo.io%2F{V1}&namespace=ns1&name=a')
 
-    # ---- 8. the Access page's form with the switch on
-    expect('the Access page\'s form: `live` is off (one read)', len(rf['reads']), 1)
-    on = next(d for d in flipped(os.path.join(root, 'helm', 'settings-page')) if d.get('kind') == 'Form' and d['metadata']['name'] == 'access-share')['spec']['widgetData']['actions']['rest'][0]
+    # ---- 8. the Access page's form as it is in the chart
+    on = next(d for d in docs['settings-page'] if d.get('kind') == 'Form' and d['metadata']['name'] == 'access-share')['spec']['widgetData']['actions']['rest'][0]
     on_owner = next(o['value'] for op in on['ops'] if op['resourceRefId'] == 'create-role' for o in op['payloadToOverride'] if o['name'] == 'metadata.ownerReferences')
     two = {'compositions': [token('a', 'u1', f'composition.krateo.io/{V1}'), token('b', 'u2', f'composition.krateo.io/{V1}')]}
     both = {('ns1', 'a'): ('u1', V1), ('ns1', 'b'): ('u2', V1)}
@@ -310,13 +310,25 @@ def main():
     def many(at_fresh, at_live=None, submitted=two):
         r = sp.press(ev, ras['access-fresh-read'], on['readFirst'], submitted, at_fresh, at_live)
         return r['stopped'] or [[(x['uid'], x['apiVersion'].split('/')[1]) for x in ev(strip(on_owner), {'json': dict(submitted, compositions=c, subjectKind='User', subjectName='alice'), 'read': r['read']})] for c in submitted['compositions']]
-    expect('switched on: one live read per pick', on['readFirst']['reads'][1].get('each'), 'compositions')
-    expect('switched on, two picks as they were: each reference is its own', many(C([V1], both)), [[('u1', V1)], [('u2', V1)]])
-    expect('switched on, one of two created again since the first read: nothing for both', many(C([V1], both), C([V1], {**both, ('ns1', 'b'): ('u9', V1)})), 'recreated')
-    expect('switched on, one of two deleted since the first read: nothing for both', many(C([V1], both), C([V1], {('ns1', 'a'): ('u1', V1)})), 'read-failed 404')
-    expect('switched on, one of two known to be gone: the gone sentence', many(C([V1], {('ns1', 'a'): ('u1', V1)})), 'gone')
+    expect('the Access page\'s form: two reads, the second once per pick', [(r['name'], r.get('each')) for r in on['readFirst']['reads']], [('fresh', None), ('live', 'compositions')])
+    expect('the Access page\'s form, two picks as they were: each reference is its own', many(C([V1], both)), [[('u1', V1)], [('u2', V1)]])
+    expect('the Access page\'s form, one of two created again since the first read: nothing for both', many(C([V1], both), C([V1], {**both, ('ns1', 'b'): ('u9', V1)})), 'recreated')
+    expect('control: a form that reads once writes in that case', sp.press(ev, ras['access-fresh-read'], rf, two, C([V1], both), C([V1], {**both, ('ns1', 'b'): ('u9', V1)}))['stopped'], '')
+    expect('the Access page\'s form, one of two deleted since the first read: nothing for both', many(C([V1], both), C([V1], {('ns1', 'a'): ('u1', V1)})), 'read-failed 404')
+    expect('the Access page\'s form, one of two may not be read any more (403): nothing for both', many(C([V1], both), C([V1], both, denied=['b'])), 'read-failed 403')
+    single = {'compositions': two['compositions'][:1]}
+    for label, now, why in (('created again', C([V1], {('ns1', 'a'): ('u9', V1)}), 'recreated'), ('deleted', C([V1], {}), 'read-failed 404'), ('refused', C([V1], both, denied=['a']), 'read-failed 403')):
+        expect(f'the Access page\'s form, the only one {label} since the first read: nothing is written', many(C([V1], both), now, submitted=single), why)
+    expect('the Access page\'s form, one of two known to be gone: the gone sentence', many(C([V1], {('ns1', 'a'): ('u1', V1)})), 'gone')
+    moved = {('ns1', 'a'): ('u1', V2), ('ns1', 'b'): ('u2', V2)}
+    expect('the Access page\'s form, the version moved since the page was loaded: each reference has the version of now', many(C([V1, V2], moved, ending=[V1])), [[('u1', V2)], [('u2', V2)]])
+    # a whole blueprint: the picker is not drawn, so the submitted values have no `compositions`
+    whole = sp.press(ev, ras['access-fresh-read'], on['readFirst'], {'scope': 'kind', 'kind': 'x', 'subjectKind': 'User', 'subjectName': 'alice'}, C([V1], both))
+    expect('the Access page\'s form, a whole blueprint: no composition is read and nothing stops it', (whole['stopped'], whole['read'].get('live'), len(whole['asked'])), ('', [], 1))
+    wrong = sp.press(ev, ras['access-fresh-read'], on['readFirst'], {'compositions': 'not a list'}, C([V1], both))
+    expect('the Access page\'s form, a picker that is no list: refused', wrong['stopped'], 'bad-setup')
     lost = {'fresh': sp.fresh_answer(ev, ras['access-fresh-read'], [pv('a'), pv('b')], C([V1], both)), 'live': []}
-    expect('switched on, no live answer at all for the picks: the last check stops it', ev(strip(on['readFirst']['mustHold'][3]['that']), {'json': two, 'read': lost}), False)
+    expect('the Access page\'s form, no live answer at all for the picks: the last check stops it', ev(strip(on['readFirst']['mustHold'][3]['that']), {'json': two, 'read': lost}), False)
     print(f'\n{FAILED} failure(s)')
     sys.exit(FAILED)
 

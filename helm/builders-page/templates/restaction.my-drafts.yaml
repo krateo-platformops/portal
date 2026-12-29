@@ -79,7 +79,8 @@
             version: ((($files["Chart.yaml"] // "") | if type == "string" then . else "" end)
                       | [match("(?m)^version:[ \t]*[\"']?([^\"'\\s]+)").captures[0].string] | .[0] // ""),
             resumePath: ($routes[$recordKind] + "/compose?resume=" + (.metadata.name // "")) }
-      ) ] | sort_by(.updatedAt) | reverse end) }
+      ) ] | sort_by(.updatedAt) | reverse end),
+    countKey: "app.builders.drafts.only-yours" }
 {{- end }}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction

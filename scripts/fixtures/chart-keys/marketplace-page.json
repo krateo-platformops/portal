@@ -59,6 +59,9 @@
       "app.marketplace.install.prereq-state-unchecked",
       "app.marketplace.install.prereq-state-unreadable"
     ],
+    "Listy/marketplace-active-search dataSource": [
+      "app.marketplace.toolbar.search-chip"
+    ],
     "PageHeader/marketplace-detail-page-header tags": [
       "app.marketplace.detail.from-registry",
       "app.marketplace.grid.cert-approved",
@@ -534,6 +537,7 @@
       "tooltip": "app.marketplace.operator.delete-blocked"
     },
     "Button/marketplace-uncovered-add-registry": {
+      "disabledReason": "app.marketplace.uncovered.add-registry-denied",
       "label": "app.marketplace.action.add-registry"
     },
     "Button/marketplace-uncovered-builder": {

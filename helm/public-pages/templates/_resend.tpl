@@ -83,6 +83,7 @@ spec:
             description: "A new link was sent recently, or this request has used all its resends. Wait a little, then try again."
             descriptionKey: app.public.resend.rate-limited-text
             retryAfterDescription: "A new link was sent recently, or this request has used all its resends. Try again in {retryAfter}."
+            retryAfterDescriptionKey: app.public.request-access.resend-limit
       otherwise:
         alert:
           type: error

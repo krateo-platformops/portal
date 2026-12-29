@@ -499,6 +499,7 @@ spec:
                             awaiting: ($awaitingAll | length),
                             range: $range } end),
         alertsFailed: $alertsFailed,
+        alertsUnreadKey: (if $alertsFailed then "app.incidents.awaiting.alerts-unread" else "" end),
         failed: $failed,
         noAccess: $noAccess,
         readError: $err,

@@ -6,16 +6,21 @@
   never lets anybody approve without a validation, a passed sandbox test and a second person for exactly that digest, so none of the three is read again.
   approvedHere($recs; $ro; $name; $digest): $recs is the records projected as [{name, data}], $ro the rollout data (kept for the callers), true or false.
   A record the caller may not read is simply absent, so the answer is false.
+  sameDigest($a; $b): the catalog index carries an archive digest as bare hex, the onboarding record writes sha256:<hex> (_onboard-state.tpl), so both sides are read in one form: 64 hex digits, with or
+  without sha256: before them, in either case, are the same digest. Any other text counts only as it is written, and an empty one equals nothing.
   approvalState($recs; $errs; $name): what the NAMED read of blueprint-record-<name> said: found (the record is in $recs), none (the apiserver answered 404: no record, not approved),
   denied (403: the caller may not read it, or an error that names no record is a 403: the caller may not read the records at all) or unknown (any other failure). Denied and unknown are never read as no approval: the card says nothing about it.
   accessAnswer($v): the answer of an access stage ({allowed}): true, false, or null when it could not be asked.
   recordFailed($errs): the read failed for a reason other than a plain 404. Defs only, no single quote and no `#`.
 */}}
 {{- define "portal.marketplaceApprovedDefs" -}}
+def sameDigest($a; $b):
+  def form: (. // "") | tostring | . as $s | (ascii_downcase | ltrimstr("sha256:")) as $h | if ($h | test("^[a-f0-9]{64}$")) then "sha256:" + $h else $s end;
+  ($a | form) as $x | $x != "" and $x == ($b | form);
 def approvedHere($recs; $ro; $name; $digest):
   (([ ($recs // [])[] | objects | select(.name == ("blueprint-record-" + $name)) ] | first // {}) | (.data // {})) as $rd
   | (($rd["approved.digest"] // "") | tostring) as $ad
-  | ((($rd["approved.by"] // "") | tostring) != "" and $ad != "" and $ad == ($digest | tostring));
+  | ((($rd["approved.by"] // "") | tostring) != "" and $ad != "" and sameDigest($ad; $digest));
 def errCodeOf:
   (if type == "object" then . else { message: tostring } end) as $o
   | (($o.code // 0) | if type == "number" then . else 0 end) as $c

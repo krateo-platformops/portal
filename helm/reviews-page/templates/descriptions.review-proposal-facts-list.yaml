@@ -17,6 +17,7 @@ spec:
     size: small
     items:
     - label: Proposal
+      labelKey: app.reviews.columns.proposal
       value: '—'
   widgetDataTemplate:
     - forPath: items

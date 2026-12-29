@@ -57,6 +57,8 @@ spec:
   widgetDataTemplate:
   - forPath: dataSource
     expression: '${ .awaiting // [] }'
+  - forPath: headerKey
+    expression: '${ .alertsUnreadKey // "" }'
   - forPath: header
     expression: '${ if .alertsFailed then "The alerts could not be read, so an alert firing without an incident would not show here." else "" end }'
   resourcesRefs:

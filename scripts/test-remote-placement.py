@@ -528,12 +528,12 @@ def check_the_card_is_mounted_and_drawn(chart):
     out, _ = resolve_blueprint(chart, origin, cds, [tgt('prod-eu')], {})
     col = tbi.jq(chart.expression('Flex', 'blueprint-detail-col-left', 'items'), out)
     expect(f, 'the column mounts Deployed on after the running compositions, and the Versions card (card-blueprint-detail-info) ends it (the drawing: a page with few inputs has less empty space on the left; no contents card when nothing is recorded)', [i['resourceRefId'] for i in col],
-           ['card-blueprint-detail-compositions', 'card-blueprint-detail-deployed-on', 'card-blueprint-detail-info'])
+           ['card-blueprint-detail-compositions', 'card-blueprint-detail-deployed-on', 'card-blueprint-controller', 'card-blueprint-detail-info'])
     declared = {r['id'] for r in chart.get('Flex', 'blueprint-detail-col-left')['spec']['resourcesRefs']['items']}
     expect(f, 'the column declares what it can mount', 'card-blueprint-detail-deployed-on' in declared, True)
     one, _ = resolve_blueprint(chart, cdobj('payments-api'), [cdobj('payments-api')], [], {})
-    expect(f, 'a lone local definition (the sparse case: evidence shown, no inputs, nothing running): the Conditions card stands on the left, directly above the Versions card, which ends the column', [i['resourceRefId'] for i in tbi.jq(chart.expression('Flex', 'blueprint-detail-col-left', 'items'), one)],
-           ['card-blueprint-detail-compositions', 'card-blueprint-detail-conditions', 'card-blueprint-detail-info'])
+    expect(f, 'a lone local definition (the sparse case: evidence shown, no inputs, nothing running): the Conditions card stands on the left, above the controller card and the Versions card, which ends the column', [i['resourceRefId'] for i in tbi.jq(chart.expression('Flex', 'blueprint-detail-col-left', 'items'), one)],
+           ['card-blueprint-detail-compositions', 'card-blueprint-detail-conditions', 'card-blueprint-controller', 'card-blueprint-detail-info'])
     expect(f, 'and the right column does not list the Conditions card in that scene', 'card-blueprint-detail-conditions' in [i['resourceRefId'] for i in tbi.jq(chart.expression('Flex', 'blueprint-detail-col-right', 'items'), one)], False)
     card = chart.get('Card', 'card-blueprint-detail-deployed-on')['spec']['widgetData']
     expect(f, 'the card is titled Deployed on', card['title'], 'Deployed on')

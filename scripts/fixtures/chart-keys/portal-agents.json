@@ -8,6 +8,7 @@
     "Card/agents-policies-card-other extra",
     "Card/agents-policies-card-passthrough extra",
     "Card/agents-policies-card-resiliency extra",
+    "PageHeader/agents-policies-page-header subtitle",
     "Paragraph/agent-detail-empty text",
     "Paragraph/agents-cost-notice text"
   ],
@@ -30,6 +31,28 @@
       "app.agents.deployment.conditions-label",
       "app.agents.deployment.image-label",
       "app.agents.deployment.workload-label"
+    ],
+    "Descriptions/descriptions-agent-detail-identity items": [
+      "app.agents.detail.label-advisory",
+      "app.agents.detail.label-conditions",
+      "app.agents.detail.label-created",
+      "app.agents.detail.label-owner",
+      "app.agents.detail.label-reachable-at",
+      "app.agents.detail.label-streaming",
+      "app.agents.detail.label-type"
+    ],
+    "Descriptions/descriptions-agent-detail-memory items": [
+      "app.agents.detail.label-history-compaction",
+      "app.agents.detail.label-in-effect",
+      "app.agents.detail.label-long-term-memory"
+    ],
+    "Descriptions/descriptions-agent-detail-model items": [
+      "app.agents.detail.label-credentials",
+      "app.agents.detail.label-gateway-route",
+      "app.agents.detail.label-resolves-to"
+    ],
+    "Listy/agents-cost-active-search dataSource": [
+      "app.agents.toolbar.search-chip"
     ],
     "RESTAction/agent-detail": [
       "app.agents.card.tag-ready",
@@ -153,6 +176,9 @@
     ],
     "RESTAction/agents-policies": [
       "app.agents.policies.count",
+      "app.agents.policies.subtitle-counts",
+      "app.agents.policies.subtitle-none",
+      "app.agents.policies.subtitle-unreadable",
       "app.agents.policy-chip.all",
       "app.agents.policy-chip.healthy",
       "app.agents.policy-chip.not-attached",
@@ -268,11 +294,17 @@
       "app.agents.policies.column-enforces",
       "app.agents.policies.column-policy"
     ],
+    "Table/agents-policies-table-cors dataSource": [
+      "app.agents.policy-row.not-attached"
+    ],
     "Table/agents-policies-table-guardrail columns": [
       "app.agents.column.status",
       "app.agents.policies.column-attached-to",
       "app.agents.policies.column-enforces",
       "app.agents.policies.column-policy"
+    ],
+    "Table/agents-policies-table-guardrail dataSource": [
+      "app.agents.policy-row.not-attached"
     ],
     "Table/agents-policies-table-identity columns": [
       "app.agents.column.status",
@@ -280,11 +312,17 @@
       "app.agents.policies.column-enforces",
       "app.agents.policies.column-policy"
     ],
+    "Table/agents-policies-table-identity dataSource": [
+      "app.agents.policy-row.not-attached"
+    ],
     "Table/agents-policies-table-limits columns": [
       "app.agents.column.status",
       "app.agents.policies.column-attached-to",
       "app.agents.policies.column-enforces",
       "app.agents.policies.column-policy"
+    ],
+    "Table/agents-policies-table-limits dataSource": [
+      "app.agents.policy-row.not-attached"
     ],
     "Table/agents-policies-table-observability columns": [
       "app.agents.column.status",
@@ -292,11 +330,17 @@
       "app.agents.policies.column-enforces",
       "app.agents.policies.column-policy"
     ],
+    "Table/agents-policies-table-observability dataSource": [
+      "app.agents.policy-row.not-attached"
+    ],
     "Table/agents-policies-table-other columns": [
       "app.agents.column.status",
       "app.agents.policies.column-attached-to",
       "app.agents.policies.column-enforces",
       "app.agents.policies.column-policy"
+    ],
+    "Table/agents-policies-table-other dataSource": [
+      "app.agents.policy-row.not-attached"
     ],
     "Table/agents-policies-table-passthrough columns": [
       "app.agents.column.status",
@@ -304,11 +348,20 @@
       "app.agents.policies.column-enforces",
       "app.agents.policies.column-policy"
     ],
+    "Table/agents-policies-table-passthrough dataSource": [
+      "app.agents.policy-row.not-attached"
+    ],
     "Table/agents-policies-table-resiliency columns": [
       "app.agents.column.status",
       "app.agents.policies.column-attached-to",
       "app.agents.policies.column-enforces",
       "app.agents.policies.column-policy"
+    ],
+    "Table/agents-policies-table-resiliency dataSource": [
+      "app.agents.policy-row.not-attached"
+    ],
+    "Table/agents-servers-matrix columns": [
+      "app.agents.column.agent"
     ]
   },
   "fields": {
@@ -600,6 +653,7 @@
       "title": "app.agents.header.title"
     },
     "PageHeader/agents-policies-page-header": {
+      "subtitle": [],
       "title": "app.agents.policies.title"
     },
     "PageHeader/agents-policy-create-page-header": {

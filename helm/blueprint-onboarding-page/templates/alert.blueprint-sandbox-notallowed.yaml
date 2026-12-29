@@ -19,6 +19,10 @@ spec:
     title: Not allowed
     titleKey: app.blueprint-onboarding.sandbox.not-allowed
   widgetDataTemplate:
+  - forPath: descriptionKey
+    expression: '${ .notAllowedKey // "" }'
+  - forPath: descriptionParams
+    expression: '${ { username: (.username // "") } }'
   - forPath: description
     expression: '${ "Only members of the approver groups (by default, admins) can run a sandbox test. You are signed in as " + (.username // "") + ", who is not in one of them. Ask an approver to run it." }'
   resourcesRefs:

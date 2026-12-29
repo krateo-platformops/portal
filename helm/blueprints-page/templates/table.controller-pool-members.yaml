@@ -1,0 +1,88 @@
+{{/* One row per blueprint of the pool: its state, its own values with where each comes from, its profile, and "Change", which opens the settings form of the
+     blueprint's page for that row. A row that cannot be changed keeps the button, locked, with its own reason. */}}
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: controller-pool-members
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [poolNamespace, poolName]
+  apiRef:
+    name: controller-pool
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    fitContent: false
+    allowedResources: []
+    bordered: false
+    size: small
+    columns:
+      - valueKey: blueprint
+        title: Blueprint
+        titleKey: app.blueprints.pool.column-blueprint
+      - valueKey: state
+        stackBelow: 640
+        title: State
+        titleKey: app.blueprints.pool.column-state
+      - valueKey: workers
+        stackBelow: 640
+        title: At a time
+        titleKey: app.blueprints.pool.column-workers
+        sortable: false
+      - valueKey: interval
+        stackBelow: 640
+        title: Checks for drift every
+        titleKey: app.blueprints.controller.row-interval
+        sortable: false
+      - valueKey: profile
+        stackBelow: 640
+        title: Profile
+        titleKey: app.blueprints.controller.field-profile
+    rowActionsDisplay: buttons
+    rowActions:
+      - actionId: change
+        label: Change
+        labelKey: app.blueprints.pool.change
+        type: default
+        disabledReason: These settings can’t be changed here.
+        disabledReasonKeyField: lockKey
+    dataSource: []
+    actions:
+      openDrawer:
+        - id: change
+          type: openDrawer
+          resourceRefId: settings-form
+          title: Controller settings
+          titleKey: app.blueprints.controller.drawer-title
+          size: large
+          titleKeyField: titleMsg
+          titleParamsField: titleParams
+          extras:
+            name: name
+            namespace: namespace
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: >-
+        ${ [ (.rows // [])[] | [
+          { valueKey: "blueprint", kind: "jsonSchemaType", type: "string", stringValue: .name, href: .href },
+          ({ valueKey: "state", kind: "tag", stringValue: .state.label, stringValueKey: .state.labelKey, color: .state.color }
+            + (if (.stateNote.textKey // "") != "" then { secondaryText: .stateNote.text, secondaryTextKey: .stateNote.textKey, secondaryVariant: "note" } else {} end)),
+          ({ valueKey: "workers", kind: "jsonSchemaType", type: "string", stringValue: .workers.value, secondaryText: .workers.by, secondaryTextKey: .workers.byKey, secondaryVariant: "note" }
+            + (if (.workers.valueKey // "") != "" then { stringValueKey: .workers.valueKey, stringValueParams: (.workers.valueParams // {}) } else {} end)),
+          ({ valueKey: "interval", kind: "jsonSchemaType", type: "string", stringValue: .interval.value, secondaryText: .interval.by, secondaryTextKey: .interval.byKey, secondaryVariant: "note" }
+            + (if (.interval.valueKey // "") != "" then { stringValueKey: .interval.valueKey, stringValueParams: (.interval.valueParams // {}) } else {} end)),
+          (if .profile == "" then { valueKey: "profile", kind: "jsonSchemaType", type: "string", stringValue: "None", stringValueKey: "app.blueprints.pool.no-profile", color: "faint" } else { valueKey: "profile", kind: "jsonSchemaType", type: "string", stringValue: .profile } end),
+          { valueKey: "name", kind: "jsonSchemaType", type: "string", stringValue: .name },
+          { valueKey: "namespace", kind: "jsonSchemaType", type: "string", stringValue: .ns },
+          { valueKey: "titleMsg", kind: "jsonSchemaType", type: "string", stringValue: "app.blueprints.controller.drawer-title" },
+          { valueKey: "titleParams", kind: "jsonSchemaType", type: "string", stringValue: ({ name: .name } | tojson) },
+          { valueKey: "lockKey", kind: "jsonSchemaType", type: "string", stringValue: .lock.textKey } ] ] }
+  resourcesRefs:
+    items:
+      - id: settings-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-controller-settings
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET

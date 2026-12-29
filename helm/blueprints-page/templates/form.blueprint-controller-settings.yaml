@@ -1,0 +1,195 @@
+{{/* THE SETTINGS OF ONE BLUEPRINT'S CONTROLLER, in a drawer opened from its page or from a row of its pool. A merge-PATCH of the definition's
+     spec.controller and nothing else, as the caller, in ONE write that carries only the fields that changed (a cleared field is written as null, which
+     removes it: an empty field means the installation's value).
+
+     THE CRD'S RULES ARE THE FORM'S. A pool and scale to zero exclude each other, and neither goes with a definition that names a target; core-provider
+     never runs a definition pinned to a digest in a pool. So scale to zero is asked only for a controller of its own, the pool cannot be chosen where the CRD
+     refuses it, and moving into a pool also removes scaleToZero when it was on. What cannot differ in a pool stays on the form as a field with one
+     choice and its reason.
+
+     THE PATCH IS A JQ PROGRAM built here from the values the form opened with, evaluated over the submitted values: it compares the two and answers with
+     the changed keys. MOVING ASKS FIRST: the submit picks one of four actions (save, move in, move out, move between pools) by the field that decides
+     it; they send the same body and differ in the words of the confirmation. While a pool has no effect (a pinned chart) nothing moves: always save. */}}
+{{- $texts := list
+  (dict "id" "save" "title" "Save the settings of this controller?" "key" "save" "msg" "The controller works with the new values. The compositions themselves are not changed." "ok" "Save settings" "okKey" "app.blueprints.controller.save" "fields" false "alert" false)
+  (dict "id" "move-in" "title" "Move this blueprint to a shared pool?" "key" "move-in" "msg" "Its controller stops, and the pool takes over its compositions. The compositions themselves are not changed." "ok" "Move to the pool" "okKey" "app.blueprints.controller.move-in-ok" "fields" true "alert" true)
+  (dict "id" "move-out" "title" "Give this blueprint a controller of its own?" "key" "move-out" "msg" "It leaves its pool, and a new controller takes over its compositions. The compositions themselves are not changed." "ok" "Move out of the pool" "okKey" "app.blueprints.controller.move-out-ok" "fields" false "alert" false)
+  (dict "id" "move-between" "title" "Move this blueprint to another pool?" "key" "move-between" "msg" "It leaves its pool, and the other pool takes over its compositions. The compositions themselves are not changed." "ok" "Move to the pool" "okKey" "app.blueprints.controller.move-in-ok" "fields" true "alert" true) }}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-controller-settings
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  {{/* The drawer is opened on the blueprint's page (its route names the blueprint) and on the pool's (the row does; the pool's own params reach it too). */}}
+  keyExtras: [name, namespace, poolNamespace, poolName]
+  apiRef:
+    name: blueprint-controller
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    requiredMark: optional
+    hasFeedback: none
+    submitActionId: save
+    submitDisabledWhenPristine: true
+    {{/* Written as JSON text, not as an object: a CR's object comes back with its keys sorted, and the form would ask in alphabetical order. */}}
+    stringSchema: |-
+      {
+        "type": "object",
+        "required": ["runsIn", "pool", "poolShared", "poolZero"],
+        "properties": {
+          "runsIn": { "type": "string", "title": "Runs in", "titleKey": "app.blueprints.controller.row-runs-in", "enum": ["own", "pool"] },
+          "pool": { "type": "string", "title": "Pool", "titleKey": "app.blueprints.controller.field-pool", "minLength": 1, "maxLength": 54, "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" },
+          "workers": { "type": "integer", "title": "Compositions at a time", "titleKey": "app.blueprints.controller.row-workers", "minimum": 1, "maximum": 512 },
+          "resyncInterval": { "type": "string", "title": "Check for drift every", "titleKey": "app.blueprints.controller.field-interval", "pattern": "^(?=.*[1-9])([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$" },
+          "profile": { "type": "string", "title": "Profile", "titleKey": "app.blueprints.controller.field-profile", "maxLength": 253, "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$" },
+          "poolShared": { "type": "string", "title": "Helm waiting time, kept revisions, memory target", "titleKey": "app.blueprints.controller.field-shared", "enum": ["pool"], "oneOf": [{ "const": "pool", "title": "Same for the whole pool", "titleKey": "app.blueprints.controller.option-shared" }] },
+          "poolZero": { "type": "string", "title": "Scale to zero", "titleKey": "app.blueprints.controller.row-scale-to-zero", "enum": ["no"], "oneOf": [{ "const": "no", "title": "Not possible in a pool", "titleKey": "app.blueprints.controller.option-no-zero" }] },
+          "scaleToZero": { "type": "boolean", "title": "Scale to zero", "titleKey": "app.blueprints.controller.row-scale-to-zero", "description": "The controller stops while no composition needs it, and starts again with the next one.", "descriptionKey": "app.blueprints.controller.field-zero-description" },
+          "scaleToZeroHoldDown": { "type": "string", "title": "Stop after", "titleKey": "app.blueprints.controller.field-hold", "pattern": "^(?=.*[1-9])([0-9]+(\\.[0-9]+)?(ns|us|µs|ms|s|m|h))+$" }
+        }
+      }
+    displayingDependencies:
+      - { name: pool, dependsOn: { name: runsIn, conditionType: value, value: { type: string, stringValue: pool } } }
+      - { name: poolShared, dependsOn: { name: runsIn, conditionType: value, value: { type: string, stringValue: pool } } }
+      - { name: poolZero, dependsOn: { name: runsIn, conditionType: value, value: { type: string, stringValue: pool } } }
+      - { name: scaleToZero, dependsOn: { name: runsIn, conditionType: value, value: { type: string, stringValue: own } } }
+      - { name: scaleToZeroHoldDown, dependsOn: { name: runsIn, conditionType: value, value: { type: string, stringValue: own } } }
+      - { name: scaleToZeroHoldDown, dependsOn: { name: scaleToZero, conditionType: value, value: { type: boolean, booleanValue: true } } }
+    validationMessages:
+      - name: pool
+        requiredMessage: Choose a pool, or type a new name.
+        requiredMessageKey: app.blueprints.controller.pool-required
+        patternMessage: Use lowercase letters, digits and dashes. Start and end with a letter or a digit.
+        patternMessageKey: app.blueprints.controller.name-rule
+      - name: resyncInterval
+        patternMessage: Write a time above zero with its unit, for example 30s, 15m or 1h.
+        patternMessageKey: app.blueprints.controller.duration-rule
+      - name: scaleToZeroHoldDown
+        patternMessage: Write a time above zero with its unit, for example 30s, 15m or 1h.
+        patternMessageKey: app.blueprints.controller.duration-rule
+      - name: profile
+        patternMessage: Use lowercase letters, digits and dashes. Start and end with a letter or a digit.
+        patternMessageKey: app.blueprints.controller.name-rule
+    buttonConfig:
+      primary:
+        label: Save settings
+        labelKey: app.blueprints.controller.save
+    actions:
+      rest:
+{{- range $t := $texts }}
+        - id: {{ $t.id }}
+          type: rest
+          resourceRefId: patch-definition
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          successMessage: Settings saved.
+          successMessageKey: app.blueprints.controller.saved
+          {{- /* verify (frontend 1.8.216): every value this write sets under spec.controller is what the server answered with, and what it removes (null) is gone; a CompositionDefinition CRD without one of these fields drops it and still answers 200. Else a warning (app.common.actions.verify-failed) replaces the success toast. */}}
+          verify: '${ . as $in | [ ($in.json.spec // {}) | paths((type != "object" and type != "array") or . == []) ] | all(. as $p | (($in.response.spec // {}) | getpath($p)) == ($in.json.spec | getpath($p))) }'
+          confirmation:
+            title: {{ $t.title }}
+            titleKey: app.blueprints.controller.{{ $t.key }}-title
+            message: {{ $t.msg }}
+            messageKey: app.blueprints.controller.{{ $t.key }}-message
+            okLabel: {{ $t.ok }}
+            okLabelKey: {{ $t.okKey }}
+{{- if $t.fields }}
+            fields:
+              - { param: pool, field: pool }
+{{- end }}
+{{- if $t.alert }}
+            alert:
+              type: info
+              message: 'Shared from then on. Permissions: each blueprint’s controller in the pool gets the permissions of all of them. Failures: if the pool’s process stops, all its blueprints wait.'
+              messageKey: app.blueprints.controller.move-shared
+{{- end }}
+            changes:
+              - { name: pool, label: Pool, labelKey: app.blueprints.controller.field-pool }
+              - { name: workers, label: Compositions at a time, labelKey: app.blueprints.controller.row-workers }
+              - { name: resyncInterval, label: Check for drift every, labelKey: app.blueprints.controller.field-interval }
+              - { name: profile, label: Profile, labelKey: app.blueprints.controller.field-profile }
+{{- if not $t.fields }}
+              - { name: scaleToZero, label: Scale to zero, labelKey: app.blueprints.controller.row-scale-to-zero }
+              - { name: scaleToZeroHoldDown, label: Stop after, labelKey: app.blueprints.controller.field-hold }
+{{- end }}
+          payloadToOverride:
+            - { name: spec.controller, value: '${ {} }' }
+{{- end }}
+  widgetDataTemplate:
+    {{/* Not read, or not to be changed here: Save off, no address to write to, and the reason. The drawer can be open while that changes. */}}
+    - forPath: submitDisabled
+      expression: '${ (.lock.textKey // "") != "" }'
+    - forPath: disabled
+      expression: '${ (.lock.textKey // "") != "" }'
+    - forPath: notices
+      expression: >-
+        ${ (if (.lock.textKey // "") != "" then [ { type: "warning", title: .lock.text, titleKey: .lock.textKey, titleParams: (.lock.textParams // {}) } ] else [] end)
+        + (if (.settings.pinned // false) and (.settings.pool // "") != "" then [ { type: "info", title: ("The pool " + .settings.pool + " isn’t used while the chart is pinned to a digest: this blueprint has a controller of its own."), titleKey: "app.blueprints.controller.notice-pinned", titleParams: { pool: .settings.pool } } ] else [] end) }
+    {{/* Only what the form asks at that moment: a value behind a hidden field would be listed in the confirmation as a change nobody made. */}}
+    - forPath: initialValues
+      expression: >-
+        ${ .settings as $s | { runsIn: ($s.runsIn // "own"), poolShared: "pool", poolZero: "no" } + (if ($s.runsIn // "own") == "pool" then {} else { scaleToZero: ($s.scaleToZero // false) } end)
+        + ({ pool: $s.pool, workers: $s.workers, resyncInterval: $s.resyncInterval, profile: $s.profile, scaleToZeroHoldDown: (if ($s.runsIn // "own") == "own" and $s.scaleToZero then $s.scaleToZeroHoldDown else null end) } | with_entries(select(.value != null and .value != ""))) }
+    {{/* The pool cannot be chosen where the CRD refuses it, or where it would have no effect; a pool the definition already names stays the current choice. */}}
+    - forPath: optionLabels
+      expression: >-
+        ${ [ { name: "runsIn", options: [
+        { value: "own", label: "A controller of its own", labelKey: "app.blueprints.controller.runs-own", description: "One process for this blueprint, with values of its own.", descriptionKey: "app.blueprints.controller.option-own-description" },
+        ({ value: "pool", label: "A shared pool", labelKey: "app.blueprints.controller.option-pool", description: "One process for several blueprints. Each keeps its own settings.", descriptionKey: "app.blueprints.controller.option-pool-description" }
+        + (if (.settings.pool // "") != "" then {} elif (.settings.targeted // false) then { disabled: true, disabledReason: "Only a blueprint that runs on this cluster can join a pool.", disabledReasonKey: "app.blueprints.controller.pool-refused-remote" } elif (.settings.pinned // false) then { disabled: true, disabledReason: "A blueprint whose chart is pinned to a digest always has a controller of its own.", disabledReasonKey: "app.blueprints.controller.pool-refused-pinned" } else {} end)) ] } ] }
+    - forPath: propertiesToHide
+      expression: '${ (if (.settings.profilesServed // false) then [] else [ "profile" ] end) + (if (.settings.targeted // false) then [ "scaleToZero", "scaleToZeroHoldDown" ] else [] end) }'
+    - forPath: suggestions
+      expression: >-
+        ${ [ { name: "pool", options: [ (.settings.pools // [])[] | { value: .name } + (if .count == null then {} else { description: (if .count == 1 then "1 blueprint" else (.count | tostring) + " blueprints" end), descriptionKey: "app.blueprints.controller.pool-count", descriptionParams: { count: .count } } end) ] },
+        { name: "profile", options: [ (.settings.profiles // [])[] | { value: . } ] } ] | map(select((.options | length) > 0)) }
+    - forPath: fieldHelp
+      expression: >-
+        ${ (.settings.baseWorkers // "none") as $b | (.settings.poolWorkers // "none") as $p | [
+        { name: "pool", text: "Choose a pool, or type a new name to create one.", textKey: "app.blueprints.controller.help-pool" },
+        { name: "workers", text: ("1 to 512. Empty means the installation’s value" + (if $b == "none" then "." else ", " + $b + "." end) + (if $p == "none" then "" else " The pool never runs more than " + $p + " at once for all its blueprints." end)), textKey: "app.blueprints.controller.help-workers", textParams: { base: $b, pool: $p } },
+        { name: "resyncInterval", text: "For example 30s, 15m or 1h. Empty means the value of the profile or of the installation.", textKey: "app.blueprints.controller.help-interval" },
+        { name: "profile", text: "Settings kept for several blueprints. In a pool, only the drift check of a profile applies.", textKey: "app.blueprints.controller.help-profile" },
+        { name: "poolShared", text: "All blueprints of a pool share one process. For values of its own, choose “A controller of its own”.", textKey: "app.blueprints.controller.help-shared" },
+        { name: "poolZero", text: "Stopping the pool would stop the other blueprints too.", textKey: "app.blueprints.controller.help-no-zero" },
+        { name: "scaleToZeroHoldDown", text: "How long after the last composition is gone. Empty means 10 minutes.", textKey: "app.blueprints.controller.help-hold" } ] }
+    - forPath: fieldInputs
+      expression: >-
+        ${ (.settings.interval // {}) as $i | if ($i.raw // "") == "" then [] elif ($i.dur // null) == null then [ { name: "resyncInterval", placeholder: $i.raw } ]
+        elif ($i.from // "") == "profile" then [ { name: "resyncInterval", placeholder: ($i.words + ", from the profile " + $i.profile), placeholderKey: "app.blueprints.controller.placeholder-profile", placeholderParams: { count: $i.dur.count, unit: $i.dur.unit, profile: $i.profile } } ]
+        else [ { name: "resyncInterval", placeholder: ($i.words + ", the installation’s value"), placeholderKey: "app.blueprints.controller.placeholder-installation", placeholderParams: { count: $i.dur.count, unit: $i.dur.unit } } ] end }
+    - forPath: submitActionSelector
+      expression: >-
+        ${ (.settings.pool // "") as $p | if (.settings.effective // false) == false then { field: "runsIn", map: { own: "save", pool: "save" }, default: "save" }
+        elif $p == "" then { field: "runsIn", map: { own: "save" }, default: "move-in" }
+        else { field: "pool", map: { ($p): "save", "": "move-out" }, default: "move-between" } end }
+    {{/* Moving in switches scale to zero off (the CRD refuses it beside a pool): said when it was on. */}}
+    - forPath: actions.rest[1].confirmation.messageKey
+      expression: '${ if (.settings.scaleToZero // false) then "app.blueprints.controller.move-in-message-zero" else "app.blueprints.controller.move-in-message" end }'
+{{- range $i, $t := $texts }}
+    - forPath: actions.rest[{{ $i }}].confirmation.titleParams
+      expression: '${ { name: (.name // "") } }'
+    - forPath: actions.rest[{{ $i }}].payload
+      expression: '${ { apiVersion: "core.krateo.io/v1alpha1", kind: "CompositionDefinition", metadata: { name: (if (.lock.textKey // "") != "" then "" else .name end), namespace: (if (.lock.textKey // "") != "" then "" else .namespace end) } } }'
+    - forPath: actions.rest[{{ $i }}].payloadToOverride[0].value
+      expression: >-
+        ${ .settings as $s | ({ pool: $s.pool, workers: $s.workers, resyncInterval: $s.resyncInterval, profile: $s.profile, scaleToZeroHoldDown: $s.scaleToZeroHoldDown, scaleToZero: (if $s.scaleToZero then true else null end) } | with_entries(select(.value != null and .value != ""))) as $o
+        | "${ " + ($o | tojson) + " as $o | (.json | with_entries(select(.value != null and .value != \"\"))) as $f | (if $f.runsIn == \"pool\" then { pool: $f.pool, scaleToZero: null, scaleToZeroHoldDown: $o.scaleToZeroHoldDown } else { pool: null, scaleToZero: "
+        + (if ($s.targeted // false) then "$o.scaleToZero" else "(if $f.scaleToZero == true then true else null end)" end)
+        + ", scaleToZeroHoldDown: (if $f.scaleToZero == true then $f.scaleToZeroHoldDown else $o.scaleToZeroHoldDown end) } end) + { workers: $f.workers, resyncInterval: $f.resyncInterval, profile: "
+        + (if ($s.profilesServed // false) then "$f.profile" else "$o.profile" end)
+        + " } | with_entries(select(.value != $o[.key])) }" }
+{{- end }}
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+    - template:
+        id: patch-definition
+        apiVersion: core.krateo.io/v1alpha1
+        resource: compositiondefinitions
+        name: '${ if (.lock.textKey // "") != "" then "" else .name end }'
+        namespace: '${ if (.lock.textKey // "") != "" then "" else .namespace end }'
+        verb: PATCH

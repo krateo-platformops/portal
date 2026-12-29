@@ -28,6 +28,10 @@ spec:
       - resourceRefId: my-drafts-page
       - resourceRefId: my-drafts-page-published
   widgetDataTemplate:
+    - forPath: extraKey
+      expression: '${ .countKey // "" }'
+    - forPath: extraParams
+      expression: '${ { count: ([(.items // [])[] | select(.kind == "page")] | length) } }'
     - forPath: extra
       expression: '${ ([(.items // [])[] | select(.kind == "page")] | length) as $n | "\($n) draft\(if $n == 1 then "" else "s" end) · only you see these" }'
   resourcesRefs:

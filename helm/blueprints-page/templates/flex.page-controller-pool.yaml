@@ -1,0 +1,38 @@
+{{/* The page of one shared controller pool, route /controller-pools/{poolNamespace}/{poolName}, opened from the pool's name on a blueprint's page. What the
+     pool shares stands first; then its blueprints, each with its own values and its own action. The route's params are not `namespace` and `name`: those name a
+     blueprint, and the settings drawer a row opens reads them. No menu entry: like every detail page it is reached from a link. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: page-controller-pool
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/nav-order": "925"
+    "krateo.io/nav-path": "/controller-pools/{poolNamespace}/{poolName}"
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [poolNamespace, poolName]
+  apiRef:
+    name: controller-pool
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    vertical: true
+    gap: middle
+    allowedResources:
+      - pageheaders
+      - cards
+    items:
+      - resourceRefId: controller-pool-page-header
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "controller-pool-page-header" } ] + (if (.presence // "") == "present" then [ { resourceRefId: "card-controller-pool-shared" }, { resourceRefId: "card-controller-pool-members" } ] else [ { resourceRefId: "card-controller-pool-gone" } ] end) }'
+  resourcesRefs:
+    items:
+{{- range $id, $r := dict "controller-pool-page-header" "pageheaders" "card-controller-pool-shared" "cards" "card-controller-pool-members" "cards" "card-controller-pool-gone" "cards" }}
+      - id: {{ $id }}
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: {{ $id }}
+        namespace: {{ $.Values.namespace }}
+        resource: {{ $r }}
+        verb: GET
+{{- end }}

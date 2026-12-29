@@ -7,6 +7,10 @@
     "Alert/blueprint-newversion-failed description",
     "Alert/blueprint-onboard-failed description",
     "Alert/blueprint-onboard-failed title",
+    "Alert/blueprint-sandbox-notallowed description",
+    "Button/blueprint-contract-off actions.rest[0].confirmation.message",
+    "Button/blueprint-contract-optin actions.rest[0].confirmation.message",
+    "Button/blueprint-contract-optin actions.rest[0].confirmation.title",
     "Button/blueprint-onboard-continue-validate label",
     "Card/blueprint-expose-stage-1 extra",
     "Card/blueprint-expose-stage-2 extra",
@@ -199,7 +203,10 @@
       "app.blueprint-onboarding.approve.waiting-unknown",
       "app.blueprint-onboarding.contract.note-generic",
       "app.blueprint-onboarding.contract.note-other",
+      "app.blueprint-onboarding.contract.off-message",
       "app.blueprint-onboarding.contract.opt-in-words",
+      "app.blueprint-onboarding.contract.optin-message",
+      "app.blueprint-onboarding.contract.optin-title-named",
       "app.blueprint-onboarding.contract.state-none",
       "app.blueprint-onboarding.contract.state-other",
       "app.blueprint-onboarding.contract.state-v2",
@@ -270,6 +277,7 @@
       "app.blueprint-onboarding.sandbox.cleaning-up-for",
       "app.blueprint-onboarding.sandbox.continue",
       "app.blueprint-onboarding.sandbox.in-phase",
+      "app.blueprint-onboarding.sandbox.not-allowed-text",
       "app.blueprint-onboarding.sandbox.row-values",
       "app.blueprint-onboarding.sandbox.status-installing",
       "app.blueprint-onboarding.sandbox.status-running",
@@ -360,7 +368,10 @@
       "app.blueprint-onboarding.approve.waiting-unknown",
       "app.blueprint-onboarding.contract.note-generic",
       "app.blueprint-onboarding.contract.note-other",
+      "app.blueprint-onboarding.contract.off-message",
       "app.blueprint-onboarding.contract.opt-in-words",
+      "app.blueprint-onboarding.contract.optin-message",
+      "app.blueprint-onboarding.contract.optin-title-named",
       "app.blueprint-onboarding.contract.state-none",
       "app.blueprint-onboarding.contract.state-other",
       "app.blueprint-onboarding.contract.state-v2",
@@ -431,6 +442,7 @@
       "app.blueprint-onboarding.sandbox.cleaning-up-for",
       "app.blueprint-onboarding.sandbox.continue",
       "app.blueprint-onboarding.sandbox.in-phase",
+      "app.blueprint-onboarding.sandbox.not-allowed-text",
       "app.blueprint-onboarding.sandbox.row-values",
       "app.blueprint-onboarding.sandbox.status-installing",
       "app.blueprint-onboarding.sandbox.status-running",
@@ -691,6 +703,7 @@
       "title": "app.blueprint-onboarding.sandbox.title"
     },
     "Alert/blueprint-sandbox-notallowed": {
+      "description": [],
       "title": "app.blueprint-onboarding.sandbox.not-allowed"
     },
     "Alert/blueprint-sandbox-prereq": {
@@ -815,6 +828,7 @@
       "label": "app.blueprint-onboarding.contract.switch-off"
     },
     "Button/blueprint-contract-off": {
+      "actions.rest[0].confirmation.message": [],
       "actions.rest[0].confirmation.okLabel": "app.blueprint-onboarding.contract.switch-off",
       "actions.rest[0].confirmation.title": "app.blueprint-onboarding.contract.switch-off-title",
       "disabledReason": [
@@ -823,7 +837,9 @@
       "label": "app.blueprint-onboarding.contract.switch-off"
     },
     "Button/blueprint-contract-optin": {
+      "actions.rest[0].confirmation.message": [],
       "actions.rest[0].confirmation.okLabel": "app.blueprint-onboarding.contract.opt-in-ok",
+      "actions.rest[0].confirmation.title": [],
       "disabledReason": [
         "app.blueprint-onboarding.record.denied"
       ],

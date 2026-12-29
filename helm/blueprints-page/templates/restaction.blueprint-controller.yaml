@@ -1,0 +1,277 @@
+{{/* HOW A BLUEPRINT'S CONTROLLER RUNS (route /blueprints/{namespace}/{name}, and the settings drawer of the pool's page): the values its controller
+     works with, who set each one, and what the settings form needs. Everything is read as the caller; no right is added for this page, so a value
+     the caller cannot read says so and is never guessed.
+
+     THE ORIGIN OF A VALUE. spec.controller.* of the definition: this blueprint. Else a value core-provider reports in
+     status.appliedControllerProfile: that profile. Else: the installation. In a shared pool only the interval of the drift check can come from a
+     profile, because the rest belongs to the one process all the pool's blueprints share.
+
+     THE VALUE ITSELF. What the definition or the applied profile says is known without reading anything else. The installation's value is read where the
+     controller gets it: the Deployment status.controller names, its arguments, and the ConfigMaps its environment comes from (five settings of them,
+     by name; no Secret). A definition that shares another one's Kind (status.owner) is run by that one's controller, so its values are read there. */}}
+apiVersion: templates.krateo.io/v1
+kind: RESTAction
+metadata:
+  name: blueprint-controller
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    krateo.io/verbose: "true"
+spec:
+  api:
+    - name: compdef
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: (.namespace // ""), name: (.name // "") } | select(.namespace != "" and .name != "") ]'
+      path: ${ "/apis/core.krateo.io/v1alpha1/namespaces/" + .namespace + "/compositiondefinitions/" + .name }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: compdefError
+    {{/* The definition that runs the controller of a Kind several definitions share. */}}
+    - name: owner
+      dependsOn:
+        name: compdef
+        iterator: '[ .compdef | objects | (.status.owner // {}) | { namespace: (.namespace // ""), name: (.name // "") } | select((.namespace | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")) and (.name | test("^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"))) ]'
+      path: ${ "/apis/core.krateo.io/v1alpha1/namespaces/" + .namespace + "/compositiondefinitions/" + .name }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: ownerError
+    {{/* The controller's Deployment, on this cluster only: core-provider names it in status.controller (never a derived name). */}}
+    - name: deploy
+      dependsOn:
+        name: owner
+        iterator: '[ (if ([ .compdef | objects | (.status.owner.name // "") ] | first // "") != "" then .owner else .compdef end) | objects | select((.status.target.mode // "Local") != "Remote") | (.status.controller // {}) | { namespace: (.namespace // ""), deployment: (.deployment // "") } | select((.namespace | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")) and (.deployment | test("^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"))) ]'
+      path: ${ "/apis/apps/v1/namespaces/" + .namespace + "/deployments/" + .deployment }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: deployError
+      filter: |
+        {{- include "blueprints.controllerDefs" . | nindent 8 }}
+        [ .deploy | objects | . as $d | cDeploy + { namespace: ($d.metadata.namespace // "") } ] | .[0] // null
+    - name: config
+      dependsOn:
+        name: deploy
+        iterator: '[ .deploy | objects | .namespace as $ns | (.from // [])[] | { namespace: $ns, name: . } | select(.namespace != "") ]'
+      path: ${ "/api/v1/namespaces/" + .namespace + "/configmaps/" + .name }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: configError
+      filter: |
+        {{- include "blueprints.controllerDefs" . | nindent 8 }}
+        [ .config ] | flatten | map(objects | cConfig)
+    {{/* The profiles a person may choose from: names only. A platform without the kind answers 404 (`profilesServed` false: no such field). */}}
+    - name: profiles
+      path: /apis/core.krateo.io/v1alpha1/controllerprofiles
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: profilesError
+      filter: '[ .profiles.items[]? | (.metadata.name // "") | select(. != "") ]'
+    {{/* The definitions the caller may list: the pools that exist and how many blueprints each has. A count is stated only when the caller may list
+         them in every namespace (`mayListAll`); a part of them would be a wrong number. */}}
+    - name: defs
+      path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: defsError
+      userAccessFilter:
+        verb: list
+        group: core.krateo.io
+        resource: compositiondefinitions
+        namespaceFrom: .metadata.namespace
+      filter: |
+        {{- include "blueprints.controllerDefs" . | nindent 8 }}
+        [ .defs.items[]? | cMember | { name, ns, pool, poolNs, specPool, pinned, targeted, managed } ]
+    - name: mayListAll
+      continueOnError: true
+      errorKey: mayListAllError
+      access:
+        verb: list
+        group: core.krateo.io
+        resource: compositiondefinitions
+        namespace: ""
+    {{/* The compositions that keep a controller with scale to zero awake, and whether the caller sees them all. */}}
+    - name: comps
+      dependsOn:
+        name: compdef
+        iterator: '[ .compdef | objects | select(.spec.controller.scaleToZero == true) | { apiVersion: (.status.apiVersion // ""), resource: (.status.resource // "") } | select(.resource != "" and (.apiVersion | test("^[^/]+/[^/]+$"))) | (.apiVersion | split("/")) as $p | { group: $p[0], version: $p[1], resource } ]'
+      path: ${ "/apis/" + .group + "/" + .version + "/" + .resource }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      userAccessFilter:
+        verb: list
+        group: composition.krateo.io
+        resourcesFrom: '[ .compdef | objects | (.status.resource // "") | select(. != "") ]'
+        namespaceFrom: .metadata.namespace
+      continueOnError: true
+      errorKey: compsError
+      filter: '{ count: ([ .comps.items[]? ] | length) }'
+    - name: mayListComps
+      dependsOn:
+        name: compdef
+        iterator: '[ .compdef | objects | select(.spec.controller.scaleToZero == true) | { resource: (.status.resource // "") } | select(.resource != "") ]'
+      continueOnError: true
+      errorKey: mayListCompsError
+      access:
+        verb: list
+        group: composition.krateo.io
+        resource: ${ .resource }
+        namespace: ""
+    {{/* May the caller save? The settings are a PATCH of the definition. Only a clear no locks the button. */}}
+    - name: mayPatch
+      dependsOn:
+        name: ""
+        iterator: '[ { namespace: (.namespace // ""), name: (.name // "") } | select(.namespace != "" and .name != "") ]'
+      continueOnError: true
+      errorKey: mayPatchError
+      access:
+        verb: patch
+        group: core.krateo.io
+        resource: compositiondefinitions
+        namespace: ${ .namespace }
+        name: ${ .name }
+  filter: |
+    {{- include "portal.accessAnswerDefs" . | nindent 4 }}
+    {{- include "blueprints.controllerDefs" . | nindent 4 }}
+    . as $root
+    | (.compdef | cOne) as $d
+    | (($d.status.owner.name // "") != "") as $follower
+    | (if $follower then (.owner | cOne) else $d end) as $o
+    | ($o.spec.controller // {}) as $spec
+    | (($o.status.controller // null) // (if $follower then ($d.status.controller // null) else null end)) as $ctl
+    | (.deploy | cOne) as $dep
+    | ([ .config ] | flatten | map(objects)) as $cfg
+    | ($d != null and ($d | cRemote)) as $remote
+    | ($d != null and ($d | cTargeted)) as $targeted
+    | ($d != null and ($d | cPinned)) as $pinned
+    | (($ctl.mode // "") == "Pool") as $inPool
+    | (if $inPool then ($ctl.pool // "") else "" end) as $pool
+    | ($o.status.appliedControllerProfile // {}) as $app
+    | (accessVerdict(.mayListAll) == true and (.defsError | cFailed | not)) as $complete
+    | ([ .defs | arrays | .[] | objects ]) as $defs
+    | ([ $defs[] | select(.name == ($d.metadata.name // "") and .ns == ($d.metadata.namespace // "") | not) ]) as $others
+    # who set a value
+    | (if $follower then { by: ("Blueprint " + $d.status.owner.name), byKey: "app.blueprints.controller.by-owner", byParams: { name: $d.status.owner.name } } else { by: "This blueprint", byKey: "app.blueprints.controller.by-blueprint" } end) as $bySelf
+    | { by: "Installation", byKey: "app.blueprints.controller.by-installation" } as $byInst
+    | { by: "Pool", byKey: "app.blueprints.controller.by-pool" } as $byPool
+    | { by: "Measured", byKey: "app.blueprints.controller.by-measured" } as $byMeasured
+    | { by: ("Profile " + ($app.name // "")), byKey: "app.blueprints.controller.by-profile", byParams: { name: ($app.name // "") } } as $byProfile
+    | (if $inPool then { note: "for the whole pool", noteKey: "app.blueprints.controller.note-whole-pool" } else {} end) as $wholePool
+    | cBase($dep; $cfg; "COMPOSITION_CONTROLLER_WORKERS") as $baseWorkers
+    | cBase($dep; $cfg; "COMPOSITION_CONTROLLER_RESYNC_INTERVAL") as $baseInterval
+    | cBase($dep; $cfg; "COMPOSITION_CONTROLLER_POOL_WORKERS") as $poolMax
+    | cBase($dep; $cfg; "COMPOSITION_CONTROLLER_HELM_TIMEOUT") as $helm
+    | cBase($dep; $cfg; "COMPOSITION_CONTROLLER_SATURATION_ENABLED") as $sat
+    # the owner's definition could not be read: which of the values are its own is not known
+    | ($d != null and $o == null) as $blind
+    | (if $d == null then [] elif $ctl == null and ($blind | not) then [] else
+        [ { id: "runs-in", setting: "Runs in", settingKey: "app.blueprints.controller.row-runs-in" }
+          + (if $inPool then
+               { value: ("Shared pool " + $pool), valueKey: "app.blueprints.controller.runs-pool", valueParams: { pool: $pool }, href: ("/controller-pools/" + (($ctl.namespace // "") | @uri) + "/" + ($pool | @uri)) }
+               + (if $complete then ([ $others[] | select(cInPool($ctl.namespace // ""; $pool)) ] | length) as $n
+                    | { note: ("with " + ($n | tostring) + " other blueprints"), noteKey: "app.blueprints.controller.note-others", noteParams: { count: $n } } else {} end)
+               + $bySelf
+             elif $ctl == null then cUnreadCell + $byInst
+             else { value: "A controller of its own", valueKey: "app.blueprints.controller.runs-own" }
+               + (if $remote then { note: ("on the cluster " + ($d.spec.deploy.targetRef.name // "") + "; its values can’t be read from here"), noteKey: "app.blueprints.controller.note-remote", noteParams: { cluster: ($d.spec.deploy.targetRef.name // "") } }
+                  elif $pinned and ($d.spec.controller.pool // "") != "" then { note: ("the pool " + $d.spec.controller.pool + " isn’t used while the chart is pinned to a digest"), noteKey: "app.blueprints.controller.note-pinned", noteParams: { pool: $d.spec.controller.pool } }
+                  else {} end)
+               + $byInst end) ]
+        + (if $inPool or $targeted or $blind then [] else
+            ($spec.scaleToZero == true) as $on
+            | (($spec.scaleToZeroHoldDown // "10m") | cDur) as $hold
+            | [ { id: "scale-to-zero", setting: "Scale to zero", settingKey: "app.blueprints.controller.row-scale-to-zero" }
+                + (if $on then { value: "On", valueKey: "app.blueprints.controller.on" }
+                     + (if $hold == null then { note: ("stops " + $spec.scaleToZeroHoldDown + " after the last composition is gone"), noteKey: "app.blueprints.controller.note-hold-raw", noteParams: { duration: $spec.scaleToZeroHoldDown } }
+                        else { note: ("stops " + ($hold | cDurWords) + " after the last composition is gone"), noteKey: "app.blueprints.controller.note-hold", noteParams: { count: $hold.count, unit: $hold.unit } } end) + $bySelf
+                   else { value: "Off", valueKey: "app.blueprints.controller.off" } + $byInst end) ]
+              + (if $on then ($o.status.scaleToZero // {}) as $z
+                  | (if accessVerdict($root.mayListComps) == true and ($root.compsError | cFailed | not) then (($root.comps | cOne).count // null) else null end) as $n
+                  | [ { id: "now", setting: "Now", settingKey: "app.blueprints.controller.row-now" }
+                      + (if ($z.waitingSince // null) != null then { value: "Starting", valueKey: "app.blueprints.controller.now-starting", note: "compositions wait for it", noteKey: "app.blueprints.controller.note-waiting" }
+                         elif ($z.reason // "") == "Idle" then { value: "Stopped", valueKey: "app.blueprints.controller.now-stopped", note: "starts again with the next composition", noteKey: "app.blueprints.controller.note-stopped" }
+                         elif (($z.heldBy // []) | length) > 0 then { value: "Running", valueKey: "app.blueprints.controller.now-running", note: "another blueprint that shares it keeps it running", noteKey: "app.blueprints.controller.note-held" }
+                         elif ($z.reason // "") == "IdleHoldDown" then { value: "Running", valueKey: "app.blueprints.controller.now-running", note: "no composition needs it, so it stops soon", noteKey: "app.blueprints.controller.note-hold-down" }
+                         elif ($z.reason // "") == "Active" then { value: "Running", valueKey: "app.blueprints.controller.now-running" } + (if $n == null or $n == 0 then {} else { note: (if $n == 1 then "1 composition needs it" else ($n | tostring) + " compositions need it" end), noteKey: "app.blueprints.controller.note-needed", noteParams: { count: $n } } end)
+                         else { value: "Not known yet", valueKey: "app.blueprints.controller.now-unknown" } end) + $byMeasured ] else [] end) end)
+        + [ { id: "workers", setting: "Compositions at a time", settingKey: "app.blueprints.controller.row-workers" }
+            + (if $blind then cUnreadCell + $byInst
+               elif ($spec.workers // null) != null then { value: ($spec.workers | tostring) } + $bySelf
+               else cRead($dep; $cfg; "workers"; "COMPOSITION_CONTROLLER_WORKERS") as $v | (if ($v.known | not) then cUnreadCell elif $v.value == null then cBuiltinCell else { value: ($v.value | tostring) } end) + $byInst end)
+            + (if $inPool | not then {} elif ($poolMax.known | not) then { note: "the limit of the whole pool is not readable", noteKey: "app.blueprints.controller.note-pool-limit-unread" }
+               elif $poolMax.value == null then {} else { note: ("at most " + $poolMax.value + " for the whole pool"), noteKey: "app.blueprints.controller.note-pool-limit", noteParams: { limit: $poolMax.value } } end),
+            { id: "interval", setting: "Checks for drift every", settingKey: "app.blueprints.controller.row-interval" }
+            + (if $blind then cUnreadCell + $byInst
+               elif ($spec.resyncInterval // "") != "" then cDurCell($spec.resyncInterval) + $bySelf
+               elif ($app.resyncInterval // "") != "" then cDurCell($app.resyncInterval) + $byProfile
+               else cRead($dep; $cfg; "resync-interval"; "COMPOSITION_CONTROLLER_RESYNC_INTERVAL") as $v | (if ($v.known | not) then cUnreadCell elif $v.value == null then cBuiltinCell else cDurCell($v.value) end) + $byInst end) ]
+        # Helm's waiting time and the memory: always for a pool, where they are shared; with a controller of its own, when something other than the installation set them
+        + (if $inPool or (($app.helmTimeout // "") != "") then
+            [ { id: "helm", setting: "Helm waits at most", settingKey: "app.blueprints.controller.row-helm" }
+              + (if ($inPool | not) then { value: $app.helmTimeout } + $byProfile elif ($helm.known | not) then { value: null } + $byInst else { value: ($helm.value // "") } + $byInst end)
+              | (.value) as $raw | if $raw == null then . + cUnreadCell elif $raw == "" then . + cBuiltinCell else ($raw | cDur) as $t | if $t == null then . else . + { value: (($t | cDurWords) + " per step"), valueKey: "app.blueprints.controller.per-step", valueParams: { count: $t.count, unit: $t.unit } } end end ] else [] end)
+        + (if $inPool or ((($spec.resources.requests.memory // "") + ($spec.resources.limits.memory // "")) != "") then
+            [ { id: "memory", setting: "Memory", settingKey: "app.blueprints.controller.row-memory" }
+              + ((if $inPool then { read: ($dep != null), req: ($dep.memReq // ""), lim: ($dep.memLim // "") } else { read: true, req: ($spec.resources.requests.memory // ""), lim: ($spec.resources.limits.memory // "") } end) as $m
+                 | if ($m.read | not) then cUnreadCell
+                   elif $m.req == "" and $m.lim == "" then { value: "No limit set", valueKey: "app.blueprints.controller.no-limit" }
+                   elif $m.lim == "" then { value: (($m.req | cMem) + " reserved"), valueKey: "app.blueprints.controller.memory-reserved", valueParams: { reserved: ($m.req | cMem) } }
+                   elif $m.req == "" then { value: (($m.lim | cMem) + " at most"), valueKey: "app.blueprints.controller.memory-limit", valueParams: { limit: ($m.lim | cMem) } }
+                   else { value: (($m.req | cMem) + " reserved, " + ($m.lim | cMem) + " at most"), valueKey: "app.blueprints.controller.memory-both", valueParams: { reserved: ($m.req | cMem), limit: ($m.lim | cMem) } } end)
+              + $wholePool + (if $inPool then $byPool else $bySelf end) ] else [] end)
+        + [ { id: "saturation", setting: "Slows down when the CPU is full", settingKey: "app.blueprints.controller.row-saturation" }
+            + (if ($sat.known | not) then cUnreadCell elif (($sat.value // "false") | ascii_downcase) == "true" then { value: "On", valueKey: "app.blueprints.controller.on" } else { value: "Off", valueKey: "app.blueprints.controller.off" } end)
+            + $wholePool + $byInst ]
+      end) as $rows
+    # why the settings cannot be changed here ("" when they can)
+    | (if $d == null then { textKey: "app.blueprints.controller.lock-unread", text: "This blueprint couldn’t be read, so its settings can’t be changed." }
+       elif $follower then { textKey: "app.blueprints.controller.lock-follower", text: ("This blueprint shares its controller with " + $d.status.owner.name + ". Change it there."), textParams: { name: $d.status.owner.name } }
+       elif ($d | cManaged) then { textKey: "app.blueprints.controller.lock-managed", text: "Managed by the installation" }
+       elif accessVerdict(.mayPatch) == false then { textKey: "app.blueprints.controller.lock-denied", text: "You don’t have permission to change this blueprint." }
+       elif $ctl == null then { textKey: "app.blueprints.controller.lock-not-reported", text: "The platform doesn’t report yet how this controller runs." }
+       else { textKey: "", text: "" } end) as $lock
+    | ($d.spec.controller // {}) as $own
+    | (if ($app.name // "") != "" and ($app.resyncInterval // "") != "" then { from: "profile", profile: $app.name, raw: $app.resyncInterval }
+       elif ($baseInterval.known and $baseInterval.value != null) then { from: "installation", profile: "", raw: $baseInterval.value }
+       else { from: "", profile: "", raw: "" } end) as $inherit
+    | {
+        name: ($d.metadata.name // $root.name // ""),
+        namespace: ($d.metadata.namespace // $root.namespace // ""),
+        reported: ($rows != []),
+        rows: $rows,
+        lock: $lock,
+        settings: {
+          unread: ($d == null),
+          runsIn: (if ($own.pool // "") != "" then "pool" else "own" end),
+          pool: ($own.pool // ""),
+          effective: ($pinned | not),
+          workers: ($own.workers // null),
+          resyncInterval: ($own.resyncInterval // ""),
+          profile: ($own.profile // ""),
+          scaleToZero: ($own.scaleToZero == true),
+          scaleToZeroHoldDown: ($own.scaleToZeroHoldDown // ""),
+          targeted: $targeted,
+          pinned: $pinned,
+          profilesServed: (cNotServed($root.profilesError) | not),
+          profiles: [ $root.profiles | arrays | .[] | strings ],
+          # The pools offered as a place to run in. A pool that runs a blueprint of the installation (cManaged) is the installation's own and is not
+          # offered: every controller in a pool gets the permissions of all of them, and a new neighbour can hold the platform up. The pool this
+          # blueprint already names stays, as the current choice.
+          pools: (($defs | cHeldPools) as $held | [ $defs[] | cPoolOf | select(. != "") ] | group_by(.)
+            | map({ name: .[0], count: (if $complete then length else null end) }) | map(select((.name as $n | $held | index($n)) == null or .name == ($own.pool // "")))),
+          baseWorkers: (if $baseWorkers.known and $baseWorkers.value != null then ($baseWorkers.value | tostring) else "none" end),
+          poolWorkers: (if $inPool and $poolMax.known and $poolMax.value != null then ($poolMax.value | tostring) else "none" end),
+          interval: ($inherit + { words: (($inherit.raw | cDur) as $t | if $t == null then $inherit.raw else ($t | cDurWords) end), dur: ($inherit.raw | cDur) })
+        }
+      }

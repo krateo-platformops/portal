@@ -1,4 +1,4 @@
-{{/* Shown ONLY when krateo.io/external-create-pending is actually on the object. */}}
+{{/* Shown ONLY for a create whose end was never recorded: `createPending` of restaction.resource-detail says when, and why the mark alone is not enough. */}}
 {{/* */}}
 {{/* This is the one state where the controller tells a human exactly what to do and the portal */}}
 {{/* historically could not do it: "remove the krateo.io/external-create-pending annotation if it is */}}
@@ -27,17 +27,13 @@ spec:
     type: warning
     showIcon: true
     description: >-
-      The provider set krateo.io/external-create-pending before calling the external API and never
-      cleared it, so it cannot tell whether the object was created. It will not retry on its own.
-      Clearing the annotation tells it to start over — which is right if nothing was created, and
-      wrong if something was: you would get a second copy. Check the external system first, then
-      clear it.
+      The provider marked the external object as being created and didn’t record how it ended, so it can’t tell whether the object exists. It won’t try again on its own. Check the external system first. If nothing was created, clear the marker and the provider starts over. If something was created, clearing it makes a second copy.
   widgetDataTemplate:
-    {{/* The controller's own message when it has one, so the page quotes rather than paraphrases. */}}
-    - forPath: description
+    {{/* The controller's own message when it has one, so the page quotes rather than paraphrases: one line, no placeholder syntax, at most 600 characters, as in the button's question. */}}
+    - forPath: descriptionKey
+      expression: '${ if (.createPendingMessage // "") != "" then "app.resources.create-pending.description-check-says" else "app.resources.create-pending.description-check" end }'
+    - forPath: descriptionParams
       expression: >-
-        ${ (.createPendingMessage // "") as $m
-        | "The provider set krateo.io/external-create-pending before calling the external API and never cleared it, so it cannot tell whether the object was created. It will not retry on its own. Clearing the annotation tells it to start over — which is right if nothing was created, and wrong if something was: you would get a second copy. Check the external system first, then clear it."
-        + (if $m != "" then ("\n\nThe controller says: " + $m) else "" end) }
+        ${ ((.createPendingMessage // "") | gsub("[$]\u007b"; "$ \u007b") | gsub("\\s+"; " ") | .[0:600]) as $says | if $says != "" then { says: $says } else {} end }
   resourcesRefs:
     items: []

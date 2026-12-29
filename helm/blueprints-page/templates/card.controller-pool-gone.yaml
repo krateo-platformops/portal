@@ -1,0 +1,24 @@
+{{/* The body of the pool's page when no blueprint of it can be shown. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-controller-pool-gone
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [poolNamespace, poolName]
+  widgetData:
+    variant: outlined
+    allowedResources:
+      - paragraphs
+    items:
+      - resourceRefId: controller-pool-gone
+  resourcesRefs:
+    items:
+      - id: controller-pool-gone
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: controller-pool-gone
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET

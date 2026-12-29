@@ -25,6 +25,9 @@
     "Form/cluster-detail-retire-form typedConfirmation": [
       "app.clusters.retire.confirm-prompt"
     ],
+    "Listy/clusters-active-search dataSource": [
+      "app.clusters.toolbar.search-chip"
+    ],
     "RESTAction/cluster-detail": [
       "app.clusters.alert.affected",
       "app.clusters.alert.authn-description",

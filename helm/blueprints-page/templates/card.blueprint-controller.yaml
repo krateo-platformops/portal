@@ -1,0 +1,49 @@
+{{/* "How its controller runs": which values belong to the blueprint, which come from a profile, the pool or the installation. "Change settings" stands
+     beside the title at every width. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-blueprint-controller
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-controller
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: How its controller runs
+    titleKey: app.blueprints.controller.title
+    titleVariant: eyebrow
+    variant: outlined
+    extraRefId: blueprint-controller-change
+    allowedResources:
+      - tables
+      - paragraphs
+      - buttons
+    items:
+      - resourceRefId: blueprint-controller-table
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ if (.reported // false) then [ { resourceRefId: "blueprint-controller-table" } ] else [ { resourceRefId: "blueprint-controller-none" } ] end }'
+  resourcesRefs:
+    items:
+      - id: blueprint-controller-table
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-controller-table
+        namespace: {{ $.Values.namespace }}
+        resource: tables
+        verb: GET
+      - id: blueprint-controller-none
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-controller-none
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: blueprint-controller-change
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-controller-change
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

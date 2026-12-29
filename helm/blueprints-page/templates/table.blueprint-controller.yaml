@@ -1,0 +1,56 @@
+{{/* card.blueprint-controller: one line per setting, its value and who set it (blueprint-controller's rows). On a narrow page the value and the origin stand
+     under the setting's name. */}}
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-controller-table
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-controller
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    {{/* The three columns share the card's width and a long note runs onto a second line: who set a value is never pushed out of the card. */}}
+    fitContent: true
+    allowedResources: []
+    bordered: false
+    {{/* A reading of one controller, not a list to take away. */}}
+    exportable: false
+    size: small
+    columns:
+      - valueKey: setting
+        title: Setting
+        titleKey: app.blueprints.controller.column-setting
+        minWidth: 120
+        wrap: true
+        sortable: false
+      - valueKey: value
+        stackBelow: 520
+        title: Value
+        titleKey: app.blueprints.controller.column-value
+        minWidth: 140
+        wrap: true
+        sortable: false
+      - valueKey: by
+        stackBelow: 520
+        title: Set by
+        titleKey: app.blueprints.controller.column-by
+        minWidth: 100
+        wrap: true
+        sortable: false
+    dataSource: []
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: >-
+        ${ [ (.rows // [])[] | [
+          { valueKey: "setting", kind: "jsonSchemaType", type: "string", stringValue: .setting, stringValueKey: .settingKey },
+          ({ valueKey: "value", kind: "jsonSchemaType", type: "string", stringValue: (.value // "") }
+            + (if (.valueKey // "") != "" then { stringValueKey: .valueKey, stringValueParams: (.valueParams // {}) } else {} end)
+            + (if (.href // "") != "" then { href: .href } else {} end)
+            + (if (.note // "") != "" then { secondaryText: .note, secondaryTextKey: .noteKey, secondaryTextParams: (.noteParams // {}), secondaryVariant: "note" } else {} end)),
+          { valueKey: "by", kind: "jsonSchemaType", type: "string", stringValue: .by, stringValueKey: .byKey, stringValueParams: (.byParams // {}) } ] ] }
+  resourcesRefs:
+    items: []

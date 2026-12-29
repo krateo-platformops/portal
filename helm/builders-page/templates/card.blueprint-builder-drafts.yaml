@@ -35,6 +35,10 @@ spec:
       - resourceRefId: my-drafts-blueprint-published
       - resourceRefId: drafts-no-timer-note
   widgetDataTemplate:
+    - forPath: extraKey
+      expression: '${ .countKey // "" }'
+    - forPath: extraParams
+      expression: '${ { count: ([(.items // [])[] | select(.kind == "blueprint")] | length) } }'
     - forPath: extra
       expression: '${ ([(.items // [])[] | select(.kind == "blueprint")] | length) as $n | "\($n) draft\(if $n == 1 then "" else "s" end) · only you see these" }'
   resourcesRefs:

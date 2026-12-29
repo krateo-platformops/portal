@@ -15,6 +15,7 @@ spec:
     size: small
     items:
     - title: Saved in the portal
+      titleKey: app.service-desk.request-timeline.saved
   widgetDataTemplate:
     - forPath: items
       expression: '${ .timeline // [] }'

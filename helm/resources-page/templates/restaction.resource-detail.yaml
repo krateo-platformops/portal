@@ -332,28 +332,24 @@ spec:
           else "" end),
         conditions: [ $conds[] | { type: (.type // ""), status: (.status // ""), reason: (.reason // ""), message: ((.message // "") | tostring), detail: ((.reason // "") + (if ((.message // "") | tostring) != "" then (if (.reason // "") != "" then ": " else "" end) + ((.message // "") | tostring) else "" end)), since: ((.lastTransitionTime // "") | tostring),
                                    state: (if (.status // "") == "True" then "healthy" elif (.status // "") == "False" then "failed" else "pending" end) } ],
-        # THE STUCK-CREATE ANNOTATION.
+        # A CREATE WHOSE END WAS NEVER RECORDED. A provider writes the time into krateo.io/external-create-pending before it calls the
+        # external API, and into external-create-succeeded or external-create-failed when the call has returned; the pending mark is NOT
+        # removed. If the process dies in between, neither follows, the controller refuses to try again, and a person has to decide:
+        #   "cannot determine creation result - remove the krateo.io/external-create-pending annotation if it is safe to proceed"
         #
-        # krateo.io/external-create-pending is written by a provider before it calls the external
-        # API and cleared when the call returns. If the process dies in between, it is never
-        # cleared and the resource is wedged: the controller refuses to retry and reports
-        #   "cannot determine creation result - remove the krateo.io/external-create-pending
-        #    annotation if it is safe to proceed"
-        # — an instruction addressed to a human with kubectl, printed on a page that offered no
-        # way to act on it. Two publishes sat like this for 30 hours on the demo cluster.
-        #
-        # EXCEPTION-ONLY: every field below is empty on a healthy object, so the page composes
-        # nothing. The annotation being ABSENT is the normal case and says nothing.
-        # NOT "the annotation is present" — that was the first cut and it was wrong. On the demo cluster
-          # ALL 17 LocalResources carry it and 8 are Synced=True/ReconcileSuccess: this provider
-          # simply never clears it on the happy path. Firing on the annotation alone would have put
-          # a scary warning and a DANGEROUS button on every healthy resource, where clearing it can
-          # produce a duplicate external object. The annotation is necessary, not sufficient.
-          #
-          # The real signal is the annotation PLUS a condition that is actually False. A wedged
-          # object reports one; a healthy one that merely still carries the marker does not.
-          createPending: (
-            ((($o.metadata.annotations // {})["krateo.io/external-create-pending"] // "") != "")
+        # So the mark alone says nothing (every healthy object may carry it). The rule here is the provider runtime's own
+        # (ExternalCreateIncomplete): the pending mark is LATER than both others, where a missing or unreadable time is earlier than any.
+        # The times are compared as instants, so an offset or a fraction of a second does not change the order. And a condition must be
+        # False: without one the controller is not reporting a problem. The button this mounts can make a second external object, so it
+        # must never stand on an object whose create has ended.
+        createPending: (
+          def mark($n): (($o.metadata.annotations // {})["krateo.io/external-create-" + $n] // "") | tostring
+            | (capture("^(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})([.](?<f>[0-9]+))?(?<z>Z|[+-][0-9]{2}:[0-9]{2})$")? // null)
+            | if . == null then 0
+              else .z as $z | ((((.d + "Z") | fromdateiso8601?) // 0) + (("0." + (.f // "0")) | tonumber)
+                - (if $z == "Z" then 0 else (if $z[0:1] == "-" then -1 else 1 end) * (($z[1:3] | tonumber) * 3600 + ($z[4:6] | tonumber) * 60) end)) end;
+          mark("pending") as $p
+          | $p > 0 and $p > mark("succeeded") and $p > mark("failed")
             and (([ $conds[] | select((.status // "") == "False") ] | length) > 0)),
         createPendingSince: (($o.metadata.annotations // {})["krateo.io/external-create-pending"] // ""),
         # The controller's own words, when it is saying this. Quoted rather than paraphrased so

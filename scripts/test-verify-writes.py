@@ -4,14 +4,15 @@
 The API server answers 200 to a merge-patch whose field the CRD does not know: it prunes the field and keeps the rest. A page that
 then says "Request approved on the standard plan" or "Incident closed" is wrong, and nothing on it shows it. These writes set fields
 that came to their CRDs after the first version (spec.priorTrialChoice, spec.rejectReason, spec.closed, spec.reanalysis, a kagent
-tool's requireApproval), so each carries `verify`: every leaf the body sets under spec is what the server answered with. When it is
+tool's requireApproval, a CompositionDefinition's spec.controller), so each carries `verify`: every leaf the body sets under spec is what the server answered with. When it is
 not, the frontend shows a warning (app.common.actions.verify-failed) in place of the success toast.
 
 Checks, on the charts as CI renders them:
   1. each write below carries the one shared expression, and none of them is a shape the frontend refuses `verify` on
      (`ops`, `fanOutPath`, `onEventNavigateTo`);
   2. the expression, run with jq over a body each write sends: true when the server holds the body and adds its own fields
-     (a default, a decider), false when any one leaf the body set is missing, false when the answer has no spec at all.
+     (a default, a decider), false when any one leaf the body set is missing, false when the answer has no spec at all. A leaf the body
+     removes (null) is absent from the answer when it was removed; still being there is the failure.
 Uses `helm` and `jq`. Exit code = number of failed checks.
 """
 if __name__ == '__main__':
@@ -36,6 +37,9 @@ AGENT_SPEC = {'description': 'triage', 'declarative': {'modelConfig': 'default',
                                         'requireApproval': ['delete']}},
     {'type': 'Agent', 'agent': {'apiGroup': 'kagent.dev', 'kind': 'Agent', 'name': 'helper'}}]}}
 
+# How many actions of a widget send the write; one where not said (the settings form sends the same body from four).
+ACTIONS = {'blueprint-controller-settings': 4}
+
 # (chart, kind, widget name, a body spec it sends; None = the action's own literal payload spec)
 WRITES = [
     ('portal-agents', 'Form', 'agent-edit', AGENT_SPEC),
@@ -48,6 +52,9 @@ WRITES = [
     ('access-requests-page', 'Button', 'access-request-review-standard', None),
     ('access-requests-page', 'Button', 'access-request-review-new-trial', None),
     ('access-requests-page', 'Form', 'access-request-review-reject', {'decision': 'Rejected', 'rejectReason': 'duplicate'}),
+    ('blueprints-page', 'Form', 'blueprint-controller-settings', {'controller': {'pool': 'providers', 'workers': 4, 'scaleToZero': None}}),
+    ('blueprints-page', 'Form', 'blueprint-controller-settings', {'controller': {'pool': None, 'scaleToZero': True, 'resyncInterval': '30m'}}),
+    ('blueprints-page', 'Form', 'controller-pool-add', {'controller': {'pool': 'providers', 'scaleToZero': None}}),
 ]
 
 
@@ -68,16 +75,25 @@ def without(node, path):
     target = out
     for step in path[:-1]:
         target = target[step]
-    if isinstance(target, list):
+    if target[path[-1]] is None:
+        target[path[-1]] = 'still there'
+    elif isinstance(target, list):
         target.pop(path[-1])
     else:
         del target[path[-1]]
     return out
 
 
+def no_nulls(node):
+    """What a merge patch leaves: a key set to null is removed."""
+    if isinstance(node, dict):
+        return {k: no_nulls(v) for k, v in node.items() if v is not None}
+    return [no_nulls(v) for v in node] if isinstance(node, list) else copy.deepcopy(node)
+
+
 def with_server_fields(node):
     """What a server adds to what it was sent: a field beside the body's, and one inside every object of a list."""
-    out = copy.deepcopy(node)
+    out = no_nulls(node)
     out['decidedBy'] = 'admin'
 
     def walk(n):
@@ -114,15 +130,17 @@ def main():
         rest = (((docs[0].get('spec') or {}).get('widgetData') or {}).get('actions') or {}).get('rest') or []
         verified = [a for a in rest if 'verify' in a]
         label = f'{chart} {kind} {name}'
-        if len(verified) != 1:
-            failures.append(f'{label}: {len(verified)} rest actions carry verify, want one')
+        want = ACTIONS.get(name, 1)
+        if len(verified) != want:
+            failures.append(f'{label}: {len(verified)} rest actions carry verify, want {want}')
             continue
         action = verified[0]
-        if action['verify'] != EXPR:
-            failures.append(f'{label}: verify is not the shared expression:\n  {action["verify"]}')
-        refused = [k for k in ('ops', 'fanOutPath', 'onEventNavigateTo') if k in action]
-        if refused:
-            failures.append(f'{label}: verify beside {refused}, which the frontend refuses before sending')
+        for a in verified:
+            if a['verify'] != EXPR:
+                failures.append(f'{label}: verify is not the shared expression:\n  {a["verify"]}')
+            refused = [k for k in ('ops', 'fanOutPath', 'onEventNavigateTo') if k in a]
+            if refused:
+                failures.append(f'{label}: verify beside {refused}, which the frontend refuses before sending')
         spec = sample if sample is not None else ((action.get('payload') or {}).get('spec'))
         if not spec:
             failures.append(f'{label}: no body spec to check the expression over')

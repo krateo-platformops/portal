@@ -22,6 +22,10 @@ spec:
       Saving writes the Secret first, then the configuration. If the configuration fails, the
       Secret stays: before saving again, delete it or give the Secret another name.
   widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ .noteKey // "app.builders.configure.note-generic" }'
+    - forPath: textParams
+      expression: '${ { kind: (.kind // ""), secret: ((.namespace // "") + "/" + (.secretName // "")) } }'
     - forPath: text
       expression: >-
         ${ if .ready then

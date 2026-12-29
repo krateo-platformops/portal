@@ -569,14 +569,14 @@ def main():
           (['table-blueprint-detail-inputs', 'paragraph-blueprint-detail-inputs-foot'], ['table-blueprint-detail-inputs']))
     # the columns, as the canvas draws them: About ends the LEFT column (under the compositions, in the wide column, so the two end together); the conditions lead the right one while some need attention
     left = [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), out)]
-    check('left column: inputs, what it creates, running compositions, About, then the Versions card (which, with the update flow, balances the evidence card on the right)', left, ['card-blueprint-detail-inputs', 'card-blueprint-detail-compositions', 'card-blueprint-detail-about', 'card-blueprint-detail-info'])
+    check('left column: inputs, what it creates, running compositions, About, how its controller runs, then the Versions card (which, with the update flow, balances the evidence card on the right)', left, ['card-blueprint-detail-inputs', 'card-blueprint-detail-compositions', 'card-blueprint-detail-about', 'card-blueprint-controller', 'card-blueprint-detail-info'])
     right_items = lambda o: [i['resourceRefId'] for i in jq(expr(right, 'items'), o)]
     check('right column, healthy: evidence, conditions', right_items(out),
           ['card-blueprint-detail-evidence', 'card-blueprint-detail-conditions'])
     sick = run(compdef=cd(HEALTHY + [c('ChartImagesRecorded', 'False', 'TooManyImages', 'x')]))
     check('right column, a condition needs attention: conditions first', right_items(sick),
           ['card-blueprint-detail-conditions', 'card-blueprint-detail-evidence'])
-    check('left column, refused caller: About still stands just above the Versions card', [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), denied)][-2:], ['card-blueprint-detail-about', 'card-blueprint-detail-info'])
+    check('left column, refused caller: About still stands above the controller and Versions cards', [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), denied)][-3:], ['card-blueprint-detail-about', 'card-blueprint-controller', 'card-blueprint-detail-info'])
     # NOTHING RUNNING, NOTHING ELSE ON THE LEFT: the wide column would be one short card over empty space (the audit's no-useless-empty-space rule),
     # so the Conditions card joins the Versions card (which always ends this column) and the certification evidence stays on the right. Any other left card keeps the columns as they were.
     import copy
@@ -584,10 +584,10 @@ def main():
     quiet.update({'rollup': {'state': 'none'}, 'inputsView': {'count': 0}, 'contents': {'state': 'none'}, 'about': {'show': False}, 'deployedOn': {'show': False}, 'migratedValues': {}})
     quiet['evidence'] = dict(quiet.get('evidence') or {}, show=True)
     left_of = lambda o: [i['resourceRefId'] for i in jq(expr(docs[('Flex', 'blueprint-detail-col-left')], 'items'), o)]
-    check('nothing running and nothing else on the left: Conditions joins Versions, directly above it', left_of(quiet), ['card-blueprint-detail-compositions', 'card-blueprint-detail-conditions', 'card-blueprint-detail-info'])
+    check('nothing running and nothing else on the left: Conditions joins Versions, with the controller card between them', left_of(quiet), ['card-blueprint-detail-compositions', 'card-blueprint-detail-conditions', 'card-blueprint-controller', 'card-blueprint-detail-info'])
     check('... and the right column keeps only the evidence', right_items(quiet), ['card-blueprint-detail-evidence'])
     quiet_sick = copy.deepcopy(quiet); quiet_sick['conditionsView'] = {'attentionCount': 1}
-    check('... also when a condition needs attention: the same place, directly above Versions', left_of(quiet_sick), ['card-blueprint-detail-compositions', 'card-blueprint-detail-conditions', 'card-blueprint-detail-info'])
+    check('... also when a condition needs attention: the same place, above the controller card and Versions', left_of(quiet_sick), ['card-blueprint-detail-compositions', 'card-blueprint-detail-conditions', 'card-blueprint-controller', 'card-blueprint-detail-info'])
     # EVERY CARD EXACTLY ONCE across both columns, in every scenario (a card listed twice would be drawn twice, one listed nowhere would vanish).
     both = lambda o: left_of(o) + right_items(o)
     scenarios = {'healthy': out, 'sick': sick, 'quiet': quiet, 'quiet_sick': quiet_sick, 'denied': denied}
@@ -611,13 +611,13 @@ def main():
         check(f'{name}: the Versions card is listed on the left, at its end', left_of(o)[-1], 'card-blueprint-detail-info')
         check(f'{name}: the right column never lists the Versions card', 'card-blueprint-detail-info' in right_items(o), False)
     f = copy.deepcopy(failed); f['about'] = {'show': True}
-    check('failed definition, no inputs, About: Conditions joins Versions on the left', left_of(f), ['card-blueprint-detail-compositions', 'card-blueprint-detail-conditions', 'card-blueprint-detail-info'])
+    check('failed definition, no inputs, About: Conditions joins Versions on the left', left_of(f), ['card-blueprint-detail-compositions', 'card-blueprint-detail-conditions', 'card-blueprint-controller', 'card-blueprint-detail-info'])
     check('... and About alone stays on the right', right_items(f), ['card-blueprint-detail-about'])
     # CONTROL: with the old term of the sparse condition (evidence only) the same scenario leaves Conditions + About on the right and the left short.
     old = expr(docs[('Flex', 'blueprint-detail-col-left')], 'items')
     new_term = '((.evidence.show // false) or ((.about.show // false) and ((.definitionAlert // null) != null)))'
     assert new_term in old, 'the sparse condition no longer carries the failed-definition term'
-    check('CONTROL (old term): the failed definition leaves the left with Compositions and Versions only', [i['resourceRefId'] for i in jq(old.replace(new_term, '(.evidence.show // false)'), f)], ['card-blueprint-detail-compositions', 'card-blueprint-detail-info'])
+    check('CONTROL (old term): the failed definition leaves the left with Compositions and Versions only', [i['resourceRefId'] for i in jq(old.replace(new_term, '(.evidence.show // false)'), f)], ['card-blueprint-detail-compositions', 'card-blueprint-controller', 'card-blueprint-detail-info'])
     # both columns carry the same one expression (the shared define), not two copies
     check('both columns carry the very same sparse condition', new_term in expr(docs[('Flex', 'blueprint-detail-col-right')], 'items'), True)
     for what, change in (('About is shown', {'about': {'show': True}}), ('an input table is shown', {'inputsView': {'count': 2}}), ('what it creates is shown', {'contents': {'state': 'ready'}}),

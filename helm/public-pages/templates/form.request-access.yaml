@@ -256,6 +256,7 @@ spec:
             description: "We’ve had too many requests in a short time. Wait a while, then try again."
             descriptionKey: app.public.request-access.rate-limited-text
             retryAfterDescription: "We’ve had too many requests in a short time. Try again in {retryAfter}."
+            retryAfterDescriptionKey: app.public.request-access.retry-later
         {{/* 409 ConsentTextChanged: the text of a tick changed while the form was open. The named tick is cleared, the source is read again so
              the new text is drawn, and what was typed stays. The answer can name both versions. */}}
         - when: { status: [409], bodyField: code, equals: [ConsentTextChanged] }

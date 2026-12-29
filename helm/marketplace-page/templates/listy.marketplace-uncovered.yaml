@@ -133,6 +133,7 @@ spec:
     type: default
     size: middle
     disabledReason: You need permission to add a registry. Ask an administrator for access.
+    disabledReasonKey: app.marketplace.uncovered.add-registry-denied
     clickActionId: add
     actions:
       navigate:

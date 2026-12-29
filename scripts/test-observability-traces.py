@@ -326,7 +326,7 @@ def check_error_status_shows_as_an_error(c):
     tags = tbi.widget(c, 'PageHeader', 'trace-detail-page-header', 'tags', det, {'traceId': TRACE_A})
     # OBS-4: the list drew this trace's span "Unset" and the trace page "OK". The page now says the
     # trace's status in the list's words, with the list's mapping.
-    expect(p, 'a trace whose every span is Unset says Unset, as the list does', tags, [{'label': 'No status', 'color': 'gray'}])
+    expect(p, 'a trace whose every span is Unset says Unset, as the list does', tags, [{'label': 'No status', 'labelKey': 'app.observability.trace.status-none', 'color': 'gray'}])
     ok = [dict(s, status='Ok') if s['span_id'] == 'a000000000000001' else s for s in TRACE_A_SPANS]
     _, _, det = resolve(c, 'obs-trace-detail', {'traceId': TRACE_A}, {'spans': ch(ok)})
     tags = tbi.widget(c, 'PageHeader', 'trace-detail-page-header', 'tags', det, {'traceId': TRACE_A})
@@ -513,7 +513,7 @@ def check_injection_is_refused(c):
         expect(p, f'traceId={bad!r}: echoed', out['traceId'], '')
         hdr = tbi.resolved_widget(c, 'PageHeader', 'trace-detail-page-header', out, {'traceId': bad},
                                   f'trace-detail-page-header (traceId={bad!r})')['spec']['widgetData']
-        expect(p, f'traceId={bad!r}: header pill', hdr['tags'], [{'label': 'Not a trace id', 'color': 'gray'}])
+        expect(p, f'traceId={bad!r}: header pill', hdr['tags'], [{'label': 'Not a trace id', 'labelKey': 'app.observability.trace.not-an-id', 'color': 'gray'}])
     reqs, _, out = resolve(c, 'obs-trace-detail', {'traceId': TRACE_A.upper()}, {'spans': ch(TRACE_A_SPANS)})
     expect(p, 'an upper-case id is the same trace', [sql_of(r[1]) for r in reqs], [DETAIL_SQL.format(tid=TRACE_A)])
     # Whatever IS requested keeps every literal closed, across every accepted value above.
@@ -558,10 +558,10 @@ def check_trace_page_lists_spans_in_start_order(c):
     _, _, none = resolve(c, 'obs-trace-detail', {'traceId': TRACE_A}, {'spans': ch([])})
     hdr = tbi.resolved_widget(c, 'PageHeader', 'trace-detail-page-header', none, ex, 'trace-detail-page-header (not found)')['spec']['widgetData']
     expect(p, 'not found', (hdr['tags'], hdr['subtitle']),
-           ([{'label': 'Not found', 'color': 'gray'}], 'No span with this trace id in the last 7 days.'))
+           ([{'label': 'Not found', 'labelKey': 'app.observability.trace.not-found', 'color': 'gray'}], 'No span with this trace id in the last 7 days.'))
     _, _, down = resolve(c, 'obs-trace-detail', {'traceId': TRACE_A}, {})
     hdr = tbi.widget(c, 'PageHeader', 'trace-detail-page-header', 'tags', down, ex)
-    expect(p, 'ClickHouse down is not "not found"', hdr, [{'label': 'Unreadable', 'color': 'gray'}])
+    expect(p, 'ClickHouse down is not "not found"', hdr, [{'label': 'Unreadable', 'labelKey': 'app.observability.trace.unreadable', 'color': 'gray'}])
     for label, resolved in [('not found', none), ('down', down)]:
         tbi.resolved_widget(c, 'Table', 'trace-detail-spans', resolved, ex, f'trace-detail-spans ({label})')
         tbi.resolved_widget(c, 'FlowChart', 'trace-detail-topology', resolved, ex, f'trace-detail-topology ({label})')

@@ -236,6 +236,25 @@ def check_probe_states():
         expect(f, f'{label}: no sentence, never "0 s"', (got.get('text'), got.get('textKey')), ('', ''))
     expect(f, 'the time rides the card in its own paragraph, after the alert', [i['resourceRefId'] for i in CHART.get('Card', 'registry-test-card')['spec']['widgetData']['items']][:2],
            ['registry-test-alert', 'registry-test-fetched'])
+    # The name clashes: a count and the first five names, never the whole list; the English text beside the key says the same.
+    def clash_row(names):
+        out = probe_out(probe('s', phase='Succeeded', message='OK', observedGeneration=2, chartsFound=900, listedCount=6, notListedCount=16, clashes=names))
+        rows = tbi.resolved_widget(CHART, 'Descriptions', 'registry-test-facts', out, {}, f'registry-test-facts ({len(names)} clashes)')['spec']['widgetData']['items']
+        return next(r for r in rows if r['labelKey'] == 'app.settings.registries.test-clashes')
+    CLASH = 'app.settings.registries.test-clash-name'
+    TAIL = '. They exist in the Marketplace already; both would show, each with its registry.'
+    many = [f'chart-{n:03d}' for n in range(800)]
+    first = 'chart-000, chart-001, chart-002, chart-003, chart-004'
+    r0 = clash_row([])
+    expect(f, 'no clash: a dash, no sentence', (r0['value'], 'valueKey' in r0, 'valueParams' in r0), ('—', False, False))
+    for names, key, params, text in (
+            (many[:1], CLASH, {'name': 'chart-000'}, '1: chart-000 exists in the Marketplace already. Both would show, each with its registry.'),
+            (many[:2], CLASH + 's', {'count': 2, 'names': 'chart-000, chart-001'}, '2: chart-000, chart-001' + TAIL),
+            (many[:5], CLASH + 's', {'count': 5, 'names': first}, '5: ' + first + TAIL),
+            (many[:6], CLASH + 's-more', {'count': 6, 'names': first, 'more': 1}, '6: ' + first + ' and 1 more' + TAIL),
+            (many, CLASH + 's-more', {'count': 800, 'names': first, 'more': 795}, '800: ' + first + ' and 795 more' + TAIL)):
+        row = clash_row(names)
+        expect(f, f'{len(names)} clash(es): the count and at most five names', (row.get('valueKey'), row.get('valueParams'), row['value']), (key, params, text))
     # The result alert: a short title per state by key, the sentence under it, the registry's own answer as a row.
     TITLE = 'app.settings.registries.test-state-'
     for label, out, want in (('succeeded', o, ('success', TITLE + 'ok', 'app.settings.registries.test-ok')), ('failed', o2, ('error', TITLE + 'failed', 'app.settings.registries.fail-refused')),

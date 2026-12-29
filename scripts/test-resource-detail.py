@@ -13,6 +13,7 @@ program here: a test holding its own copy passes while the chart drifts away fro
 if __name__ == '__main__':
     import _args
     _args.check()
+import itertools
 import json
 import os
 import subprocess
@@ -218,6 +219,49 @@ def clear_confirm_checks(docs, failures):
     check('computed -> names the object', computed['alert']['items'], [{'label': 'LocalResource · release-notes-ticket'}])
     check('computed -> still patches the marker out', action['payload'],
           {'metadata': {'annotations': {'krateo.io/external-create-pending': None}}})
+
+
+def create_pending_checks(docs, program, failures):
+    """The warning and its red button stand only on an object whose external create began after the last recorded end, and that reports a False
+    condition: the provider runtime's own rule. Clearing the mark on any other object can make a second external object."""
+    seen = []
+
+    def check(label, got, want):
+        seen.append(label)
+        if got != want:
+            failures.append(f'create-pending: {label}: {got!r} != {want!r}')
+
+    bad = [{'type': 'Synced', 'status': 'False', 'reason': 'ReconcileError', 'message': 'cannot determine creation result - remove the krateo.io/external-create-pending annotation if it is safe to proceed'}]
+    ok = [{'type': 'Synced', 'status': 'True', 'reason': 'ReconcileSuccess'}]
+
+    def pending(marks, conds=bad):
+        data = found(conds)
+        data['object']['metadata']['annotations'] = {'krateo.io/external-create-' + k: v for k, v in marks.items() if v is not None}
+        return jq(program, data)['createPending']
+
+    # EVERY ORDER of the three marks, each of them also absent, and two in the same second: 0 = absent, 1 to 3 = the order in time.
+    T = {0: None, 1: '2026-09-23T10:16:24Z', 2: '2026-09-23T10:16:46Z', 3: '2026-09-24T08:00:00Z'}
+    for p, s, f in itertools.product(T, repeat=3):
+        want = p > 0 and p > s and p > f
+        check(f'pending {T[p]}, succeeded {T[s]}, failed {T[f]}, a condition False', pending({'pending': T[p], 'succeeded': T[s], 'failed': T[f]}), want)
+        check(f'pending {T[p]}, succeeded {T[s]}, failed {T[f]}, no condition False', pending({'pending': T[p], 'succeeded': T[s], 'failed': T[f]}, ok), False)
+    check('no condition at all', pending({'pending': T[1]}, []), False)
+    # The same instants written with an offset or a fraction: the text order would say the opposite.
+    check('ended after it, written west of UTC', pending({'pending': '2026-09-23T10:16:24Z', 'succeeded': '2026-09-23T08:16:46-02:00'}), False)
+    check('began after the end, which is written east of UTC', pending({'pending': '2026-09-23T10:16:24Z', 'succeeded': '2026-09-23T12:16:20+02:00'}), True)
+    check('ended a fraction of a second later', pending({'pending': '2026-09-23T10:16:24Z', 'failed': '2026-09-23T10:16:24.5Z'}), False)
+    # A time that is not one: as the runtime reads it, earlier than any.
+    check('an unreadable pending mark is no mark', pending({'pending': 'yes'}), False)
+    check('an unreadable end is no end', pending({'pending': T[1], 'succeeded': 'yes'}), True)
+    if len(seen) < 130:
+        failures.append(f'create-pending: only {len(seen)} checks ran')
+
+    alert = [d for d in docs if d.get('kind') == 'Alert' and d['metadata']['name'] == 'resource-detail-create-pending'][0]['spec']
+    expr = {e['forPath']: e['expression'].strip()[2:-1] for e in alert['widgetDataTemplate']}
+    words = lambda m: tuple(jq(expr[k], {'createPendingMessage': m}) if k in expr else None for k in ('descriptionKey', 'descriptionParams'))  # noqa: E731
+    KEY = 'app.resources.create-pending.description-check'
+    check('the explanation is written by key, its English beside it is not computed', (words(''), 'description' in expr), ((KEY, {}), False))
+    check("the controller's words are a value of the message, one line, no placeholder syntax", words('cannot  tell\non ${name}'), (KEY + '-says', {'says': 'cannot tell on $ {name}'}))
 
 
 def owner_checks(docs, program, failures):
@@ -555,6 +599,7 @@ def main():
     failures = []
     ask_checks(docs, program, failures)
     clear_confirm_checks(docs, failures)
+    create_pending_checks(docs, program, failures)
     owner_checks(docs, program, failures)
     events_checks(docs, program, failures)
     mask_checks(docs, program, failures)
