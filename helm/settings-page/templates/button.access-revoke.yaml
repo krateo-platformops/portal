@@ -43,12 +43,10 @@ spec:
             - 'Accept: application/json'
           successMessage: Grant revoked
           successMessageKey: app.settings.access-revoke.success
-          errorMessage: Revoke failed — the grant may have been changed outside the portal; refresh and retry
-          errorMessageKey: app.settings.access-revoke.error
           loading:
             display: true
           {{/* RoleBinding first, then the Role (access.deletePairOps): stop-on-first-error must never orphan a live binding. */}}
-          ops:{{ include "access.deletePairOps" (dict "bindingId" "delete-grant-binding" "roleId" "delete-grant-role" "row" false) | nindent 12 }}
+          ops:{{ include "access.deletePairOps" (dict "bindingId" "delete-grant-binding" "roleId" "delete-grant-role" "row" false "words" "app.settings.access-revoke") | nindent 12 }}
   widgetDataTemplate:
     - forPath: actions.rest[0].confirmation
       expression: >-

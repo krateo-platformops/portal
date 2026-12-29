@@ -10,7 +10,8 @@ RESTAction's final filter searched ALL the RoleBindings for every Role (twice: t
 WHAT IT RUNS. Every jq program of the share RESTActions (the final filter, and the iterators of the access stages) rendered from the charts, in SNOWPLOW'S OWN
 jq (its gojq fork, built from a snowplow checkout as test-detail-merge-one-entry does; not the ordinary jq: an ordinary jq grows differently), on made-up
 data at N and at 4N shares (and at C and 4C compositions with 4 times the kinds). Linear growth is a factor of 4, square growth 16: the test is RED above
-GROWTH_LIMIT. The time of a program is the best of 3 runs, and a program is only judged when its small size takes at least MIN_SECONDS, so a noisy millisecond
+GROWTH_LIMIT. The time of a program is the processor time the jq process spends on running it (one thread; not the clock on the wall, which on a machine busy with
+other tests also counts the waiting), the best of 3 runs, and a program is only judged when its small size takes at least MIN_SECONDS, so a noisy millisecond
 cannot fail it. A CONTROL runs the same measure on a program that searches the list inside a loop and must be red.
 
   test-share-scale.py              the growth check
@@ -31,7 +32,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -78,11 +78,11 @@ class Runner:
         out = sp._run(['go', 'build', '-overlay', overlay, '-o', binary, './' + OVERLAY_AS], cwd=module, timeout=900)
         if out.returncode:
             raise SystemExit(f'building the jq driver against {self.source} failed:\n{out.stderr.strip()[-1500:]}')
-        self._proc = subprocess.Popen([binary], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self._proc = subprocess.Popen([binary], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=dict(os.environ, GOMAXPROCS='1'))
         atexit.register(self._proc.kill)
 
-    def run(self, program, value):
-        self._proc.stdin.write(json.dumps({'program': program, 'input': value}) + '\n')
+    def run(self, program, value, **asked):
+        self._proc.stdin.write(json.dumps({'program': program, 'input': value, **asked}) + '\n')
         self._proc.stdin.flush()
         line = self._proc.stdout.readline()
         if not line:
@@ -101,8 +101,13 @@ OLD_REF = '[{"apiVersion":$p[0],"kind":$p[1],"name":$p[4],"uid":$p[5]}]'
 NEW_REF = '([ (.read.fresh.status.items // [])[] | select(.name == $p[4] and .ns == $p[3] and .kind == $p[1]) ] | first // {}) as $f | [{"apiVersion":$f.apiVersion,"kind":$p[1],"name":$p[4],"uid":$f.uid}]'
 
 
+# The drawer's ops take that read from the composition itself (`live`), the Access page's from the RESTAction's answer: the same list, by two ways.
+LIVE_ITEMS = '([.read.live] | flatten | map(select(type == "object" and .metadata.uid != null) | {name: .metadata.name, ns: .metadata.namespace, uid: .metadata.uid, apiVersion: .apiVersion, kind: .kind}))'
+FRESH_ITEMS = '(.read.fresh.status.items // [])'
+
+
 def comparable(x):
-    return json.dumps(without_added(x), sort_keys=True).replace(json.dumps(NEW_REF)[1:-1], json.dumps(OLD_REF)[1:-1])
+    return json.dumps(without_added(x), sort_keys=True).replace(json.dumps(LIVE_ITEMS)[1:-1], json.dumps(FRESH_ITEMS)[1:-1]).replace(json.dumps(NEW_REF)[1:-1], json.dumps(OLD_REF)[1:-1])
 
 
 def without_added(x):
@@ -192,9 +197,8 @@ def data(shares, comps, kinds, edge=False):
 def seconds(runner, program, x, rounds=3):
     best = None
     for _ in range(rounds):
-        t = time.perf_counter()
-        out = runner.run(program, x)
-        el = time.perf_counter() - t
+        out = runner.run(program, x, cpu=True)
+        el = out.get('cpu', 0.0)
         best = el if best is None else min(best, el)
     return best, out
 

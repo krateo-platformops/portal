@@ -100,6 +100,12 @@
       | select(((.metadata.labels["krateo.io/builder"]) // "") == "blueprint")
       | { publish: ((.metadata.labels["krateo.io/publish"]) // ""),
           branch: (((.status.targetBranch) // (.spec.toRepo.branch)) // ""),
+          # The file's path in the repository, shown beside the provider's message.
+          file: ([ (.spec.toRepo.path // ""), (.spec.fromResource.fileName // "") ] | map(ltrimstr("/") | rtrimstr("/") | select(. != "")) | join("/")),
+          # Published or not: what portal.builderPublishState counts.
+          published: {{ include "portal.builderPartPublished" . }},
+          behind: {{ include "portal.builderPartBehind" . }},
+          readyMsg: ([ (.status.conditions // [])[] | select((.type // "") == "Ready") ] | first // {} | (.message // "")),
           synced: ([ (.status.conditions // [])[] | select((.type // "") == "Synced") ] | first // {} | (.status // "")),
           # The final filter has always branched on syncReason == "ReconcileError" — and this step
           # never selected it, so `$failed` was unconditionally false and a publish that died hours
@@ -126,6 +132,7 @@
 # shared with restaction.builder-prs. Legacy and claim rows both use it, so both paths judge a
 # merge on the same evidence.
 {{- include "portal.builderPrEnding" . | nindent 0 }}
+{{- include "portal.builderPublishState" . | nindent 0 }}
 # The Install destination exists only for a row with no CompositionDefinition — once one
 # exists the row goes to the blueprint, and a second POST of the same name would 409. Only
 # when the CompositionDefinitions could be READ: a failed `cds` step (cdsError) is not
@@ -192,10 +199,11 @@
      | ($p0.publish | sub("^publish-"; "")) as $chart
      | ( [ $cds[] | select(.name == $chart) ] | first ) as $cd
      | ($inCatalog[$chart] // false) as $published
-     | (all(.[]; .synced == "True")) as $pushed
-     | (any(.[]; .syncReason == "ReconcileError")) as $failed
-     # The first failing file, and what its Synced condition says: the reason, and the object to open.
-     | ([ .[] | select(.syncReason == "ReconcileError") ] | first // null) as $failing
+     | publishState as $ps
+     | $ps.pushed as $pushed
+     | $ps.failed as $failed
+     # The file that says why the publish stopped or waits: the message, and the object to open.
+     | $ps.file as $failing
      # The publish carries its root registration file (portal.builderIsRegistrationFile).
      | (any(.[]; .reg == true)) as $hasReg
      | ( [ $prs[] | select(((.publish) // "") == ($p0.publish // "")) ] | first ) as $pr
@@ -224,7 +232,15 @@
                   # so rather than wearing a present participle.
                   elif ($pr != null and (($pr.number) // 0) > 0) then "In review"
                   elif $pushed then "Pushed"
-                  elif $failed then "Publish failed" else "Publishing" end),
+                  elif $failed then "Publish failed"
+                  elif $ps.waiting then "Waiting" else "Publishing" end),
+         filesDone: $ps.n,
+         filesTotal: $ps.total,
+         syncMessage: (($ps.file.syncMsg) // ""),
+         syncFile: (($ps.file.file) // ""),
+         # A part whose Ready speaks of an earlier generation: what Ready says, under "Details".
+         behindMessage: ((first(.[] | select(.behind and (.readyMsg != ""))) // {}) | (.readyMsg // "")),
+         behindFile: ((first(.[] | select(.behind and (.readyMsg != ""))) // {}) | (.file // "")),
          statusColor: (if ($cd != null and $cd.ready == "True") then "green"
                        elif ($cd == null and $end == "merged") then "green"
                        elif ($cd == null and ($end == "closed" or $end == "closed?")) then "gray"
@@ -244,7 +260,7 @@
                    else "" end),
          # What the refused file's Synced condition says, as the provider wrote it (builder-overview
          # shows it cleaned of any response body).
-         reason: (if $failed and ($pr == null) then (($failing.syncMsg) // "") else "" end),
+         reason: (if $failing != null and ($pr == null) then (($failing.syncMsg) // "") else "" end),
          mergedAt: (if $end == "merged" then (($pr.mergedAt) // "") else "" end),
          age: ($p0.created // "") } ]) as $claimRows
 | (($prRows + $claimRows) | sort_by(.age // "") | reverse) as $rows

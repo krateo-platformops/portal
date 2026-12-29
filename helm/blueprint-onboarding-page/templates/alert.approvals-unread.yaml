@@ -1,0 +1,24 @@
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: approvals-unread
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: []
+  widgetData:
+    type: warning
+    showIcon: true
+    title: The list of approvals couldn’t be read
+    titleKey: app.blueprint-onboarding.waiting.failed
+    actions:
+      - resourceRefId: approvals-retry
+  resourcesRefs:
+    items:
+      - id: approvals-retry
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: approvals-retry
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

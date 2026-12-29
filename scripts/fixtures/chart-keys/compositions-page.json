@@ -285,9 +285,10 @@
       "app.shared.composition-state.unknown"
     ],
     "Form/composition-share actions.rest[0].confirmation": [
-      "app.compositions.share.confirm-message",
-      "app.compositions.share.confirm-message-person",
-      "app.compositions.share.confirm-title",
+      "app.settings.access-share.confirm-with-person-message-fixed",
+      "app.settings.access-share.confirm-with-person-title",
+      "app.settings.access-share.confirm-with-subject-message-fixed",
+      "app.settings.access-share.confirm-with-subject-title",
       "app.settings.access-share.submit"
     ],
     "Form/composition-share notices": [
@@ -1484,10 +1485,6 @@
       "buttonConfig.primary.label": "app.compositions.edit.save"
     },
     "Form/composition-share": {
-      "actions.rest[0].confirmation.alert.message": "app.settings.access-share.confirm-kind",
-      "actions.rest[0].confirmation.message": "app.settings.access-share.confirm-message",
-      "actions.rest[0].confirmation.okLabel": "app.settings.access-share.submit",
-      "actions.rest[0].confirmation.title": "app.settings.access-share.confirm-title",
       "actions.rest[0].errorMessage": "app.settings.access-share.error",
       "actions.rest[0].ops[0].errorMessage": "app.settings.access-share.error",
       "actions.rest[0].ops[0].errorMessageCases[0].key": "app.compositions.share.refused",
@@ -1858,11 +1855,16 @@
       "actions.rest[0].confirmation.okLabel": "app.settings.access-shared.stop",
       "actions.rest[0].confirmation.title": "app.settings.access-shared.stop-title",
       "actions.rest[0].errorMessage": "app.settings.access-shared.stop-error",
+      "actions.rest[0].ops[0].errorMessage": "app.settings.access-shared.stop-error",
+      "actions.rest[0].ops[0].errorMessageCases[0].key": "app.settings.access-shared.cannot-remove",
+      "actions.rest[0].ops[1].errorMessage": "app.settings.access-shared.stop-error",
+      "actions.rest[0].ops[1].errorMessageCases[0].key": "app.settings.access-shared.cannot-remove",
       "actions.rest[0].successMessage": "app.settings.access-shared.stop-success",
       "actions.rest[1].confirmation.message": "app.settings.access-shared.finish-message",
       "actions.rest[1].confirmation.okLabel": "app.settings.access-shared.finish",
       "actions.rest[1].confirmation.title": "app.settings.access-shared.finish-title",
       "actions.rest[1].errorMessage": "app.settings.access-shared.finish-error",
+      "actions.rest[1].errorMessageCases[0].key": "app.settings.access-share.cannot-share",
       "actions.rest[1].readFirst.mustHold[0].message": "app.common.read-first.unread",
       "actions.rest[1].readFirst.mustHold[1].message": "app.common.read-first.unread",
       "actions.rest[1].readFirst.mustHold[2].message": "app.common.read-first.gone",
@@ -1872,6 +1874,7 @@
       "actions.rest[2].confirmation.okLabel": "app.settings.access-shared.remove",
       "actions.rest[2].confirmation.title": "app.settings.access-shared.remove-title",
       "actions.rest[2].errorMessage": "app.settings.access-shared.remove-error",
+      "actions.rest[2].errorMessageCases[0].key": "app.settings.access-shared.cannot-remove",
       "actions.rest[2].successMessage": "app.settings.access-shared.remove-success",
       "columns[0].title": "app.settings.shared-columns.subject",
       "columns[1].title": "app.settings.shared-columns.rights",

@@ -1,5 +1,6 @@
 {{/* The people under one change in the record drawer (portal#1058): a group deleted for 3 or for 10,000 people is ONE row on the page, and
-     here is each person it took the group from. Server-side pages of 50 (the Table's `.slice`), over at most 10,000 people read by audit-record,
+     here is each person it took the group from. Server-side pages of 50 (`.slice`, which exists only because
+     card.audit-record declares a slice on its ref: without it the request has no page and people beyond the first 50 cannot be reached), over at most 10,000 people read by audit-record,
      whose `peopleCount` is the real count. The card shows it only when the record carries people. */}}
 kind: Table
 apiVersion: widgets.templates.krateo.io/v1beta1

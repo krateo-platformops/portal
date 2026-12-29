@@ -39,7 +39,7 @@
 
      krateo.io/nav-home marks this root as the page `/` opens: sidebar-nav (portal chart) puts `home: true`
      on its item, and the frontend's Menu opens the first ALLOWED home, else the first allowed page. It is
-     the first page by nav-order today (1), but declared so the landing no longer depends on that order.
+     the first page by nav-order today (0), but declared so the landing no longer depends on that order.
      At most one root may carry it (scripts/lint-nav-home.py).
 
      krateo.io/filter-keys names the URL params this page's widgets receive. scripts/lint-keyextras.py
@@ -58,7 +58,7 @@ metadata:
     "krateo.io/no-page-header": "the page opens on the header of whichever page the reader gets (the first visit, the returning page, the operator dashboard), chosen in the root's template, and the lint cannot follow the choice; scripts/test-dashboard-layout.py checks each branch opens on a PageHeader"
     "krateo.io/nav-label": "Dashboard"
     "krateo.io/nav-label-key": "app.dashboard.nav.label"
-    "krateo.io/nav-order": "1"
+    "krateo.io/nav-order": "0"
     "krateo.io/nav-path": "/dashboard"
     "krateo.io/filter-keys": "projects,source,state,view"
     "krateo.io/verbose": "true"

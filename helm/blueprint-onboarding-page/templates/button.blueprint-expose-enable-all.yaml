@@ -12,6 +12,7 @@ spec:
     name: blueprint-expose-state
     namespace: {{ $.Values.namespace }}
   widgetData:
+    disabledReason: Offering a blueprint needs a permission you don’t have.
     label: {{ include "portal.tenancyText" (list $ "Enable for all tenants" "Enable for all organizations") | quote }}
     labelKey: {{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.expose.enable-all") }}
     type: default
@@ -37,6 +38,10 @@ spec:
           okLabel: {{ include "portal.tenancyText" (list $ "Enable for all tenants" "Enable for all organizations") | quote }}
           okLabelKey: {{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.expose.enable-all") }}
   widgetDataTemplate:
+  - forPath: disabled
+    expression: '${ .offerDenied == true }'
+  - forPath: disabledReasonKey
+    expression: '${ if .offerDenied == true then "app.blueprint-onboarding.expose.offer-denied" else "" end }'
   - forPath: actions.rest[0].payload
     expression: '${ { data: { (.name + ".stage"): "all" } } }'
   # The sentences are catalog messages (titleKey, messageKey above), so the values they name travel as params, and the person reads them in

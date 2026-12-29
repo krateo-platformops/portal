@@ -392,6 +392,10 @@ spec:
                the person is its only subject, and a Role only when no other binding uses it and the Access page made it (see restaction.settings-users). */}}
           ops:
             - resourceRefId: delete-grant-role
+              errorMessageCases:
+                - status: "4xx"
+                  key: app.settings.users.delete-refused-grants
+                  fallback: "The account was not deleted and can still sign in. Some of its access grants may already be removed; the others are still there. Try Delete again, which takes up what is left, or ask someone allowed to manage access."
               fanOutPath: deleteRoles
               payloadToOverride:
                 - name: metadata.name
@@ -399,6 +403,10 @@ spec:
                 - name: metadata.namespace
                   value: '${ .json.deleteRoles | split("/")[0] }'
             - resourceRefId: delete-grant-binding
+              errorMessageCases:
+                - status: "4xx"
+                  key: app.settings.users.delete-refused-grants
+                  fallback: "The account was not deleted and can still sign in. Some of its access grants may already be removed; the others are still there. Try Delete again, which takes up what is left, or ask someone allowed to manage access."
               fanOutPath: deleteBindings
               payloadToOverride:
                 - name: metadata.name
@@ -406,12 +414,21 @@ spec:
                 - name: metadata.namespace
                   value: '${ .json.deleteBindings | split("/")[0] }'
             - resourceRefId: delete-user
+              errorMessageCases:
+                - status: "4xx"
+                  key: app.settings.users.delete-refused-account
+                  fallback: "The account was not deleted and can still sign in. The access grants that were to be deleted with it are already removed. Try Delete again, or ask someone allowed to delete users."
               payloadToOverride:
                 - name: metadata.name
                   value: '${ .json.user }'
                 - name: metadata.namespace
                   value: {{ $.Release.Namespace | quote }}
             - resourceRefId: delete-user-secret
+              errorMessageCases:
+                - status: "4xx"
+                  key: app.settings.users.delete-refused-password
+                  fallback: "The account is deleted and can no longer sign in, and its access grants are removed. Its stored password was left behind: ask an administrator to delete the Secret {secret}."
+                  params: { secret: '${ .json.secret }' }
               payloadToOverride:
                 - name: metadata.name
                   value: '${ .json.secret }'
@@ -419,8 +436,6 @@ spec:
                   value: {{ $.Release.Namespace | quote }}
           successMessage: User deleted
           successMessageKey: app.settings.users.delete-success
-          errorMessage: "The user was not deleted. A grant or the account could not be removed (you may not remove it, or it changed). What ran before it stays done, nothing after it ran, and the list refreshes on its own."
-          errorMessageKey: app.settings.users.delete-error-grants
           loading:
             display: true
   widgetDataTemplate:

@@ -59,6 +59,66 @@ def expr(doc, path):
     return e[2:-1]
 
 
+def unfinished_checks(docs, stages, state, gate, inst):
+    # NOT FINISHED YET: the records whose submitted version is not approved
+    D = 'sha256:' + 'aa' * 32
+    OLD = 'sha256:' + 'bb' * 32
+    def rec_(name, at, by='sam', validated=True, **more):
+        d = {'chart.version': '1.0.0', 'chart.digest': D, 'chart.by': by, 'chart.at': at}
+        if validated:
+            d.update({'validated.version': '1.0.0', 'validated.digest': D})
+        d.update(more)
+        return {'name': name, 'data': d}
+    ok = {'approved.by': 'lee', 'approved.version': '1.0.0', 'approved.digest': D}
+    no = {'rejected.by': 'lee', 'rejected.at': 'x', 'rejected.version': '1.0.0', 'rejected.digest': D, 'rejected.reason': 'no'}
+    def ro(**tests):
+        data = {}
+        for n, (result, digest) in tests.items():
+            data[n + '.last-test'], data[n + '.tested-digest'] = result, digest
+        return {'kind': 'ConfigMap', 'data': data}
+    records = [rec_('done', '2026-12-09T00:00:00Z', **ok), rec_('wait', '2026-12-01T00:00:00Z'), rec_('mine', '2026-12-02T00:00:00Z', by='admin-a'),
+               rec_('broke', '2026-12-05T00:00:00Z'), rec_('todo', '2026-12-04T00:00:00Z'), rec_('fresh', '2026-12-03T00:00:00Z', validated=False),
+               rec_('refused', '2026-12-06T00:00:00Z', **no), rec_('newer', '2026-12-07T00:00:00Z', **{**ok, 'approved.digest': OLD, 'approved.version': '0.9.0'}),
+               rec_('stale', '2026-12-08T00:00:00Z', **{**no, 'rejected.digest': OLD})]
+    tests = ro(wait=('Passed;r1', D), mine=('Passed;r2', D), broke=('Failed;r3', D), todo=('Passed;r0', OLD))
+    u = state([], records, startRollout=tests)['start']['unfinished']
+    check('not finished: waiting for approval first, then the newest submission first; an approved version is not listed',
+          ([r['name'] for r in u['rows']], u['count'], u['testsUnread']), (['mine', 'wait', 'stale', 'newer', 'refused', 'broke', 'todo', 'fresh'], 8, False))
+    check('the second line: version, who, and the date as a token the browser writes', next(r['line'] for r in u['rows'] if r['name'] == 'wait'), 'v1.0.0 · sam · {date:2026-12-01T00:00:00Z}')
+    got = {r['name']: (r['stateKey'].rsplit('.', 1)[-1], r['step'], r['color'], [k for k in ('resumable', 'openable', 'explained') if r[k] == 'true']) for r in u['rows']}
+    check('each row: its state, the step its button opens, and exactly one button', got, {
+        'wait': ('state-approve', 'approve', 'orange', ['resumable']), 'mine': ('state-approve-mine', 'approve', 'gray', ['openable']),
+        'broke': ('state-failed', 'sandbox', 'red', ['explained']), 'todo': ('state-sandbox', 'sandbox', 'gray', ['resumable']),
+        'fresh': ('state-validate', 'validate', 'gray', ['resumable']), 'refused': ('state-rejected', 'approve', 'red', ['explained']),
+        'newer': ('state-sandbox', 'sandbox', 'gray', ['resumable']), 'stale': ('state-sandbox', 'sandbox', 'gray', ['resumable'])})
+    for k, v in (('approved.version', '0.9.0'), ('approved.digest', OLD), ('approved.metering', 'adapter'), ('approved.usage', 'u')):
+        check(f'an approval that differs in {k} does not finish the version', state([], [rec_('a', '', **{**ok, k: v})], startRollout=ro())['start']['unfinished']['count'], 1)
+    for k in ('rejected.by', 'rejected.at', 'rejected.version', 'rejected.digest', 'rejected.reason'):
+        part = {kk: vv for kk, vv in no.items() if kk != k}
+        check(f'a rejection missing {k} is no rejection', state([], [rec_('a', '', **part)], startRollout=ro())['start']['unfinished']['rows'][0]['stateKey'].rsplit('.', 1)[-1], 'state-sandbox')
+    refused = state([], records, startRollout=None, startRolloutError=[{'code': 403}])['start']['unfinished']
+    by = {r['name']: r for r in refused['rows']}
+    check('test results unreadable: said, and a validated row carries no state and no claim, only Open',
+          (refused['testsUnread'], by['wait']['state'], by['wait']['stateKey'], by['wait']['openable'], by['wait']['resumable'], by['wait']['step']), (True, '', '', 'true', 'false', 'sandbox'))
+    check('test results unreadable: what the record alone says is still said', (by['refused']['stateKey'].rsplit('.', 1)[-1], by['fresh']['stateKey'].rsplit('.', 1)[-1]), ('state-rejected', 'state-validate'))
+    absent = state([], [rec_('a', '')], startRolloutError=[{'code': 404}])['start']['unfinished']
+    check('no test component (404) is not unread', (absent['testsUnread'], absent['rows'][0]['stateKey'].rsplit('.', 1)[-1]), (False, 'state-sandbox'))
+    check('records unreadable: nothing listed here, the one warning says it', state([], None, startRecordsError=[{'code': 403}])['start']['unfinished'], {'rows': [], 'count': 0, 'testsUnread': False})
+    raw = {'startRecords': {'items': [{'metadata': {'name': 'blueprint-record-pg'}, 'data': {'chart.version': '1', 'chart.gate': 'g', 'rejected.reason': 'r', 'other': 'x'}}, {'metadata': {'name': 'kube-root-ca.crt'}}]}}
+    check('the records read keeps only records, and only the keys the list reads', jq(stages['startRecords']['filter'], raw), [{'name': 'pg', 'data': {'chart.version': '1', 'rejected.reason': 'r'}}])
+    check('the test results are read on the start route only, as the caller', (stages['startRollout']['dependsOn']['iterator'], stages['startRollout']['path'], 'endpointRef' in stages['startRollout']),
+          (gate, '/api/v1/namespaces/krateo-system/configmaps/blueprint-rollout', False))
+    ucard = docs[('Card', 'blueprint-start-unfinished')]
+    um = lambda out: [i['resourceRefId'] for i in jq(expr(ucard, 'items'), out)]
+    check('the card draws the list; with unread test results, the warning above it', (um(state([], records, startRollout=tests)), um(state([], records, startRolloutError=[{'code': 500}]))),
+          (['blueprint-start-unfinished-list'], ['blueprint-start-tests-unread', 'blueprint-start-unfinished-list']))
+    ul = docs[('Listy', 'blueprint-start-unfinished-list')]['spec']['widgetData']
+    check('rows: ten to a page, one second line with the date in it, three buttons each with its key and its field',
+          (ul['pagination']['pageSize'], ul['itemTemplate']['subPrimaryText'], 'subSecondaryText' in ul['itemTemplate'], [(a['labelKey'].split('.', 2)[-1], a['visibleWhenKey']) for a in ul['itemTemplate']['rowActions']]),
+          (10, '{line}', False, [('progress.continue', 'resumable'), ('approve-only.open', 'openable'), ('progress.why', 'explained')]))
+    check('every button opens the record at its step', sorted({a['path'] for a in ul['actions']['navigate']}), ['/blueprints/onboard?name=${name}&step=${step}'])
+
+
 def main():
     docs = render()
     ev = docs[('Paragraph', 'blueprint-start-gives-evidence')]['spec']['widgetData']
@@ -75,7 +135,7 @@ def main():
         if installed is not None:
             d['startInstalled'] = installed
         if records is not None:
-            d['startRecords'] = records
+            d['startRecords'] = [r if isinstance(r, dict) else {'name': r, 'data': {}} for r in records]
         d.update(err)
         return jq(ra['spec']['filter'], d)
 
@@ -158,10 +218,17 @@ def main():
     check('denied only when the read was refused', [state(None, [], startInstalledError=[{'code': c}])['start']['denied'] for c in (403, 500)], [True, False])
     check('not shown with a name or a url', (state([inst('a')], [], {'name': 'a'})['start']['show'], state([inst('a')], [], {'url': 'oci://x/y', 'version': '1'})['start']['show']), (False, False))
 
+    if 'startRollout' in stages:
+        unfinished_checks(docs, stages, state, gate, inst)
+    else:
+        check('the chart lists what is not finished', False, True)
+
     page = docs[('Flex', 'page-blueprint-onboard')]
     items = lambda out: [i['resourceRefId'] for i in jq(expr(page, 'items'), out)]
     check('the start page: header, rail, installed, the form, what it gives', items(state([inst('a')], [])),
           ['blueprint-onboard-header', 'blueprint-onboard-rail-register', 'blueprint-start-installed', 'blueprint-start-register-label', 'blueprint-onboard-register', 'blueprint-start-gives'])
+    check('with something unfinished, its card comes before the installed ones', items(state([inst('a')], ['z']))[2:4], ['blueprint-start-unfinished', 'blueprint-start-installed'])
+    check('unreadable records: no unfinished card', 'blueprint-start-unfinished' in items(state([inst('a')], None, startRecordsError=[{'code': 403}])), False)
     check('with a name the page is as before', items(state([], [], {'name': 'a'}))[:3], ['blueprint-onboard-header', 'blueprint-onboard-rail-register', 'blueprint-onboard-register'])
     check('every mounted id is declared', all(i in [r['id'] for r in page['spec']['resourcesRefs']['items']] for i in items(state([inst('a')], []))), True)
 

@@ -585,6 +585,12 @@
         "app.marketplace.install.definitions-installed",
         "app.marketplace.install.operator-installed"
       ],
+      "actions.rest[1].ops[0].errorMessageCases[0].key": "app.marketplace.install.status-denied",
+      "actions.rest[1].ops[0].errorMessageCases[1].key": "app.marketplace.install.status-exists",
+      "actions.rest[1].ops[0].errorMessageCases[2].key": "app.marketplace.install.status-failed",
+      "actions.rest[1].ops[1].errorMessageCases[0].key": "app.marketplace.install.compdef-denied",
+      "actions.rest[1].ops[1].errorMessageCases[1].key": "app.marketplace.install.compdef-exists",
+      "actions.rest[1].ops[1].errorMessageCases[2].key": "app.marketplace.install.compdef-failed",
       "actions.rest[1].successMessage": "app.marketplace.install.success-with-status",
       "actions.rest[2].confirmation.message": "app.marketplace.install.waiting-message",
       "actions.rest[2].confirmation.okLabel": "app.marketplace.install.waiting-ok",
@@ -726,6 +732,9 @@
     },
     "Paragraph/marketplace-detail-no-description": {
       "text": "app.marketplace.detail.no-description"
+    },
+    "Paragraph/marketplace-detail-platform-version": {
+      "text": "app.blueprints.update.version-set-there"
     },
     "Paragraph/marketplace-detail-prereqs": {
       "text": [

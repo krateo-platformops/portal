@@ -85,7 +85,7 @@ controller:
 
 {{/* One colour per state (see THE STATES above), and the colour of a figure that could not be read. */}}
 {{- define "builders.stateColors" -}}
-{failed: red, action: orange, onboard: orange, ready: olive, draft: gray, review: blue, merged: violet, live: green, closed: magenta, unread: orange}
+{failed: red, action: orange, onboard: orange, ready: olive, draft: gray, publishing: blue, review: blue, merged: violet, live: green, closed: magenta, unread: orange}
 {{- end -}}
 
 {{/* The keys every widget of a builder dashboard declares: the page's filter params

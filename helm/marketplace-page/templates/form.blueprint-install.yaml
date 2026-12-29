@@ -74,12 +74,18 @@ spec:
           onSuccessNavigateTo: '/blueprints/${namespace}/${name}'
           successMessage: Blueprint installed, with its status projection
           successMessageKey: app.marketplace.install.success-with-status
-          {{/* The refusal in one plain sentence (MKT-2); what the platform said stays behind the form's Details. */}}
-          {{/* English only: the sentence is chosen at the moment of the refusal from the response, and a */}}
-          {{/* *Key sibling is fixed at render time, so it cannot pick between them. */}}
-          errorMessage: '${ if ((.response.code // 0) == 403 or (.response.reason // "") == "Forbidden") then "You are not allowed to do this here. Ask an administrator for access to this namespace." elif ((.response.code // 0) == 409 or (.response.reason // "") == "AlreadyExists") then "Something with this name already exists in this namespace. Choose another name." elif ((.response.code // 0) == 400 or (.response.code // 0) == 422 or (.response.reason // "") == "Invalid" or (.response.reason // "") == "BadRequest") then "The platform did not accept these values. Check the fields and try again." else "This could not be saved. Try again in a moment." end }'
           ops:
             - resourceRefId: create-status-restaction
+              errorMessageCases:
+                - status: "403"
+                  key: app.marketplace.install.status-denied
+                  fallback: "Nothing was installed: you are not allowed to do this here. Ask an administrator for access to this namespace."
+                - status: "409"
+                  key: app.marketplace.install.status-exists
+                  fallback: "Nothing was installed: a status view with this name is already in this namespace, perhaps left by an earlier attempt. Ask an administrator to delete it, then install again."
+                - status: "4xx"
+                  key: app.marketplace.install.status-failed
+                  fallback: "Nothing was installed: it could not be saved. Check the fields and try again in a moment."
               payload: {}
               {{/* The referenced resource's payload base is merged OVER this op's payload, and its */}}
               {{/* metadata.name is empty — so the RESTAction's name and namespace are set again here, */}}
@@ -89,6 +95,16 @@ spec:
                 - { name: metadata.name, value: '' }
                 - { name: metadata.namespace, value: '' }
             - resourceRefId: create-compdef
+              errorMessageCases:
+                - status: "403"
+                  key: app.marketplace.install.compdef-denied
+                  fallback: "The blueprint was not installed: you are not allowed to do this here. Its status view was created and is left in the namespace. Ask an administrator for access and to delete that view, then install again."
+                - status: "409"
+                  key: app.marketplace.install.compdef-exists
+                  fallback: "The blueprint was not installed: something with this name already exists in this namespace. Its status view was created and is left behind. Ask an administrator to delete it, then choose another name."
+                - status: "4xx"
+                  key: app.marketplace.install.compdef-failed
+                  fallback: "The blueprint was not installed. Its status view was created and is left in the namespace. Ask an administrator to delete it, then install again."
               payload:
                 apiVersion: core.krateo.io/v1alpha1
                 kind: CompositionDefinition

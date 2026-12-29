@@ -42,6 +42,20 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: recordError
+    {{/* MAY THE CALLER OFFER: every offer is one patch of blueprint-rollout, so the access review asks exactly that, as the caller. Only a clear no greys the controls;
+         no answer leaves them usable (the cluster still decides). */}}
+    - name: mayOffer
+      dependsOn:
+        name: ""
+        iterator: '[ { name: (.name // "") } | select(.name != "") ]'
+      continueOnError: true
+      errorKey: mayOfferError
+      access:
+        verb: patch
+        group: ""
+        resource: configmaps
+        namespace: krateo-system
+        name: blueprint-rollout
     - name: rollout
       path: /api/v1/namespaces/krateo-system/configmaps/blueprint-rollout
       verb: GET
@@ -86,6 +100,7 @@ spec:
         stage2BadgeKey: (if $stage >= 2 then "app.blueprint-onboarding.expose.badge-live" else "app.blueprint-onboarding.expose.badge-off" end),
         stage3BadgeKey: (if $stage >= 3 then "app.blueprint-onboarding.expose.badge-live" else "app.blueprint-onboarding.expose.badge-off" end),
         tenantsLineKey: "app.blueprint-onboarding.expose.stage-2-current",
+        goneKey: "{{ include "portal.tenancyKey" (list $ "app.blueprint-onboarding.expose.gone-description") }}",
         # tenants on the Stage 2 list whose namespace is gone (the trial reaper deleted it): kept on the list and in what is written back, because
         # dropping one would be a removal and the guard refuses that; the page says they are no longer present.
         gone: (if $tenantsUnread then [] else ($tenants - [ (.tenantNamespaces // [])[] | .user, (.also // [])[] ] | unique) end),
@@ -94,13 +109,15 @@ spec:
                    elif ($coversApproved | not) then { label: "Not tested for the approved version", at: "" }
                    else { label: ($lt[0]), at: ($lt[2] // "") } end),
         tested: $tested,
-        canStage2: ($known and $tested and $stage == 1),
+        {{/* Stage 2 does not need the list: the person can type the name, and the rollout guard refuses an added name that no namespace carries as its krateo.io/tenant-user label. Stage 3 does (its confirmation counts them). */}}
+        canStage2: ($rec != null and ($rolloutUnread | not) and $tested and $stage == 1),
         canStage3: ($known and $tested and $stage == 2),
+        tenantsUnread: $tenantsUnread,
+        offerDenied: (((.mayOffer | type) == "object") and .mayOffer.allowed == false and .mayOffer.evaluated != false),
         approved: ($ad != ""),
         approvedBy: (if $ad != "" then (($rd["approved.by"] // "") | str) else "" end),
-        why: (if $tenantsUnread and $rec != null and ($rolloutUnread | not) then "The list of tenants could not be read, so its rollout cannot be changed."
-              elif ($known | not) then "This blueprint could not be read, so its rollout cannot be changed."
+        why: (if $rec == null or $rolloutUnread then "This blueprint could not be read, so its rollout cannot be changed."
               elif $ad == "" then "Approve it first."
               elif ($tested | not) then "Pass a sandbox test of the approved version first (step 3)."
               else "" end),
-        whyReason: (if $tenantsUnread and $rec != null and ($rolloutUnread | not) then "tenants" elif ($known | not) then "unread" elif $ad == "" then "approve" elif ($tested | not) then "test" else "" end) }
+        whyReason: (if $rec == null or $rolloutUnread then "unread" elif $ad == "" then "approve" elif ($tested | not) then "test" else "" end) }

@@ -70,23 +70,30 @@ spec:
               message: It counts at once, from the next request of each person.
               messageKey: app.groups.group-bound.remove-when
           {{/* The binding first, then the Role: an interrupted set leaves a Role nobody is bound to, never a binding without its Role. A Role another binding still uses stays. */}}
-          ops:{{ include "access.deletePairOps" (dict "bindingId" "delete-grant-binding" "roleId" "delete-grant-role" "row" true) | nindent 12 }}
+          ops:{{ include "access.deletePairOps" (dict "bindingId" "delete-grant-binding" "roleId" "delete-grant-role" "row" true "words" "app.groups.group-bound") | nindent 12 }}
           loading:
             display: true
   widgetDataTemplate:
   - forPath: dataSource
     expression: '${ [ (.boundTo // [])[] | { primary: .title, primaryKey: .titleKey, primaryParams: .titleParams, secondary: (if .grant == "own" then .name else ((.kind) + (if .namespace != "" then " in " + .namespace else " · whole cluster" end)) end), secondaryKey: (if .grant == "own" then "" elif .namespace != "" then "app.groups.group-bound.in-namespace" else "app.groups.group-bound.cluster-wide" end), secondaryParams: { kind: .kind, namespace: .namespace }, href: .href, groupName: .groupName, namespace: .namespace, bindingName: .bindingName, roleName: .roleName, level: .level, roleShared: .roleShared, removeBlocked: .removeBlocked, removeReasonKey: .removeReasonKey, removeReasonParams: .removeReasonParams } ] }'
+  {{/* Judged in the namespace of a row whose access can be taken away (each such row has been asked in its own namespace): a reference naming another namespace is judged there,
+       and the delete of a person who holds the right only where the grant is would silently not be sent. The name is a placeholder; the row names the objects. */}}
   resourcesRefs:
-    items:
-      - id: delete-grant-binding
-        apiVersion: rbac.authorization.k8s.io/v1
-        resource: rolebindings
-        name: select-a-grant-pair
-        namespace: {{ $.Release.Namespace }}
-        verb: DELETE
-      - id: delete-grant-role
-        apiVersion: rbac.authorization.k8s.io/v1
-        resource: roles
-        name: select-a-grant-pair
-        namespace: {{ $.Release.Namespace }}
-        verb: DELETE
+    items: []
+  resourcesRefsTemplate:
+  - iterator: '${ [ (.boundTo // [])[] | select(.removeBlocked == "false") | { namespace: .namespace } ] | .[0:1] }'
+    template:
+      id: delete-grant-binding
+      apiVersion: rbac.authorization.k8s.io/v1
+      resource: rolebindings
+      name: select-a-grant-pair
+      namespace: '${ .namespace }'
+      verb: DELETE
+  - iterator: '${ [ (.boundTo // [])[] | select(.removeBlocked == "false") | { namespace: .namespace } ] | .[0:1] }'
+    template:
+      id: delete-grant-role
+      apiVersion: rbac.authorization.k8s.io/v1
+      resource: roles
+      name: select-a-grant-pair
+      namespace: '${ .namespace }'
+      verb: DELETE

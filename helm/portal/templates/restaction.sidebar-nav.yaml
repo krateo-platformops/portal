@@ -229,6 +229,23 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: badgesError
+    {{/* ENTRIES THAT NEED MORE THAN THEIR PAGE (`krateo.io/nav-requires: <check>`): a page root may be readable by somebody who cannot read what it lists. Each check
+         of values `nav.accessChecks` is asked of the authorizer for the caller; an entry naming it is left out only on an explicit no. No answer keeps the entry, and the
+         page then says what it could not read. A name that is not configured asks nothing and keeps the entry, and a check no listed page names is not asked. */}}
+    {{- range $check, $ask := .Values.nav.accessChecks }}
+    - name: navCheck_{{ $check | replace "-" "_" }}
+      dependsOn:
+        name: pages
+        iterator: >-
+          [ (.pages // [])[] | select(((.metadata.annotations // {})["krateo.io/nav-requires"] // "") == {{ $check | quote }}) ] | if length > 0 then [ { ask: true } ] else [] end
+      access:
+        verb: {{ $ask.verb | quote }}
+        group: {{ $ask.group | default "" | quote }}
+        resource: {{ $ask.resource | quote }}
+        namespace: {{ $ask.namespace | default "" | quote }}
+      continueOnError: true
+      errorKey: navCheckError_{{ $check | replace "-" "_" }}
+    {{- end }}
   {{/* LINK-ONLY ENTRIES (`krateo.io/nav-link-only: "true"`) — an entry that is a LINK, not a page.
 
        Every other root here is both at once: its `nav-path` becomes the route AND the sidebar
@@ -277,8 +294,14 @@ spec:
       then error("the page roots could not be read (" + ($unread[0] | if type == "object" then ((.code // 0) | tostring) else "no code" end) + ")")
       else (
     ( {{ .Values.nav.groupOrder | toJson }} ) as $groupOrder
+    | ( [
+        {{- range $check, $ask := .Values.nav.accessChecks }}
+        ([ (.navCheck_{{ $check | replace "-" "_" }} // empty) | [ . ] | flatten | .[] | objects ] | if length > 0 and .[0].allowed != true then {{ $check | quote }} else empty end),
+        {{- end }}
+        empty ] ) as $refused
     | [ (.pages // [])[]
       | select(((.metadata.annotations // {})["krateo.io/nav-path"] // "") != "")
+      | select(((.metadata.annotations // {})["krateo.io/nav-requires"] // "") as $need | ($refused | index($need)) == null)
     ] as $roots
     | ( [ ((.badges // []) | if type == "array" then . else [.] end)[] | select(type == "object")
           | { key: ((.metadata.namespace // "") + "/" + (.metadata.name // "")), value: (.status.count // null) }

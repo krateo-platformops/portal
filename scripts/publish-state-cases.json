@@ -1,0 +1,31 @@
+{
+  "about": "When one file of a publish counts as published and what a publish says while it does not. parts: ready/synced are condition statuses (absent = no condition), reason is the Synced reason, generation is metadata.generation, readyObserved/statusObserved are observedGeneration on the Ready condition/on the status, read says the object could not be read. state: published | publishing | waiting | failed.",
+  "cases": [
+    {"name": "Ready True, no generation stated", "parts": [{"ready": "True"}], "published": 1, "state": "published"},
+    {"name": "Ready True for the current generation, on the condition", "parts": [{"ready": "True", "generation": 3, "readyObserved": 3}], "published": 1, "state": "published"},
+    {"name": "Ready True for the current generation, on the status", "parts": [{"ready": "True", "generation": 3, "statusObserved": 3}], "published": 1, "state": "published"},
+    {"name": "number behind, on the condition", "parts": [{"ready": "True", "generation": 3, "readyObserved": 2}], "published": 0, "state": "publishing"},
+    {"name": "number behind, on the status", "parts": [{"ready": "True", "generation": 3, "statusObserved": 2}], "published": 0, "state": "publishing"},
+    {"name": "number behind and Synced False: still publishing, not waiting", "parts": [{"ready": "True", "synced": "False", "generation": 3, "statusObserved": 2}], "published": 0, "state": "publishing"},
+    {"name": "Ready False", "parts": [{"ready": "False"}], "published": 0, "state": "publishing"},
+    {"name": "Synced True without Ready is not published", "parts": [{"synced": "True"}], "published": 0, "state": "publishing"},
+    {"name": "Ready True, another condition False", "parts": [{"ready": "True", "synced": "False"}], "published": 1, "state": "published"},
+    {"name": "all published", "parts": [{"ready": "True", "synced": "True"}, {"ready": "True", "synced": "True"}], "published": 2, "state": "published"},
+    {"name": "not published, no Synced yet", "parts": [{"ready": "True", "synced": "True"}, {}], "published": 1, "state": "publishing"},
+    {"name": "not published, Synced True", "parts": [{"ready": "True", "synced": "True"}, {"synced": "True"}], "published": 1, "state": "publishing"},
+    {"name": "not published, Synced False", "parts": [{"ready": "True", "synced": "True"}, {"synced": "False"}], "published": 1, "state": "waiting"},
+    {"name": "a collision in the middle: one refused, one not reconciled yet", "parts": [{"ready": "True", "synced": "True"}, {"synced": "False"}, {}], "published": 1, "state": "publishing"},
+    {"name": "one refused, one with Synced True", "parts": [{"synced": "False"}, {"synced": "True"}], "published": 0, "state": "publishing"},
+    {"name": "every file refused", "parts": [{"synced": "False"}, {"synced": "False"}], "published": 0, "state": "waiting"},
+    {"name": "the last one refused", "parts": [{"ready": "True", "synced": "True"}, {"ready": "True", "synced": "True"}, {"synced": "False"}], "published": 2, "state": "waiting"},
+    {"name": "a part not read (not-found) is never published", "parts": [{"ready": "True", "synced": "True"}, {"read": "not-found"}], "published": 1, "state": "publishing"},
+    {"name": "one refused beside a part not read (not-found)", "parts": [{"synced": "False"}, {"read": "not-found"}], "published": 0, "state": "publishing"},
+    {"name": "a part not read (forbidden) is never published", "parts": [{"ready": "True", "synced": "True"}, {"read": "forbidden"}], "published": 1, "state": "publishing"},
+    {"name": "one refused beside a part not read (forbidden)", "parts": [{"synced": "False"}, {"read": "forbidden"}], "published": 0, "state": "publishing"},
+    {"name": "a part not read (error) is never published", "parts": [{"ready": "True", "synced": "True"}, {"read": "error"}], "published": 1, "state": "publishing"},
+    {"name": "one refused beside a part not read (error)", "parts": [{"synced": "False"}, {"read": "error"}], "published": 0, "state": "publishing"},
+    {"name": "a blocking reason: failed", "parts": [{"ready": "True", "synced": "True"}, {"synced": "False", "reason": "MadeUpBlocked"}], "published": 1, "state": "failed", "blockingReasons": ["MadeUpBlocked"]},
+    {"name": "another reason than the blocking one: waiting", "parts": [{"ready": "True", "synced": "True"}, {"synced": "False", "reason": "MadeUp"}], "published": 1, "state": "waiting", "blockingReasons": ["MadeUpBlocked"]},
+    {"name": "a blocking reason on a published file says nothing", "parts": [{"ready": "True", "synced": "True"}, {"ready": "True", "synced": "False", "reason": "MadeUpBlocked"}], "published": 2, "state": "published", "blockingReasons": ["MadeUpBlocked"]}
+  ]
+}

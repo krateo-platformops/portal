@@ -196,10 +196,10 @@ def main():
     check('banner: the sentence says these are the blueprints the team added', docs[('Alert', 'blueprints-onboard-alert')]['spec']['widgetData']['titleKey'], 'app.blueprints.onboard.banner-added')
     unread = {'rolloutUnread': True, 'rolloutCause': 'denied', 'notOnboarded': 2}
     shown = lambda d: [i['resourceRefId'] for i in jq(expr(banner, 'items'), d)]
-    key_of = lambda rid: docs[('Alert', rid.replace('blueprints-', 'blueprints-', 1))]['spec']['widgetData']['descriptionKey']
-    check('banner: a failed rollout read shows its one sentence instead of the onboarding notice, by cause', (shown(unread), shown(dict(unread, rolloutCause='unreachable')), shown(dict(unread, rolloutCause='unexpected'))),
-          (['blueprints-rollout-unread-denied'], ['blueprints-rollout-unread-failed'], ['blueprints-rollout-unread-failed']))
-    check('banner: each cause names its own sentence', (key_of('blueprints-rollout-unread-denied'), key_of('blueprints-rollout-unread-failed')), ('app.blueprints.rollout-unread.body-denied', 'app.blueprints.rollout-unread.body-failed'))
+    check('banner: a failed rollout read shows its one sentence instead of the onboarding notice; a role that may not read the records sees neither',
+          (shown(unread), shown(dict(unread, rolloutCause='unreachable')), shown(dict(unread, rolloutCause='unexpected'))),
+          ([], ['blueprints-rollout-unread-failed'], ['blueprints-rollout-unread-failed']))
+    check('banner: the sentence has its catalog key', docs[('Alert', 'blueprints-rollout-unread-failed')]['spec']['widgetData']['descriptionKey'], 'app.blueprints.rollout-unread.body-failed')
     check('banner: the count is a parameter of one catalog message', jq(expr(docs[('Alert', 'blueprints-onboard-alert')], 'titleParams'), {'notOnboarded': 2}), {'count': 2})
 
     # tiles
@@ -216,6 +216,12 @@ def main():
     check('tiles: a blueprint whose controller is waking up can be used (Create on, no Not-ready action); one that is still being set up stays Not ready',
           {r['name']: (r['creatable'], r['notCreatable'], [f for f in flags_w if r[f] == 'true']) for r in wrows},
           {'wake': ('true', 'false', []), 'wait': ('false', 'true', ['nrInstalling'])})
+    vrows = jq(expr(grid, 'dataSource'), {'cards': [
+        {'metadata': {'name': 'v', 'namespace': 'n'}, 'version': '1.4.2', 'readyState': 'ready'},
+        {'metadata': {'name': 'none', 'namespace': 'n'}, 'version': '', 'readyState': 'ready'},
+        {'metadata': {'name': 'gone', 'namespace': 'n'}, 'readyState': 'ready'}]})
+    check('tiles: the version badge is "v<version>", and nothing (not a bare "v") for a definition without a version',
+          (grid['spec']['widgetData']['itemTemplate']['subPrimaryText'], [r['versionLine'] for r in vrows]), ('{versionLine}', ['v1.4.2', '', '']))
     acts = grid['spec']['widgetData']['itemTemplate']['rowActions']
     chip = jq(expr(grid, 'dataSource'), {'cards': [
         {'metadata': {'name': 'a', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'origin': 'added', 'cert': 'approved', 'stage': 'Stage 3 · All tenants'},
@@ -255,7 +261,7 @@ def main():
 
     check('stage line is keyed with its numbers; no stage, only the namespace (BP-2)', [(r['detail'], r['detailKey'], r['detailParams']['count']) for r in out_rows],
           [('n · Stage 2 · 3 tenants', 'app.blueprints.stage.selected-line', 3), ('n', '', 0), ('n', '', 0)])
-    check('tiles: a primary Create, then a disabled Not ready per class', [(a['label'], a.get('visibleWhenKey') == a.get('disabledWhenKey')) for a in acts][:3], [('Create', False), ('Not ready', True), ('Not ready', True)])
+    check('tiles: a primary Create, its greyed twin, then a disabled Not ready per class', [(a['label'], a.get('visibleWhenKey') == a.get('disabledWhenKey')) for a in acts][:3], [('Create', False), ('Create', True), ('Not ready', True)])
     codes = {'chart': 'ChartUnreadable', 'controller': 'ControllerNotRunning', 'other': 'SomethingNew'}
     cls_rows = jq(expr(grid, 'dataSource'), {'cards': [
         {'metadata': {'name': 'c', 'namespace': 'n'}, 'version': '1', 'readyState': 'failed', 'readyCode': 'ChartUnreadable', 'readyCodeStatus': 'False'},
@@ -269,12 +275,53 @@ def main():
     flags = ['nrChart', 'nrController', 'nrInstalling', 'nrUnobserved', 'nrPaused', 'nrOther']
     check('each not-ready tile lands in exactly one reason class by its Ready reason code and status (a chart code under Ready/True is not a chart failure); Ready in none', {r['name']: [f for f in flags if r[f] == 'true'] for r in cls_rows},
           {'c': ['nrChart'], 'k': ['nrController'], 'i': ['nrInstalling'], 'u': ['nrUnobserved'], 'p': ['nrPaused'], 'o': ['nrOther'], 'r': [], 'x': ['nrOther']})
-    keys = {a['visibleWhenKey']: a['disabledReasonKey'] for a in acts[1:]}
+    keys = {a['visibleWhenKey']: a['disabledReasonKey'] for a in acts if a.get('visibleWhenKey', '').startswith('nr')}
     check('one disabled action per class, each with its own catalog key (Italian works); an unknown code keeps the general sentence', keys,
           {'nrChart': 'app.blueprints.notready.reason-chart', 'nrController': 'app.blueprints.notready.reason-controller', 'nrInstalling': 'app.blueprints.notready.reason-installing',
            'nrUnobserved': 'app.blueprints.notready.reason-unobserved', 'nrPaused': 'app.blueprints.notready.reason-paused', 'nrOther': 'app.blueprints.notready.reason'})
     check('no action passes core-provider\u0027s English text as the reason', any('ValueKey' in k for a in acts for k in a), False)
     check('tiles: every disabled action says why, keyed', all(bool(a.get('disabledReason')) and bool(a.get('disabledReasonKey')) for a in acts[1:]), True)
+
+    # WHERE THE CALLER MAY CREATE: the portal chart's blueprints-cards, over what its access reads answer.
+    cards = render(os.path.join(ROOT, 'helm', 'portal'))[('RESTAction', 'blueprints-cards')]['spec']['filter']
+    cds = [{'metadata': {'name': n, 'namespace': 'shared'}, 'readyState': 'ready', 'origin': 'added', 'resource': n} for n in ('db', 'web')]
+
+    def reads(spaces, anywhere=(), may=(), unanswered=()):
+        return {'compdefs': cds, 'namespaces': list(spaces),
+                'clusterAccess': [{'resource': c['resource'], 'allowed': c['resource'] in anywhere} for c in cds],
+                'nsAccess': [{'resource': c['resource'], 'namespace': n, 'allowed': (c['resource'], n) in may}
+                             for c in cds if c['resource'] not in anywhere for n in spaces if (c['resource'], n) not in unanswered]}
+
+    def view(data, projects=''):
+        out = jq(cards, dict(data, projects=projects) if projects else data)
+        return [(c['metadata']['name'], c['nowhere']) for c in out['cards']], out['chosenEmpty'], out['chosenPlatform']
+
+    member = reads(['team-a'], may=[('web', 'team-a')])
+    check('member: what can be created nowhere is marked', view(member)[0], [('db', True), ('web', False)])
+    check('member, own namespace chosen: what can be created THERE, wherever it is defined', view(member, 'team-a'), ([('web', False)], False, False))
+    check('member, another namespace chosen (the definitions\' own): nothing, and the page says so', view(member, 'shared'), ([], True, False))
+    check('member, Platform chosen: nothing, the platform sentence', view(member, '~platform'), ([], True, True))
+    check('rights nowhere', view(reads([]))[0], [('db', True), ('web', True)])
+    admin = reads(['krateo-system', 'team-a'], anywhere=('db', 'web'))
+    check('administrator: every blueprint in a chosen namespace and under Platform', [view(admin, p)[0] for p in ('team-a', '~platform')], [[('db', False), ('web', False)]] * 2)
+    check('the answer carries no list of namespaces per card', [k for c in jq(cards, admin)['cards'] for k in c if k in ('createIn', 'may', 'resource')], [])
+    silent = [('no access stage answered', {'compdefs': cds}),
+              ('the namespaces could not be read', dict(member, namespacesError=[{'code': 500}])),
+              ('one check unanswered', reads(['team-a'], unanswered=[('db', 'team-a'), ('web', 'team-a')]))]
+    for label, data in silent:
+        check(f'no answer greys and hides nothing: {label}', [view(data), view(data, 'team-a')[:2]], [([('db', False), ('web', False)], False, False), ([('db', False), ('web', False)], False)])
+    check('a chosen namespace with a search that matches nothing keeps the search\'s own state', jq(cards, dict(member, projects='shared', q='zzz'))['chosenEmpty'], False)
+    check('no blueprint read at all is not "nothing can be created"', jq(cards, {'compdefs': [], 'projects': 'team-a'})['chosenEmpty'], False)
+
+    results = docs[('Flex', 'blueprints-results')]
+    ids = lambda d: [i['resourceRefId'] for i in jq(expr(results, 'items'), d)]
+    check('the empty view: sentence and way out; Platform has its own sentence', (ids({'chosenEmpty': True, 'chosenPlatform': False, 'cards': []}), ids({'chosenEmpty': True, 'chosenPlatform': True, 'cards': []})),
+          (['blueprints-ns-empty', 'blueprints-ns-all-box'], ['blueprints-platform-empty', 'blueprints-ns-all-box']))
+    check('the Platform sentence asks nobody for access', 'subTitle' in docs[('Result', 'blueprints-platform-empty')]['spec']['widgetData'], False)
+    check('"Show all namespaces" names projects empty, so the menu\'s choice is not carried onto it', docs[('Button', 'blueprints-ns-all')]['spec']['widgetData']['actions']['navigate'][0]['path'], '/blueprints?projects=')
+    tile = jq(expr(grid, 'dataSource'), {'cards': [{'metadata': {'name': 'db', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'nowhere': True},
+                                                  {'metadata': {'name': 'web', 'namespace': 'n'}, 'version': '1', 'readyState': 'ready', 'nowhere': False}]})
+    check('tiles: Create greyed with its reason where nothing can be created', [(r['creatable'], r['nowhere']) for r in tile], [('false', 'true'), ('true', 'false')])
 
     print('FAIL' if bad else 'ok', f'({len(bad)} failure(s))')
     return len(bad)

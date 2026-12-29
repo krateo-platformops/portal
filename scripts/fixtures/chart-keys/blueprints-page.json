@@ -21,10 +21,12 @@
     "Descriptions/descriptions-blueprint-detail-info items": [
       "app.blueprints.detail.fact-compositions-unread",
       "app.blueprints.detail.inputs-title",
+      "app.blueprints.detail.versions-approved-label",
       "app.blueprints.detail.versions-digest",
       "app.blueprints.detail.versions-held",
       "app.blueprints.detail.versions-installed",
       "app.blueprints.detail.versions-latest",
+      "app.blueprints.detail.versions-new-line",
       "app.blueprints.detail.versions-pending",
       "app.blueprints.detail.versions-served-line",
       "app.blueprints.detail.versions-served-only",
@@ -174,6 +176,9 @@
       "app.blueprints.detail.uninstall-title",
       "app.blueprints.detail.update-version-description",
       "app.blueprints.detail.update-version-title",
+      "app.blueprints.detail.upgrade-policy-automatic",
+      "app.blueprints.detail.upgrade-policy-manual",
+      "app.blueprints.detail.upgrade-policy-paused",
       "app.blueprints.detail.verdict-blocked",
       "app.blueprints.detail.verdict-definitions",
       "app.blueprints.detail.verdict-definitions-unchecked",
@@ -191,6 +196,15 @@
       "app.blueprints.detail.verdict-ready",
       "app.blueprints.detail.verdict-unknown",
       "app.blueprints.detail.verdict-unobserved",
+      "app.blueprints.update.confirm-manual",
+      "app.blueprints.update.confirm-move",
+      "app.blueprints.update.confirm-move-unread",
+      "app.blueprints.update.confirm-no-way-back",
+      "app.blueprints.update.confirm-paused",
+      "app.blueprints.update.confirm-title",
+      "app.blueprints.update.confirm-title-waiting",
+      "app.blueprints.update.ok",
+      "app.blueprints.update.waiting-ok",
       "app.compositions.details.written-by",
       "app.marketplace.detail.label-registry",
       "app.marketplace.detail.registry-self-declared",
@@ -535,10 +549,6 @@
       "description": "app.blueprints.onboard.banner-detail",
       "title": "app.blueprints.onboard.banner-added"
     },
-    "Alert/blueprints-rollout-unread-denied": {
-      "description": "app.blueprints.rollout-unread.body-denied",
-      "title": "app.blueprints.rollout-unread.title"
-    },
     "Alert/blueprints-rollout-unread-failed": {
       "description": "app.blueprints.rollout-unread.body-failed",
       "title": "app.blueprints.rollout-unread.title"
@@ -574,24 +584,12 @@
       "label": "app.blueprints.detail.open-onboarding"
     },
     "Button/blueprint-detail-update-header": {
-      "actions.rest[0].successMessage": "app.blueprints.update.updated",
-      "label": "app.blueprints.update.to-latest"
-    },
-    "Button/blueprint-detail-update-header-waiting": {
-      "actions.rest[0].confirmation.message": "app.blueprints.update.waiting-message",
-      "actions.rest[0].confirmation.okLabel": "app.blueprints.update.waiting-ok",
-      "actions.rest[0].confirmation.title": "app.blueprints.update.waiting-title",
+      "actions.rest[0].confirmation.okLabel": "app.blueprints.update.ok",
       "actions.rest[0].successMessage": "app.blueprints.update.updated",
       "label": "app.blueprints.update.to-latest"
     },
     "Button/blueprint-detail-update-latest": {
-      "actions.rest[0].successMessage": "app.blueprints.update.updated",
-      "label": "app.blueprints.update.to-latest"
-    },
-    "Button/blueprint-detail-update-latest-waiting": {
-      "actions.rest[0].confirmation.message": "app.blueprints.update.waiting-message",
-      "actions.rest[0].confirmation.okLabel": "app.blueprints.update.waiting-ok",
-      "actions.rest[0].confirmation.title": "app.blueprints.update.waiting-title",
+      "actions.rest[0].confirmation.okLabel": "app.blueprints.update.ok",
       "actions.rest[0].successMessage": "app.blueprints.update.updated",
       "label": "app.blueprints.update.to-latest"
     },
@@ -606,6 +604,9 @@
     },
     "Button/blueprints-empty-marketplace": {
       "label": "app.blueprints.empty.browse"
+    },
+    "Button/blueprints-ns-all": {
+      "label": "app.blueprints.chosen.all"
     },
     "Button/blueprints-onboard-review": {
       "label": "app.blueprints.onboard.review"
@@ -688,18 +689,20 @@
     },
     "Listy/blueprints-grid": {
       "itemTemplate.rowActions[0].label": "app.blueprints.actions.create",
-      "itemTemplate.rowActions[1].disabledReason": "app.blueprints.notready.reason-chart",
-      "itemTemplate.rowActions[1].label": "app.blueprints.notready.label",
-      "itemTemplate.rowActions[2].disabledReason": "app.blueprints.notready.reason-controller",
+      "itemTemplate.rowActions[1].disabledReason": "app.blueprints.create.nowhere",
+      "itemTemplate.rowActions[1].label": "app.blueprints.actions.create",
+      "itemTemplate.rowActions[2].disabledReason": "app.blueprints.notready.reason-chart",
       "itemTemplate.rowActions[2].label": "app.blueprints.notready.label",
-      "itemTemplate.rowActions[3].disabledReason": "app.blueprints.notready.reason-installing",
+      "itemTemplate.rowActions[3].disabledReason": "app.blueprints.notready.reason-controller",
       "itemTemplate.rowActions[3].label": "app.blueprints.notready.label",
-      "itemTemplate.rowActions[4].disabledReason": "app.blueprints.notready.reason-unobserved",
+      "itemTemplate.rowActions[4].disabledReason": "app.blueprints.notready.reason-installing",
       "itemTemplate.rowActions[4].label": "app.blueprints.notready.label",
-      "itemTemplate.rowActions[5].disabledReason": "app.blueprints.notready.reason-paused",
+      "itemTemplate.rowActions[5].disabledReason": "app.blueprints.notready.reason-unobserved",
       "itemTemplate.rowActions[5].label": "app.blueprints.notready.label",
-      "itemTemplate.rowActions[6].disabledReason": "app.blueprints.notready.reason",
-      "itemTemplate.rowActions[6].label": "app.blueprints.notready.label"
+      "itemTemplate.rowActions[6].disabledReason": "app.blueprints.notready.reason-paused",
+      "itemTemplate.rowActions[6].label": "app.blueprints.notready.label",
+      "itemTemplate.rowActions[7].disabledReason": "app.blueprints.notready.reason",
+      "itemTemplate.rowActions[7].label": "app.blueprints.notready.label"
     },
     "PageHeader/blueprint-create-page-header": {
       "subtitle": [
@@ -795,11 +798,11 @@
         "app.blueprints.detail.inputs-foot-inferred"
       ]
     },
+    "Paragraph/blueprint-detail-platform-version": {
+      "text": "app.blueprints.update.version-set-there"
+    },
     "Paragraph/blueprint-detail-update-none": {
       "text": "app.blueprints.update.none"
-    },
-    "Paragraph/blueprint-detail-update-note": {
-      "text": "app.blueprints.update.note"
     },
     "Paragraph/blueprint-detail-verdict-meaning": {
       "text": []
@@ -825,6 +828,13 @@
         "app.blueprints.empty.title",
         "app.blueprints.empty.title-user"
       ]
+    },
+    "Result/blueprints-ns-empty": {
+      "subTitle": "app.blueprints.chosen.ask",
+      "title": "app.blueprints.chosen.empty"
+    },
+    "Result/blueprints-platform-empty": {
+      "title": "app.blueprints.chosen.empty-platform"
     },
     "Result/blueprints-refused-state": {
       "subTitle": [

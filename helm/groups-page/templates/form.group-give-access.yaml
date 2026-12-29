@@ -86,10 +86,25 @@ spec:
               fallback: This group already has access given this way in that namespace. Remove it first to give a different one.
           loading:
             display: true
+          {{/* A SET SAYS THE FAILED OP'S OWN WORDS, never the action's: each write carries its sentences. A refused binding says the role is already written; pressing again
+               accepts that role (409) and writes the binding. */}}
           ops:
             - resourceRefId: create-role
               when: ""
               okStatuses: ["409"]
+              errorMessage: The access could not be given.
+              errorMessageKey: app.groups.group-access.error
+              errorMessageCases:
+                - status: "403"
+                  key: app.groups.group-access.denied-roles
+                  params:
+                    namespace: '${ .json.targetNamespace // "" }'
+                  fallback: You may not create roles in that namespace. Nothing was changed.
+                - status: "404"
+                  key: app.groups.group-access.no-namespace
+                  params:
+                    namespace: '${ .json.targetNamespace // "" }'
+                  fallback: That namespace does not exist. Nothing was changed.
               payload:
                 apiVersion: rbac.authorization.k8s.io/v1
                 kind: Role
@@ -105,6 +120,8 @@ spec:
                   value: ""
             - resourceRefId: create-role-different
               when: ""
+              errorMessage: The access could not be given.
+              errorMessageKey: app.groups.group-access.error
               errorMessageCases:
                 - status: "409"
                   key: app.groups.group-access.role-different
@@ -112,6 +129,16 @@ spec:
                     namespace: '${ .json.targetNamespace // "" }'
                     name: ""
                   fallback: The role {name} in {namespace} already exists with different rights than this level. Nothing was given. Ask an administrator to check it.
+                - status: "403"
+                  key: app.groups.group-access.denied-roles
+                  params:
+                    namespace: '${ .json.targetNamespace // "" }'
+                  fallback: You may not create roles in that namespace. Nothing was changed.
+                - status: "404"
+                  key: app.groups.group-access.no-namespace
+                  params:
+                    namespace: '${ .json.targetNamespace // "" }'
+                  fallback: That namespace does not exist. Nothing was changed.
               payload:
                 apiVersion: rbac.authorization.k8s.io/v1
                 kind: Role
@@ -127,6 +154,8 @@ spec:
                   value: ""
             - resourceRefId: create-role-unreadable
               when: ""
+              errorMessage: The access could not be given.
+              errorMessageKey: app.groups.group-access.error
               errorMessageCases:
                 - status: "409"
                   key: app.groups.group-access.role-unreadable
@@ -134,6 +163,16 @@ spec:
                     namespace: '${ .json.targetNamespace // "" }'
                     name: ""
                   fallback: The role {name} in {namespace} already exists, and this page could not read it to compare its rights with this level. Nothing was given. Ask an administrator to check it.
+                - status: "403"
+                  key: app.groups.group-access.denied-roles
+                  params:
+                    namespace: '${ .json.targetNamespace // "" }'
+                  fallback: You may not create roles in that namespace. Nothing was changed.
+                - status: "404"
+                  key: app.groups.group-access.no-namespace
+                  params:
+                    namespace: '${ .json.targetNamespace // "" }'
+                  fallback: That namespace does not exist. Nothing was changed.
               payload:
                 apiVersion: rbac.authorization.k8s.io/v1
                 kind: Role
@@ -148,6 +187,24 @@ spec:
                 - name: metadata.name
                   value: ""
             - resourceRefId: create-rolebinding
+              errorMessage: The access could not be given.
+              errorMessageKey: app.groups.group-access.error
+              errorMessageCases:
+                - status: "403"
+                  key: app.groups.group-access.denied-rolebindings
+                  params:
+                    namespace: '${ .json.targetNamespace // "" }'
+                  fallback: You may not create role bindings in that namespace. The role was created but is not bound to the group yet.
+                - status: "404"
+                  key: app.groups.group-access.no-namespace
+                  params:
+                    namespace: '${ .json.targetNamespace // "" }'
+                  fallback: That namespace does not exist. Nothing was changed.
+                - status: "409"
+                  key: app.groups.group-access.exists
+                  params:
+                    namespace: '${ .json.targetNamespace // "" }'
+                  fallback: This group already has access given this way in that namespace. Remove it first to give a different one.
               payload:
                 apiVersion: rbac.authorization.k8s.io/v1
                 kind: RoleBinding

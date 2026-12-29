@@ -64,6 +64,7 @@ spec:
         - { name: 'data["rejected.reason"]', value: '${ (.json.reason // "") | gsub("^\\s+|\\s+$"; "") }' }
         - { name: 'data["rejected.at"]', value: '${ now | todate }' }
   widgetDataTemplate:
+  {{- include "blueprint-onboarding.deniedForm" (dict "flag" ".denied.patch" "text" "Changing this blueprint’s record needs a permission you don’t have." "key" "app.blueprint-onboarding.record.denied") | nindent 2 }}
   - forPath: actions.rest[0].payload
     expression: '${ { data: (.approval.rejectBase // {}) } + {{ include "blueprint.rvMeta" . }} }'
   - forPath: actions.rest[0].onSuccessNavigateTo

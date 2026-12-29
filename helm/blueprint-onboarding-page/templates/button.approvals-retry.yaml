@@ -1,0 +1,34 @@
+{{/* Retry: reads the approvals again (a GET of the RESTAction, which refreshes the page). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: approvals-retry
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: []
+  identityContext: [username, groups]
+  apiRef:
+    name: approvals-waiting
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Retry
+    labelKey: app.common.action.retry
+    type: default
+    icon: fa-rotate-right
+    clickActionId: again
+    actions:
+      rest:
+        - id: again
+          type: rest
+          resourceRefId: approvals-read
+          headers: []
+  resourcesRefs:
+    items:
+      - id: approvals-read
+        apiVersion: templates.krateo.io/v1
+        name: approvals-waiting
+        namespace: {{ $.Values.namespace }}
+        resource: restactions
+        verb: GET

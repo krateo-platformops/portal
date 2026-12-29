@@ -560,6 +560,13 @@ case "${MODE:?MODE is required}" in
     publish_status || true
     ;;
   builtin)
+    # FIRST FILL (the Job of the release, FIRST_FILL=true): an API server that does not answer at all ends it 0, so that a catalog does not hold the
+    # installation. Nothing is written, the page says the list has not been read, and the CronJob keeps failing until the server answers.
+    # Any answer, a refusal included, goes on and fails as it always did.
+    if [ "${FIRST_FILL:-}" = true ] && ! kubectl get --raw /version > /dev/null; then
+      echo "built-in channel: the first fill could not reach the API server and ends without filling the parts; the scheduled run tries again" >&2
+      exit 0
+    fi
     # Alone (the channel's own Job and CronJob) a failure the run cannot recover from, such as an API server that does not answer, FAILS the run: the Job shows
     # it. (Inside MODE=all it stays guarded: the registries' run does not fail because of the built-in one.)
     set +e

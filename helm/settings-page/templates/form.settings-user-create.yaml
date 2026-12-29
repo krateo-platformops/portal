@@ -48,12 +48,12 @@ spec:
           headers:
             - 'Content-Type: application/json'
           onSuccessNavigateTo: '/settings/users/created/${username}?created=1'
-          errorMessage: The invitation could not be created.
-          errorMessageKey: app.settings.invite.error
           loading:
             display: true
           ops: &inviteOps
             - resourceRefId: create-invitation
+              errorMessage: The invitation could not be created.
+              errorMessageKey: app.settings.invite.error
               payload:
                 apiVersion: identity.krateo.io/v1alpha1
                 kind: AccountInvitation
@@ -74,16 +74,27 @@ spec:
           headers:
             - 'Content-Type: application/json'
           onSuccessNavigateTo: '/settings/users/created/${username}?created=1'
-          errorMessage: The earlier invitation for this name is still being withdrawn. Try again in a moment.
-          errorMessageKey: app.settings.invite.replace-conflict
           loading:
             display: true
           ops:
             - resourceRefId: delete-invitation
+              {{/* Already gone is as wanted: after a create that failed, sending again must not stop on the invitation it withdrew. */}}
+              okStatuses: ["404"]
+              errorMessageCases:
+                - status: "4xx"
+                  key: app.settings.invite.replace-withdraw-failed
+                  fallback: "The earlier invitation was not withdrawn and no new one was sent. Nothing changed. Try again, or ask someone allowed to invite people."
               payloadToOverride:
                 - { name: metadata.name,      value: '${ .json.replaces }' }
                 - { name: metadata.namespace, value: '{{ $.Values.users.invitationNamespace }}' }
             - resourceRefId: create-invitation
+              errorMessageCases:
+                - status: "409"
+                  key: app.settings.invite.replace-conflict
+                  fallback: The earlier invitation for this name is still being withdrawn. Try again in a moment.
+                - status: "4xx"
+                  key: app.settings.invite.replace-create-failed
+                  fallback: "The earlier invitation was withdrawn, but the new one was not created: this person has no invitation now. Invite them again, or ask someone allowed to invite people."
               payload:
                 apiVersion: identity.krateo.io/v1alpha1
                 kind: AccountInvitation
@@ -262,8 +273,6 @@ spec:
             - 'Content-Type: application/json'
           successMessage: User created — they can sign in with the username and password you set
           successMessageKey: app.settings.user-create.success
-          errorMessage: "Create failed — a 409 means that username is already taken; pick another"
-          errorMessageKey: app.settings.user-create.error
           onSuccessNavigateTo: '/settings/users/created/${username}?created=1'
           loading:
             display: true
@@ -282,6 +291,9 @@ spec:
                 - status: "403"
                   key: app.settings.user-create.error-denied
                   fallback: You’re not allowed to create users.
+                - status: "4xx"
+                  key: app.settings.user-create.error-password
+                  fallback: "The account was not created and nothing was stored. Try again in a moment."
               payload:
                 apiVersion: v1
                 kind: Secret
@@ -305,7 +317,8 @@ spec:
                   key: app.settings.user-create.error-user-denied
                   fallback: "You’re not allowed to create users. The password was stored as the Secret {username}-password; delete it, or ask an administrator."
                   params: { username: '${ .json.username }' }
-                - key: app.settings.user-create.error-stored
+                - status: "4xx"
+                  key: app.settings.user-create.error-stored
                   fallback: "The password was stored, but the account wasn’t created. Delete the Secret {username}-password, then try again."
                   params: { username: '${ .json.username }' }
               payload:
@@ -337,8 +350,6 @@ spec:
             - 'Content-Type: application/json'
           successMessage: User created — they can sign in with the username and password you set
           successMessageKey: app.settings.user-create.success
-          errorMessage: "Create failed — a 409 means that username is already taken; pick another"
-          errorMessageKey: app.settings.user-create.error
           onSuccessNavigateTo: '/settings/users/created/${username}?created=1'
           loading:
             display: true

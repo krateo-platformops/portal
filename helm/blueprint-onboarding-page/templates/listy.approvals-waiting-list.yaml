@@ -1,0 +1,43 @@
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: approvals-waiting-list
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: []
+  identityContext: [username, groups]
+  apiRef:
+    name: approvals-waiting
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    pagination:
+      pageSize: 10
+    itemTemplate:
+      rowActionsDisplay: buttons
+      primaryText: '{name}'
+      {{- /* One line, "v · who · date": the date is a {date:<ISO>} token, written by the browser in the reader's language. */}}
+      subPrimaryText: '{line}'
+      {{- /* Only the caller's own submission has a note, and no button. */}}
+      secondaryText: '{note}'
+      secondaryTextAsTag: true
+      secondaryTextKeyField: noteKey
+      reserveActionSlot: true
+      rowActions:
+        - actionId: check
+          label: Check
+          labelKey: app.blueprint-onboarding.waiting.check
+          type: default
+          visibleWhenKey: checkable
+    actions:
+      navigate:
+        - id: check
+          type: navigate
+          path: /blueprints/onboard?name=${name}&step=${step}
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ .rows // [] }'
+  resourcesRefs:
+    items: []

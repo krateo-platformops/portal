@@ -15,6 +15,8 @@ spec:
     name: blueprint-onboard-state
     namespace: {{ $.Values.namespace }}
   widgetData:
+    {{/* Shown only while the button is locked for a missing permission (disabled, disabledReasonKey below). */}}
+    disabledReason: Changing this blueprint’s record needs a permission you don’t have.
     label: Submit again
     labelKey: app.blueprint-onboarding.reject.again
     type: default
@@ -41,8 +43,7 @@ spec:
   widgetDataTemplate:
   - forPath: actions.rest[0].payload
     expression: '${ { data: { "rejected.by": null, "rejected.at": null, "rejected.version": null, "rejected.digest": null, "rejected.reason": null, "chart.by": (.username // "") } } + {{ include "blueprint.rvMeta" . }} }'
-  - forPath: disabled
-    expression: '${ (.username // "") == "" }'
+  {{- include "blueprint-onboarding.deniedButton" (dict "flag" ".denied.patch" "key" "app.blueprint-onboarding.record.denied" "also" "(.username // \"\") == \"\"") | nindent 2 }}
   resourcesRefs:
     items: []
   resourcesRefsTemplate:

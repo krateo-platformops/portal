@@ -19,20 +19,11 @@ spec:
     items:
       - resourceRefId: blueprint-detail-update-latest
       - resourceRefId: blueprint-detail-update-preview
-  widgetDataTemplate:
-    - forPath: items
-      expression: '${ [ { resourceRefId: (if (.latestWaiting // false) then "blueprint-detail-update-latest-waiting" else "blueprint-detail-update-latest" end) }, { resourceRefId: "blueprint-detail-update-preview" } ] }'
   resourcesRefs:
     items:
       - id: blueprint-detail-update-latest
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: blueprint-detail-update-latest
-        namespace: {{ $.Values.namespace }}
-        resource: buttons
-        verb: GET
-      - id: blueprint-detail-update-latest-waiting
-        apiVersion: widgets.templates.krateo.io/v1beta1
-        name: blueprint-detail-update-latest-waiting
         namespace: {{ $.Values.namespace }}
         resource: buttons
         verb: GET

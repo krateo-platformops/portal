@@ -210,7 +210,7 @@ def check_a_refusal_is_one_plain_sentence(chart):
              ({'code': 400, 'reason': 'BadRequest', 'message': 'SENTINEL'}, 'did not accept'),
              ({'code': 500, 'reason': 'InternalError', 'message': 'SENTINEL dial tcp 10.0.0.1:443'}, 'Try again'),
              ({'message': 'SENTINEL'}, 'Try again')]
-    for action in form:
+    for action in [a for a in form if not a.get('ops')]:
         expr = action['errorMessage']
         for response, want in cases:
             got = tbi.jq(expr[2:-1], {'json': {}, 'response': response})
@@ -218,7 +218,10 @@ def check_a_refusal_is_one_plain_sentence(chart):
                 f.append(f'{action["id"]} {response.get("code")}: {got!r} lacks {want!r}')
             if 'SENTINEL' in got:
                 f.append(f'{action["id"]} {response.get("code")}: the server text reached the sentence: {got!r}')
-    expect(f, 'every writer carries it (the plain one, the projected one and the one that confirms a waiting version)', sorted(a['id'] for a in form if a.get('errorMessage')), ['submit', 'submit-projected', 'submit-waiting'])
+    expect(f, 'each single writer carries it (the plain one and the one that confirms a waiting version)', sorted(a['id'] for a in form if a.get('errorMessage')), ['submit', 'submit-waiting'])
+    # The projected install is a set of two writes: the frontend reads the failed write's words only, so each says its own.
+    for op in [a for a in form if a['id'] == 'submit-projected'][0]['ops']:
+        expect(f, f'submit-projected {op["resourceRefId"]}: a sentence for 403, 409 and everything else', [c.get('status') for c in op['errorMessageCases']], ['403', '409', '4xx'])
     return f
 
 

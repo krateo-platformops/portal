@@ -13,6 +13,8 @@ spec:
     name: blueprint-onboard-state
     namespace: {{ $.Values.namespace }}
   widgetData:
+    {{/* Shown only while the button is locked for a missing permission (disabled, disabledReasonKey below). */}}
+    disabledReason: Changing this blueprint’s record needs a permission you don’t have.
     label: Switch off
     labelKey: app.blueprint-onboarding.contract.switch-off
     type: link
@@ -39,6 +41,7 @@ spec:
           okLabel: Switch off
           okLabelKey: app.blueprint-onboarding.contract.switch-off
   widgetDataTemplate:
+  {{- include "blueprint-onboarding.deniedButton" (dict "flag" ".denied.patch" "key" "app.blueprint-onboarding.record.denied") | nindent 2 }}
   - forPath: actions.rest[0].payload
     expression: '${ (.contract.offPatch // {}) + {{ include "blueprint.rvMeta" . }} }'
   - forPath: actions.rest[0].confirmation.message

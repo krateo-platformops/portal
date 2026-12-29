@@ -59,6 +59,7 @@ def svUnder($locked): . as $p | ([ $locked[] | select(.path as $q | ($p | length
 {{- define "blueprint-onboarding.sandboxValuesFilter" -}}
 {{ include "blueprint-onboarding.placeholderDefs" . }}
 {{ include "blueprint-onboarding.sandboxValuesDefs" . }}
+{{ include "blueprint-onboarding.clearNoDef" . }}
 def str: if type == "string" then . else "" end;
 def cm($k): ([ (.[$k] // empty) | [ . ] | flatten | .[] | objects | select(.kind == "ConfigMap") ] | first // null);
 def codes($e): [ $e | .[]? | objects | .code // empty ];
@@ -71,7 +72,8 @@ def approverRole:
   | if $is then "approver" elif $forb or ($ap | length) > 0 then "other" else "unknown" end;
 ((.name // "") | tostring) as $name
 | ([ (.record // empty) | [ . ] | flatten | .[] | objects | select(.kind == "ConfigMap" and .metadata.name == ("blueprint-record-" + $name)) ] | first // null) as $rec
-| { name: $name, username: ((.username // "") | str), sandboxValues:
+| clearNo(.mayCreateValues) as $noCreate
+| { name: $name, username: ((.username // "") | str), denied: { createValues: $noCreate }, sandboxValues:
 (if $rec == null then null else
     (($rec.data // {}) as $d
      | (($d["chart.version"] // "") | str) as $pv

@@ -9,7 +9,9 @@
                      became. */}}
 {{- $sandbox := .Values.previewSandbox.namespace }}
 {{- range $key, $b := include "builders.overviews" . | fromYaml }}
-{{- range $part := list "head" "drafts" "tail" }}
+{{- /* A "-lead" list holds the one card that takes a whole row (restaction.builder-overview), so only where the cards sit two to a row. */}}
+{{- range $part := list "head-lead" "head" "drafts-lead" "drafts" "tail-lead" "tail" }}
+{{- if or (eq $key "blueprint") (not (hasSuffix "-lead" $part)) }}
 ---
 kind: Listy
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -38,6 +40,7 @@ spec:
       primaryText: '{name}'
       secondaryText: '{label}'
       secondaryTextKeyField: labelKey
+      secondaryTextParamsField: labelParams
       subPrimaryText: '{meta}'
       subPrimaryTextKeyField: metaKey
       subPrimaryTextParamsField: metaParams
@@ -47,10 +50,10 @@ spec:
       description: '{description}'
       descriptionKeyField: descKey
       descriptionParamsField: descParams
-      {{- if ne $part "drafts" }}
+      {{- if not (hasPrefix "drafts" $part) }}
       navigateTo: '{href}'
       {{- end }}
-      {{- if eq $part "drafts" }}
+      {{- if hasPrefix "drafts" $part }}
       rowActionsDisplay: buttons
       rowActions:
         - actionId: resume
@@ -68,7 +71,7 @@ spec:
       {{- /* The state's colour, sent with the row (builders.stateColors). */}}
       color:
         value: '{color}'
-    {{- if eq $part "drafts" }}
+    {{- if hasPrefix "drafts" $part }}
     actions:
       navigate:
         - id: resume
@@ -111,9 +114,9 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ .cards{{ title $part }} // [] }'
+    expression: '${ .cards{{ if hasSuffix "-lead" $part }}{{ title (trimSuffix "-lead" $part) }}Lead{{ else }}{{ title $part }}{{ end }} // [] }'
   resourcesRefs:
-    {{- if eq $part "drafts" }}
+    {{- if hasPrefix "drafts" $part }}
     items:
       - id: discard-draft-record
         apiVersion: v1
@@ -124,5 +127,6 @@ spec:
     {{- else }}
     items: []
     {{- end }}
+{{- end }}
 {{- end }}
 {{- end }}

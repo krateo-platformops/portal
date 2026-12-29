@@ -104,6 +104,15 @@
         namespace: {{ .Values.recordsNamespace }}
       continueOnError: true
       errorKey: mayDecideError
+    {{/* MAY THE CALLER REGISTER (create a record): asked beside mayDecide, which is the patch of a record. No dependsOn: no further round of reads. */}}
+    - name: mayCreateRecord
+      access:
+        verb: create
+        group: ""
+        resource: configmaps
+        namespace: {{ .Values.recordsNamespace }}
+      continueOnError: true
+      errorKey: mayCreateRecordError
     {{/* THE START STATE (ONB-2): with no blueprint chosen (no ?name=, no ?url=), the installed blueprints that were never onboarded. Two
          LITERAL reads as the caller, only on that route: the installed CompositionDefinitions and the onboarding records' names. Nothing
          else is read for them; a caller refused either gets the sentence for it, not an empty "all onboarded". */}}
@@ -128,7 +137,19 @@
         - 'Accept: application/json'
       continueOnError: true
       errorKey: startRecordsError
-      filter: '[ .startRecords.items[]? | (.metadata.name // "") | select(startswith("blueprint-record-")) | ltrimstr("blueprint-record-") ]'
+      filter: '[ .startRecords.items[]? | select((.metadata.name // "") | startswith("blueprint-record-")) | { name: (.metadata.name | ltrimstr("blueprint-record-")), data: ((.data // {}) | with_entries(select(.key | test("^(chart[.](version|digest|archiveDigest|by|at|metering|usage)|validated[.](version|digest)|approved[.](version|digest|metering|usage)|rejected[.](by|at|version|digest|reason))$")))) } ]'
+    {{/* The sandbox tests' results, for "Not finished yet": which registered blueprint failed its test and which waits for approval. Same route, same caller. A 404 is "no test
+         component": nothing has been tested. Any other failure is said on the card. */}}
+    - name: startRollout
+      dependsOn:
+        name: ""
+        iterator: '[ select((((.name // "") | tostring) == "") and (((.url // "") | tostring) == "")) | { start: true } ]'
+      path: /api/v1/namespaces/krateo-system/configmaps/blueprint-rollout
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: startRolloutError
     {{/* Step 4: the sandbox test's result, read by LITERAL core paths so the admin read role is derived from them. Only when asked (?step=approve) and
          registered. A 404 is "no test yet", not a failure. */}}
     - name: rollout
@@ -160,7 +181,7 @@
         name: record
         iterator: >-
           [ . as $d | (($d.name // "") | tostring) as $n
-            | select((($d.step // "") | tostring) == "sandbox" and ($d.record // null) != null and ($n | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")) and (length <= 200))
+            | select((($d.step // "") | tostring | . == "sandbox" or . == "") and ($d.record // null) != null and ($n | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")) and (length <= 200))
             | { name: $n } ]
       path: ${ "/api/v1/namespaces/{{ .Values.sandboxNamespace }}/configmaps/run-" + .name }
       verb: GET
@@ -344,6 +365,16 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
     {{- include "portal.marketplaceRequiredKinds" . | nindent 4 }}
     {{- include "blueprint-onboarding.prereqDefs" . | nindent 4 }}
     {{- include "blueprint-onboarding.placeholderDefs" . | nindent 4 }}
+    {{- include "blueprint-onboarding.unfinishedDefs" . | nindent 4 }}
+    {{- include "blueprint-onboarding.clearNoDef" . | nindent 4 }}
+    {{/* WHERE THE SANDBOX RUN OF A BLUEPRINT STANDS, one definition for the Sandbox step and the registered card. */}}
+    def phaseOf($absent; $unread; $req; $named; $kind; $started; $runId; $td; $cd):
+      if $absent then "unavailable"
+      elif $unread then "unread"
+      elif $req != null then (if $named then (if $kind == "" then "unread" else "done" end) elif $started then "running" else "queued" end)
+      elif $runId != "" then (if $named then (if $kind == "" then "unread" else "done" end) else "expired" end)
+      elif $kind != "" and $td == $cd and $cd != "" then "done"
+      else "none" end;
     def str: if type == "string" then . else "" end;
     def cm($k): ([ (.[$k] // empty) | [ . ] | flatten | .[] | objects | select(.kind == "ConfigMap") ] | first // null);
     {{/* THE TYPED VALUES, as the verdict sees them (_sandbox-values-contract.tpl): `current` is the platform's stamp of the saved values (`none` when there are none, `unknown` when the platform stamped none),
@@ -872,12 +903,7 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
          | ($runId != "" and $ltRun == $runId) as $named
          | ((($job.status.startTime // "") | str) != "" or (($job.status.active // 0) > 0)) as $started
          | (codes(.rolloutError) | index(404) != null) as $absent
-         | (if $absent then "unavailable"
-            elif $unread then "unread"
-            elif $req != null then (if $named then (if $kind == "" then "unread" else "done" end) elif $started then "running" else "queued" end)
-            elif $runId != "" then (if $named then (if $kind == "" then "unread" else "done" end) else "expired" end)
-            elif $kind != "" and $td == $cd and $cd != "" then "done"
-            else "none" end) as $phase
+         | phaseOf($absent; $unread; $req; $named; $kind; $started; $runId; $td; $cd) as $phase
          | proofOf($d; $ro; $name; (errmsg(.rolloutError) != "")) as $proof
          | typedOf($ro; $name) as $tv
          | ($phase == "done" and ($kind == "passed" or $kind == "installOnly") and $tv.changed) as $vchanged
@@ -969,7 +995,7 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
          reference with a plain version (the page pins by digest and puts both in the address unencoded); any other source says so, with no action. */}}
     | ((.startInstalled | if type == "array" then . else null end)) as $inst
     | ((.startRecords | if type == "array" then . else null end)) as $recNames
-    | ([ ($inst // [])[] | select(.name != "" and (.name as $nn | (($recNames // []) | index($nn)) == null))
+    | ([ ($inst // [])[] | select(.name != "" and (.name as $nn | (($recNames // []) | map(.name) | index($nn)) == null))
          | (.url | test("^oci://[A-Za-z0-9._/-]+$")) as $ociUrl
          | (.version | test("^[0-9A-Za-z][0-9A-Za-z._-]*$")) as $vok
          | (.repo | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")) as $repoOk
@@ -985,6 +1011,9 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
              detailKey: (if $oci and $vok then "" elif $badPort then "app.blueprint-onboarding.start.port-443" else "app.blueprint-onboarding.start.not-oci" end) } ]
        | sort_by(.name)) as $startRows
     | (((.startInstalledError | errCause) != "") or ((.startRecordsError | errCause) != "")) as $startUnread
+    | (cm("startRollout") | (.data // {})) as $sro
+    | (errmsg(.startRolloutError) != "" and ((.startRolloutError | [ .[]? | objects | .code // empty ] | index(404)) == null)) as $testsUnread
+    | unfinishedOf($recNames; $sro; $testsUnread; ((.username // "") | str)) as $unfinished
     | prereqOf as $prereq
     | { state: $state,
         recordRv: (if $rec == null then "" else (($rec.metadata.resourceVersion // "") | tostring) end),
@@ -994,6 +1023,8 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
                  denied: ((([ .startInstalledError, .startRecordsError ] | readCauseKind) == "denied")),
                  rows: (if $startUnread then [] else $startRows end),
                  count: (if $startUnread then 0 else ($startRows | length) end),
+                 unfinished: (if $startUnread then { rows: [], count: 0, testsUnread: false }
+                              else { rows: $unfinished, count: ($unfinished | length), testsUnread: ([ $unfinished[] | select(.stateKey == "") ] | length > 0) } end),
                  criteria: [ { title: "Validated here", titleKey: "app.blueprint-onboarding.start.crit-validated", detail: "Digest pinned, chart renders, values match the schema.", detailKey: "app.blueprint-onboarding.start.crit-validated-detail" },
                              { title: "Sandbox-tested at this digest", titleKey: "app.blueprint-onboarding.start.crit-sandbox", detail: "A fresh locked-down namespace, installed and tested.", detailKey: "app.blueprint-onboarding.start.crit-sandbox-detail" },
                              { title: "Approved by a second person", titleKey: "app.blueprint-onboarding.start.crit-second", detail: "Not the person who submitted this version.", detailKey: "app.blueprint-onboarding.start.crit-second-detail" } ] },
@@ -1030,6 +1061,7 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
                       tested: { by: "", at: (if $hd != "" and $htd == $hd and ($hlt[0] // "" | startswith("Passed")) then (($hlt[2] // "") | if test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$") then . else "" end) else "" end) },
                       approved: { by: (if ($h["approved.digest"] // "") != "" and ($h["approved.digest"] // "") == $hd then who("approved") else "" end), at: (if ($h["approved.digest"] // "") != "" and ($h["approved.digest"] // "") == $hd then when("approved") else "" end) } }),
         update: $update,
+        denied: { create: clearNo(.mayCreateRecord), patch: clearNo(.mayDecide) },
         {{/* "Ask Agentiko →" in the header: this page again with an ?ask seed the rail consumes on mount, the person's own first message, built here so the click is a plain navigate. */}}
         askHref: ("/blueprints/onboard?" + (if $name != "" then "name=" + ($name | @uri) + "&" else "" end) + "ask=" + ((if $name != "" then "Where is " + $name + " in onboarding, and what does it still need before I can expose it?" else "Which installed blueprints still need onboarding, and what does each one need?" end) | @uri)),
         approval: $approval,
@@ -1044,6 +1076,36 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
         sandbox: $sandbox,
         prereq: $prereq,
         contract: $contract,
+        {{/* WHAT COMES NEXT for a registered blueprint: the state is unfinishedOf's, the one the start page's list shows, so the two cannot disagree. No row from it means approved. */}}
+        next: (if $state != "registered" then null
+               else (cm("rollout") | (.data // {})) as $nro
+                 | (errmsg(.rolloutError) != "" and ((.rolloutError | [ .[]? | objects | .code // empty ] | index(404)) == null)) as $nun
+                 | ([ unfinishedOf([ { name: $name, data: ($rec.data // {}) } ]; $nro; $nun; ((.username // "") | str))[] ] | first) as $r
+                 | (if $r == null then "approved" elif $r.stateKey == "" then "unread" else ($r.stateKey | split(".progress.state-") | last) end) as $recorded
+                 {{/* A run asked for and not yet answered is newer than the recorded result, as on the Sandbox step. Approved and rejected are decisions and stay. */}}
+                 | (kindOf("sbxRequest"; "ConfigMap") | if . != null and ((.metadata.name // "") == ("run-" + $name)) then . else null end) as $nreq
+                 | (if $nreq != null and (($nreq.metadata.uid // "") | str) != "" then "r" + (($nreq.metadata.uid | str | gsub("-"; "")) | .[0:12]) else "" end) as $nrun
+                 | (($nro[$name + ".last-test"] // "") | str | split(";")) as $nlt
+                 | ($nreq != null and (phaseOf(false; $nun; $nreq; ($nrun != "" and ($nlt[1] // "") == $nrun); ""; (kindOf("sbxJob"; "Job") | ((.status.startTime // "") != "") or ((.status.active // 0) > 0)); $nrun; ""; "") | . == "running" or . == "queued")) as $running
+                 {{/* A clear no, and only that: the access review refuses, or the approver groups were read and none is the caller's. */}}
+                 | ((try ((cm("approverSettings") | (.data // {}))["approverGroups"] // "" | fromjson) catch null) | if type == "array" then [ .[] | strings ] else [] end) as $napp
+                 | ((.groups // []) | if type == "array" then [ .[] | strings ] else [] end) as $nmine
+                 | (((.mayDecide | type) == "object" and .mayDecide.allowed == false and .mayDecide.evaluated != false) or (($napp | length) > 0 and ([ $napp[] | select(. as $g | ($nmine | map(select(. == $g)) | length) > 0) ] | length) == 0)) as $mayNot
+                 | (if $running and ($recorded | . == "sandbox" or . == "failed" or . == "approve" or . == "approve-mine") then "running"
+                    elif $recorded == "approve" and $mayNot then "approve-mine"
+                    else $recorded end) as $code
+                 | ({ validate: [ "Pinned. Next: validate.", "app.blueprint-onboarding.register.pinned-next", "Continue to validate", "app.blueprint-onboarding.register.continue", "validate" ],
+                      sandbox: [ "Validated. Next: sandbox test.", "app.blueprint-onboarding.register.next-sandbox", "Continue to Sandbox test", "app.blueprint-onboarding.validate.continue", "sandbox" ],
+                      approve: [ "The sandbox test passed. Next: approval by a second person.", "app.blueprint-onboarding.register.next-approve", "Continue to Approve", "app.blueprint-onboarding.sandbox.continue", "approve" ],
+                      running: [ "The sandbox test is running.", "app.blueprint-onboarding.register.next-running", "Open", "app.blueprint-onboarding.approve-only.open", "sandbox" ],
+                      "approve-mine": [ "The sandbox test passed. Someone else has to approve it.", "app.blueprint-onboarding.register.next-approve-mine", "Open", "app.blueprint-onboarding.approve-only.open", "approve" ],
+                      failed: [ "The sandbox test failed.", "app.blueprint-onboarding.register.next-failed", "See why", "app.blueprint-onboarding.progress.why", "sandbox" ],
+                      rejected: [ "Rejected. Next: a new version.", "app.blueprint-onboarding.register.next-rejected", "See why", "app.blueprint-onboarding.progress.why", "approve" ],
+                      approved: [ "Approved.", "app.blueprint-onboarding.register.next-approved", "Open", "app.blueprint-onboarding.approve-only.open", "approve" ],
+                      unread: [ "Validated. The test results could not be read.", "app.blueprint-onboarding.register.next-tests-unread", "", "", "" ] }[$code]) as $n
+                 | { code: $code, text: $n[0], textKey: $n[1], label: $n[2], labelKey: $n[3],
+                     path: (if $n[4] == "" then "" else "/blueprints/onboard?name=" + ($name | @uri) + "&step=" + $n[4] end) }
+               end),
         registered: (if $state == "registered" then { by: (($rec.data["registered.by"] // "") | str), at: (($rec.data["registered.at"] // "") | str) } else null end) }
 {{- end }}
 {{/* THE KEYS THE RENDER STAGES LEAVE IN THE DICT, read from the render stages themselves (their names and their errorKeys), so a fourth render stage updates this with no one remembering to.

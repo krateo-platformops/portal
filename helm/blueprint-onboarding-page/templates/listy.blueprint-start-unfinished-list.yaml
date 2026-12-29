@@ -1,0 +1,65 @@
+{{/* card.blueprint-start-unfinished: one row per blueprint with a submitted version that is not approved. Its button opens the step the record is at. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-start-unfinished-list
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [lostRace, name, run, step, url, version]
+  identityContext: [username, groups]
+  apiRef:
+    name: blueprint-onboard-state
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    pagination:
+      pageSize: 10
+    itemTemplate:
+      rowActionsDisplay: buttons
+      primaryText: '{name}'
+      {{- /* One line, "v · who · date": the date is a {date:<ISO>} token, written by the browser in the reader's language. */}}
+      subPrimaryText: '{line}'
+      secondaryText: '{state}'
+      secondaryTextAsTag: true
+      secondaryTextKeyField: stateKey
+      reserveActionSlot: true
+      color:
+        value: '{color}'
+        map:
+          red: red
+          orange: orange
+        default: gray
+      rowActions:
+        - actionId: resume
+          label: Continue
+          labelKey: app.blueprint-onboarding.progress.continue
+          type: default
+          visibleWhenKey: resumable
+        - actionId: open
+          label: Open
+          labelKey: app.blueprint-onboarding.approve-only.open
+          type: default
+          visibleWhenKey: openable
+        - actionId: why
+          label: See why
+          labelKey: app.blueprint-onboarding.progress.why
+          type: default
+          visibleWhenKey: explained
+    actions:
+      navigate:
+        - id: resume
+          type: navigate
+          path: /blueprints/onboard?name=${name}&step=${step}
+        - id: open
+          type: navigate
+          path: /blueprints/onboard?name=${name}&step=${step}
+        - id: why
+          type: navigate
+          path: /blueprints/onboard?name=${name}&step=${step}
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ .start.unfinished.rows // [] }'
+  resourcesRefs:
+    items: []

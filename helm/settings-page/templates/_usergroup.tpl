@@ -2,6 +2,10 @@
      group removes the key (a merge-patch null), exactly as the create form omits it. */}}
 {{- define "settings.userGroup.ops" -}}
 - resourceRefId: patch-user
+  errorMessageCases:
+    - status: "4xx"
+      key: app.settings.user-group.error
+      fallback: "The group could not be changed. Check that the account still exists, then try again."
   payload:
     apiVersion: basic.authn.krateo.io/v1alpha1
     kind: User

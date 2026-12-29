@@ -48,7 +48,7 @@ spec:
         namespaceFrom: .metadata.namespace
       {{/* `status` is kept for "What it creates" (status.contents), read the same way on the blueprint page; */}}
       {{/* repo and url for chart identity (portal.marketplaceInstalledDefs), projected as the grid projects them. */}}
-      filter: '[.compdefs.items[]? | {name: .metadata.name, ns: .metadata.namespace, version: (.spec.chart.version // ""), repo: (.spec.chart.repo // ""), url: (.spec.chart.url // ""), apiVersion: (.status.apiVersion // ""), resource: (.status.resource // ""), status: {contents: (.status.contents // null)}}]'
+      filter: '[.compdefs.items[]? | {name: .metadata.name, ns: .metadata.namespace, version: (.spec.chart.version // ""), repo: (.spec.chart.repo // ""), url: (.spec.chart.url // ""), apiVersion: (.status.apiVersion // ""), resource: (.status.resource // ""), status: {contents: (.status.contents // null)}, platform: ((((.metadata.annotations // {})["meta.helm.sh/release-namespace"] // "") == "{{ .Release.Namespace }}") or (((.metadata.labels // {})["app.kubernetes.io/managed-by"] // "") == "krateo-installer"))}]'
     {{/* THE COMPOSITIONS CREATED FROM THE INSTALLED BLUEPRINT, as the caller: one cluster-scope list of the */}}
     {{/* Kind its CompositionDefinition generated (status.apiVersion + status.resource), the way the blueprint */}}
     {{/* page lists them (restaction.blueprint-detail, `comps`). ORDERED AFTER compdefs and GATED ON IT: a chart */}}
@@ -341,8 +341,12 @@ spec:
              readyColor: $state,
              message: ((([ (.status.conditions // [])[] | select(.type == "Ready") ] | first) // {}).message // "") } ] | sort_by(.created) | reverse) as $rows
     | ($inst.version // "") as $instVersion
+    {{/* THE PLATFORM'S OWN definitions change version with the platform's updates: an update is offered for the others only, and where there is no other the page says why. */}}
+    | (if $inst == null then null else installedOf($n; $vers; [ (.compdefs // [])[] | objects | select(.platform != true) ]) end) as $upInst
+    | (($upInst.version // "") | tostring) as $upVersion
+    | ($inst != null and $upInst == null) as $platform
     | (($latest.version // "") | tostring) as $latestVersion
-    | (if $inst != null and $latestVersion != "" and $instVersion != "" and (($latestVersion | withLiveVer) > ($instVersion | withLiveVer)) then $latestVersion else "" end) as $updateTo
+    | (if $upInst != null and $latestVersion != "" and $upVersion != "" and (($latestVersion | withLiveVer) > ($upVersion | withLiveVer)) then $latestVersion else "" end) as $updateTo
     | (if $inst != null then ("/blueprints/" + ($inst.ns // "{{ $.Release.Namespace }}") + "/" + (if ($inst.name // "") != "" then $inst.name else $n end)) else "" end) as $blueprintHref
     | ([ $ann | to_entries[]
          | select(componentKey(.key))
@@ -610,6 +614,8 @@ spec:
         compositionRows: $rows[0:5],
         compositionsState: (if $inst == null then "none" elif $compsFailed then "failed" elif ($rows | length) == 0 then "empty" else "listed" end),
         updateTo: $updateTo,
+        platform: $platform,
+        updateHref: (if $upInst == null then "" else "/blueprints/" + ($upInst.ns // "{{ $.Release.Namespace }}") + "/" + (if ($upInst.name // "") != "" then $upInst.name else $n end) end),
         blueprintHref: $blueprintHref,
         createHref: (if $blueprintHref == "" then "" else $blueprintHref + "/new" end),
         installedKey: (if $compdefsFailed then "app.marketplace.detail.installed-unknown" elif $isOp and $inst != null and $opState == "notsetup" then (if $nsSpec.name != "" then (if $instVersion == "" then "app.marketplace.operator.installed-registered-unversioned" else "app.marketplace.operator.installed-registered" end) elif $instVersion == "" then "app.marketplace.operator.installed-notsetup-unversioned" else "app.marketplace.operator.installed-notsetup" end) elif $isOp and $inst != null and ($rows | length) > 0 then (if $instVersion == "" then "app.marketplace.operator.installed-running-unversioned" else "app.marketplace.operator.installed-running" end) elif $inst != null and $instVersion == "" then "app.marketplace.detail.installed-in-unversioned" elif $inst != null then "app.marketplace.detail.installed-in" elif $isOp then "app.marketplace.operator.installed-none" else "app.marketplace.detail.installed-none" end),

@@ -33,7 +33,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if .state == "registered" then [ { resourceRefId: "blueprint-onboard-registered" }, { resourceRefId: "blueprint-onboard-pin" }, { resourceRefId: "blueprint-contract-box" }, { resourceRefId: "blueprint-onboard-continue-validate" } ] elif .state == "resolved" then [ { resourceRefId: "blueprint-onboard-pin" }, { resourceRefId: "blueprint-register-form" } ] elif .state == "failed" then [ { resourceRefId: "blueprint-onboard-failed" }, { resourceRefId: "blueprint-resolve-form" } ] else [ { resourceRefId: "blueprint-resolve-form" } ] end }'
+    expression: '${ if .state == "registered" then [ { resourceRefId: "blueprint-onboard-registered" }, { resourceRefId: "blueprint-onboard-pin" }, { resourceRefId: "blueprint-contract-box" } ] + (if (.next.path // "") != "" then [ { resourceRefId: "blueprint-onboard-continue-validate" } ] else [] end) elif .state == "resolved" then [ { resourceRefId: "blueprint-onboard-pin" }, { resourceRefId: "blueprint-register-form" } ] elif .state == "failed" then [ { resourceRefId: "blueprint-onboard-failed" }, { resourceRefId: "blueprint-resolve-form" } ] else [ { resourceRefId: "blueprint-resolve-form" } ] end }'
   resourcesRefs:
     items:
     - id: blueprint-onboard-registered

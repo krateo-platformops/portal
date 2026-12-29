@@ -79,11 +79,14 @@
 {{- $mode := $r.apiServerEgress | default "address" -}}
 {{- $cidrs := $r.apiServerCidrs | default list -}}
 {{- $ports := $r.apiServerPorts | default list -}}
-{{- if not (has $mode (list "address" "port")) -}}
-{{- fail (printf "marketplace.registries.apiServerEgress is %q: use address or port." $mode) -}}
+{{- if not (has $mode (list "address" "port" "cilium")) -}}
+{{- fail (printf "marketplace.registries.apiServerEgress is %q: use address, port or cilium." $mode) -}}
 {{- end -}}
 {{- if and (eq $mode "address") $ports -}}
 {{- fail "marketplace.registries.apiServerPorts is set, but apiServerEgress is address, so the ports would be ignored. Set apiServerEgress to port, or leave apiServerPorts empty." -}}
+{{- end -}}
+{{- if and (eq $mode "cilium") $cidrs -}}
+{{- fail "marketplace.registries.apiServerEgress is cilium, but apiServerCidrs is set too. Leave apiServerCidrs empty: Cilium finds the API server itself." -}}
 {{- end -}}
 {{- if and (eq $mode "port") (not $ports) -}}
 {{- fail "marketplace.registries.apiServerEgress is port, but apiServerPorts is empty. Name the API server's port, for example [6443]." -}}
@@ -91,13 +94,38 @@
 {{- if and (eq $mode "port") $cidrs -}}
 {{- fail "marketplace.registries.apiServerEgress is port, but apiServerCidrs is set too. Leave apiServerCidrs empty: on such a cluster no address rule reaches the API server." -}}
 {{- end -}}
+{{- if eq $mode "port" -}}
 {{- range $ports -}}
 {{- $p := . | int -}}
 {{- if or (lt $p 1024) (gt $p 65535) -}}
 {{- fail (printf "marketplace.registries.apiServerPorts holds %v: a port-only rule opens the port to every address, cloud metadata included, so only ports from 1024 to 65535 are allowed." .) -}}
 {{- end -}}
 {{- end -}}
+{{- end -}}
+{{- /* With cilium the NetworkPolicy stays as with address; the ports go to the CiliumNetworkPolicy alone (registries.ciliumApiServerPorts). */ -}}
+{{- if eq $mode "cilium" }}{{ $ports = list }}{{ end -}}
 {{- dict "cidrs" $cidrs "ports" $ports | toYaml -}}
+{{- end -}}
+
+{{/*
+  registries.ciliumApiServerPorts — the ports of the fetchers' additional CiliumNetworkPolicy, comma separated; empty when none is rendered.
+
+  Cilium's ipBlock does not match the cluster's own nodes or pods, so an API server there is never reached through the NetworkPolicy's address
+  rule. The CiliumNetworkPolicy names it as the entity kube-apiserver. It only adds a permission. Rendered with the default (address, no
+  apiServerCidrs) where the cluster serves the cilium.io/v2 kind, and always with apiServerEgress cilium, which fails without the kind.
+*/}}
+{{- define "registries.ciliumApiServerPorts" -}}
+{{- $r := include "registries.values" . | fromYaml -}}
+{{- $mode := $r.apiServerEgress | default "address" -}}
+{{- $has := .Capabilities.APIVersions.Has "cilium.io/v2/CiliumNetworkPolicy" -}}
+{{- if and (eq $mode "cilium") (not $has) -}}
+{{- fail "marketplace.registries.apiServerEgress is cilium, but this cluster does not serve cilium.io/v2 CiliumNetworkPolicy. Use address or port." -}}
+{{- end -}}
+{{- if eq $mode "cilium" -}}
+{{- $r.apiServerPorts | default (list 443 6443) | join "," -}}
+{{- else if and $has (eq $mode "address") (not $r.apiServerCidrs) -}}
+443,6443
+{{- end -}}
 {{- end -}}
 
 

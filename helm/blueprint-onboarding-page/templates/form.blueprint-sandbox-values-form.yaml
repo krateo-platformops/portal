@@ -90,8 +90,13 @@ spec:
     expression: '${ .sandboxValues.form.schema // {} }'
   - forPath: initialValues
     expression: '${ .sandboxValues.form.initial // {} }'
+  {{/* The first save is a create, which an approver group need not hold: locked and said. Saved values are patched. */}}
+  - forPath: disabled
+    expression: '${ (.denied.createValues == true and .sandboxValues.can.write == true and .sandboxValues.write.exists != true) == true }'
   - forPath: submitDisabled
-    expression: '${ .sandboxValues.can.write != true }'
+    expression: '${ (.denied.createValues == true and .sandboxValues.can.write == true and .sandboxValues.write.exists != true) == true or (.sandboxValues.can.write != true) }'
+  - forPath: notices
+    expression: '${ if (.denied.createValues == true and .sandboxValues.can.write == true and .sandboxValues.write.exists != true) == true then [ { type: "warning", title: "Saving test values needs a permission you don’t have.", titleKey: "app.blueprint-onboarding.sandbox-values.denied" } ] else [] end }'
   - forPath: actions.rest[0].onSuccessNavigateTo
     expression: '${ "/blueprints/onboard?name=" + (.name | @uri) + "&step=sandbox" }'
   - forPath: actions.rest[0].headers

@@ -42,6 +42,7 @@ spec:
         payloadToOverride:
         - { name: 'data["validated.at"]', value: '${ now | todate }' }
   widgetDataTemplate:
+  {{- include "blueprint-onboarding.deniedForm" (dict "flag" ".denied.patch" "text" "Changing this blueprint’s record needs a permission you don’t have." "key" "app.blueprint-onboarding.record.denied") | nindent 2 }}
   - forPath: actions.rest[0].payload
     expression: '${ { data: { "validated.version": .pin.version, "validated.digest": .validation.digest, "validated.by": .username } } + {{ include "blueprint.rvMeta" . }} }'
   - forPath: actions.rest[0].onSuccessNavigateTo

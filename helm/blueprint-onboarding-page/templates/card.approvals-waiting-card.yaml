@@ -1,0 +1,52 @@
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: approvals-waiting-card
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: []
+  identityContext: [username, groups]
+  apiRef:
+    name: approvals-waiting
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Waiting for approval
+    titleKey: app.blueprint-onboarding.progress.state-approve
+    titleVariant: eyebrow
+    variant: outlined
+    extra: ""
+    extraKey: app.blueprint-onboarding.start.installed-count
+    extraParams: {}
+    allowedResources:
+    - listies
+    - alerts
+    items: []
+  widgetDataTemplate:
+  - forPath: extraParams
+    expression: '${ { count: (.count // 0) } }'
+  - forPath: extraKey
+    expression: '${ if (.unread // false) or (.count // 0) == 0 then "" else "app.blueprint-onboarding.start.installed-count" end }'
+  - forPath: items
+    expression: '${ if (.unread // false) then [ { resourceRefId: "approvals-unread" } ] elif (.count // 0) == 0 then [ { resourceRefId: "approvals-none" } ] else [ { resourceRefId: "approvals-waiting-list" } ] end }'
+  resourcesRefs:
+    items:
+    - id: approvals-waiting-list
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: approvals-waiting-list
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET
+    - id: approvals-none
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: approvals-none
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET
+    - id: approvals-unread
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: approvals-unread
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
+      verb: GET

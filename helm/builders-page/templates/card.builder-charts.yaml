@@ -77,6 +77,8 @@ spec:
       - { value: Failed, label: Failed, labelKey: app.builders.state.failed }
       - { value: Needs a step, label: Needs a step, labelKey: app.builders.state.action }
       - { value: To onboard, label: To onboard, labelKey: app.builders.state.onboard }
+      - { value: Waiting, label: Waiting, labelKey: app.builders.state.waiting }
+      - { value: Publishing, label: Publishing, labelKey: app.builders.state.publishing }
       - { value: Ready to publish, label: Ready to publish, labelKey: app.builders.state.ready }
       - { value: Draft, label: Draft, labelKey: app.builders.state.draft }
       - { value: Merged, label: Merged, labelKey: app.builders.state.merged }

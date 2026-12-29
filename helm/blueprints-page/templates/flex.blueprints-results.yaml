@@ -20,11 +20,12 @@ spec:
       - listies
       - results
       - buttons
+      - flexes
     items:
       - resourceRefId: blueprints-grid
   widgetDataTemplate:
   - forPath: items
-    expression: '${ if ((.cards // []) | length) == 0 and ((.searched // "") != "") then [ { resourceRefId: "blueprints-search-empty" }, { resourceRefId: "blueprints-search-clear" } ] else [ { resourceRefId: "blueprints-grid" } ] end }'
+    expression: '${ if (.chosenEmpty // false) then [ { resourceRefId: (if .chosenPlatform then "blueprints-platform-empty" else "blueprints-ns-empty" end) }, { resourceRefId: "blueprints-ns-all-box" } ] elif ((.cards // []) | length) == 0 and ((.searched // "") != "") then [ { resourceRefId: "blueprints-search-empty" }, { resourceRefId: "blueprints-search-clear" } ] else [ { resourceRefId: "blueprints-grid" } ] end }'
   resourcesRefs:
     items:
     - id: blueprints-grid
@@ -44,6 +45,24 @@ spec:
       name: blueprints-search-clear
       namespace: {{ $.Values.namespace }}
       resource: buttons
+      verb: GET
+    - id: blueprints-ns-empty
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprints-ns-empty
+      namespace: {{ $.Values.namespace }}
+      resource: results
+      verb: GET
+    - id: blueprints-platform-empty
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprints-platform-empty
+      namespace: {{ $.Values.namespace }}
+      resource: results
+      verb: GET
+    - id: blueprints-ns-all-box
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprints-ns-all-box
+      namespace: {{ $.Values.namespace }}
+      resource: flexes
       verb: GET
 ---
 {{/* "Nothing matches “<q>”": the term as typed. */}}
@@ -97,3 +116,94 @@ spec:
     expression: '${ { navigate: [ { id: "clear", type: "navigate", path: (.searchClearHref // "/blueprints") } ] } }'
   resourcesRefs:
     items: []
+---
+{{/* A chosen namespace where nothing can be created (?projects): the sentence and, under it, the way out. */}}
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprints-ns-empty
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [cert, contract, origin, projects, q]
+  apiRef:
+    name: blueprints-cards
+    namespace: {{ .Release.Namespace }}
+  widgetData:
+    status: info
+    title: Nothing can be created in this namespace
+    titleKey: app.blueprints.chosen.empty
+    subTitle: Ask an administrator for access.
+    subTitleKey: app.blueprints.chosen.ask
+  widgetDataTemplate:
+  - forPath: titleParams
+    expression: '${ { namespace: (.chosen // "") } }'
+  resourcesRefs:
+    items: []
+---
+{{/* The same for the Platform entry of the namespace menu: the sentence alone (nobody is asked to hand out the platform's own namespaces). */}}
+kind: Result
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprints-platform-empty
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    status: info
+    title: Nothing can be created in the platform namespaces.
+    titleKey: app.blueprints.chosen.empty-platform
+  resourcesRefs:
+    items: []
+---
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprints-ns-all
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [cert, contract, origin, projects, q]
+  apiRef:
+    name: blueprints-cards
+    namespace: {{ .Release.Namespace }}
+  widgetData:
+    label: Show all namespaces
+    labelKey: app.blueprints.chosen.all
+    type: default
+    size: middle
+    clickActionId: all
+    actions:
+      navigate:
+        - id: all
+          type: navigate
+          {{/* `projects=` empty, not left out: the frontend carries the current ?projects onto a path that does not name it, and the menu at the top reads it. */}}
+          path: /blueprints?projects=
+  resourcesRefs:
+    items: []
+---
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprints-ns-all-box
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+      - buttons
+    justify: center
+    items:
+      - resourceRefId: blueprints-ns-all
+  resourcesRefs:
+    items:
+    - id: blueprints-ns-all
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: blueprints-ns-all
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

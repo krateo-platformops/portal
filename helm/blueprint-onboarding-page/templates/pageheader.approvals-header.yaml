@@ -1,0 +1,26 @@
+kind: PageHeader
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: approvals-header
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: []
+  widgetData:
+    title: Approve a blueprint
+    titleKey: app.blueprint-onboarding.approve-only.title
+    subtitle: Check what was submitted, then approve or reject it.
+    subtitleKey: app.blueprint-onboarding.approve-only.subtitle
+    allowedResources:
+    - buttons
+    items:
+    - resourceRefId: approvals-ask-agentiko
+  resourcesRefs:
+    items:
+    - id: approvals-ask-agentiko
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: approvals-ask-agentiko
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

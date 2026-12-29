@@ -219,13 +219,13 @@ marketplace:
     # @schema
     apiServerCidrs: []
     # @schema
-    # description: How the fetcher's network policy lets it reach the Kubernetes API server. address (the default): by address, through apiServerCidrs or the open rule. port: by port only, to any address (apiServerPorts), for a cluster whose network treats the API server's address as the node itself, where no address rule ever matches it and the fetcher's results are never written. With the default the catalog channel's pods may reach ports 443 and 6443 (the metadata addresses always excluded), which covers the API server of kind, kubeadm and managed clusters; an API server on another port needs port with apiServerPorts, or the catalog run fails after 90 s and its log names the address and port it did not reach.
+    # description: How the fetcher's network policy lets it reach the Kubernetes API server. address (the default): by address, through apiServerCidrs or the open rule. port: by port only, to any address (apiServerPorts), for a cluster whose network treats the API server's address as the node itself, where no address rule ever matches it and the fetcher's results are never written. cilium: as address, plus a CiliumNetworkPolicy that opens the API server to the two fetchers only, on 443 and 6443 or apiServerPorts; it fails where the cluster has no Cilium kind. With address and no apiServerCidrs that rule is added by itself where the cluster has the kind. With the default the catalog channel's pods may reach ports 443 and 6443 (the metadata addresses always excluded), which covers the API server of kind, kubeadm and managed clusters; an API server on another port needs port with apiServerPorts, or the catalog run fails after 90 s and its log names the address and port it did not reach.
     # type: string
-    # enum: [address, port]
+    # enum: [address, port, cilium]
     # @schema
     apiServerEgress: address
     # @schema
-    # description: The ports of the Kubernetes API server, used only with apiServerEgress port, and required there (6443 on most clusters). They are opened to every address, the blocked ones included, so a port below 1024 is refused: cloud metadata services and every website answer on those.
+    # description: The ports of the Kubernetes API server, used with apiServerEgress port (required there) or cilium (optional) (6443 on most clusters). They are opened to every address, the blocked ones included, so a port below 1024 is refused: cloud metadata services and every website answer on those.
     # type: array
     # items:
     #   type: integer
@@ -340,6 +340,14 @@ nav:
     - Builders
     - Administration
     - Support
+  # A page root annotated krateo.io/nav-requires: <name> is in the menu only if the caller passes this check (left out on an explicit no).
+  accessChecks:
+    approval-records:
+      verb: list
+      group: ""
+      resource: configmaps
+      # Where blueprint-rollout keeps the onboarding records; must match the onboarding page's recordsNamespace.
+      namespace: krateo-blueprint-records
 
 # @schema
 # description: Where the platform's documentation lives, as addresses a page may link to. Each is an http(s) URL; empty (the default) means the page draws no link. Rendered into the ConfigMap portal-docs-links (keys platformReviewUrl, installSettingsUrl, builderGuideUrl), which every signed-in person may read by name. No schema default: the default lives here.

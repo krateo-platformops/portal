@@ -276,6 +276,22 @@ def main():
     check('the Versions card carries the waiting line, with its link', [(r['label'], r['valueParams'], r['href']) for r in rowsw if r['label'] == 'Waiting for approval'], [('Waiting for approval', {'version': '1.4.0'}, '/blueprints/onboard?name=shop')])
     check('and not when nothing waits', [r for r in jq(expr(info, 'items'), cur) if r['label'] == 'Waiting for approval'], [])
     check('the approval row names who and when', row(pend, 'evidence-second')['detailParams']['by'], 'bob')
+    # APPROVED HERE and the way to submit the registry's newer version (the Versions card)
+    ad = {**REC, 'data': {**REC['data'], 'chart.version': '1.3.0', 'approved.version': '1.3.0'}}
+    newer = {**ENTRY, 'version': '1.4.0'}
+    def versions(o):
+        rs = jq(expr(info, 'items'), o)
+        return ([r['value'] for r in rs if r.get('labelKey') == 'app.blueprints.detail.versions-approved-label'],
+                [(r['label'], r['valueKey'], r['valueParams'], r['href']) for r in rs if r.get('valueKey') == 'app.blueprints.detail.versions-new-line'])
+    link = [('', 'app.blueprints.detail.versions-new-line', {'version': '1.4.0'}, '/blueprints/onboard?name=shop&version=1.4.0')]
+    info = docs[('Descriptions', 'descriptions-blueprint-detail-info')]
+    check('approved here, and a newer version in the registry: both lines, the link opens the new version', versions(run(entry=newer, record=ad)), (['1.3.0'], link))
+    check('who may not write the record sees the approved version and no link', versions(run(entry=newer, record=ad, mayDecide={'allowed': False, 'evaluated': True})), (['1.3.0'], []))
+    check('nothing newer: the approved version, no link', versions(run(record=ad)), (['1.3.0'], []))
+    waits = {**ad, 'data': {**ad['data'], 'chart.version': '1.4.0', 'chart.digest': 'sha256:bbb'}}
+    check('the newer version is already submitted: no link (the waiting row says it)', (versions(run(entry=newer, record=waits))[1], run(entry=newer, record=waits)['waiting']['show']), ([], True))
+    never = {**ad, 'data': {k: v for k, v in ad['data'].items() if not k.startswith('approved.')}}
+    check('never approved, no record, or an unreadable record: neither line', (versions(run(entry=newer, record=never)), versions(run(entry=newer, record=None, recordError=[{'code': 404}], rollout={})), versions(run(entry=newer, record=None, recordError=[{'code': 500}], rollout={}))), (([], []), ([], []), ([], [])))
     other = run(entry={**ENTRY, 'digest': 'sha256:zzz'}, record={**REC, 'data': {**REC['data'], 'chart.digest': 'sha256:bbb'}})
     check('an entry that is not the approved one is read against chart.digest as before: not approved', other['evidence']['level'], 'community')
     old = run(entry=ENT, record={'kind': 'ConfigMap', 'metadata': {'name': 'blueprint-record-shop'}, 'data': {k: v for k, v in REC['data'].items() if k != 'approved.digest'}})
@@ -376,7 +392,7 @@ def main():
     infc = docs[('Card', 'card-blueprint-detail-info')]
     check('Versions card: nothing newer says there is no update action; a newer one the actions; a failed definition neither', ([i['resourceRefId'] for i in jq(expr(infc, 'items'), {'currentVersion': '1.3.0', 'latestVersion': '1.3.0'})], [i['resourceRefId'] for i in jq(expr(infc, 'items'), {'currentVersion': '1.3.0', 'latestVersion': '1.4.0', 'updateAvailable': True})],
           [i['resourceRefId'] for i in jq(expr(infc, 'items'), {'currentVersion': '1.3.0', 'latestVersion': '1.3.0', 'definitionAlert': {'title': 'x'}})]),
-          (['descriptions-blueprint-detail-info', 'blueprint-detail-update-none'], ['descriptions-blueprint-detail-info', 'blueprint-detail-update-actions', 'blueprint-detail-update-note'], ['descriptions-blueprint-detail-info']))
+          (['descriptions-blueprint-detail-info', 'blueprint-detail-update-none'], ['descriptions-blueprint-detail-info', 'blueprint-detail-update-actions'], ['descriptions-blueprint-detail-info']))
 
     # --- controller pods (item 1) ---
     gate = next(s for s in docs[('RESTAction', 'blueprint-detail')]['spec']['api'] if s['name'] == 'ctrlDeploy')
@@ -496,10 +512,32 @@ def main():
     info = docs[('Card', 'card-blueprint-detail-info')]
     mount = lambda out: [i['resourceRefId'] for i in jq(expr(info, 'items'), out)]
     check('update actions: only with a newer version and update access', (mount({'updateAvailable': True, 'may': {'update': True}}), mount({'updateAvailable': True}), mount({'updateAvailable': True, 'may': {'update': False}}), mount({'updateAvailable': False, 'may': {'update': True}})),
-          (['descriptions-blueprint-detail-info', 'blueprint-detail-update-actions', 'blueprint-detail-update-note'], ['descriptions-blueprint-detail-info', 'blueprint-detail-update-actions', 'blueprint-detail-update-note'], ['descriptions-blueprint-detail-info'], ['descriptions-blueprint-detail-info']))
+          (['descriptions-blueprint-detail-info', 'blueprint-detail-update-actions'], ['descriptions-blueprint-detail-info', 'blueprint-detail-update-actions'], ['descriptions-blueprint-detail-info'], ['descriptions-blueprint-detail-info']))
     upd = docs[('Button', 'blueprint-detail-update-latest')]
     check('Update patches spec.chart.version to the latest, labelled with it', (jq(expr(upd, 'actions.rest[0].payload'), {'latestVersion': '1.4.0'}), upd['spec']['widgetData']['label'], jq(expr(upd, 'labelParams'), {'latestVersion': '1.4.0'})),
           ({'spec': {'chart': {'version': '1.4.0'}}}, 'Update to the latest version', {'version': '1.4.0'}))
+    # --- the update asks first, and the platform's own definitions have none ---
+    for place in ('latest', 'header'):
+        b = docs[('Button', f'blueprint-detail-update-{place}')]
+        check(f'update {place}: always asks', (b['spec']['widgetData']['actions']['rest'][0]['confirmation']['okLabelKey'], jq(expr(b, 'actions.rest[0].confirmation'), {'confirm': {'title': 't'}})), ('app.blueprints.update.ok', {'title': 't'}))
+    newer = dict(ENTRY, version='1.4.0')
+    def asked(meta=None, pol=None, **extra):
+        d = cd(HEALTHY)
+        d['metadata'].update(meta or {})
+        if pol:
+            d['spec']['upgradePolicy'] = pol
+        return run(entry=newer, compdef=d, comps={'items': [comp('a', 'True'), comp('b', 'True')]}, **extra)
+    mode = lambda o: (o['confirm']['messageKey'].rsplit('.', 1)[1], 'noteKey' in o['confirm'])
+    o = asked()
+    check('Automatic (none set): every composition moves, how many is said, no way back', (mode(o), o['confirm']['messageParams'], o['confirm']['titleParams'], o['platform'], o['updateAvailable']),
+          (('confirm-move', True), {'to': '1.4.0', 'count': 2}, {'name': 'shop', 'from': '1.3.0', 'to': '1.4.0'}, False, True))
+    check('Paused and Manual: nothing moves, no sentence about going back', (mode(asked(pol='Paused')), mode(asked(pol='Manual'))), (('confirm-paused', False), ('confirm-manual', False)))
+    check('Manual already approved for this version: they move', mode(asked({'annotations': {'krateo.io/upgrade-to-version': 'v1-4-0'}}, 'Manual')), ('confirm-move', True))
+    check('compositions not read: said, never a number', mode(asked(compsError={'code': 500})), ('confirm-move-unread', True))
+    for label, meta in (('released by Helm into the portal namespace', {'annotations': {'meta.helm.sh/release-namespace': 'default'}}), ('managed by the installer', {'labels': {'app.kubernetes.io/managed-by': 'krateo-installer'}})):
+        p = asked(meta)
+        check(f'the platform\'s own ({label}): no update', (p['platform'], p['updateAvailable'], mount(p)), (True, False, ['descriptions-blueprint-detail-info', 'blueprint-detail-platform-version']))
+    check('released by Helm elsewhere, or managed by Helm: not the platform\'s', asked({'annotations': {'meta.helm.sh/release-namespace': 'team-a'}, 'labels': {'app.kubernetes.io/managed-by': 'Helm'}})['platform'], False)
     prev = docs[('Button', 'blueprint-detail-update-preview')]
     check('Preview opens the impact for the latest', jq(expr(prev, 'actions'), {'namespace': 'n', 'name': 'shop', 'latestVersion': '1.4.0'})['navigate'][0]['path'], '/blueprints/n/shop?to=1.4.0')
     check('the picker form and cards are gone', [k for k in (('Form', 'blueprint-update'), ('Card', 'card-blueprint-detail-update'), ('Card', 'card-blueprint-impact-picker')) if k in docs], [])

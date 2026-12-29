@@ -45,6 +45,9 @@ spec:
       namespace: {{ $.Values.namespace }}
       resource: tables
       verb: GET
+      slice:
+        page: 1
+        perPage: 50
     - id: audit-record-actions
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: audit-record-actions
