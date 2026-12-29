@@ -56,6 +56,7 @@ spec:
             decision: Approved
         successMessage: Request approved
         successMessageKey: app.access-requests.people.approved
+        verify: '${ . as $in | [ ($in.json.spec // {}) | paths((type != "object" and type != "array") or . == []) ] | all(. as $p | (($in.response.spec // {}) | getpath($p)) == ($in.json.spec | getpath($p))) }'
         errorMessage: '${ (.response.message // "") as $m | ("Policy identity-lifecycle-access-request-decided-by failed:") as $p | ($m | split($p)) as $parts | if ($parts | length) > 1 then ($parts[1:] | join($p) | sub("^\\s+"; "")) elif ($m | test("^[^ ]+ \"[^\"]*\" is invalid: .*Invalid value: \"[^\"]*\": ")) then ($m | sub("^[^ ]+ \"[^\"]*\" is invalid: .*?Invalid value: \"[^\"]*\": "; "")) else $m end }'
         loading:
           display: true
@@ -108,6 +109,7 @@ spec:
             priorTrialChoice: newTrial
         successMessage: Request approved with a new trial
         successMessageKey: app.access-requests.prior-trial.new-trial-done
+        verify: '${ . as $in | [ ($in.json.spec // {}) | paths((type != "object" and type != "array") or . == []) ] | all(. as $p | (($in.response.spec // {}) | getpath($p)) == ($in.json.spec | getpath($p))) }'
         errorMessage: '${ (.response.message // "") as $m | ("Policy identity-lifecycle-access-request-decided-by failed:") as $p | ($m | split($p)) as $parts | if ($parts | length) > 1 then ($parts[1:] | join($p) | sub("^\\s+"; "")) elif ($m | test("^[^ ]+ \"[^\"]*\" is invalid: .*Invalid value: \"[^\"]*\": ")) then ($m | sub("^[^ ]+ \"[^\"]*\" is invalid: .*?Invalid value: \"[^\"]*\": "; "")) else $m end }'
         loading:
           display: true
@@ -160,6 +162,7 @@ spec:
             priorTrialChoice: standard
         successMessage: Request approved on the standard plan
         successMessageKey: app.access-requests.prior-trial.standard-done
+        verify: '${ . as $in | [ ($in.json.spec // {}) | paths((type != "object" and type != "array") or . == []) ] | all(. as $p | (($in.response.spec // {}) | getpath($p)) == ($in.json.spec | getpath($p))) }'
         errorMessage: '${ (.response.message // "") as $m | ("Policy identity-lifecycle-access-request-decided-by failed:") as $p | ($m | split($p)) as $parts | if ($parts | length) > 1 then ($parts[1:] | join($p) | sub("^\\s+"; "")) elif ($m | test("^[^ ]+ \"[^\"]*\" is invalid: .*Invalid value: \"[^\"]*\": ")) then ($m | sub("^[^ ]+ \"[^\"]*\" is invalid: .*?Invalid value: \"[^\"]*\": "; "")) else $m end }'
         loading:
           display: true
@@ -717,6 +720,7 @@ spec:
           value: '${ { decision: "Rejected" } + (if ((.json.reason // "") | gsub("^\\s+|\\s+$"; "") | length) > 0 then { rejectReason: (.json.reason | gsub("^\\s+|\\s+$"; "")) } else {} end) }'
         successMessage: Request rejected
         successMessageKey: app.access-requests.people.rejected
+        verify: '${ . as $in | [ ($in.json.spec // {}) | paths((type != "object" and type != "array") or . == []) ] | all(. as $p | (($in.response.spec // {}) | getpath($p)) == ($in.json.spec | getpath($p))) }'
         errorMessage: '${ (.response.message // "") as $m | ("Policy identity-lifecycle-access-request-decided-by failed:") as $p | ($m | split($p)) as $parts | if ($parts | length) > 1 then ($parts[1:] | join($p) | sub("^\\s+"; "")) elif ($m | test("^[^ ]+ \"[^\"]*\" is invalid: .*Invalid value: \"[^\"]*\": ")) then ($m | sub("^[^ ]+ \"[^\"]*\" is invalid: .*?Invalid value: \"[^\"]*\": "; "")) else $m end }'
         loading:
           display: true

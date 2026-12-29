@@ -43,6 +43,8 @@ spec:
             - 'Content-Type: application/merge-patch+json'
           successMessage: Proposal rejected
           successMessageKey: app.reviews.reject.success
+          {{- /* verify (frontend 1.8.216): every value this write sets under spec (each leaf, so a default the server adds is no difference) is what the server answered with; a Proposal CRD without spec.decision (or its reason) drops it and still answers 200. Else a warning (app.common.actions.verify-failed) replaces the success toast. */}}
+          verify: '${ . as $in | [ ($in.json.spec // {}) | paths((type != "object" and type != "array") or . == []) ] | all(. as $p | (($in.response.spec // {}) | getpath($p)) == ($in.json.spec | getpath($p))) }'
           payload:
             spec:
               decision:

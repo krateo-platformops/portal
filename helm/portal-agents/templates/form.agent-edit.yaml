@@ -40,6 +40,8 @@ spec:
             - 'Content-Type: application/merge-patch+json'
           successMessage: Agent updated
           successMessageKey: app.agents.action.edit-saved
+          {{- /* verify (frontend 1.8.216): every value this write sets under spec (each leaf, so a default the server adds is no difference) is what the server answered with; an older kagent CRD drops a field it does not know (requireApproval, runtime) and still answers 200. Else a warning (app.common.actions.verify-failed) replaces the success toast. */}}
+          verify: '${ . as $in | [ ($in.json.spec // {}) | paths((type != "object" and type != "array") or . == []) ] | all(. as $p | (($in.response.spec // {}) | getpath($p)) == ($in.json.spec | getpath($p))) }'
           loading:
             display: true
           payloadToOverride:
