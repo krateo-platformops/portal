@@ -1,0 +1,48 @@
+{{/* "Change settings": opens the settings form in a drawer. Locked with its reason when the definition belongs to the installation (Helm, Argo CD or Flux
+     would put a change back), when another definition runs the controller, when nothing is reported yet, or on a clear no from RBAC; no answer locks nothing. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-controller-change
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-controller
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Change settings
+    labelKey: app.blueprints.controller.change
+    type: default
+    size: middle
+    disabledReason: These settings can’t be changed here.
+    clickActionId: open-settings
+    actions:
+      openDrawer:
+        - id: open-settings
+          type: openDrawer
+          resourceRefId: settings-form
+          title: Controller settings
+          titleKey: app.blueprints.controller.drawer-title
+          size: large
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ (.lock.textKey // "") != "" }'
+    - forPath: disabledReason
+      expression: '${ .lock.text // "" }'
+    - forPath: disabledReasonKey
+      expression: '${ .lock.textKey // "" }'
+    - forPath: disabledReasonParams
+      expression: '${ .lock.textParams // {} }'
+    - forPath: actions.openDrawer[0].titleParams
+      expression: '${ { name: (.name // "") } }'
+  resourcesRefs:
+    items:
+      - id: settings-form
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-controller-settings
+        namespace: {{ $.Values.namespace }}
+        resource: forms
+        verb: GET

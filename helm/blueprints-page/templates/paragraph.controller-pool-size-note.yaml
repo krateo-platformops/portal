@@ -1,0 +1,15 @@
+{{/* The size of a pool is part of the installation's configuration: said here, because nothing on this page changes it. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: controller-pool-size-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: The size of the pool is set in the installation’s configuration. Ask the person who runs the installation to change it.
+    textKey: app.blueprints.pool.size-note
+    type: secondary
+  resourcesRefs:
+    items: []

@@ -150,6 +150,7 @@ spec:
                        | .required = $required),
           initialValues: { __configuration_name__: $rdName, __secret_name__: $secretName, __secret_key__: $secretKey },
           ready: true,
+          noteKey: "app.builders.configure.note",
           namespace: $ns, rdName: $rdName, kind: $cfgKind, apiVersion: $cfgApi,
           plural: (($cfgKind | ascii_downcase) + "s"), specKeys: $specKeys,
           # Where the Secret's name and key land in the Configuration: spec.authentication.<scheme>.<ref>.

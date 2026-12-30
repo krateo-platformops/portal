@@ -1,6 +1,8 @@
 {
   "emitted": {
     "Button/resource-detail-clear-create-pending actions": [
+      "app.resources.create-pending.clear-failed",
+      "app.resources.create-pending.cleared",
       "app.resources.create-pending.confirm-alert",
       "app.resources.create-pending.confirm-message",
       "app.resources.create-pending.confirm-message-says",
@@ -14,6 +16,10 @@
       "title": "app.resources.events.unread-title"
     },
     "Alert/resource-detail-create-pending": {
+      "description": [
+        "app.resources.create-pending.description-check",
+        "app.resources.create-pending.description-check-says"
+      ],
       "title": "app.resources.create-pending.title"
     },
     "Button/resource-detail-ask-agentiko": {
@@ -30,6 +36,8 @@
       "actions.rest[0].confirmation.message": "app.resources.create-pending.confirm-message",
       "actions.rest[0].confirmation.okLabel": "app.resources.create-pending.confirm-ok",
       "actions.rest[0].confirmation.title": "app.resources.create-pending.confirm-title",
+      "actions.rest[0].errorMessage": "app.resources.create-pending.clear-failed",
+      "actions.rest[0].successMessage": "app.resources.create-pending.cleared",
       "label": "app.resources.create-pending.clear"
     },
     "Button/resource-detail-owning-composition": {

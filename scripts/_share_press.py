@@ -1,4 +1,4 @@
-"""One press of a share action, as the frontend does it (hooks/readFirst.ts, 1.8.249): the reads in their order, then `mustHold`, then the reference a write carries.
+"""One press of a share action, as the frontend does it (hooks/readFirst.ts, 1.8.250): the reads in their order, then `mustHold`, then the reference a write carries.
 Used by test-share-fresh-read.py ("Finish sharing", the Access page's form) and test-share-drawer.py (the window). `ev(program, input)` evaluates jq.
 
 A Cluster answers a GET as the API server does: an object through a served version, a 404 that names a missing object, a 404 WITHOUT a name for a version that is not served, a 403."""
@@ -62,12 +62,13 @@ def press(ev, restaction, read_first, submitted, at_fresh, at_live=None):
     read (the RESTAction) finds it; at_live: the cluster as the read of the composition itself finds it, when it changed between the two."""
     at_live = at_live or at_fresh
     read, asked = {}, []
+    # the frontend looks at the setup before the first read; a field that is not drawn is not submitted: nothing to read
+    if any(e.get('each') and not isinstance(submitted.get(e['each'], []), list) for e in read_first['reads']):
+        return {'stopped': 'bad-setup', 'asked': asked, 'read': read}
     for entry in read_first['reads']:
         field = entry.get('each')
-        if field and not isinstance(submitted.get(field), list):
-            return {'stopped': 'bad-setup', 'asked': asked, 'read': read}
         answers = []
-        for json_ in ([dict(submitted, **{field: x}) for x in submitted[field]] if field else [submitted]):
+        for json_ in ([dict(submitted, **{field: x}) for x in submitted.get(field, [])] if field else [submitted]):
             path = ev(strip(entry['path']), {'json': json_, 'read': read})
             asked.append(path)
             q = {k: v[0] for k, v in parse_qs(urlsplit(path).query).items()}

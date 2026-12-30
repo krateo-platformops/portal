@@ -124,7 +124,7 @@ def check_no_secret_is_read():
     return f
 
 
-NOTE = 'People who sign in through OIDC, LDAP or OAuth appear here once they hold a grant.'
+NOTE = 'People who sign in through OIDC, LDAP or OAuth appear here once they have been given access with “Give access” in this portal. Access given in any other way isn’t shown.'
 
 
 def check_note_above_the_table():

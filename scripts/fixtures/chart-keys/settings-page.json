@@ -30,6 +30,9 @@
     ],
     "Descriptions/registry-test-facts items": [
       "app.settings.registries.test-charts",
+      "app.settings.registries.test-clash-name",
+      "app.settings.registries.test-clash-names",
+      "app.settings.registries.test-clash-names-more",
       "app.settings.registries.test-clashes",
       "app.settings.registries.test-index-dated",
       "app.settings.registries.test-not-listed",
@@ -996,7 +999,7 @@
       "text": "app.settings.user-create.section-account"
     },
     "Paragraph/settings-users-note": {
-      "text": "app.settings.users.note"
+      "text": "app.settings.users.note-portal-grants"
     },
     "Paragraph/settings-users-unread": {
       "text": [

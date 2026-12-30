@@ -7,6 +7,18 @@
     "Paragraph/dashboard-returning-attention-sentence text"
   ],
   "emitted": {
+    "Button/dashboard-customize-reset actions": [
+      "app.compositions.detail.pin-confirm-ok",
+      "app.dashboard.customize.reset-confirm-message",
+      "app.dashboard.customize.reset-confirm-title",
+      "app.dashboard.customize.reset-done"
+    ],
+    "Button/dashboard-guide-hide actions": [
+      "app.compositions.detail.pin-confirm-ok",
+      "app.dashboard.guide.hidden",
+      "app.dashboard.guide.hide-confirm-message",
+      "app.dashboard.guide.hide-confirm-title"
+    ],
     "Form/dashboard-customize-form initialValues": [
       "app.dashboard.capacity.title",
       "app.dashboard.customize-fields.section-stats",
@@ -32,8 +44,16 @@
       "app.dashboard.returning.change-who"
     ],
     "Listy/dashboard-since-list dataSource": [
-      "app.dashboard.since.clusters-down",
-      "app.dashboard.since.compositions-ready",
+      "app.dashboard.since.clusters-went-down",
+      "app.dashboard.since.compositions-ready-again",
+      "app.dashboard.since.incidents-cleared",
+      "app.dashboard.since.incidents-new",
+      "app.dashboard.since.proposals-decided",
+      "app.dashboard.since.proposals-new"
+    ],
+    "Listy/dashboard-since-list sessionPick": [
+      "app.dashboard.since.clusters-went-down",
+      "app.dashboard.since.compositions-ready-again",
       "app.dashboard.since.incidents-cleared",
       "app.dashboard.since.incidents-new",
       "app.dashboard.since.proposals-decided",
@@ -1325,12 +1345,6 @@
     },
     "Paragraph/dashboard-scope-title": {
       "text": "app.dashboard.first-visit.scope-title"
-    },
-    "Paragraph/dashboard-since-note": {
-      "text": [
-        "app.dashboard.since.refused",
-        "app.dashboard.since.unreadable"
-      ]
     },
     "Paragraph/dashboard-since-title": {
       "text": "app.dashboard.since.title"

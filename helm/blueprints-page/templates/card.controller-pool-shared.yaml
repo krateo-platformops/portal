@@ -1,0 +1,35 @@
+{{/* What is shared: the four figures, and where the pool's size is set. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-controller-pool-shared
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [poolNamespace, poolName]
+  widgetData:
+    title: Shared by the pool
+    titleKey: app.blueprints.pool.shared-title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+      - listies
+      - paragraphs
+    items:
+      - resourceRefId: controller-pool-facts
+      - resourceRefId: controller-pool-size-note
+  resourcesRefs:
+    items:
+      - id: controller-pool-facts
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: controller-pool-facts
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+      - id: controller-pool-size-note
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: controller-pool-size-note
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET

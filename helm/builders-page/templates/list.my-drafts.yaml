@@ -151,6 +151,7 @@ spec:
             - name: metadata.namespace
               value: {{ $sandbox | quote }}
           successMessage: {{ ternary "Draft discarded" "Removed from your drafts" (eq $state "open") | quote }}
+          successMessageKey: {{ ternary "app.builders.drafts.discarded" "app.builders.drafts.removed" (eq $state "open") | quote }}
           errorMessage: The draft could not be removed — it may already be gone; the list refreshes on its own
           errorMessageKey: app.builders.drafts.remove-error
           loading:

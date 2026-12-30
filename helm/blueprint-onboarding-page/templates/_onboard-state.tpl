@@ -990,7 +990,10 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
              label: (if $cv0 == "v2" then "Switch off" else "Opt in to the platform contract (v2)" end),
              labelKey: (if $cv0 == "v2" then "app.blueprint-onboarding.contract.switch-off" else "app.blueprint-onboarding.contract.opt-in-words" end),
              optInPatch: { data: { "contract.version": "v2" } },
-             offPatch: { data: { "contract.version": null } } }) end) as $contract
+             offPatch: { data: { "contract.version": null } },
+             offMessageKey: "app.blueprint-onboarding.contract.off-message",
+             optInTitleKey: "app.blueprint-onboarding.contract.optin-title-named",
+             optInMessageKey: "app.blueprint-onboarding.contract.optin-message" }) end) as $contract
     {{/* The start state's rows (ONB-2): installed blueprints with no onboarding record. A row is offered Onboard only when its chart is an OCI
          reference with a plain version (the page pins by digest and puts both in the address unencoded); any other source says so, with no action. */}}
     | ((.startInstalled | if type == "array" then . else null end)) as $inst
@@ -1034,6 +1037,7 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
         version: $ver,
         recordsNamespace: "{{ .Values.recordsNamespace }}",
         username: ((.username // "") | str),
+        notAllowedKey: "app.blueprint-onboarding.sandbox.not-allowed-text",
         step: ((.step // "") | tostring),
         validation: (if $rec == null or (((.step // "") | tostring) != "validate") then null else $validation end),
         failure: (if $state != "failed" then null

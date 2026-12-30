@@ -1,0 +1,21 @@
+{{/* No blueprint of this pool: either none uses it (the caller may list every definition), or none the caller can read does. The two never read the same. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: controller-pool-gone
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [poolNamespace, poolName]
+  apiRef:
+    name: controller-pool
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: No blueprint you can read uses this pool.
+    textKey: app.blueprints.pool.not-known
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ if (.presence // "") == "gone" then "app.blueprints.pool.gone" else "app.blueprints.pool.not-known" end }'
+  resourcesRefs:
+    items: []

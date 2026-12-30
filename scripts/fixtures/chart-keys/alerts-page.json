@@ -12,6 +12,9 @@
     "Form/alert-edit notices": [
       "app.shared.edit.values-unread"
     ],
+    "Listy/alerts-active-search dataSource": [
+      "app.alerts.toolbar.search-chip"
+    ],
     "Listy/alerts-cards dataSource": [
       "app.alerts.cards.signal-in",
       "app.alerts.signal.log-value",

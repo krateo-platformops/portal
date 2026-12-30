@@ -16,6 +16,7 @@ spec:
     size: small
     items:
     - label: Branch
+      labelKey: app.reviews.facts.branch
       value: '—'
   widgetDataTemplate:
     - forPath: items

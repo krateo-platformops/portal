@@ -4,6 +4,7 @@
     "Alert/incident-error description",
     "Button/incident-alert-link label",
     "Card/incident-tickets-card headerLeft",
+    "Listy/incidents-awaiting header",
     "Markdown/incident-rem-step-md-0 markdown",
     "Markdown/incident-rem-step-md-1 markdown",
     "Markdown/incident-rem-step-md-2 markdown",
@@ -34,6 +35,9 @@
       "app.incidents.chart.days",
       "app.incidents.chart.hours",
       "app.incidents.chart.minutes"
+    ],
+    "Listy/incidents-active-search dataSource": [
+      "app.incidents.toolbar.search-chip"
     ],
     "Listy/incidents-cards dataSource": [
       "app.incidents.tag.category",
@@ -151,6 +155,7 @@
     ],
     "RESTAction/incidents-list": [
       "app.incidents.awaiting.action-investigate",
+      "app.incidents.awaiting.alerts-unread",
       "app.incidents.awaiting.detail-maintenance",
       "app.incidents.awaiting.detail-maintenance-until",
       "app.incidents.awaiting.detail-metric-no-incidents",
@@ -414,6 +419,7 @@
       "axis.y.title": "app.incidents.chart.minutes"
     },
     "Listy/incidents-awaiting": {
+      "header": [],
       "itemTemplate.rowActions[0].label": "app.incidents.awaiting.action-open-alert",
       "itemTemplate.rowActions[1].label": "app.incidents.awaiting.action-investigate"
     },

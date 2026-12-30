@@ -1,0 +1,89 @@
+{{/* Moves one blueprint into this pool: a merge-PATCH of the chosen definition's spec.controller.pool, as the caller. A definition that cannot join is on the
+     list with its reason. One whose controller scales to zero loses that setting in the same write, because the CRD refuses it beside a pool. The chosen
+     definition's name and namespace travel in the body's metadata, which is where the engine addresses the write. */}}
+kind: Form
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: controller-pool-add
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [poolNamespace, poolName]
+  apiRef:
+    name: controller-pool
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    layout: vertical
+    requiredMark: hidden
+    hasFeedback: none
+    submitActionId: add
+    schema:
+      type: object
+      required: [blueprint]
+      properties:
+        blueprint:
+          type: string
+          title: Blueprint
+          titleKey: app.blueprints.pool.column-blueprint
+          description: 'It keeps its own settings, except scale to zero: a pool doesn’t stop for one blueprint. You can change them afterwards.'
+          descriptionKey: app.blueprints.pool.add-description
+          enum: []
+    buttonConfig:
+      primary:
+        label: Move to the pool
+        labelKey: app.blueprints.controller.move-in-ok
+    actions:
+      rest:
+        - id: add
+          type: rest
+          resourceRefId: patch-definition
+          headers:
+            - 'Content-Type: application/merge-patch+json'
+          successMessage: The blueprint is moving into the pool.
+          successMessageKey: app.blueprints.pool.added
+          {{- /* verify (frontend 1.8.216): every value this write sets under spec.controller is what the server answered with, and what it removes (null) is gone; a CompositionDefinition CRD without spec.controller.pool drops it and still answers 200. Else a warning (app.common.actions.verify-failed) replaces the success toast. */}}
+          verify: '${ . as $in | [ ($in.json.spec // {}) | paths((type != "object" and type != "array") or . == []) ] | all(. as $p | (($in.response.spec // {}) | getpath($p)) == ($in.json.spec | getpath($p))) }'
+          payload:
+            apiVersion: core.krateo.io/v1alpha1
+            kind: CompositionDefinition
+          payloadToOverride:
+            - { name: metadata.namespace, value: '${ .json.blueprint | split("/")[0] }' }
+            - { name: metadata.name, value: '${ .json.blueprint | split("/")[1] }' }
+            - { name: spec.controller, value: '${ {} }' }
+          confirmation:
+            title: Move this blueprint to the pool?
+            titleKey: app.blueprints.controller.move-in-title
+            message: Its controller stops, and the pool takes over its compositions. The compositions themselves are not changed.
+            messageKey: app.blueprints.controller.move-in-message
+            okLabel: Move to the pool
+            okLabelKey: app.blueprints.controller.move-in-ok
+            fields:
+              - { param: name, field: blueprint }
+            alert:
+              type: info
+              message: 'Shared from then on. Permissions: each blueprint’s controller in the pool gets the permissions of all of them. Failures: if the pool’s process stops, all its blueprints wait.'
+              messageKey: app.blueprints.controller.move-shared
+  widgetDataTemplate:
+    - forPath: schema.properties.blueprint.enum
+      expression: '${ [ (.candidates // [])[] | .ns + "/" + .name ] }'
+    - forPath: optionLabels
+      expression: >-
+        ${ (.candidates // []) as $c | if ($c | length) == 0 then [] else [ { name: "blueprint", options: [ $c[] | . as $m | { value: (.ns + "/" + .name), label: (if ([ $c[] | select(.name == $m.name) ] | length) > 1 then .name + " (" + .ns + ")" else .name end) }
+        + (if .lock.textKey == "" then {} else { disabled: true, disabledReason: .lock.text, disabledReasonKey: .lock.textKey } end) ] } ] end }
+    - forPath: submitDisabled
+      expression: '${ (.eligible // 0) == 0 }'
+    - forPath: actions.rest[0].confirmation.titleParams
+      expression: '${ { pool: (.poolName // "") } }'
+    - forPath: actions.rest[0].payloadToOverride[2].value
+      expression: '${ "${ " + ([ (.candidates // [])[] | select(.zero) | .ns + "/" + .name ] | tojson) + " as $z | .json.blueprint as $b | { pool: " + ((.poolName // "") | tojson) + " } + (if ($z | index($b)) != null then { scaleToZero: null } else {} end) }" }'
+  resourcesRefs:
+    items: []
+  resourcesRefsTemplate:
+    - template:
+        id: patch-definition
+        apiVersion: core.krateo.io/v1alpha1
+        resource: compositiondefinitions
+        name: ''
+        namespace: ''
+        verb: PATCH

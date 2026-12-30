@@ -16,6 +16,7 @@ spec:
     size: small
     items:
     - label: Started
+      labelKey: app.reviews.facts.started
       value: '—'
   widgetDataTemplate:
     - forPath: items

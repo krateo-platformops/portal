@@ -1,0 +1,132 @@
+[
+ {
+  "where": "alerts-page Button/alert-detail-composition-link forPath label",
+  "text": "Composition",
+  "reason": "the same word in Italian, as the frontend catalog keeps it"
+ },
+ {
+  "where": "blueprint-onboarding-page RESTAction/blueprint-onboard-render filter name",
+  "text": "Namespace",
+  "reason": "the same word in Italian, as the frontend catalog keeps it"
+ },
+ {
+  "where": "blueprint-onboarding-page RESTAction/blueprint-onboard-state filter name",
+  "text": "Namespace",
+  "reason": "the same word in Italian, as the frontend catalog keeps it"
+ },
+ {
+  "where": "blueprints-page RESTAction/controller-pool filter reason",
+  "text": "· Ready:",
+  "reason": "the pool's page reads only .state of cdState; this reason is not on the page"
+ },
+ {
+  "where": "builders-page Table/controller-builder-table columns.0.title",
+  "text": "Controller",
+  "reason": "the same word in Italian, as the frontend catalog keeps it"
+ },
+ {
+  "where": "dashboard-page RESTAction/dashboard-guide filter checkedFrom",
+  "text": "Namespace",
+  "reason": "the same word in Italian, as the frontend catalog keeps it"
+ },
+ {
+  "where": "incidents-page RESTAction/incident-detail filter text",
+  "text": "Namespace",
+  "reason": "the same word in Italian, as the frontend catalog keeps it"
+ },
+ {
+  "where": "incidents-page RESTAction/incidents-list filter text",
+  "text": "Namespace",
+  "reason": "the same word in Italian, as the frontend catalog keeps it"
+ },
+ {
+  "where": "marketplace-page RESTAction/marketplace-detail filter name",
+  "text": "Namespace",
+  "reason": "the same word in Italian, as the frontend catalog keeps it"
+ },
+ {
+  "where": "marketplace-page RESTAction/blueprint-install-formdef filter name",
+  "text": "Namespace",
+  "reason": "the same word in Italian, as the frontend catalog keeps it"
+ },
+ {
+  "where": "observability-page PageHeader/trace-detail-page-header forPath title",
+  "text": "Trace",
+  "reason": "the same word in Italian, as the frontend catalog keeps it"
+ },
+ {
+  "where": "observability-page RESTAction/obs-slo filter label",
+  "text": "API · snowplow",
+  "reason": "name of the component"
+ },
+ {
+  "where": "observability-page Statistic/obs-slo-avail-api-value title",
+  "text": "API · snowplow",
+  "reason": "name of the component"
+ },
+ {
+  "where": "portal Image/brand-glyph alt",
+  "text": "Krateo PlatformOps",
+  "reason": "product name"
+ },
+ {
+  "where": "portal Image/brand-logo alt",
+  "text": "Krateo PlatformOps",
+  "reason": "product name"
+ },
+ {
+  "where": "portal-agents Descriptions/descriptions-agent-detail-identity forPath items label",
+  "text": "Kind",
+  "reason": "the same word in Italian, as the frontend catalog keeps it"
+ },
+ {
+  "where": "portal-agents Descriptions/descriptions-agent-detail-identity forPath items label",
+  "text": "Namespace",
+  "reason": "the same word in Italian, as the frontend catalog keeps it"
+ },
+ {
+  "where": "portal-agents Descriptions/descriptions-agent-detail-identity forPath items label",
+  "text": "Runtime",
+  "reason": "the same word in Italian, as the frontend catalog keeps it"
+ },
+ {
+  "where": "portal-agents RESTAction/agent-formdef filter title",
+  "text": "Namespace",
+  "reason": "the same word in Italian, as the frontend catalog keeps it"
+ },
+ {
+  "where": "portal-agents RESTAction/agent-formdef filter title",
+  "text": "Runtime",
+  "reason": "the same word in Italian, as the frontend catalog keeps it"
+ },
+ {
+  "where": "portal-agents RESTAction/agents-policy-formdef filter title",
+  "text": "Namespace",
+  "reason": "the same word in Italian, as the frontend catalog keeps it"
+ },
+ {
+  "where": "resources-page Table/table-resource-detail-events forPath dataSource stringValue",
+  "text": "Normal",
+  "reason": "Kubernetes event type, said as Kubernetes has it"
+ },
+ {
+  "where": "service-desk-page RESTAction/request-raise-context filter -",
+  "text": "Composition",
+  "reason": "the same word in Italian, as the frontend catalog keeps it"
+ },
+ {
+  "where": "service-desk-page RESTAction/request-raise-context filter incidentNotice",
+  "text": "Composition",
+  "reason": "the same word in Italian, as the frontend catalog keeps it"
+ },
+ {
+  "where": "settings-page Select/settings-language-default options.0.label",
+  "text": "English",
+  "reason": "a language is named in its own language"
+ },
+ {
+  "where": "settings-page Select/settings-language-default options.1.label",
+  "text": "Italiano",
+  "reason": "a language is named in its own language"
+ }
+]

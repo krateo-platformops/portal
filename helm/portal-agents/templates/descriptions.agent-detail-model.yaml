@@ -45,10 +45,10 @@ spec:
         ${ (.model // {}) as $m
         | [ { label: "ModelConfig", value: ($m.configName // "") } ]
         + (if ($m.configFound // false)
-           then [ { label: "Resolves to", value: ($m.resolved // "") },
+           then [ { label: "Resolves to", labelKey: "app.agents.detail.label-resolves-to", value: ($m.resolved // "") },
                   { label: "baseUrl", value: ($m.baseUrl // "") },
-                  { label: "Gateway route", value: ($m.route // "") } ]
-                + (if (($m.apiKeyPassthrough // "") != "") then [ { label: "Credentials", value: $m.apiKeyPassthrough } ] else [] end)
-           else [ { label: "Resolves to", value: ($m.resolved // "") } ] end) }
+                  { label: "Gateway route", labelKey: "app.agents.detail.label-gateway-route", value: ($m.route // "") } ]
+                + (if (($m.apiKeyPassthrough // "") != "") then [ { label: "Credentials", labelKey: "app.agents.detail.label-credentials", value: $m.apiKeyPassthrough } ] else [] end)
+           else [ { label: "Resolves to", labelKey: "app.agents.detail.label-resolves-to", value: ($m.resolved // "") } ] end) }
   resourcesRefs:
     items: []

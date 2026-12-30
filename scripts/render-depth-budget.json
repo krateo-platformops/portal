@@ -9,6 +9,7 @@
   "blueprints-page/page-blueprint-create": 3,
   "blueprints-page/page-blueprint-detail": 6,
   "blueprints-page/page-blueprints": 4,
+  "blueprints-page/page-controller-pool": 4,
   "builders-page/page-blueprint-builder": 5,
   "builders-page/page-controller-configure": 3,
   "builders-page/page-kog-builder": 5,

@@ -211,7 +211,7 @@ def tenants_by_checks():
     # A person who may not list Namespaces cluster-wide but may read in one unlabelled namespace: the filtered list holds that namespace only, and that is
     # what `~platform` gives on the page (the control: the old plain step has no userAccessFilter, so it is not the menu's read).
     page = filter_of('dashboard-page', 'dashboard-since', by)
-    page_defs = page[:page.index('def epoch')]
+    page_defs = page[:page.index('def ms:')]
     seen = {'platformNs': ['cilium-secrets']}
     for label, expr, want in (('the namespace they may read', 'inProjects(["~platform"]; "cilium-secrets")', True),
                               ('not another', 'inProjects(["~platform"]; "kube-system")', False)):

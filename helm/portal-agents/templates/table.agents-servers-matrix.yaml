@@ -67,7 +67,7 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: columns
-    expression: '${ [ {valueKey:"agent",title:"Agent"} ] + [ (.matrixCols // [])[] | {valueKey:.key,title:.title} ] }'
+    expression: '${ [ {valueKey:"agent",title:"Agent",titleKey:"app.agents.column.agent"} ] + [ (.matrixCols // [])[] | {valueKey:.key,title:.title} ] }'
   - forPath: dataSource
     expression: '${ [ (.matrixRows // [])[] | [ {valueKey:"agent",kind:"jsonSchemaType",type:"string",stringValue:(.agent // "—")} ] + [ (.cells // [])[] | {valueKey:.key,kind:"jsonSchemaType",type:"string",stringValue:(.value // "")} ] ] }'
   apiRef:

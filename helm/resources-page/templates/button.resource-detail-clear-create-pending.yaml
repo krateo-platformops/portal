@@ -44,7 +44,9 @@ spec:
           headers:
             - 'Content-Type: application/merge-patch+json'
           successMessage: Annotation cleared — the provider will retry the create on its next reconcile.
+          successMessageKey: app.resources.create-pending.cleared
           errorMessage: Could not clear the annotation. You may not hold patch on this resource, or it may already be gone.
+          errorMessageKey: app.resources.create-pending.clear-failed
           confirmation:
             title: Clear the create-pending marker?
             titleKey: app.resources.create-pending.confirm-title
@@ -61,8 +63,8 @@ spec:
         ${ { rest: [ { id: "clear-create-pending", type: "rest", resourceRefId: "create-pending-target",
         headers: ["Content-Type: application/merge-patch+json"],
         payload: { metadata: { annotations: { "krateo.io/external-create-pending": null } } },
-        successMessage: "Annotation cleared — the provider will retry the create on its next reconcile.",
-        errorMessage: "Could not clear the annotation. You may not hold patch on this resource, or it may already be gone.",
+        successMessage: "Annotation cleared — the provider will retry the create on its next reconcile.", successMessageKey: "app.resources.create-pending.cleared",
+        errorMessage: "Could not clear the annotation. You may not hold patch on this resource, or it may already be gone.", errorMessageKey: "app.resources.create-pending.clear-failed",
         confirmation: (((.createPendingMessage // "") | gsub("[$]\u007b"; "$ \u007b") | gsub("\\s+"; " ") | .[0:600]) as $says
         | { title: ("Clear the create-pending marker on " + (.kindName // "") + "?"), titleKey: "app.resources.create-pending.confirm-title-named",
         titleParams: { name: (.kindName // "") },

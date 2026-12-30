@@ -20,6 +20,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ . as $in | (($in.q // "") | tostring | gsub("^\\s+|\\s+$"; "")) as $q | if $q == "" then [] else [ { label: ("Search: " + (if ($q | length) > 40 then $q[0:39] + "…" else $q end)), removable: true, href: ([ ["state", "range", "view"][] as $k | (($in[$k] // "") | tostring) as $v | select($v != "") | $k + "=" + ($v | @uri) ] | join("&") | if . == "" then "/service-desk" else "/service-desk?" + . end) } ] end }'
+    expression: '${ . as $in | (($in.q // "") | tostring | gsub("^\\s+|\\s+$"; "")) as $q | if $q == "" then [] else [ { label: ("Search: " + (if ($q | length) > 40 then $q[0:39] + "…" else $q end)), labelKey: "app.service-desk.toolbar.search-chip", labelParams: { q: (if ($q | length) > 40 then $q[0:39] + "…" else $q end) }, removable: true, href: ([ ["state", "range", "view"][] as $k | (($in[$k] // "") | tostring) as $v | select($v != "") | $k + "=" + ($v | @uri) ] | join("&") | if . == "" then "/service-desk" else "/service-desk?" + . end) } ] end }'
   resourcesRefs:
     items: []

@@ -20,6 +20,7 @@ spec:
     size: small
     items:
     - title: Gather
+      titleKey: app.reviews.steps.gather
   widgetDataTemplate:
     - forPath: items
       expression: '${ .steps // [] }'

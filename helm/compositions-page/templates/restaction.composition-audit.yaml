@@ -77,5 +77,6 @@ spec:
     | { scope: (if $queried then "granted" elif $a.unread then "unread" else "none" end),
         failed: ((($queried | not) and $nsOk and $a.unread) or ($queried and (.recordsError != null or ((.records | type) != "object")))),
         total: (($rows[0].matched) // 0),
+        footerKey: "app.compositions.audit.see-all",
         rows: $rows,
         auditHref: ("/audit?range=30d" + (if $nsOk then "&auditNamespace=" + $ns else "" end) + (if $name != "" then "&q=" + ($name | @uri) else "" end)) }

@@ -34,7 +34,7 @@ spec:
         headers: []
   widgetDataTemplate:
   - forPath: actions
-    expression: '${ { rest: [ { id: "reset", type: "rest", headers: [], resourceRefId: "layout-cm", confirmAgentOnly: true, confirmation: { title: "Agentiko wants to change your dashboard", message: "Reset the dashboard to the default layout. Your saved layout is removed from your account.", okLabel: "Allow" }, successMessage: "Dashboard reset to the default layout.", payload: { data: { "layout.json": null } }, undo: { restore: [ { name: "data[\"layout.json\"]", value: .raw } ] } } ] } }'
+    expression: '${ { rest: [ { id: "reset", type: "rest", headers: [], resourceRefId: "layout-cm", confirmAgentOnly: true, confirmation: { title: "Agentiko wants to change your dashboard", titleKey: "app.dashboard.customize.reset-confirm-title", message: "Reset the dashboard to the default layout. Your saved layout is removed from your account.", messageKey: "app.dashboard.customize.reset-confirm-message", okLabel: "Allow", okLabelKey: "app.compositions.detail.pin-confirm-ok" }, successMessage: "Dashboard reset to the default layout.", successMessageKey: "app.dashboard.customize.reset-done", payload: { data: { "layout.json": null } }, undo: { restore: [ { name: "data[\"layout.json\"]", value: .raw } ] } } ] } }'
   resourcesRefs:
     items: []
   {{- include "dashboard.layoutRef" $ | nindent 2 }}

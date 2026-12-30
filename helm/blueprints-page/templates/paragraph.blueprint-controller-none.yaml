@@ -1,0 +1,16 @@
+{{/* In place of the settings while core-provider has not said how the controller runs: a definition it has not evaluated yet, or a release that does not
+     report it. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-controller-none
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    text: The platform doesn’t report yet how this controller runs.
+    textKey: app.blueprints.controller.lock-not-reported
+    type: secondary
+  resourcesRefs:
+    items: []

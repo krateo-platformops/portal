@@ -67,7 +67,7 @@ spec:
         ${ ((((.detail.metadata.annotations // {})["krateo.io/paused"]) == "true")) as $paused
         | { rest: [ ({ id: "toggle-pause", type: "rest", resourceRefId: "toggle-pause-composition",
         headers: ["Content-Type: application/merge-patch+json"],
-        successMessage: (if $paused then "Reconciliation resumed" else "Reconciliation paused" end),
+        successMessage: (if $paused then "Reconciliation resumed" else "Reconciliation paused" end), successMessageKey: (if $paused then "app.compositions.menu.resumed" else "app.compositions.detail.paused" end),
         payload: { metadata: { annotations: { "krateo.io/paused": (if $paused then "false" else "true" end) } } },
         loading: { display: true } }
         + (if $paused then { confirmation: { title: "Resume reconciling?", titleKey: "app.compositions.detail.resume-confirm-title",

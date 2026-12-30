@@ -36,13 +36,13 @@ spec:
         ${ (.identity // {}) as $i
         | [ { label: "Kind", value: ($i.kind // "") },
             { label: "Namespace", value: ($i.namespace // "") },
-            { label: "Type", value: ($i.type // "") },
+            { label: "Type", labelKey: "app.agents.detail.label-type", value: ($i.type // "") },
             { label: "Runtime", value: ($i.runtime // "") } ]
-        + (if (($i.stream // "") != "") then [ { label: "Streaming", value: $i.stream } ] else [] end)
-        + [ { label: "Owner", value: ($i.owner // "") },
-            { label: "Created", value: ($i.created // ""), format: "ago" },
-            { label: "Conditions", value: ($i.conditions // ""), span: 2 } ]
-        + (if (($i.inboundRoute // "") != "") then [ { label: "Reachable at", value: $i.inboundRoute, span: 2 } ] else [] end)
-        + (if (($i.advisories // "") != "") then [ { label: "Advisory", value: $i.advisories, span: 2 } ] else [] end) }
+        + (if (($i.stream // "") != "") then [ { label: "Streaming", labelKey: "app.agents.detail.label-streaming", value: $i.stream } ] else [] end)
+        + [ { label: "Owner", labelKey: "app.agents.detail.label-owner", value: ($i.owner // "") },
+            { label: "Created", labelKey: "app.agents.detail.label-created", value: ($i.created // ""), format: "ago" },
+            { label: "Conditions", labelKey: "app.agents.detail.label-conditions", value: ($i.conditions // ""), span: 2 } ]
+        + (if (($i.inboundRoute // "") != "") then [ { label: "Reachable at", labelKey: "app.agents.detail.label-reachable-at", value: $i.inboundRoute, span: 2 } ] else [] end)
+        + (if (($i.advisories // "") != "") then [ { label: "Advisory", labelKey: "app.agents.detail.label-advisory", value: $i.advisories, span: 2 } ] else [] end) }
   resourcesRefs:
     items: []

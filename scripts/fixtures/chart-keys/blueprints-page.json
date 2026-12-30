@@ -4,6 +4,7 @@
     "Alert/alert-blueprint-detail-defaults title",
     "Alert/alert-blueprint-detail-definition-failed description",
     "Alert/alert-blueprint-detail-definition-failed title",
+    "Button/blueprint-controller-change disabledReason",
     "Paragraph/blueprint-detail-conditions-summary text",
     "Paragraph/blueprint-detail-evidence-head-approved text",
     "Paragraph/blueprint-detail-evidence-head-krateo text",
@@ -21,6 +22,7 @@
     "Descriptions/descriptions-blueprint-detail-info items": [
       "app.blueprints.detail.fact-compositions-unread",
       "app.blueprints.detail.inputs-title",
+      "app.blueprints.detail.label-values-check",
       "app.blueprints.detail.versions-approved-label",
       "app.blueprints.detail.versions-digest",
       "app.blueprints.detail.versions-held",
@@ -35,6 +37,33 @@
       "app.blueprints.detail.versions-waiting",
       "app.blueprints.detail.versions-waiting-line",
       "app.clusters.register-note.unread-reason"
+    ],
+    "Form/blueprint-controller-settings fieldHelp": [
+      "app.blueprints.controller.help-hold",
+      "app.blueprints.controller.help-interval",
+      "app.blueprints.controller.help-no-zero",
+      "app.blueprints.controller.help-pool",
+      "app.blueprints.controller.help-profile",
+      "app.blueprints.controller.help-shared",
+      "app.blueprints.controller.help-workers"
+    ],
+    "Form/blueprint-controller-settings fieldInputs": [
+      "app.blueprints.controller.placeholder-installation",
+      "app.blueprints.controller.placeholder-profile"
+    ],
+    "Form/blueprint-controller-settings notices": [
+      "app.blueprints.controller.notice-pinned"
+    ],
+    "Form/blueprint-controller-settings optionLabels": [
+      "app.blueprints.controller.option-own-description",
+      "app.blueprints.controller.option-pool",
+      "app.blueprints.controller.option-pool-description",
+      "app.blueprints.controller.pool-refused-pinned",
+      "app.blueprints.controller.pool-refused-remote",
+      "app.blueprints.controller.runs-own"
+    ],
+    "Form/blueprint-controller-settings suggestions": [
+      "app.blueprints.controller.pool-count"
     ],
     "Listy/blueprints-active-search dataSource": [
       "app.shared.filters.search"
@@ -56,6 +85,75 @@
       "app.shared.composition-state.deleting",
       "app.shared.composition-state.paused",
       "app.shared.composition-state.pending"
+    ],
+    "PageHeader/controller-pool-page-header tags": [
+      "app.blueprints.notready.label",
+      "app.blueprints.ready.label"
+    ],
+    "RESTAction/blueprint-controller": [
+      "app.blueprints.controller.built-in",
+      "app.blueprints.controller.by-blueprint",
+      "app.blueprints.controller.by-installation",
+      "app.blueprints.controller.by-measured",
+      "app.blueprints.controller.by-owner",
+      "app.blueprints.controller.by-pool",
+      "app.blueprints.controller.by-profile",
+      "app.blueprints.controller.duration",
+      "app.blueprints.controller.lock-denied",
+      "app.blueprints.controller.lock-follower",
+      "app.blueprints.controller.lock-managed",
+      "app.blueprints.controller.lock-not-reported",
+      "app.blueprints.controller.lock-unread",
+      "app.blueprints.controller.memory-both",
+      "app.blueprints.controller.memory-limit",
+      "app.blueprints.controller.memory-reserved",
+      "app.blueprints.controller.no-limit",
+      "app.blueprints.controller.not-readable",
+      "app.blueprints.controller.note-held",
+      "app.blueprints.controller.note-hold",
+      "app.blueprints.controller.note-hold-down",
+      "app.blueprints.controller.note-hold-raw",
+      "app.blueprints.controller.note-needed",
+      "app.blueprints.controller.note-others",
+      "app.blueprints.controller.note-pinned",
+      "app.blueprints.controller.note-pool-limit",
+      "app.blueprints.controller.note-pool-limit-unread",
+      "app.blueprints.controller.note-remote",
+      "app.blueprints.controller.note-stopped",
+      "app.blueprints.controller.note-waiting",
+      "app.blueprints.controller.note-whole-pool",
+      "app.blueprints.controller.now-running",
+      "app.blueprints.controller.now-starting",
+      "app.blueprints.controller.now-stopped",
+      "app.blueprints.controller.now-unknown",
+      "app.blueprints.controller.off",
+      "app.blueprints.controller.on",
+      "app.blueprints.controller.per-step",
+      "app.blueprints.controller.row-helm",
+      "app.blueprints.controller.row-interval",
+      "app.blueprints.controller.row-memory",
+      "app.blueprints.controller.row-now",
+      "app.blueprints.controller.row-runs-in",
+      "app.blueprints.controller.row-saturation",
+      "app.blueprints.controller.row-scale-to-zero",
+      "app.blueprints.controller.row-workers",
+      "app.blueprints.controller.runs-own",
+      "app.blueprints.controller.runs-pool"
+    ],
+    "RESTAction/blueprint-controller api[config]": [
+      "app.blueprints.controller.built-in",
+      "app.blueprints.controller.duration",
+      "app.blueprints.controller.not-readable"
+    ],
+    "RESTAction/blueprint-controller api[defs]": [
+      "app.blueprints.controller.built-in",
+      "app.blueprints.controller.duration",
+      "app.blueprints.controller.not-readable"
+    ],
+    "RESTAction/blueprint-controller api[deploy]": [
+      "app.blueprints.controller.built-in",
+      "app.blueprints.controller.duration",
+      "app.blueprints.controller.not-readable"
     ],
     "RESTAction/blueprint-detail": [
       "app.blueprints.detail.about-appversion",
@@ -467,6 +565,54 @@
       "app.portal.namespaces.platform",
       "app.portal.namespaces.tenants-heading"
     ],
+    "RESTAction/controller-pool": [
+      "app.blueprints.controller.built-in",
+      "app.blueprints.controller.duration",
+      "app.blueprints.controller.lock-denied",
+      "app.blueprints.controller.lock-managed",
+      "app.blueprints.controller.memory-limit",
+      "app.blueprints.controller.no-limit",
+      "app.blueprints.controller.not-readable",
+      "app.blueprints.controller.row-memory",
+      "app.blueprints.controller.row-workers",
+      "app.blueprints.notready.label",
+      "app.blueprints.pill.not-synced",
+      "app.blueprints.pill.unknown",
+      "app.blueprints.pool.from-blueprint",
+      "app.blueprints.pool.from-installation",
+      "app.blueprints.pool.from-profile",
+      "app.blueprints.pool.lock-follower",
+      "app.blueprints.pool.lock-pinned",
+      "app.blueprints.pool.lock-remote",
+      "app.blueprints.pool.note-down",
+      "app.blueprints.pool.note-member-down",
+      "app.blueprints.pool.note-moving",
+      "app.blueprints.pool.tile-blueprints",
+      "app.blueprints.pool.tile-blueprints-partial",
+      "app.blueprints.pool.tile-pods",
+      "app.blueprints.pool.tile-pods-value",
+      "app.blueprints.pool.tile-workers-detail",
+      "app.blueprints.ready.label",
+      "app.shared.composition-state.creating",
+      "app.shared.composition-state.deleting",
+      "app.shared.composition-state.paused",
+      "app.shared.composition-state.pending"
+    ],
+    "RESTAction/controller-pool api[config]": [
+      "app.blueprints.controller.built-in",
+      "app.blueprints.controller.duration",
+      "app.blueprints.controller.not-readable"
+    ],
+    "RESTAction/controller-pool api[defs]": [
+      "app.blueprints.controller.built-in",
+      "app.blueprints.controller.duration",
+      "app.blueprints.controller.not-readable"
+    ],
+    "RESTAction/controller-pool api[deploy]": [
+      "app.blueprints.controller.built-in",
+      "app.blueprints.controller.duration",
+      "app.blueprints.controller.not-readable"
+    ],
     "RESTAction/fleet-rollout-formdef": [
       "app.blueprints.fleet.field-chart-description",
       "app.blueprints.fleet.field-chart-repo",
@@ -513,6 +659,10 @@
     ],
     "Table/blueprint-detail-inputs dataSource": [
       "app.blueprints.detail.inputs-required-flag"
+    ],
+    "Table/controller-pool-members dataSource": [
+      "app.blueprints.controller.drawer-title",
+      "app.blueprints.pool.no-profile"
     ]
   },
   "emittedPrefixes": [
@@ -552,6 +702,11 @@
     "Alert/blueprints-rollout-unread-failed": {
       "description": "app.blueprints.rollout-unread.body-failed",
       "title": "app.blueprints.rollout-unread.title"
+    },
+    "Button/blueprint-controller-change": {
+      "actions.openDrawer[0].title": "app.blueprints.controller.drawer-title",
+      "disabledReason": [],
+      "label": "app.blueprints.controller.change"
     },
     "Button/blueprint-create-missing-back": {
       "label": "app.blueprints.create.missing-back"
@@ -617,6 +772,14 @@
     "Button/blueprints-search-clear": {
       "label": "app.blueprints.search.empty-clear"
     },
+    "Button/controller-pool-add": {
+      "actions.openDrawer[0].title": "app.blueprints.pool.add",
+      "disabledReason": "app.blueprints.pool.add-none",
+      "label": "app.blueprints.pool.add"
+    },
+    "Card/card-blueprint-controller": {
+      "title": "app.blueprints.controller.title"
+    },
     "Card/card-blueprint-detail-about": {
       "title": "app.blueprints.detail.about-title"
     },
@@ -665,17 +828,94 @@
       ],
       "title": "app.blueprints.detail.inputs-title"
     },
+    "Card/card-controller-pool-members": {
+      "title": "app.blueprints.pool.members-title"
+    },
+    "Card/card-controller-pool-shared": {
+      "title": "app.blueprints.pool.shared-title"
+    },
     "Card/create-form-card": {
       "title": "app.blueprints.create.configuration-title"
     },
     "Dropdown/blueprint-detail-more": {
       "ariaLabel": "app.blueprints.detail.more-aria"
     },
+    "Form/blueprint-controller-settings": {
+      "actions.rest[0].confirmation.changes[0].label": "app.blueprints.controller.field-pool",
+      "actions.rest[0].confirmation.changes[1].label": "app.blueprints.controller.row-workers",
+      "actions.rest[0].confirmation.changes[2].label": "app.blueprints.controller.field-interval",
+      "actions.rest[0].confirmation.changes[3].label": "app.blueprints.controller.field-profile",
+      "actions.rest[0].confirmation.changes[4].label": "app.blueprints.controller.row-scale-to-zero",
+      "actions.rest[0].confirmation.changes[5].label": "app.blueprints.controller.field-hold",
+      "actions.rest[0].confirmation.message": "app.blueprints.controller.save-message",
+      "actions.rest[0].confirmation.okLabel": "app.blueprints.controller.save",
+      "actions.rest[0].confirmation.title": "app.blueprints.controller.save-title",
+      "actions.rest[0].successMessage": "app.blueprints.controller.saved",
+      "actions.rest[1].confirmation.alert.message": "app.blueprints.controller.move-shared",
+      "actions.rest[1].confirmation.changes[0].label": "app.blueprints.controller.field-pool",
+      "actions.rest[1].confirmation.changes[1].label": "app.blueprints.controller.row-workers",
+      "actions.rest[1].confirmation.changes[2].label": "app.blueprints.controller.field-interval",
+      "actions.rest[1].confirmation.changes[3].label": "app.blueprints.controller.field-profile",
+      "actions.rest[1].confirmation.message": [
+        "app.blueprints.controller.move-in-message",
+        "app.blueprints.controller.move-in-message-zero"
+      ],
+      "actions.rest[1].confirmation.okLabel": "app.blueprints.controller.move-in-ok",
+      "actions.rest[1].confirmation.title": "app.blueprints.controller.move-in-title",
+      "actions.rest[1].successMessage": "app.blueprints.controller.saved",
+      "actions.rest[2].confirmation.changes[0].label": "app.blueprints.controller.field-pool",
+      "actions.rest[2].confirmation.changes[1].label": "app.blueprints.controller.row-workers",
+      "actions.rest[2].confirmation.changes[2].label": "app.blueprints.controller.field-interval",
+      "actions.rest[2].confirmation.changes[3].label": "app.blueprints.controller.field-profile",
+      "actions.rest[2].confirmation.changes[4].label": "app.blueprints.controller.row-scale-to-zero",
+      "actions.rest[2].confirmation.changes[5].label": "app.blueprints.controller.field-hold",
+      "actions.rest[2].confirmation.message": "app.blueprints.controller.move-out-message",
+      "actions.rest[2].confirmation.okLabel": "app.blueprints.controller.move-out-ok",
+      "actions.rest[2].confirmation.title": "app.blueprints.controller.move-out-title",
+      "actions.rest[2].successMessage": "app.blueprints.controller.saved",
+      "actions.rest[3].confirmation.alert.message": "app.blueprints.controller.move-shared",
+      "actions.rest[3].confirmation.changes[0].label": "app.blueprints.controller.field-pool",
+      "actions.rest[3].confirmation.changes[1].label": "app.blueprints.controller.row-workers",
+      "actions.rest[3].confirmation.changes[2].label": "app.blueprints.controller.field-interval",
+      "actions.rest[3].confirmation.changes[3].label": "app.blueprints.controller.field-profile",
+      "actions.rest[3].confirmation.message": "app.blueprints.controller.move-between-message",
+      "actions.rest[3].confirmation.okLabel": "app.blueprints.controller.move-in-ok",
+      "actions.rest[3].confirmation.title": "app.blueprints.controller.move-between-title",
+      "actions.rest[3].successMessage": "app.blueprints.controller.saved",
+      "buttonConfig.primary.label": "app.blueprints.controller.save",
+      "stringSchema.properties.pool.title": "app.blueprints.controller.field-pool",
+      "stringSchema.properties.poolShared.oneOf[0].title": "app.blueprints.controller.option-shared",
+      "stringSchema.properties.poolShared.title": "app.blueprints.controller.field-shared",
+      "stringSchema.properties.poolZero.oneOf[0].title": "app.blueprints.controller.option-no-zero",
+      "stringSchema.properties.poolZero.title": "app.blueprints.controller.row-scale-to-zero",
+      "stringSchema.properties.profile.title": "app.blueprints.controller.field-profile",
+      "stringSchema.properties.resyncInterval.title": "app.blueprints.controller.field-interval",
+      "stringSchema.properties.runsIn.title": "app.blueprints.controller.row-runs-in",
+      "stringSchema.properties.scaleToZero.description": "app.blueprints.controller.field-zero-description",
+      "stringSchema.properties.scaleToZero.title": "app.blueprints.controller.row-scale-to-zero",
+      "stringSchema.properties.scaleToZeroHoldDown.title": "app.blueprints.controller.field-hold",
+      "stringSchema.properties.workers.title": "app.blueprints.controller.row-workers",
+      "validationMessages[0].patternMessage": "app.blueprints.controller.name-rule",
+      "validationMessages[0].requiredMessage": "app.blueprints.controller.pool-required",
+      "validationMessages[1].patternMessage": "app.blueprints.controller.duration-rule",
+      "validationMessages[2].patternMessage": "app.blueprints.controller.duration-rule",
+      "validationMessages[3].patternMessage": "app.blueprints.controller.name-rule"
+    },
     "Form/blueprint-create": {
       "actions.rest[0].successMessage": "app.blueprints.create.created",
       "buttonConfig.draft.label": "app.blueprints.create.save-draft",
       "buttonConfig.primary.label": "app.blueprints.create.title",
       "buttonConfig.secondary.label": "app.blueprints.create.cancel"
+    },
+    "Form/controller-pool-add": {
+      "actions.rest[0].confirmation.alert.message": "app.blueprints.controller.move-shared",
+      "actions.rest[0].confirmation.message": "app.blueprints.controller.move-in-message",
+      "actions.rest[0].confirmation.okLabel": "app.blueprints.controller.move-in-ok",
+      "actions.rest[0].confirmation.title": "app.blueprints.controller.move-in-title",
+      "actions.rest[0].successMessage": "app.blueprints.pool.added",
+      "buttonConfig.primary.label": "app.blueprints.controller.move-in-ok",
+      "schema.properties.blueprint.description": "app.blueprints.pool.add-description",
+      "schema.properties.blueprint.title": "app.blueprints.pool.column-blueprint"
     },
     "Form/fleet-rollout": {
       "actions.rest[0].successMessage": "app.blueprints.detail.deployed",
@@ -720,6 +960,16 @@
     "PageHeader/blueprints-page-header": {
       "subtitle": "app.blueprints.header.subtitle",
       "title": "app.blueprints.header.title"
+    },
+    "PageHeader/controller-pool-page-header": {
+      "subtitle": [
+        "app.blueprints.pool.subtitle",
+        "app.blueprints.pool.subtitle-partial"
+      ],
+      "title": "app.blueprints.pool.title"
+    },
+    "Paragraph/blueprint-controller-none": {
+      "text": "app.blueprints.controller.lock-not-reported"
     },
     "Paragraph/blueprint-detail-about-foot": {
       "text": "app.marketplace.detail.about-foot"
@@ -819,6 +1069,15 @@
     "Paragraph/blueprints-filter-source-label": {
       "text": "app.blueprints.filter.source"
     },
+    "Paragraph/controller-pool-gone": {
+      "text": [
+        "app.blueprints.pool.gone",
+        "app.blueprints.pool.not-known"
+      ]
+    },
+    "Paragraph/controller-pool-size-note": {
+      "text": "app.blueprints.pool.size-note"
+    },
     "Result/blueprints-empty-state": {
       "subTitle": [
         "app.blueprints.empty.subtitle-admin",
@@ -858,6 +1117,11 @@
       "items[2].eyebrow": "app.blueprints.wizard.step-3",
       "items[2].title": "app.blueprints.wizard.review"
     },
+    "Table/blueprint-controller-table": {
+      "columns[0].title": "app.blueprints.controller.column-setting",
+      "columns[1].title": "app.blueprints.controller.column-value",
+      "columns[2].title": "app.blueprints.controller.column-by"
+    },
     "Table/blueprint-detail-inputs": {
       "columns[0].title": "app.blueprints.detail.inputs-column-input",
       "columns[1].title": "app.blueprints.detail.inputs-column-type",
@@ -869,6 +1133,15 @@
       "columns[1].title": "app.blueprints.impact.column-kind",
       "columns[2].title": "app.blueprints.impact.column-name",
       "columns[3].title": "app.blueprints.impact.column-detail"
+    },
+    "Table/controller-pool-members": {
+      "actions.openDrawer[0].title": "app.blueprints.controller.drawer-title",
+      "columns[0].title": "app.blueprints.pool.column-blueprint",
+      "columns[1].title": "app.blueprints.pool.column-state",
+      "columns[2].title": "app.blueprints.pool.column-workers",
+      "columns[3].title": "app.blueprints.controller.row-interval",
+      "columns[4].title": "app.blueprints.controller.field-profile",
+      "rowActions[0].label": "app.blueprints.pool.change"
     }
   },
   "keyPrefix": "app.blueprints.",

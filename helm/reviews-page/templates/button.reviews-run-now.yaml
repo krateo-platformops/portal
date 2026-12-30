@@ -70,7 +70,7 @@ spec:
                                  spec: ($c.jobTemplate.spec // {}) },
                       successMessage: "The review was started. Its run appears under Recent runs once it starts.",
                       successMessageKey: "app.reviews.run-now.success",
-                      errorMessage: "The review could not be started. Starting it needs permission to create Jobs in this namespace.",
+                      errorMessage: "The review could not be started. Starting it needs permission to create Jobs in this namespace.", errorMessageKey: "app.reviews.run-now.failed",
                       loading: { display: true } } ] } }
   resourcesRefs:
     items: []

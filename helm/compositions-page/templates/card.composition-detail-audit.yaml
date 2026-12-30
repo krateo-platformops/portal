@@ -87,6 +87,10 @@ spec:
   widgetDataTemplate:
     - forPath: dataSource
       expression: '${ (.auditHref // "/audit?range=30d") as $all | [ (.rows // [])[] | { what: .verb, state: (if .outcome == "success" or .outcome == "" then "" else .tag.label end), who: ((if .user != "" then .user else "no user (controller)" end) + " · " + .at + " UTC"), tone: .outcome, href: ($all + "&auditUser=" + ((if .user != "" then .user else "(none)" end) | @uri)) } ] }'
+    - forPath: footerKey
+      expression: '${ if (.total // 0) > ((.rows // []) | length) then (.footerKey // "") else "" end }'
+    - forPath: footerParams
+      expression: '${ { count: (.total // 0) } }'
     - forPath: footer
       expression: '${ if (.total // 0) > ((.rows // []) | length) then "See all " + ((.total // 0) | tostring) + " in Audit →" else "" end }'
     - forPath: footerNavigateTo

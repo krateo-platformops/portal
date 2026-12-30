@@ -2,6 +2,7 @@
   "dataKeys": [
     "Alert/compositions-cluster-down description",
     "Alert/compositions-cluster-down title",
+    "Listy/list-composition-detail-audit footer",
     "Paragraph/composition-detail-failure text",
     "Paragraph/composition-detail-reconcile-unread text",
     "Paragraph/composition-requests-note text"
@@ -12,9 +13,11 @@
       "app.compositions.detail.pause-confirm-message",
       "app.compositions.detail.pause-confirm-ok",
       "app.compositions.detail.pause-confirm-title",
+      "app.compositions.detail.paused",
       "app.compositions.detail.resume-confirm-message",
       "app.compositions.detail.resume-confirm-ok",
-      "app.compositions.detail.resume-confirm-title"
+      "app.compositions.detail.resume-confirm-title",
+      "app.compositions.menu.resumed"
     ],
     "Button/composition-detail-pin actions": [
       "app.compositions.detail.pin-confirm-message",
@@ -616,7 +619,8 @@
       "app.audit.table.outcome-unknown",
       "app.audit.table.resource-on-server",
       "app.audit.table.trace-linked",
-      "app.audit.table.trace-not-arrived"
+      "app.audit.table.trace-not-arrived",
+      "app.compositions.audit.see-all"
     ],
     "RESTAction/composition-detail": [
       "app.compositions.failure.retried",
@@ -1116,6 +1120,9 @@
       "app.compositions.detail.state-seeding"
     ],
     "Table/composition-share-who dataSource": [
+      "app.compositions.share.can-change",
+      "app.compositions.share.can-delete",
+      "app.compositions.share.can-open",
       "app.settings.access-share.rights-change",
       "app.settings.access-share.rights-delete",
       "app.settings.access-share.rights-open",
@@ -1532,6 +1539,9 @@
     },
     "Listy/compositions-picker-list": {
       "itemTemplate.rowActions[0].label": "app.compositions.picker.create"
+    },
+    "Listy/list-composition-detail-audit": {
+      "footer": []
     },
     "Listy/list-composition-detail-problems": {
       "footer": [

@@ -38,9 +38,9 @@
 {{- define "share.form" -}}
 {{- $ctx := .ctx -}}{{- $fixed := .fixed -}}{{- $name := .name -}}
 {{- $fresh := ternary "composition-fresh-read" "access-fresh-read" $fixed -}}
-{{/* Whether the composition itself is read right before the write (_share-fresh-read.tpl): in the window, which has one. The Access page's form may name many, one read each (`each`), and a
-     frontend that refuses `each` when the field is not drawn (a whole blueprint is shared) cannot do it: there it stays off until settings-page requires one that can. */}}
-{{- $live := $fixed -}}
+{{/* The composition itself is read right before the write (_share-fresh-read.tpl), in the window and on the Access page: the window has one, the Access page's form one per pick (`each`).
+     Where a whole blueprint is shared the picker is not drawn and there is nothing to read: a frontend before 1.8.250 refuses `each` there, so settings-page requires that one. */}}
+{{- $live := true -}}
 kind: Form
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:

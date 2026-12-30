@@ -1,0 +1,29 @@
+{{/* The pool's name, how many blueprints one controller runs, and whether its process is ready. No state when the Deployment could not be read. */}}
+kind: PageHeader
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: controller-pool-page-header
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [poolNamespace, poolName]
+  apiRef:
+    name: controller-pool
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Controller pool
+    titleKey: app.blueprints.pool.title
+    subtitle: One controller for several blueprints
+    tags: []
+  widgetDataTemplate:
+    - forPath: titleParams
+      expression: '${ { pool: (.poolName // "") } }'
+    - forPath: subtitleKey
+      expression: '${ if (.presence // "") != "present" then "" elif (.complete // false) then "app.blueprints.pool.subtitle" else "app.blueprints.pool.subtitle-partial" end }'
+    - forPath: subtitleParams
+      expression: '${ { count: (.count // 0), namespace: (.poolNamespace // "") } }'
+    - forPath: tags
+      expression: '${ if (.presence // "") != "present" then [] elif (.state // "") == "ready" then [ { label: "Ready", labelKey: "app.blueprints.ready.label", color: "green", placement: "belowTitle" } ] elif (.state // "") == "notReady" then [ { label: "Not ready", labelKey: "app.blueprints.notready.label", color: "red", placement: "belowTitle" } ] else [] end }'
+  resourcesRefs:
+    items: []

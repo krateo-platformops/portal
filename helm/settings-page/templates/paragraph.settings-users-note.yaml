@@ -1,6 +1,7 @@
 {{/* Settings → Users — one line above the table on who it can list. restaction.settings-users */}}
 {{/* reads no Secret, so an identity that has only signed in through OIDC/LDAP/OAuth leaves no */}}
-{{/* trace it can read; such a user is listed once a managed grant names them (Source "Grant"). */}}
+{{/* trace it can read; such a user is listed once a grant made on the Access page names them (Source "Grant"); */}}
+{{/* a role binding made in any other way carries no portal label and is not looked at. */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -10,8 +11,8 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   widgetData:
-    text: "People who sign in through OIDC, LDAP or OAuth appear here once they hold a grant."
-    textKey: app.settings.users.note
+    text: "People who sign in through OIDC, LDAP or OAuth appear here once they have been given access with “Give access” in this portal. Access given in any other way isn’t shown."
+    textKey: app.settings.users.note-portal-grants
     type: secondary
   resourcesRefs:
     items: []

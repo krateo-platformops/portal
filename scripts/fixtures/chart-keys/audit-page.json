@@ -21,6 +21,9 @@
     "Descriptions/audit-read-at items": [
       "app.audit.records.read-at"
     ],
+    "Listy/audit-active-search dataSource": [
+      "app.audit.toolbar.search-chip"
+    ],
     "Listy/audit-cards dataSource": [
       "app.audit.action.create",
       "app.audit.action.deactivate-user",

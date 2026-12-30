@@ -32,8 +32,8 @@ spec:
     - forPath: items
       expression: >-
         ${ (.memory // {}) as $m
-        | [ { label: "Long-term memory", value: ($m.store // "") },
-            { label: "History compaction", value: ($m.compaction // "") } ]
-        + (if (($m.effective // "") != "") then [ { label: "In effect", value: $m.effective } ] else [] end) }
+        | [ { label: "Long-term memory", labelKey: "app.agents.detail.label-long-term-memory", value: ($m.store // "") },
+            { label: "History compaction", labelKey: "app.agents.detail.label-history-compaction", value: ($m.compaction // "") } ]
+        + (if (($m.effective // "") != "") then [ { label: "In effect", labelKey: "app.agents.detail.label-in-effect", value: $m.effective } ] else [] end) }
   resourcesRefs:
     items: []

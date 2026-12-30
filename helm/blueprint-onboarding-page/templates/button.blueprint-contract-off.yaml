@@ -44,6 +44,10 @@ spec:
   {{- include "blueprint-onboarding.deniedButton" (dict "flag" ".denied.patch" "key" "app.blueprint-onboarding.record.denied") | nindent 2 }}
   - forPath: actions.rest[0].payload
     expression: '${ (.contract.offPatch // {}) + {{ include "blueprint.rvMeta" . }} }'
+  - forPath: actions.rest[0].confirmation.messageKey
+    expression: '${ .contract.offMessageKey // "" }'
+  - forPath: actions.rest[0].confirmation.messageParams
+    expression: '${ { name: .name } }'
   - forPath: actions.rest[0].confirmation.message
     expression: '${ "This removes contract.version from the record of " + .name + ". The blueprint is then no longer opted in, and the platform stops treating it as a v2 blueprint. You can opt in again later." }'
   resourcesRefs:

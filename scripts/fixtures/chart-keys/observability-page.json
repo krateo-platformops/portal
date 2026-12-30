@@ -38,6 +38,7 @@
         "Button/component-detail-restart actions": [
           "app.observability.component.restart",
           "app.observability.component.restart-confirm-title-here",
+          "app.observability.component.restarted",
           "app.observability.components.restart-confirm-message"
         ],
         "Collapse/obs-slo-diagnostics items": [
@@ -66,6 +67,9 @@
           "app.observability.component.scale-replicas",
           "app.observability.component.scale-replicas-help-2"
         ],
+        "Listy/obs-active-search dataSource": [
+          "app.observability.toolbar.search-chip"
+        ],
         "Listy/obs-components-pins dataSource": [
           "app.observability.columns.custom-values"
         ],
@@ -90,6 +94,9 @@
           "app.observability.health.error-lines-title",
           "app.observability.health.unread"
         ],
+        "Listy/obs-svc-filter-note dataSource": [
+          "app.observability.logs.filtered-service"
+        ],
         "Listy/obs-traces-hidden-note dataSource": [
           "app.observability.traces-hidden.internals"
         ],
@@ -98,6 +105,18 @@
           "app.observability.components-state.not-ready",
           "app.observability.components-state.ready",
           "app.observability.components-state.scaled"
+        ],
+        "PageHeader/trace-detail-page-header subtitle": [
+          "app.observability.trace.status-none"
+        ],
+        "PageHeader/trace-detail-page-header tags": [
+          "app.observability.trace.not-an-id",
+          "app.observability.trace.not-found",
+          "app.observability.trace.status-none",
+          "app.observability.trace.unreadable"
+        ],
+        "PageHeader/trace-detail-page-header title": [
+          "app.observability.trace.status-none"
         ],
         "RESTAction/component-detail": [
           "app.observability.component.events-empty",
@@ -270,8 +289,12 @@
         "RESTAction/obs-slo-series": [
           "app.observability.slo-trend.window"
         ],
+        "RESTAction/obs-trace-detail": [
+          "app.observability.trace.status-none"
+        ],
         "RESTAction/obs-traces": [
           "app.observability.health.unread",
+          "app.observability.trace.status-none",
           "app.observability.traces-chip.all",
           "app.observability.traces-state-tag.error",
           "app.observability.traces-state-tag.ok",
@@ -311,6 +334,15 @@
           "app.observability.samples.too-few",
           "app.observability.slo-p95.cell",
           "app.observability.slo-samples.count"
+        ],
+        "Table/obs-traces dataSource": [
+          "app.observability.trace.status-none"
+        ],
+        "Table/trace-detail-spans columns": [
+          "app.observability.trace.status-none"
+        ],
+        "Table/trace-detail-spans dataSource": [
+          "app.observability.trace.status-none"
         ]
       },
       "fields": {
@@ -441,6 +473,7 @@
           "label": "app.observability.ask-agentiko.check-component"
         },
         "Button/component-detail-restart": {
+          "actions.rest[0].successMessage": "app.observability.component.restarted",
           "disabledReason": "app.observability.components.no-patch",
           "label": "app.observability.component.restart"
         },
@@ -1034,6 +1067,7 @@
         "Button/component-detail-restart actions": [
           "app.observability.component.restart",
           "app.observability.component.restart-confirm-title-here",
+          "app.observability.component.restarted",
           "app.observability.components.restart-confirm-message"
         ],
         "Collapse/obs-slo-diagnostics items": [
@@ -1061,6 +1095,9 @@
         "Form/component-detail-scale schema": [
           "app.observability.component.scale-replicas",
           "app.observability.component.scale-replicas-help-2"
+        ],
+        "Listy/obs-active-search dataSource": [
+          "app.observability.toolbar.search-chip"
         ],
         "Listy/obs-components-pins dataSource": [
           "app.observability.columns.custom-values"
@@ -1102,6 +1139,9 @@
           "app.observability.phase-label.rbac-apply",
           "app.observability.phase-label.rbac-generate"
         ],
+        "Listy/obs-svc-filter-note dataSource": [
+          "app.observability.logs.filtered-service"
+        ],
         "Listy/obs-traces-hidden-note dataSource": [
           "app.observability.traces-hidden.internals"
         ],
@@ -1110,6 +1150,18 @@
           "app.observability.components-state.not-ready",
           "app.observability.components-state.ready",
           "app.observability.components-state.scaled"
+        ],
+        "PageHeader/trace-detail-page-header subtitle": [
+          "app.observability.trace.status-none"
+        ],
+        "PageHeader/trace-detail-page-header tags": [
+          "app.observability.trace.not-an-id",
+          "app.observability.trace.not-found",
+          "app.observability.trace.status-none",
+          "app.observability.trace.unreadable"
+        ],
+        "PageHeader/trace-detail-page-header title": [
+          "app.observability.trace.status-none"
         ],
         "RESTAction/component-detail": [
           "app.observability.component.events-empty",
@@ -1282,8 +1334,12 @@
         "RESTAction/obs-slo-series": [
           "app.observability.slo-trend.window"
         ],
+        "RESTAction/obs-trace-detail": [
+          "app.observability.trace.status-none"
+        ],
         "RESTAction/obs-traces": [
           "app.observability.health.unread",
+          "app.observability.trace.status-none",
           "app.observability.traces-chip.all",
           "app.observability.traces-state-tag.error",
           "app.observability.traces-state-tag.ok",
@@ -1329,6 +1385,15 @@
           "app.observability.samples.too-few",
           "app.observability.slo-p95.cell",
           "app.observability.slo-samples.count"
+        ],
+        "Table/obs-traces dataSource": [
+          "app.observability.trace.status-none"
+        ],
+        "Table/trace-detail-spans columns": [
+          "app.observability.trace.status-none"
+        ],
+        "Table/trace-detail-spans dataSource": [
+          "app.observability.trace.status-none"
         ]
       },
       "fields": {
@@ -1459,6 +1524,7 @@
           "label": "app.observability.ask-agentiko.check-component"
         },
         "Button/component-detail-restart": {
+          "actions.rest[0].successMessage": "app.observability.component.restarted",
           "disabledReason": "app.observability.components.no-patch",
           "label": "app.observability.component.restart"
         },

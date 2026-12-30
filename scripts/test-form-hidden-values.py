@@ -47,6 +47,7 @@ _spec.loader.exec_module(tbi)
 NONE_HIDDEN = 'its RESTAction always answers `propertiesToHide: []`, so nothing is hidden'
 RUNTIME = {
     'alerts-page/alert-edit': NONE_HIDDEN,
+    'blueprints-page/blueprint-controller-settings': 'hidden are the profile where the platform serves none, and scale to zero for a blueprint that names a target; the write takes both from the definition that was read (`$o`) and names no field of `.json`',
     'blueprints-page/blueprint-create': 'hidden are the fields a blueprint marks "(should be hidden)"; the write names only __composition_name__ and __composition_namespace__, which are fields of the form itself',
     'compositions-page/composition-edit': 'hidden are the fields a blueprint marks "(should be hidden)"; the write sends the whole form (`.json`) and names no field',
     'portal-agents/agent-create': NONE_HIDDEN,

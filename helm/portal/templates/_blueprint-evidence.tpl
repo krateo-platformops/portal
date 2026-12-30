@@ -5,9 +5,14 @@
   `blueprint-record-<name>` and the rollout ConfigMap, both read as the caller), for the catalog entry $e of THIS version, whose package digest is $want
   ("" = the digest the record itself pins). Every criterion is judged against the digest of the version shown: a record or test made at another digest
   is Not met, never evidence for this version. Returns { groups, rows, recState, cd, approvedHere, levelHidden, certified, rd, apd, apb } (the record's data and the approval's digest and author, for the readers that say a version waits for approval).
+  sameDigest($a; $b): the catalog index carries an archive digest as bare hex, the onboarding record writes sha256:<hex> (_onboard-state.tpl), so both sides are read in one form: 64 hex digits, with or
+  without sha256: before them, in either case, are the same digest. Any other text counts only as it is written, and an empty one equals nothing.
   Needs errCause (portal.readFailureDefs). Defs only; no single quote.
 */}}
 {{- define "portal.blueprintEvidenceDefs" -}}
+def sameDigest($a; $b):
+  def form: (. // "") | tostring | . as $s | (ascii_downcase | ltrimstr("sha256:")) as $h | if ($h | test("^[a-f0-9]{64}$")) then "sha256:" + $h else $s end;
+  ($a | form) as $x | $x != "" and $x == ($b | form);
 def blueprintEvidenceOf($bpName; $e; $want):
 {{/* EVIDENCE (BPD-2): what exists today for "Approved here": the onboarding record (validated.*, approved.*, chart.digest) and the
          rollout ConfigMap (last-test, tested-digest, tested-contract). Each criterion is Met, Not met or No evidence, with the value found
@@ -30,12 +35,12 @@ def blueprintEvidenceOf($bpName; $e; $want):
     | (($rd["approved.digest"] // "") | tostring) as $apd
     | (($rd["approved.by"] // "") | tostring) as $apb
     | (($e.digest // "") | tostring) as $ed
-    | ($apb != "" and $apd != "" and $ed != "" and $apd == $ed) as $atApproval
+    | ($apb != "" and $apd != "" and sameDigest($apd; $ed)) as $atApproval
     | (if $atApproval then $apd else $chd end) as $cd
     | (($rd["chart.by"] // "") | tostring) as $cby
     {{/* REJECTED at THIS version: all five rejected.* keys present and rejected.digest equal to the digest of the entry shown (the onboarding page's own rule). A new submission removes the keys, so
          a version submitted again shows nothing; a rejection of another digest says nothing here. Only the date is shown: the name and the reason stay on the onboarding page. */}}
-    | (([ "rejected.by", "rejected.at", "rejected.version", "rejected.digest", "rejected.reason" ] | all(.[]; (($rd[.] // "") | tostring) != "")) and $ed != "" and (($rd["rejected.digest"] // "") | tostring) == $ed) as $rejected
+    | (([ "rejected.by", "rejected.at", "rejected.version", "rejected.digest", "rejected.reason" ] | all(.[]; (($rd[.] // "") | tostring) != "")) and sameDigest($rd["rejected.digest"]; $ed)) as $rejected
     | ((.rolloutError // null) | if . == null then [] else [ [.] | flatten[] | objects | (.code // empty) ] end) as $roCodes
     | ((($roCodes | index(401)) != null) or (($roCodes | index(403)) != null)) as $rolloutHidden
     {{/* The rollout was asked for and failed for a reason other than permission or "not found" (a 404 is "no test yet"): what only it can say is unread, never "none" or "not". */}}
@@ -57,24 +62,24 @@ def blueprintEvidenceOf($bpName; $e; $want):
                                       evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "none"; "app.blueprints.detail.evidence-norecord"; "No onboarding record."; {}; "blueprint-record-" + $bpName + ": approved.by"; false) ]
        else [
          (($rd["validated.digest"] // "") | tostring) as $vd
-         | (if $atApproval and ($vd == "" or $vd != $cd) then evRow("app.blueprints.detail.evidence-validated"; "Validated"; "met"; "app.blueprints.detail.evidence-before-approval"; "Checked before the approval."; {}; "blueprint-record-" + $bpName + ": approved.*"; false)
-            elif $vd != "" and $vd == $cd and ((($rd["validated.by"] // "") | tostring) == "" or (($rd["validated.at"] // "") | tostring) == "") then evRow("app.blueprints.detail.evidence-validated"; "Validated"; "met"; ""; ""; {}; "blueprint-record-" + $bpName + ": validated.*"; false)
-            elif $vd != "" and $vd == $cd then evRow("app.blueprints.detail.evidence-validated"; "Validated"; "met"; "app.blueprints.detail.evidence-validated-met"; ("Digest pinned and the chart renders. " + (($rd["validated.by"] // "") | tostring) + ", " + (($rd["validated.at"] // "") | tostring | dateTok)); { by: (($rd["validated.by"] // "") | tostring), at: (($rd["validated.at"] // "") | tostring | dateTok) }; "blueprint-record-" + $bpName + ": validated.*"; false)
+         | (if $atApproval and (sameDigest($vd; $cd) | not) then evRow("app.blueprints.detail.evidence-validated"; "Validated"; "met"; "app.blueprints.detail.evidence-before-approval"; "Checked before the approval."; {}; "blueprint-record-" + $bpName + ": approved.*"; false)
+            elif sameDigest($vd; $cd) and ((($rd["validated.by"] // "") | tostring) == "" or (($rd["validated.at"] // "") | tostring) == "") then evRow("app.blueprints.detail.evidence-validated"; "Validated"; "met"; ""; ""; {}; "blueprint-record-" + $bpName + ": validated.*"; false)
+            elif sameDigest($vd; $cd) then evRow("app.blueprints.detail.evidence-validated"; "Validated"; "met"; "app.blueprints.detail.evidence-validated-met"; ("Digest pinned and the chart renders. " + (($rd["validated.by"] // "") | tostring) + ", " + (($rd["validated.at"] // "") | tostring | dateTok)); { by: (($rd["validated.by"] // "") | tostring), at: (($rd["validated.at"] // "") | tostring | dateTok) }; "blueprint-record-" + $bpName + ": validated.*"; false)
             elif $vd != "" then evRow("app.blueprints.detail.evidence-validated"; "Validated"; "not"; "app.blueprints.detail.evidence-validated-moved"; "It was validated at another digest."; {}; "blueprint-record-" + $bpName + ": validated.digest"; false)
             else evRow("app.blueprints.detail.evidence-validated"; "Validated"; "none"; "app.blueprints.detail.evidence-validated-none"; "Not validated yet."; {}; "blueprint-record-" + $bpName + ": validated.*"; false) end),
-         (if $atApproval and ($lt == "" or $td != $cd) then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "met"; "app.blueprints.detail.evidence-before-approval"; "Checked before the approval."; {}; "blueprint-record-" + $bpName + ": approved.*"; false)
+         (if $atApproval and ($lt == "" or (sameDigest($td; $cd) | not)) then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "met"; "app.blueprints.detail.evidence-before-approval"; "Checked before the approval."; {}; "blueprint-record-" + $bpName + ": approved.*"; false)
           elif $roFailed then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "unread"; "app.blueprints.detail.evidence-sandbox-unread"; "The sandbox test could not be checked right now: the rollout record could not be read."; {}; "blueprint-rollout: last-test, tested-digest"; false)
           elif $rolloutHidden then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "hidden"; "app.blueprints.detail.evidence-sandbox-admins"; "Visible to platform admins."; {}; "blueprint-rollout: last-test, tested-digest"; false)
-          elif ($lt | startswith("Passed")) and $td == $cd and $cd != "" then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "met"; "app.blueprints.detail.evidence-sandbox-met"; "The sandbox install passed at this digest."; {}; "blueprint-rollout: last-test · tested-digest"; false)
-          elif ($lt | startswith("Passed")) and $td != "" and $td != $cd then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "not"; "app.blueprints.detail.evidence-sandbox-moved"; "The sandbox test was made at another digest."; {}; "blueprint-rollout: last-test · tested-digest"; false)
+          elif ($lt | startswith("Passed")) and sameDigest($td; $cd) then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "met"; "app.blueprints.detail.evidence-sandbox-met"; "The sandbox install passed at this digest."; {}; "blueprint-rollout: last-test · tested-digest"; false)
+          elif ($lt | startswith("Passed")) and $td != "" and (sameDigest($td; $cd) | not) then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "not"; "app.blueprints.detail.evidence-sandbox-moved"; "The sandbox test was made at another digest."; {}; "blueprint-rollout: last-test · tested-digest"; false)
           elif $lt != "" then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "not"; "app.blueprints.detail.evidence-sandbox-not"; "The last sandbox test did not pass at this digest."; {}; "blueprint-rollout: last-test · tested-digest"; false)
           else evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "none"; "app.blueprints.detail.evidence-sandbox-none"; "Not sandbox-tested yet."; {}; "blueprint-rollout: last-test · tested-digest"; false) end),
          ((($rd["approved.by"] // "") | tostring) as $ab | (($rd["approved.digest"] // "") | tostring) as $ad
           | if $atApproval and $ab != $cby and (($rd["approved.at"] // "") | tostring) != "" then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "met"; "app.blueprints.detail.evidence-second-approved"; ("Approved by " + $ab + ", " + (($rd["approved.at"] // "") | tostring | dateTok) + "."); { by: $ab, at: (($rd["approved.at"] // "") | tostring | dateTok) }; "blueprint-record-" + $bpName + ": approved.*"; false)
             elif $rejected then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "not"; (if $mayDecide then "app.blueprints.detail.evidence-second-rejected" else "app.blueprints.detail.evidence-second-rejected-why" end); (if $mayDecide then ("Rejected on " + (($rd["rejected.at"] // "") | tostring | dateTok) + ".") else ("Rejected on " + (($rd["rejected.at"] // "") | tostring | dateTok) + ". Reason: " + (($rd["rejected.reason"] // "") | tostring)) end); (if $mayDecide then { date: (($rd["rejected.at"] // "") | tostring | dateTok) } else { date: (($rd["rejected.at"] // "") | tostring | dateTok), reason: (($rd["rejected.reason"] // "") | tostring) } end); "blueprint-record-" + $bpName + ": rejected.*"; false)
-            elif $ab != "" and $ad == $cd and $cby == "" then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "met"; ""; ""; {}; "blueprint-record-" + $bpName + ": approved.by"; false)
-            elif $ab != "" and $ad == $cd and $ab != $cby then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "met"; "app.blueprints.detail.evidence-second-met"; ("Approved by " + $ab + ", submitted by " + $cby + "."); { by: $ab, submitter: $cby }; "blueprint-record-" + $bpName + ": approved.by"; false)
-            elif $ab != "" and $ad != $cd then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "not"; "app.blueprints.detail.evidence-second-moved"; "It was approved at another digest."; {}; "blueprint-record-" + $bpName + ": approved.by"; false)
+            elif $ab != "" and sameDigest($ad; $cd) and $cby == "" then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "met"; ""; ""; {}; "blueprint-record-" + $bpName + ": approved.by"; false)
+            elif $ab != "" and sameDigest($ad; $cd) and $ab != $cby then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "met"; "app.blueprints.detail.evidence-second-met"; ("Approved by " + $ab + ", submitted by " + $cby + "."); { by: $ab, submitter: $cby }; "blueprint-record-" + $bpName + ": approved.by"; false)
+            elif $ab != "" and (sameDigest($ad; $cd) | not) then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "not"; "app.blueprints.detail.evidence-second-moved"; "It was approved at another digest."; {}; "blueprint-record-" + $bpName + ": approved.by"; false)
             elif $ab != "" then evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "not"; "app.blueprints.detail.evidence-second-not"; "The approval is not by a second person at this digest."; {}; "blueprint-record-" + $bpName + ": approved.by"; false)
             else evRow("app.blueprints.detail.evidence-second"; "Approved by a second person"; "none"; "app.blueprints.detail.evidence-second-none"; "Not approved yet."; {}; "blueprint-record-" + $bpName + ": approved.by"; false) end) ]
        end) as $approvedRows
@@ -92,7 +97,7 @@ def blueprintEvidenceOf($bpName; $e; $want):
          not exist (a test report link, who owns the repository) are not drawn. */}}
     | (((if $cd != "" then $cd else $ed end) as $cmpD
          | (($ro | has($bpName + ".tested-contract")) and (($ro[$bpName + ".tested-contract"] // "") | tostring) == "v2") as $v2rec
-         | (($v2rec and $td == $cmpD and $cmpD != "")) as $v2
+         | (($v2rec and sameDigest($td; $cmpD))) as $v2
          | ($roFailed or ($v2rec and $cmpD == "")) as $cUnread
          | { title: "Blueprint contract", titleKey: "app.blueprints.detail.evidence-contract", color: (if $v2 then "green" else "gray" end), icon: (if $v2 then "fa-check" elif $cUnread then "fa-question" else "fa-minus" end),
              label: (if $v2 then "Follows contract v2" elif $cUnread then "Could not be read" elif $v2rec then "Does not follow the contract" else "No contract recorded" end),

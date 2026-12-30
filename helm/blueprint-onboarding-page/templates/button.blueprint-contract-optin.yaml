@@ -43,8 +43,16 @@ spec:
   {{- include "blueprint-onboarding.deniedButton" (dict "flag" ".denied.patch" "key" "app.blueprint-onboarding.record.denied") | nindent 2 }}
   - forPath: actions.rest[0].payload
     expression: '${ (.contract.optInPatch // {}) + {{ include "blueprint.rvMeta" . }} }'
+  - forPath: actions.rest[0].confirmation.titleKey
+    expression: '${ .contract.optInTitleKey // "" }'
+  - forPath: actions.rest[0].confirmation.titleParams
+    expression: '${ { name: .name } }'
   - forPath: actions.rest[0].confirmation.title
     expression: '${ "Opt " + .name + " in to contract v2?" }'
+  - forPath: actions.rest[0].confirmation.messageKey
+    expression: '${ .contract.optInMessageKey // "" }'
+  - forPath: actions.rest[0].confirmation.messageParams
+    expression: '${ { name: .name } }'
   - forPath: actions.rest[0].confirmation.message
     expression: '${ "This adds contract.version v2 to the record of " + .name + ". The sandbox test then has to prove the contract for the digest before Approve is available." }'
   resourcesRefs:
