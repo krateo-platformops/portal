@@ -1,0 +1,31 @@
+{{/* card.blueprint-detail-info: the way out when the catalog does not list this blueprint's chart, as the Marketplace offers it under a gap (marketplace-uncovered-add-registry). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-add-registry
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, to]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Add new registry
+    labelKey: app.marketplace.action.add-registry
+    type: default
+    size: middle
+    disabledReason: You need permission to add a registry. Ask an administrator for access.
+    disabledReasonKey: app.marketplace.uncovered.add-registry-denied
+    clickActionId: add
+    actions:
+      navigate:
+        - id: add
+          type: navigate
+          path: /settings/marketplace/registries/new
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ (.addRegistry.denied // false) }'
+  resourcesRefs:
+    items: []

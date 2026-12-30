@@ -711,6 +711,10 @@
     "Button/blueprint-create-missing-back": {
       "label": "app.blueprints.create.missing-back"
     },
+    "Button/blueprint-detail-add-registry": {
+      "disabledReason": "app.marketplace.uncovered.add-registry-denied",
+      "label": "app.marketplace.action.add-registry"
+    },
     "Button/blueprint-detail-ask-agentiko": {
       "label": "app.blueprints.detail.ask-agentiko"
     },

@@ -226,6 +226,16 @@ def latest_failures(by, prog):
     check('catalog unread', (rows['Latest in registry'], tag), ('Not known. The registry could not be read.', ''))
     out, rows, tag = page(helm_repo, {})
     check('not in the catalog', (rows['Latest in registry'], tag), ('Not known. This chart is not in the registry.', ''))
+    # ... and the way out under it: Add new registry, greyed only on a clear no.
+    infocard, addbtn = by[('Card', 'card-blueprint-detail-info')], by[('Button', 'blueprint-detail-add-registry')]
+    tpl = lambda w, p, d: jq(expr(w, p), d)  # noqa: E731
+    offered = lambda d: 'blueprint-detail-add-registry' in [i['resourceRefId'] for i in tpl(infocard, 'items', d)]  # noqa: E731
+    check('not in the catalog: Add new registry is offered', offered(out), True)
+    check('Add new registry: greyed on a clear no; usable on a yes and with no answer',
+          [tpl(addbtn, 'disabled', page(helm_repo, {}, mayRegistry=v)[0]) for v in ([{'allowed': False}], [{'allowed': True}], None)], [True, False, False])
+    check('CONTROL Add new registry: not with a newest version, an update, an OCI install or an unread catalog',
+          [offered(page(*a, **k)[0]) for a, k in (((helm_repo, {'acme-feedback': [entry('acme-feedback', helm_repo['version'])]}), {}), ((helm_repo, {'acme-feedback': [entry('acme-feedback', '9.9.9')]}), {}),
+                                                  ((dict(oci, url='oci://ghcr.io/krateo-platformops/charts/observability-page'), {}), {}), ((helm_repo, {}), {'catalogError': [{'message': 'x'}]}))], [False] * 4)
     # The Versions card (canvas, Detail pages): installed, latest in the registry, served versions, upgrade policy. No Created row: the card is about versions.
     check('Versions has no Created row', 'Created' in rows, False)
     return bad

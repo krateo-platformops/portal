@@ -356,6 +356,16 @@ spec:
         resource: compositiondefinitions
         namespace: ${ .namespace }
         name: ${ .name }
+    {{/* Whether THIS caller may add a registry, for the way out under "not in the catalog" (as restaction.blueprints-catalog asks it: the Add-registry form creates in its release namespace, the
+         portal line's). Only an explicit no greys the button; no answer leaves it usable. */}}
+    - name: mayRegistry
+      access:
+        verb: create
+        group: marketplace.krateo.io
+        resource: marketplaceregistries
+        namespace: {{ .Release.Namespace }}
+      continueOnError: true
+      errorKey: mayRegistryError
     - name: mayCreate
       continueOnError: true
       errorKey: mayCreateError
@@ -997,6 +1007,8 @@ spec:
         latestVersion: $latest,
         {{/* The newest catalog version is waiting for approval here (the record's submission, not the approved one): the Update's confirmation says so. False with no record or one that could not be read. */}}
         latestWaiting: ($recState == "found" and $latest != "" and waitingApproval($rd; $latest)),
+        {{/* The way out under "This chart is not in the registry": add the registry that lists it. */}}
+        addRegistry: { show: ($latestKeyed.key == "app.blueprints.detail.latest-not-in-catalog"), denied: (accessVerdict(.mayRegistry) == false) },
         latestLabel: $latestText,
         latestKey: $latestKeyed.key,
         latestKeyParams: $latestKeyed.params,

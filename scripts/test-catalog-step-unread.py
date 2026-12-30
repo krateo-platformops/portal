@@ -435,6 +435,9 @@ for label, data, locked, ev, contents, prereq, foot, versions in DETAIL:
            'marketplace-detail-about-foot' in a, 'card-marketplace-detail-versions' in r)
     if got != (locked, ev, contents, prereq, foot, versions):
         failures.append(f'detail, {label}: (locked, evidence, contents, prerequisites, foot, versions) {got}, wanted {(locked, ev, contents, prereq, foot, versions)}')
+    offered = 'marketplace-detail-add-registry' in a
+    if offered != label.startswith('read, not in the catalog'):
+        failures.append(f'detail, {label}: Add new registry offered={offered}')
     inst_card = 'card-marketplace-detail-installed' in r
     if inst_card != (not locked):
         failures.append(f'detail, {label}: the Installed-here card drawn={inst_card}, wanted {not locked} (its sentence about what installing does belongs only where installing is possible)')
@@ -442,6 +445,11 @@ for label, data, locked, ev, contents, prereq, foot, versions in DETAIL:
     key = json.loads(jq(expr(button, 'disabledReasonKey'), d)[1] or 'null')
     if (dis, key) != (('true' if locked else 'false'), ((d.get('descriptionKey') or None) if locked else '')) and not (not locked and key in ('', None)):
         failures.append(f'detail, {label}: header action disabled={dis}, reason key {key!r}')
+addreg = widgets('marketplace-page', 'Button', 'marketplace-detail-add-registry')
+for ans, want in (([{'allowed': False}], 'true'), ([{'allowed': True}], 'false'), (None, 'false')):
+    d = final(detail_ra, {'name': 'orders-db', 'compdefs': [], 'catalog': entries({}), 'operators': entries({}), 'mayRegistry': ans})
+    if jq(expr(addreg, 'disabled'), d)[1] != want:
+        failures.append(f'detail, Add new registry with answer {ans}: greyed is not {want}')
 # the check on installed state could not be read: the card that says so stays, whatever the catalog says
 d = final(detail_ra, {'name': 'orders-db', 'compdefs': [], 'compdefsError': [{'code': 500}]})
 if d is not None and 'card-marketplace-detail-installed' not in (ids(right, d) or []):

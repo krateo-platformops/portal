@@ -512,6 +512,10 @@
         "app.shared.action.install"
       ]
     },
+    "Button/marketplace-detail-add-registry": {
+      "disabledReason": "app.marketplace.uncovered.add-registry-denied",
+      "label": "app.marketplace.action.add-registry"
+    },
     "Button/marketplace-detail-ask-agentiko": {
       "label": "app.marketplace.action.ask-agentiko"
     },

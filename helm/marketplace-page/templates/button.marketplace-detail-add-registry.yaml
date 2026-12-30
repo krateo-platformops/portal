@@ -1,0 +1,31 @@
+{{/* card-marketplace-detail-about: the way out when the catalog does not list this entry (marketplace-uncovered-add-registry offers the same under a gap). */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: marketplace-detail-add-registry
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    label: Add new registry
+    labelKey: app.marketplace.action.add-registry
+    type: default
+    size: middle
+    disabledReason: You need permission to add a registry. Ask an administrator for access.
+    disabledReasonKey: app.marketplace.uncovered.add-registry-denied
+    clickActionId: add
+    actions:
+      navigate:
+        - id: add
+          type: navigate
+          path: /settings/marketplace/registries/new
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ (.addRegistry.denied // false) }'
+  resourcesRefs:
+    items: []
