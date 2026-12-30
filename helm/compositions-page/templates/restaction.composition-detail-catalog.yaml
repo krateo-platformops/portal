@@ -80,7 +80,7 @@ spec:
         group: core.krateo.io
         resource: compositiondefinitions
         namespaceFrom: .metadata.namespace
-      filter: "[.cds.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\"), chart: (.spec.chart.repo // \"\"), chartUrl: (.spec.chart.url // \"\"), chartVersion: (.spec.chart.version // \"\"), policy: (.spec.upgradePolicy // \"\"), upgradeTo: ((.metadata.annotations // {})[\"krateo.io/upgrade-to-version\"] // \"\"), served: ((.status.apiVersion // \"\") | split(\"/\") | if length > 1 then .[1] else \"\" end), generation: (.metadata.generation // null), observedGeneration: (.status.observedGeneration // null), ready: (any((.status.conditions // [])[]?; .type == \"Ready\" and .status == \"True\")), resourceVersion: (.metadata.resourceVersion // \"\")}]"
+      filter: "[.cds.items[]? | {name: (.metadata.name // \"\"), ns: (.metadata.namespace // \"\"), target: (.spec.deploy.targetRef.name // \"\"), chart: (.spec.chart.repo // \"\"), chartUrl: (.spec.chart.url // \"\"), pin: (.spec.chart.digest // .spec.chart.archiveDigest // \"\"), readDigest: (.status.chartImages.chartDigest // \"\"), chartVersion: (.spec.chart.version // \"\"), policy: (.spec.upgradePolicy // \"\"), upgradeTo: ((.metadata.annotations // {})[\"krateo.io/upgrade-to-version\"] // \"\"), served: ((.status.apiVersion // \"\") | split(\"/\") | if length > 1 then .[1] else \"\" end), generation: (.metadata.generation // null), observedGeneration: (.status.observedGeneration // null), ready: (any((.status.conditions // [])[]?; .type == \"Ready\" and .status == \"True\")), resourceVersion: (.metadata.resourceVersion // \"\")}]"
       continueOnError: true
       errorKey: cdsError
     {{- include "compositions.namedKindStage" . | nindent 4 }}
@@ -152,7 +152,7 @@ spec:
         namespace: {{ $.Values.marketplacePageNamespace | quote }}
     {{- end }}
     {{/* THE ONBOARDING EVIDENCE for "Approved here", read as the caller (_approved.tpl, the one reading the Marketplace and the blueprint page use): the records of the
-         namespace, reduced here to the two keys that reading looks at (approved.digest and approved.by). A caller who may not read them gets nothing and the
+         namespace, reduced here to the keys that reading looks at (the approval's digest, version and author, and the submitted digest and version). A caller who may not read them gets nothing and the
          page says nothing about approval: a refusal is not "not approved". */}}
     - name: records
       path: /api/v1/namespaces/{{ $.Values.onboarding.recordsNamespace }}/configmaps
@@ -161,7 +161,7 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: recordsError
-      filter: '[ .records.items[]? | select((.metadata.name // "") | startswith("blueprint-record-")) | (.data // {}) as $d | { name: .metadata.name, data: { "approved.by": ($d["approved.by"] // ""), "approved.digest": ($d["approved.digest"] // "") } } ]'
+      filter: '[ .records.items[]? | select((.metadata.name // "") | startswith("blueprint-record-")) | (.data // {}) as $d | { name: .metadata.name, data: ({ "approved.by": ($d["approved.by"] // ""), "approved.digest": ($d["approved.digest"] // ""), "approved.version": ($d["approved.version"] // ""), "chart.version": ($d["chart.version"] // "") } + ($d | with_entries(select(.key == "chart.digest" or .key == "chart.archiveDigest")))) } ]'
   filter: >
     {{- include "portal.accessAnswerDefs" . | nindent 4 }}
     {{- include "portal.readFailureDefs" . | nindent 4 }}
@@ -169,6 +169,7 @@ spec:
     {{- include "portal.catalogLiveDefs" . | nindent 4 }}
     {{- include "portal.catalogUnfetchedDef" . | nindent 4 }}
     {{- include "portal.marketplaceApprovedDefs" . | nindent 4 }}
+    {{- include "portal.installedDigestDefs" . | nindent 4 }}
     {{- include "compositions.pickItem" . | nindent 4 }}
     .name as $n
     | .namespace as $ns
@@ -235,8 +236,12 @@ spec:
         builtFrom: {
           description: (($entry.description // "") | tostring),
           certified: ((($entry.certified // "") | tostring) == "true"),
-          {{/* Approved here: the record's approved.digest is THIS entry's digest and approved.by is set (_approved.tpl), from records the caller could read; false otherwise (and for a blueprint with no entry). */}}
-          approved: (($entry | length) > 0 and approvedHere((.records // []); {}; ($cr.chart // ""); (($entry.digest // "") | tostring))),
+          {{/* Approved here: approved.by is set and approved.digest is the digest of the version this composition RUNS (installedDigest, _approved.tpl), from records the caller could read; false
+               otherwise. The record is the definition's (its name, as on the blueprint page). The definition's digests (pinned, read) are those of the version the DEFINITION names, so they count only for that one. */}}
+          approved: ((if ($st.helmChartVersion // "") != "" then $st.helmChartVersion else ($cr.chartVersion // "") end) as $runs
+            | (([ (.records // [])[]? | objects | select(.name == ("blueprint-record-" + $cdn)) ] | first // {}) | (.data // {})) as $rd
+            | installedDigest((if $runs == ($cr.chartVersion // "") then { url: $cr.chartUrl, digest: $cr.pin, readDigest: $cr.readDigest } else { url: (($cr.chartUrl // "") | sub("@[^/]*$"; "")) } end); (if ($entry.version // "") == $runs then ($entry.digest // "") else "" end); $runs; $rd) as $want
+            | $cdn != "" and approvedHere((.records // []); {}; $cdn; (if $want == "" then ($rd["chart.digest"] // $rd["chart.archiveDigest"] // "") else $want end))),
           installed: ($st.helmChartVersion // ""),
           {{/* HOW FAR BEHIND: the listed versions of this chart newer than the one it runs (semver by number, as the catalog sorts them); `latest` only when the catalog lists versions and none is newer. Unknown (nothing listed, or no installed version) is neither. */}}
           behind: (($st.helmChartVersion // "") as $inst | if $inst == "" then 0 else ([ $vers[] | select(type == "object" and ((.version // "") != "") and ((.version | withLiveVer) > ($inst | withLiveVer))) ] | length) end),

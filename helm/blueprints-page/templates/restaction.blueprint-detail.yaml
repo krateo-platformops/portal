@@ -384,6 +384,7 @@ spec:
     {{- include "portal.catalogUnfetchedDef" . | nindent 4 }}
     {{- include "marketplace.definitionsLockDefs" . | nindent 4 }}
     {{- include "portal.blueprintEvidenceDefs" . | nindent 4 }}
+    {{- include "portal.installedDigestDefs" . | nindent 4 }}
     {{- include "portal.marketplaceInstalledDefs" . | nindent 4 }}
     {{- include "portal.blueprintRegistryOriginDefs" . | nindent 4 }}
     {{- include "portal.blueprintContentsDefs" . | nindent 4 }}
@@ -709,7 +710,8 @@ spec:
         (((.catalog // {}).generated // "") | tostring | (try (sub("\\.[0-9]+"; "") | fromdateiso8601) catch null)) as $regAt
         | if $originKnown | not then null else { label: "Registry", labelKey: "app.marketplace.detail.label-registry", value: ("{{ $.Values.marketplace.builtinRegistryName }}" + (if $regAt != null then ", index of " + ($regAt | todate | .[0:10]) else "" end)), valueStyle: "text" }
           + (if $regAt != null then { valueKey: "app.marketplace.detail.registry-value", valueParams: { name: "{{ $.Values.marketplace.builtinRegistryName }}", date: ($regAt * 1000) } } else {} end) end ] | map(select(. != null)) end) as $aboutRows
-    | blueprintEvidenceOf($bpName; $e; (($e.digest // "") | tostring)) as $evx
+    | installedDigest(($chart + { readDigest: ($d.status.chartImages.chartDigest // "") }); ($e.digest // ""); $cur; ((.record // null) | if type == "object" then (.data // {}) else {} end)) as $instDigest
+    | blueprintEvidenceOf($bpName; ($e + { digest: $instDigest }); $instDigest) as $evx
     | $evx.recState as $recState
     | $evx.rd as $rd
     | (($rd["chart.digest"] // $rd["chart.archiveDigest"] // "") | tostring) as $chd
@@ -850,7 +852,7 @@ spec:
                 else { label: "Community", labelKey: "app.blueprints.detail.evidence-level-community", color: "gray" } end),
         {{/* The first sentence of the catalog entry's description: what the blueprint is, for the header's subtitle. "" when the entry declares none. */}}
         blurb: (($e.description // "") | tostring | split("\n") | (.[0] // "") | (capture("^(?<s>.*?[.!?])(\\s|$)") | .s) // . | rtrimstr(".") | .[0:140]),
-        digest: (if $cd != "" then $cd else "" end),
+        digest: (if $cd != "" and $cd != "-" then $cd else (($e.digest // "") | tostring) end),
         {{/* A version submitted and not yet approved (the record holds an approval at another digest than the one it carries): the Versions card says so and links its onboarding page. Only when the
              record was read, so only for people who may see it. */}}
         waiting: { show: ($recState == "found" and $apb != "" and $apd != "" and $chd != "" and (sameDigest($chd; $apd) | not) and (($rd["chart.version"] // "") | tostring) != ""),
