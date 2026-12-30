@@ -271,6 +271,18 @@ def main():
           ('approved', ['Met', 'Met', 'Met'], ['app.blueprints.detail.evidence-before-approval'] * 2))
     check('a submitted, not yet approved version: the Versions card says so and links its onboarding page', (pend['waiting']['show'], pend['waiting']['version'], pend['waiting']['href']), (True, '1.4.0', '/blueprints/onboard?name=shop'))
     A64, B64 = 'a' * 64, 'b' * 64
+    # An OCI chart: the approval pins the OCI manifest's digest, the catalog entry carries the archive's
+    def ocipage(chart=None, read='', **over):
+        e = {**ENTRY, 'digest': 'c' * 64}
+        o = run(entry=e, record={**REC, 'data': {**REC['data'], 'chart.version': '1.3.0', 'approved.version': '1.3.0', **over}}, catalog={'entries': {'shop': [e]}},
+                compdef=dict(cd(HEALTHY), spec={'chart': {'version': '1.3.0', 'url': 'oci://ghcr.io/o/charts/shop', **(chart or {})}},
+                             status=dict(cd(HEALTHY)['status'], **({'chartImages': {'chartDigest': read}} if read else {}))))
+        return (o['evidence']['level'], o['badge']['label'])
+    check('OCI chart, approved for the installed version: Approved here, pinned or not, also while a newer version waits',
+          (ocipage(), ocipage({'digest': 'sha256:aaa'}), ocipage(**{'chart.version': '1.4.0', 'chart.digest': 'sha256:bbb', 'validated.digest': 'sha256:bbb'})), (('approved', 'Approved here'),) * 3)
+    check('OCI chart: the digest that was read decides before the version (a moved tag)', (ocipage(read='sha256:aaa')[0], ocipage(read='sha256:bbb')[0]), ('approved', 'community'))
+    check('CONTROL OCI chart: another digest pinned, or approved for another version: Community',
+          (ocipage({'digest': 'sha256:bbb'}), ocipage(**{'chart.version': '1.2.0', 'approved.version': '1.2.0'})), (('community', 'Community'),) * 2)
     def https(sub, approved):
         d = {k: v for k, v in REC['data'].items() if k != 'chart.digest'}
         return run(entry={**ENTRY, 'digest': A64}, record={**REC, 'data': {**d, 'chart.archiveDigest': sub, 'chart.version': '1.4.0', 'validated.digest': sub, 'approved.digest': approved}})['waiting']['show']

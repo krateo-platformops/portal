@@ -473,6 +473,27 @@ def main():
     check('built from: a registry chart is its address alone, a definition with no address its chart name',
           (built(both, url='https://charts.example/repo')['builtFrom']['chart'], built(both, url='')['builtFrom']['chart']), ('https://charts.example/repo', 'web-chart'))
     check('built from: an unreadable catalog says nothing (no description, not certified)', (built([])['builtFrom']['description'], built([])['builtFrom']['certified']), ('', False))
+    # APPROVED HERE: the approval is compared with the digest of the version the composition RUNS; the record is the definition's
+    HX, OX = 'a' * 64, 'b' * 64
+    def appr(kind='https', runs='1.0.0', defv='1.0.0', pin='', read='', entry=HX, name='bp', **over):
+        rd = {'approved.by': 'bob', 'approved.digest': 'sha256:' + HX, 'approved.version': '1.0.0', 'chart.version': '1.0.0', **over}
+        row = {'name': 'bp', 'ns': 'krateo-system', 'target': '', 'chart': 'web-chart' if kind == 'https' else '', 'chartUrl': 'https://charts.example/repo' if kind == 'https' else 'oci://registry.example/charts/web-chart', 'pin': pin, 'readDigest': read, 'chartVersion': defv, 'policy': '', 'upgradeTo': ''}
+        return built([{'version': '1.0.0', 'digest': entry}, {'version': '2.0.0', 'digest': OX}], installed=runs, cds=[row], records=[{'name': 'blueprint-record-' + name, 'data': rd}])['builtFrom']['approved']
+    check('approved here: an https chart by the entry of the version it runs, an OCI chart by its pin or by the approved version', (appr(), appr('oci'), appr('oci', pin='sha256:' + HX), appr('oci', **{'chart.version': '2.0.0'})), (True,) * 4)
+    check('approved here: it runs the approved version while the definition is already at a newer, pinned one', (appr(defv='2.0.0', pin='sha256:' + OX), appr('oci', defv='2.0.0', pin='sha256:' + OX)), (True, True))
+    old = {'approved.version': '', 'chart.version': ''}
+    check('approved here: a record that names no version is read by the digest it pins, as on the blueprint page; CONTROL another one',
+          (appr('oci', **{**old, 'chart.digest': 'sha256:' + HX}), appr('oci', **{**old, 'chart.digest': 'sha256:' + OX}), appr('oci', **old)), (True, False, False))
+    check('approved here: the digest that was read decides before the version (a moved tag), only for the version the definition names',
+          (appr('oci', read='sha256:' + HX), appr('oci', read='sha256:' + OX), appr('oci', defv='2.0.0', read='sha256:' + OX)), (True, False, True))
+    # the records stage itself: what the reading above gets from a real list
+    rstage = next(x for x in cra['spec']['api'] if x['name'] == 'records')['filter']
+    cm = lambda n, **d: {'metadata': {'name': n}, 'data': d}  # noqa: E731
+    check('records stage: only onboarding records, reduced to the keys the reading looks at; a missing one is empty, an unset digest stays unset',
+          jq(rstage, {'records': {'items': [cm('blueprint-record-bp', **{'approved.by': 'bob', 'approved.digest': 'x', 'chart.digest': 'x', 'chart.url': 'u'}), cm('other', a='b')]}}),
+          [{'name': 'blueprint-record-bp', 'data': {'approved.by': 'bob', 'approved.digest': 'x', 'approved.version': '', 'chart.version': '', 'chart.digest': 'x'}}])
+    check('CONTROL approved here: another version runs, another digest pinned, no approver, or the record of another blueprint',
+          (appr(runs='2.0.0', defv='2.0.0'), appr('oci', runs='2.0.0', defv='2.0.0'), appr('oci', pin='sha256:' + OX), appr(entry=OX), appr(**{'approved.by': ''}), appr(name='other')), (False,) * 6)
     rows = lambda d, name: {r['label']: r for r in jq(template(named(docs, 'Descriptions', name), 'items'), d)}  # noqa: E731
     # HOW FAR BEHIND: listed versions newer than the one it runs, by number (10 is newer than 9); Latest only when versions are listed and none is newer.
     three = [{'version': '1.0.0'}, {'version': '1.9.0'}, {'version': '1.10.0'}]
@@ -510,13 +531,13 @@ def main():
     part = wst({'writtenBy': {'name': 'composition-dynamic-controller'}, 'releaseName': ''})
     check('details card: a stamp with only a name is the name, an empty release name is no row', (part['Written by']['value'], 'Helm release' in part), ('composition-dynamic-controller', False))
     check('details card: a label or annotation named like them is never read', sorted(set(rows(dict(built(both, prog=program), detail=dict(built(both, prog=program)['detail'], metadata={'labels': {'helmRelease': 'x', 'writtenBy': 'y'}, 'annotations': {'writtenBy': 'z'}})), 'descriptions-composition-detail-details')) & {'Helm release', 'Written by'}), [])
-    # APPROVED HERE (the Built from card): the marketplace page's rule: approved.by set and approved.digest equal to THIS entry's digest, from the records the caller could read; no guess otherwise.
+    # APPROVED HERE (the Built from card): approved.by set and approved.digest equal to the digest of the version that runs, in the record of its definition, from the records the caller could read; no guess otherwise.
     DG = 'sha256:' + 'a' * 8
-    rec = lambda **kw: [{'name': 'blueprint-record-web-chart', 'data': dict({'chart.digest': DG, 'chart.by': 'alice', 'validated.digest': DG, 'approved.by': 'bob', 'approved.digest': DG}, **kw)}]  # noqa: E731
+    rec = lambda **kw: [{'name': 'blueprint-record-bp', 'data': dict({'chart.digest': DG, 'chart.by': 'alice', 'validated.digest': DG, 'approved.by': 'bob', 'approved.digest': DG}, **kw)}]  # noqa: E731
     ro = {'web-chart.last-test': 'Passed 2026-12-01', 'web-chart.tested-digest': DG}
     plainRecords = [{'version': '1.0.0', 'digest': DG}]
     both_ = [{'version': '1.0.0', 'digest': DG, 'certified': 'true'}]
-    ap = lambda ents, **kw: built(ents, **kw)  # noqa: E731
+    ap = lambda ents, **kw: built(ents, **dict({'url': 'https://charts.example/repo'}, **kw))  # noqa: E731
     bfrows = lambda **kw: rows(ap(**kw), 'descriptions-composition-detail-built-from')  # noqa: E731
     r1 = bfrows(ents=plainRecords, records=rec(), rollout=ro)
     check('approved: approved.by set and approved.digest at the entry digest', ap(plainRecords, records=rec(), rollout=ro)['builtFrom']['approved'], True)

@@ -61,3 +61,27 @@ def waitingApproval($rd; $version):
   | (($rd["approved.digest"] // "") | tostring) as $ad
   | ($cv != "" and $cv == ($version | tostring) and (((($rd["approved.by"] // "") | tostring) != "" and $ad != "" and $ad == $cd) | not));
 {{- end -}}
+
+{{/*
+  portal.installedDigestDefs: the digest of the version that is INSTALLED, which an approval is compared with. installedDigest($chart; $entryDigest; $version; $rd): $chart is the definition's spec.chart
+  ({url, digest, archiveDigest}) with readDigest, the manifest digest core-provider recorded for the OCI chart it read (status.chartImages.chartDigest), $entryDigest the catalog entry's digest of that version, $rd the onboarding record's data ({} when there is none). In this order:
+    1. the digest the definition pins (digest or archiveDigest, or @sha256: at the end of its address);
+    2. for a chart that is not an OCI one, the catalog entry's digest. An OCI chart is approved at the digest of its OCI manifest, the catalog lists the digest of the archive: two digests of one chart;
+    3. for an OCI chart the digest that was read (readDigest): a tag can be moved, the recorded digest is the chart that is here;
+    4. nothing recorded: the approved digest, when the record says the approval is for exactly this version;
+    5. "" when the record names no approved version, or its submission is this version (the reader then takes the digest the record pins), and "-", equal to nothing, when the record is about other versions.
+  Defs only, no single quote and no `#`.
+*/}}
+{{- define "portal.installedDigestDefs" -}}
+def installedDigest($chart; $entryDigest; $version; $rd):
+  (($chart.url // "") | tostring) as $u
+  | ([ $chart.digest, $chart.archiveDigest ] | map((. // "") | tostring | select(. != "")) | first // "") as $pin
+  | (($rd["approved.version"] // "") | tostring) as $av
+  | if $pin != "" then $pin
+    elif ($u | test("@sha256:[a-fA-F0-9]{64}$")) then ($u | sub("^.*@"; ""))
+    elif (($u | startswith("oci://")) | not) and (($entryDigest // "") != "") then ($entryDigest | tostring)
+    elif ($u | startswith("oci://")) and (($chart.readDigest // "") != "") then ($chart.readDigest | tostring)
+    elif $av != "" and $av == ($version | tostring) and (($rd["approved.digest"] // "") != "") then ($rd["approved.digest"] | tostring)
+    elif $av == "" or (($rd["chart.version"] // "") | tostring) == ($version | tostring) then ""
+    else "-" end;
+{{- end -}}

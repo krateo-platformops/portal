@@ -206,7 +206,7 @@ def main():
 
     # --- Krateo certified and "creates" from the catalog (BP-2): certified:"true" on the entry, krateo.io/creates lines; absent means not certified / unknown
     def with_repo(name, repo):
-        c = cd(name); c['spec']['chart']['repo'] = repo; return c
+        c = cd(name); c['spec']['chart'].update(repo=repo, url='https://charts.example/repo'); return c
     CAT = {'blueprint-b': [{'version': '1.0.0', 'description': 'A managed PostgreSQL instance with a database.', 'certified': 'true', 'annotations': {'krateo.io/creates': '1 sql.cnrm.cloud.google.com/SQLInstance\n9 iam.cnrm.cloud.google.com/IAMPolicyMember'}}, {'version': '0.9.0'}],
            'blueprint-c': [{'version': '1.0.0', 'certified': 'false'}], 'blueprint-d': [{'version': '2.0.0', 'certified': 'true'}]}
     cds = [with_repo('blueprint-b', 'blueprint-b'), with_repo('blueprint-c', 'blueprint-c'), with_repo('blueprint-d', 'blueprint-d'), cd('blueprint-x')]
@@ -254,19 +254,35 @@ def main():
     spec = importlib.util.spec_from_file_location('tad', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'test-approved-digest.py'))
     tad = importlib.util.module_from_spec(spec); spec.loader.exec_module(tad)
     A, B = 'sha256:' + HEX, 'sha256:' + OLD
-    combos = list(itertools.product(('chart.digest', 'chart.archiveDigest'), (HEX, ''), (A, B), (A, B), ('ann', 'bob'), (('Passed;x', A), ('Failed;x', A), ('Passed;x', B), ('', ''))))
+    combos = list(itertools.product((('chart.digest', 'oci'), ('chart.digest', 'pinned'), ('chart.archiveDigest', 'https')), (HEX, ''), ('', '1.0.0', '0.9.0'), (A, B), (A, B), ('ann', 'bob'), (('Passed;x', A), ('Failed;x', A), ('Passed;x', B), ('', ''))))
     cds_, recs_, ro_, cat_, page_ = [], [], {}, {}, []
-    for i, (key, ed, vd, ad, ab, (lt, td)) in enumerate(combos):
+    for i, ((key, how), ed, av, vd, ad, ab, (lt, td)) in enumerate(combos):
         n = 'combo-%03d' % i
-        d = {key: A, 'chart.by': 'ann', 'validated.digest': vd, 'approved.by': ab, 'approved.digest': ad, 'approved.at': '2026-12-29T09:49:38Z'}
-        cds_.append(with_repo(n, n)); recs_.append(rec(n, d)); cat_[n] = [{'version': '1.0.0', 'digest': ed}]
+        d = {key: A, 'chart.by': 'ann', 'validated.digest': vd, 'approved.by': ab, 'approved.digest': ad, 'approved.at': '2026-12-29T09:49:38Z', **({'approved.version': av, 'chart.version': av} if av else {})}
+        c = with_repo(n, n) if how == 'https' else cd(n)
+        if how == 'pinned': c['spec']['chart']['digest'] = A
+        cds_.append(c); recs_.append(rec(n, d)); cat_[n] = [{'version': '1.0.0', 'digest': ed}]
         if lt: ro_.update({n + '.last-test': lt, n + '.tested-digest': td})
-        page_.append({'name': n, 'entry': {'digest': ed}, 'data': {'record': {'kind': 'ConfigMap', 'data': d}, 'rollout': {k: v for k, v in ro_.items() if k.startswith(n + '.')}}})
+        page_.append({'name': n, 'chart': c['spec']['chart'], 'entry': {'digest': ed if how == 'https' else 'c' * 64}, 'data': {'record': {'kind': 'ConfigMap', 'data': d}, 'rollout': {k: v for k, v in ro_.items() if k.startswith(n + '.')}}})
     says = tad.jq('def errCause: if . == null then "" else tostring end;' + tad.define('blueprints-page', '_blueprint-evidence.tpl', 'portal.blueprintEvidenceDefs')
-                  + ' [ .[] | . as $c | $c.data | blueprintEvidenceOf($c.name; $c.entry; $c.entry.digest) | .approvedHere ]', page_)
+                  + tad.define('blueprints-page', '_approved.tpl', 'portal.installedDigestDefs')
+                  + ' [ .[] | . as $c | installedDigest($c.chart; $c.entry.digest; "1.0.0"; $c.data.record.data) as $w | $c.data | blueprintEvidenceOf($c.name; ($c.entry + { digest: $w }); $w) | .approvedHere ]', page_)
     tiles = {c['metadata']['name']: c['cert'] == 'approved' for c in answer(cds_, records={'items': recs_}, catalog=cat_, rollout=ro_)['cards']}
     check('%d combinations: the tile says what the blueprint page says' % len(combos), [(combos[i], says[i]) for i in range(len(combos)) if tiles['combo-%03d' % i] != says[i]], [])
-    check('CONTROL the combinations hold both answers', (len(combos), len(tiles), any(says), all(says)), (128, 128, True, False))
+    check('CONTROL the combinations hold both answers', (len(combos), len(tiles), any(says), all(says)), (576, 576, True, False))
+    # An OCI chart is approved at the digest of its OCI manifest, which is not the archive digest the catalog lists
+    def oci(chart=None, read='', **over):
+        d = {k: v for k, v in dict({'chart.digest': A, 'chart.version': '1.0.0', 'validated.digest': A, 'chart.by': 'ann', 'approved.by': 'bob', 'approved.digest': A, 'approved.version': '1.0.0'}, **over).items() if v is not None}
+        c = cd('blueprint-b'); c['spec']['chart'].update(chart or {})
+        if read: c['status']['chartImages'] = {'chartDigest': read, 'images': [], 'renderedWith': 'defaults'}
+        return one(answer([c], records={'items': [rec('blueprint-b', d)]}, catalog={'blueprint-b': [{'version': '1.0.0', 'digest': 'c' * 64}]}, rollout={'blueprint-b.last-test': 'Passed;x', 'blueprint-b.tested-digest': A}))
+    newer = {'chart.digest': B, 'chart.version': '1.1.0', 'validated.digest': B, 'chart.by': 'cy'}
+    check('OCI chart: approved for the installed version, pinned or not, by digest or by address', (oci(), oci({'digest': A}), oci({'url': 'oci://example/blueprint-b@' + A})), ('approved',) * 3)
+    check('OCI chart: a newer version submitted, the installed one stays approved, pinned or not', (oci(**newer), oci({'digest': A}, **newer)), ('approved', 'approved'))
+    check('OCI chart: the digest that was read decides before the version (a moved tag is not the approved chart), and a pin before both',
+          (oci(read=A), oci(read=A, **newer), oci(read=B), oci(read=B, **newer), oci({'digest': A}, read=B)), ('approved', 'approved', 'community', 'community', 'approved'))
+    check('CONTROL OCI chart: another digest pinned, or the approval is for another version: Community',
+          (oci({'digest': B}), oci({'url': 'oci://example/blueprint-b@' + B}), oci(**{'approved.version': '0.9.0', 'chart.version': '0.9.0'}), oci(**{'approved.version': '0.9.0', 'chart.version': '1.1.0'})), ('community',) * 4)
     cc = answer(CDS, records={'items': [rec('blueprint-b', good)]}, rollout=ros)
     check('the certification chips count the cards the other filters show', [(c['label'], c['count'], c['active']) for c in cc['certChips']], [('All', 6, True), ('Krateo certified', 0, False), ('Approved here', 1, False), ('Community', 4, False)])
     check('the filter keeps only that level, and its chip is on, its route off', (sorted(c['metadata']['name'] for c in answer(CDS, {'cert': 'approved'}, records={'items': [rec('blueprint-b', good)]}, rollout=ros)['cards']),
