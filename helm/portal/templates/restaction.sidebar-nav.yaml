@@ -213,8 +213,8 @@ spec:
                           namespace: .metadata.namespace,
                           annotations: (.metadata.annotations // {}) } } ]
     {{/* SIDEBAR BADGES (`krateo.io/nav-badge-ref: <namespace>/<restaction-name>`): a page root names a RESTAction that returns `{count}`.
-         Each distinct reference is fetched by its apiserver path, which snowplow resolves IN-PROCESS AS THE CALLER (resolve_inprocess: a
-         single-CR GET of a RESTAction under the caller's identity and the dispatch RBAC gate), so a person who may not run it gets no badge.
+         Each distinct reference is fetched by its apiserver path with `resolve: true`, so snowplow runs it IN-PROCESS AS THE CALLER and returns its
+         envelope with `status` (without resolve the read is the stored CR, which has no status.count: frontend#1523); a person who may not run it gets no badge.
          continueOnError: a refused or failed read costs that badge, never the sidebar. The iterator yields nothing for a root with no
          reference (zero requests) and never an element without a namespace and a name, so the path is never half-built. A fixed number
          is the static `krateo.io/nav-badge` annotation. */}}
@@ -225,6 +225,8 @@ spec:
           [ ((.pages // [])[] | ((.metadata.annotations // {})["krateo.io/nav-badge-ref"] // "") | select(test("^[a-z0-9.-]+/[a-z0-9.-]+$")) | split("/") | { ns: .[0], name: .[1] }) ] | unique
       path: ${ "/apis/templates.krateo.io/v1/namespaces/" + .ns + "/restactions/" + .name }
       verb: GET
+      {{/* resolve: true runs the named RESTAction as the caller and returns its envelope with `status`; without it the read returns the stored object, which has no `status.count`, and no badge is ever drawn (frontend#1523). */}}
+      resolve: true
       headers:
         - 'Accept: application/json'
       continueOnError: true
@@ -339,6 +341,10 @@ spec:
           end ))
     ] ) as $entries
     | ( $entries | group_by([.path, (.linkOnly // false)]) | map(min_by(._rank)) ) as $chosen
+    | ( [ $chosen[] | ._ref | select(. != null) | { n: .name, ns: .namespace } ] | unique | group_by(.n) | map(select(length > 1) | .[0].n) ) as $sharedNames
+    | ( $chosen | map(if ._ref != null and (._ref.name as $n | $sharedNames | index($n)) != null
+                      then (._ref.id = (._ref.name + "." + ._ref.namespace)) | (.resourceRefId = ._ref.id)
+                      else . end) ) as $chosen
     | { items: ( $chosen | map(del(._rank, ._ref)) | unique | sort_by(.order) ),
         refs:  ( [ $chosen[] | ._ref | select(. != null) ] | unique ) }
       ) end
