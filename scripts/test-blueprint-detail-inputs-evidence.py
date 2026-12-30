@@ -270,6 +270,12 @@ def main():
     check('a new version waits: the old entry is still Approved here; the rows stay, undated, "checked before the approval"', (pend['evidence']['level'], [r[0] for r in rows3(pend)], [r[1] for r in rows3(pend)][:2]),
           ('approved', ['Met', 'Met', 'Met'], ['app.blueprints.detail.evidence-before-approval'] * 2))
     check('a submitted, not yet approved version: the Versions card says so and links its onboarding page', (pend['waiting']['show'], pend['waiting']['version'], pend['waiting']['href']), (True, '1.4.0', '/blueprints/onboard?name=shop'))
+    A64, B64 = 'a' * 64, 'b' * 64
+    def https(sub, approved):
+        d = {k: v for k, v in REC['data'].items() if k != 'chart.digest'}
+        return run(entry={**ENTRY, 'digest': A64}, record={**REC, 'data': {**d, 'chart.archiveDigest': sub, 'chart.version': '1.4.0', 'validated.digest': sub, 'approved.digest': approved}})['waiting']['show']
+    check('a chart from an https repository (chart.archiveDigest): a newer submission waits; CONTROL the approved one does not, in either spelling',
+          (https('sha256:' + B64, 'sha256:' + A64), https('sha256:' + A64, 'sha256:' + A64), https('sha256:' + A64, A64)), (True, False, False))
     check('nothing waiting when the submission is the approved one, with no record, or when the record is unreadable', (cur['waiting']['show'], run(record=None, recordError=[{'code': 404}], rollout={})['waiting']['show'], run(record=None, recordError=[{'code': 403}], rollout={})['waiting']['show']), (False, False, False))
     info = docs[('Descriptions', 'descriptions-blueprint-detail-info')]
     rowsw = jq(expr(info, 'items'), pend)

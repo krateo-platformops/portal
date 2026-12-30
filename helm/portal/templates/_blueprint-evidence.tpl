@@ -3,7 +3,7 @@
 
   blueprintEvidenceOf($bpName; $e; $want): over the RESTAction's dict (`record`, `recordError`, `rollout`, `rolloutError`: the blueprint's own onboarding record
   `blueprint-record-<name>` and the rollout ConfigMap, both read as the caller), for the catalog entry $e of THIS version, whose package digest is $want
-  ("" = the digest the record itself pins). Every criterion is judged against the digest of the version shown: a record or test made at another digest
+  ("" = the digest the record itself pins: chart.digest, or chart.archiveDigest for an https chart). Every criterion is judged against the digest of the version shown: a record or test made at another digest
   is Not met, never evidence for this version. Returns { groups, rows, recState, cd, approvedHere, levelHidden, certified, rd, apd, apb } (the record's data and the approval's digest and author, for the readers that say a version waits for approval).
   sameDigest($a; $b): the catalog index carries an archive digest as bare hex, the onboarding record writes sha256:<hex> (_onboard-state.tpl), so both sides are read in one form: 64 hex digits, with or
   without sha256: before them, in either case, are the same digest. Any other text counts only as it is written, and an empty one equals nothing.
@@ -27,7 +27,7 @@ def blueprintEvidenceOf($bpName; $e; $want):
     {{/* WHO REJECTED stays in the answer only for a caller who may patch the records (the mayDecide access stage of the page's RESTAction); no answer is no name. */}}
     | (((.mayDecide // null) | if type == "object" then (.allowed == true) else false end)) as $mayDecide
     | ((.rollout // {}) | if type == "object" then . else {} end) as $ro
-    | (if ($want | tostring) != "" then ($want | tostring) else (($rd["chart.digest"] // "") | tostring) end) as $chd
+    | (if ($want | tostring) != "" then ($want | tostring) else (($rd["chart.digest"] // $rd["chart.archiveDigest"] // "") | tostring) end) as $chd
     {{/* APPROVED HERE is the approval's own digest equal to the ENTRY's digest (approved.digest = the catalog entry's digest); chart.digest only says what has been submitted, and a
          new submission leaves approved.* untouched. The record guard never lets anybody approve without a validation, a passed sandbox test and a second person for exactly that
          digest, so for such an entry (the approval not by the one who submitted it, and no sandbox test AT this digest that failed: that is said as it is) the three rows stay and say what was true at the approval: with their own dates while validated.digest / tested-digest still are the entry's

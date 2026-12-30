@@ -3,7 +3,7 @@
 
 The Helm index carries an archive digest as bare hex; the onboarding flow writes sha256:<hex> into the record (chart.archiveDigest, validated.digest,
 approved.digest, and the sandbox test's tested-digest). Compared as text, a blueprint approved through the portal never read Approved here. Checked:
-  - approvedHere (the three _approved.tpl): bare/bare, bare/sha256:, sha256:/bare and upper case are the same digest; another digest, an empty one, a short hex and a
+  - approvedHere (the four _approved.tpl): bare/bare, bare/sha256:, sha256:/bare and upper case are the same digest; another digest, an empty one, a short hex and a
     name that is no digest are equal only as written, an empty one never; with no approved.by it is never approved;
   - blueprintEvidenceOf (the three _blueprint-evidence.tpl): the same spellings, each criterion by itself, and a rejection;
   - the rendered Marketplace entry page with the spellings a real platform has.
@@ -57,7 +57,7 @@ def record(digest, by='admin'):
 
 
 def main():
-    for chart in ('marketplace-page', 'blueprints-page', 'compositions-page'):
+    for chart in ('marketplace-page', 'blueprints-page', 'compositions-page', 'portal'):
         body = define(chart, '_approved.tpl', 'portal.marketplaceApprovedDefs')
         got = jq(body + ' [ .[] | approvedHere([ { name: "blueprint-record-web-app", data: .data } ]; {}; "web-app"; .entry) ]',
                  [{'data': record(r), 'entry': e} for r, e, _ in CASES] + [{'data': record(HEX, by=''), 'entry': HEX}])
@@ -99,7 +99,7 @@ def main():
     expect('the entry page, as a real platform writes both', colors(detail('sha256:' + HEX)), ['green'] * 3)
     expect('CONTROL the entry page, approved at another digest', 'green' in colors(detail('sha256:' + OTHER)), False)
 
-    print('\n'.join('FAIL ' + f for f in fails) or 'test-approved-digest: ok (%d spellings, six copies, the entry page)' % len(CASES))
+    print('\n'.join('FAIL ' + f for f in fails) or 'test-approved-digest: ok (%d spellings, seven copies, the entry page)' % len(CASES))
     return len(fails)
 
 

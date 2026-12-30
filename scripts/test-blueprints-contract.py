@@ -233,6 +233,40 @@ def main():
     check('approved by the submitter: Community', certs([rec('blueprint-b', dict(good, **{'approved.by': 'ann'}))], ros)['blueprint-b'], 'community')
     check('validated at another digest: Community', certs([rec('blueprint-b', dict(good, **{'validated.digest': 'sha256:x'}))], ros)['blueprint-b'], 'community')
     check('no record: Community; records unreadable: no badge', (certs([], ros)['blueprint-b'], {c['cert'] for c in answer(CDS, rollout=ros)['cards']}), ('community', {''}))
+    # A chart from an https repository: the record pins chart.archiveDigest (sha256:<hex>), the catalog index carries the bare hex
+    HEX, OLD = '2cc393885dacd8c4217de71dcb33b73f0a2bc7ca05d6c989af92e0cfc61327a7', '8f4652ac81954540520b6cd0d66d9a296f936f638027e8866ccd1f222cf2e362'
+    REPO = [with_repo('blueprint-b', 'blueprint-b')]
+    def https(digest='sha256:' + HEX, tested=None, catalog='UNSET', cert=None, **over):
+        data = {k: v for k, v in dict({'chart.archiveDigest': digest, 'validated.digest': digest, 'chart.by': 'ann', 'approved.by': 'bob', 'approved.digest': digest}, **over).items() if v is not None}
+        cat = {'blueprint-b': [{'version': '1.0.0', 'digest': HEX}, {'version': '0.9.0', 'digest': OLD}]} if catalog == 'UNSET' else catalog
+        return answer(REPO, {'cert': cert} if cert else None, records={'items': [rec('blueprint-b', data)]}, catalog=cat,
+                      rollout={'blueprint-b.last-test': 'Passed;x', 'blueprint-b.tested-digest': digest if tested is None else tested})
+    one = lambda o: o['cards'][0]['cert']
+    check('https chart, approved at the installed version\'s digest, in either spelling: Approved here', (one(https()), one(https(HEX)), one(https('sha256:' + HEX.upper()))), ('approved',) * 3)
+    check('https chart: its chip counts it and the filter keeps it', ([c['count'] for c in https()['certChips'] if c['label'] == 'Approved here'], len(https(cert='approved')['cards']), len(https(cert='community')['cards'])), ([1], 1, 0))
+    check('https chart, a newer version submitted: the installed one stays Approved here', one(https(tested='sha256:' + OLD, **{'chart.archiveDigest': 'sha256:' + OLD, 'chart.by': 'cy', 'validated.digest': 'sha256:' + OLD})), 'approved')
+    check('https chart, delisted or the catalog unread: the digest the record pins is the one compared', (one(https(catalog={})), one(https(catalog=None))), ('approved', 'approved'))
+    check('CONTROL https chart, approved at another version\'s digest: Community', one(https('sha256:' + OLD)), 'community')
+    check('CONTROL https chart, approved by the submitter: Community', one(https(**{'approved.by': 'ann'})), 'community')
+    check('CONTROL https chart, submitted, validated and tested but not approved: Community', one(https(**{'approved.by': None, 'approved.digest': None})), 'community')
+    # THE TILE AND THE BLUEPRINT PAGE say the same: every combination of what decides, one blueprint each, against approvedHere of the page's own reader
+    import importlib.util, itertools
+    spec = importlib.util.spec_from_file_location('tad', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'test-approved-digest.py'))
+    tad = importlib.util.module_from_spec(spec); spec.loader.exec_module(tad)
+    A, B = 'sha256:' + HEX, 'sha256:' + OLD
+    combos = list(itertools.product(('chart.digest', 'chart.archiveDigest'), (HEX, ''), (A, B), (A, B), ('ann', 'bob'), (('Passed;x', A), ('Failed;x', A), ('Passed;x', B), ('', ''))))
+    cds_, recs_, ro_, cat_, page_ = [], [], {}, {}, []
+    for i, (key, ed, vd, ad, ab, (lt, td)) in enumerate(combos):
+        n = 'combo-%03d' % i
+        d = {key: A, 'chart.by': 'ann', 'validated.digest': vd, 'approved.by': ab, 'approved.digest': ad, 'approved.at': '2026-12-29T09:49:38Z'}
+        cds_.append(with_repo(n, n)); recs_.append(rec(n, d)); cat_[n] = [{'version': '1.0.0', 'digest': ed}]
+        if lt: ro_.update({n + '.last-test': lt, n + '.tested-digest': td})
+        page_.append({'name': n, 'entry': {'digest': ed}, 'data': {'record': {'kind': 'ConfigMap', 'data': d}, 'rollout': {k: v for k, v in ro_.items() if k.startswith(n + '.')}}})
+    says = tad.jq('def errCause: if . == null then "" else tostring end;' + tad.define('blueprints-page', '_blueprint-evidence.tpl', 'portal.blueprintEvidenceDefs')
+                  + ' [ .[] | . as $c | $c.data | blueprintEvidenceOf($c.name; $c.entry; $c.entry.digest) | .approvedHere ]', page_)
+    tiles = {c['metadata']['name']: c['cert'] == 'approved' for c in answer(cds_, records={'items': recs_}, catalog=cat_, rollout=ro_)['cards']}
+    check('%d combinations: the tile says what the blueprint page says' % len(combos), [(combos[i], says[i]) for i in range(len(combos)) if tiles['combo-%03d' % i] != says[i]], [])
+    check('CONTROL the combinations hold both answers', (len(combos), len(tiles), any(says), all(says)), (128, 128, True, False))
     cc = answer(CDS, records={'items': [rec('blueprint-b', good)]}, rollout=ros)
     check('the certification chips count the cards the other filters show', [(c['label'], c['count'], c['active']) for c in cc['certChips']], [('All', 6, True), ('Krateo certified', 0, False), ('Approved here', 1, False), ('Community', 4, False)])
     check('the filter keeps only that level, and its chip is on, its route off', (sorted(c['metadata']['name'] for c in answer(CDS, {'cert': 'approved'}, records={'items': [rec('blueprint-b', good)]}, rollout=ros)['cards']),

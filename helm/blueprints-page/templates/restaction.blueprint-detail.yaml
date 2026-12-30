@@ -712,7 +712,7 @@ spec:
     | blueprintEvidenceOf($bpName; $e; (($e.digest // "") | tostring)) as $evx
     | $evx.recState as $recState
     | $evx.rd as $rd
-    | (($rd["chart.digest"] // "") | tostring) as $chd
+    | (($rd["chart.digest"] // $rd["chart.archiveDigest"] // "") | tostring) as $chd
     | $evx.apd as $apd
     | $evx.apb as $apb
     | $evx.cd as $cd
@@ -853,7 +853,7 @@ spec:
         digest: (if $cd != "" then $cd else "" end),
         {{/* A version submitted and not yet approved (the record holds an approval at another digest than the one it carries): the Versions card says so and links its onboarding page. Only when the
              record was read, so only for people who may see it. */}}
-        waiting: { show: ($recState == "found" and $apb != "" and $apd != "" and $chd != "" and $chd != $apd and (($rd["chart.version"] // "") | tostring) != ""),
+        waiting: { show: ($recState == "found" and $apb != "" and $apd != "" and $chd != "" and (sameDigest($chd; $apd) | not) and (($rd["chart.version"] // "") | tostring) != ""),
                    version: (($rd["chart.version"] // "") | tostring), href: ("/blueprints/onboard?name=" + $bpName) },
         {{/* The version the record says is approved here, and the way to submit the registry's newer one: for who may write the record (hidden on an explicit no only, as the controls
              above), never once that version has been submitted (the waiting row above says it then). */}}

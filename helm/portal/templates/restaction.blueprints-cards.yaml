@@ -138,8 +138,8 @@ spec:
          tag. A 404 on the rollout ConfigMap is normal (nothing raised yet); a rollout that could not be read (any other failure) says "Stage not readable" on an onboarded blueprint and draws no certification badge (the approval reads the rollout): with no entries every blueprint would read Stage 1 · Admins only. */}}
     {{/* KRATEO CERTIFIED and WHAT A CHART CREATES, from the catalog the Marketplace reads (BP-2): `certified: "true"` on the catalog ENTRY (written at each
          catalog rebuild only after the attestation is verified; absent means not certified, revocation is delisting) and the chart's `krateo.io/creates`
-         annotation (lines "<count> <group>/<Kind>"; absent means unknown). Projected to name, version, certified, creates and description (the sentence the tile says); nothing else leaves the step. */}}
-{{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints" "postFilter" ".catalog.entries // {} | with_entries(.value |= [ .[]? | objects | { version: (.version // \"\"), certified: ((.certified // \"\") | tostring), creates: ((.annotations // {})[\"krateo.io/creates\"] // \"\"), description: ((.description // \"\") | tostring) } ])") | nindent 4 }}
+         annotation (lines "<count> <group>/<Kind>"; absent means unknown). Projected to name, version, certified, digest (the installed version's package, which an approval is compared with), creates and description (the sentence the tile says); nothing else leaves the step. */}}
+{{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints" "postFilter" ".catalog.entries // {} | with_entries(.value |= [ .[]? | objects | { version: (.version // \"\"), certified: ((.certified // \"\") | tostring), digest: ((.digest // \"\") | tostring), creates: ((.annotations // {})[\"krateo.io/creates\"] // \"\"), description: ((.description // \"\") | tostring) } ])") | nindent 4 }}
     - name: rollout
       path: /api/v1/namespaces/krateo-system/configmaps/blueprint-rollout
       verb: GET
@@ -155,9 +155,9 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: recordsError
-      {{/* Each record's name and the digests and people its certification criteria read (BP-2): chart.digest, validated.digest,
-           chart.by, approved.by and approved.digest. Nothing else of the record leaves the stage. */}}
-      filter: '[ .records.items[]? | select((.metadata.name // "") | startswith("blueprint-record-")) | (.data // {}) as $d | { name: (.metadata.name | ltrimstr("blueprint-record-")), cd: ($d["chart.digest"] // ""), vd: ($d["validated.digest"] // ""), by: ($d["chart.by"] // ""), ab: ($d["approved.by"] // ""), ad: ($d["approved.digest"] // "") } ]'
+      {{/* Each record's name and the digests and people its certification criteria read (BP-2), under their own names.
+           Nothing else of the record leaves the stage. */}}
+      filter: '[ .records.items[]? | select((.metadata.name // "") | startswith("blueprint-record-")) | (.data // {}) as $d | { name: (.metadata.name | ltrimstr("blueprint-record-")), data: ($d | with_entries(select(.key as $k | [ "chart.digest", "chart.archiveDigest", "chart.by", "validated.digest", "approved.by", "approved.digest" ] | index($k)))) } ]'
   {{/* `origin` arrives via ?extras (the /blueprints?origin=platform|added chip navigation) and keeps */}}
   {{/* the cards of that origin; anything else, an old ?category= link included, shows every */}}
   {{/* blueprint. `origins` are the chips (blueprints-page listy.blueprints-category-chips): All, */}}
@@ -172,6 +172,7 @@ spec:
   filter: >
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "tenancy.platformDefs" . | nindent 4 }}
+    {{- include "portal.marketplaceApprovedDefs" . | nindent 4 }}
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
     def qs($p): [ $p[] | select(.[1] != "") | .[0] + "=" + (.[1] | @uri) ] | join("&") | if . == "" then "" else . + "&" end;
     ((.origin // "") | tostring | ascii_downcase | if . == "platform" or . == "added" then . else "all" end) as $sel
@@ -209,15 +210,20 @@ spec:
         else (($ro[$n + ".stage"] // "") | if . == "all" then "{{ include "portal.tenancyText" (list $ "Stage 3 · All tenants" "Stage 3 · All organizations") }}"
               elif . == "selected" then ("Stage 2 · " + ((($ro[$n + ".tenants"] // "") | split(",") | map(select(. != "")) | length) | tostring) + (if ((($ro[$n + ".tenants"] // "") | split(",") | map(select(. != "")) | length) == 1) then " {{ include "portal.tenancyText" (list $ "tenant" "organization") }}" else " {{ include "portal.tenancyText" (list $ "tenants" "organizations") }}" end))
               else "Stage 1 · Admins only" end) end;
-      {{/* CERTIFICATION (BP-2): "Approved here" when the record shows all three criteria met at the pinned digest (validated here, sandbox-tested at it,
-           approved by a second person: the same three the blueprint page lists), otherwise "Community". Krateo certified has no data yet and is not drawn.
+      {{/* CERTIFICATION (BP-2): "Approved here" exactly when the blueprint page says so (approvedHere of blueprintEvidenceOf, which carries that page's sentences; this is its yes or no,
+           and scripts/test-blueprints-contract.py compares the two over every combination); otherwise "Community". The approval is by a second person and at the digest of the
+           INSTALLED version's catalog entry. Such an approval stands unless the sandbox test at that very digest did not pass. With no entry digest (an OCI chart, a delisted version, an
+           unread catalog) the digest is the one the record pins, chart.digest or chart.archiveDigest, and the validation and a passed test have to be at it too.
            A caller who may not read the records, and a Platform-origin blueprint, get no badge rather than a wrong one. */}}
       def entryOf($c): (($cat // {})[$c.repo // ""] // []) | map(select(.version == ($c.version // ""))) | first // null;
+      def isApproved($rd; $lt; $td; $ed): (if $ed != "" then $ed else ($rd["chart.digest"] // $rd["chart.archiveDigest"] // "") end) as $want
+        | sameDigest($td; $want) as $testedAt | ($lt | startswith("Passed")) as $passed | (($rd["approved.by"] // "") | tostring) as $ab
+        | $ab != "" and $ab != (($rd["chart.by"] // "") | tostring) and sameDigest($rd["approved.digest"]; $want)
+          and (if $ed != "" then ($testedAt and $lt != "" and ($passed | not)) | not else sameDigest($rd["validated.digest"]; $want) and $testedAt and $passed end);
       def certOf($c): if ((entryOf($c) // {}).certified // "") == "true" then "certified"
         elif ($stageKnown | not) or $rolloutUnread or $c.origin == "platform" then ""
         else ($c.metadata.name) as $n | ([ $recs[] | select(type == "object" and .name == $n) ] | first // null) as $r
-          | if $r != null and $r.cd != "" and $r.vd == $r.cd and ((($ro[$n + ".last-test"] // "") | tostring | startswith("Passed")) and (($ro[$n + ".tested-digest"] // "") | tostring) == $r.cd) and $r.ab != "" and $r.ad == $r.cd and $r.ab != $r.by
-            then "approved" else "community" end end;
+          | if $r != null and isApproved($r.data; ($ro[$n + ".last-test"] // "" | tostring); $ro[$n + ".tested-digest"]; ((entryOf($c) // {}).digest // "")) then "approved" else "community" end end;
       ($scoped | map(select($sel == "all" or .origin == $sel)) | map(. + {stage: (if $stageKnown then stageOf(.metadata.name) else "" end)} | . + (.metadata.name as $nn | if ($stageKnown | not) then {stageKey: "", stageCount: 0}
           elif ($onboarded | index($nn)) == null then {stageKey: "app.blueprints.stage.none-line", stageCount: 0}
           elif $rolloutUnread then {stageKey: "app.blueprints.stage.unread-line", stageCount: 0}
