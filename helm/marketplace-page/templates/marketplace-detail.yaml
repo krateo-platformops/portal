@@ -160,6 +160,16 @@ spec:
         resource: compositiondefinitions
         namespace: ${ .namespace }
         name: ${ .name }
+    {{/* Whether THIS caller may add a registry, for the way out under "not in the catalog" (as restaction.blueprints-catalog asks it: the Add-registry form creates in its release namespace, the
+         portal line's). Only an explicit no greys the button; no answer leaves it usable. */}}
+    - name: mayRegistry
+      access:
+        verb: create
+        group: marketplace.krateo.io
+        resource: marketplaceregistries
+        namespace: {{ .Release.Namespace }}
+      continueOnError: true
+      errorKey: mayRegistryError
     {{/* WHO MAY SEE WHO REJECTED A VERSION: a person who may PATCH the onboarding records (the right an approver or a rejecter needs: the decision is ONE patch of the record written as the caller; a
          reader of the records has `get` only). Asked as the caller with an access stage, never by a group name. The name leaves the data for everyone else: no answer, or a failed stage, is no
          name. NAMESPACE: the records namespace (onboarding.recordsNamespace), the same the record is read from. */}}
@@ -543,6 +553,8 @@ spec:
         indexUnread: $indexUnread,
         {{/* No entry and nothing installed: the header action cannot lead anywhere (it says why, with the sentence of the information card) and what it would create is not known. */}}
         installLocked: (($vers | length) == 0 and $inst == null),
+        {{/* The way out of "is not in the Marketplace catalog": add the registry that lists it. Not for an operator (the operators index is the platform's own), and not when the catalog was not read. */}}
+        addRegistry: { show: (($vers | length) == 0 and ($indexUnread | not) and ($isOp | not)), denied: (accessVerdict(.mayRegistry) == false) },
         description: (if ($vers | length) > 0 then ($latest.description // "")
                       elif $indexUnread then ($n + " can’t be shown: the Marketplace catalog couldn’t be read. Reload the page in a minute.")
                       elif $inst != null then ($n + " is not in the Marketplace catalog, but a blueprint with this name is installed in " + ($inst.ns // "{{ $.Release.Namespace }}") + ". Create composition uses the installed one.")
@@ -1067,9 +1079,15 @@ spec:
   widgetDataTemplate:
     {{/* "Everything you see here comes from the registry's entry..." is said only when there is an entry. */}}
     - forPath: items
-      expression: '${ [ { resourceRefId: (if (.description // "") != "" then "marketplace-detail-description" else "marketplace-detail-no-description" end) }, { resourceRefId: "descriptions-marketplace-detail-about" } ] + (if (.found // false) then [ { resourceRefId: "marketplace-detail-about-foot" } ] else [] end) }'
+      expression: '${ [ { resourceRefId: (if (.description // "") != "" then "marketplace-detail-description" else "marketplace-detail-no-description" end) }, { resourceRefId: "descriptions-marketplace-detail-about" } ] + (if (.found // false) then [ { resourceRefId: "marketplace-detail-about-foot" } ] elif (.addRegistry.show // false) then [ { resourceRefId: "marketplace-detail-add-registry" } ] else [] end) }'
   resourcesRefs:
     items:
+      - id: marketplace-detail-add-registry
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: marketplace-detail-add-registry
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET
       - id: marketplace-detail-no-description
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: marketplace-detail-no-description
