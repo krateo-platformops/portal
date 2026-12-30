@@ -327,6 +327,8 @@ check('the pages step keeps its own filter, and the RESTAction has exactly one t
 badge_step = steps['badges']
 check('the badges step depends on pages, and is the caller\'s (no endpointRef, no userAccessFilter)',
       (badge_step['dependsOn']['name'], 'endpointRef' in badge_step, 'userAccessFilter' in badge_step, badge_step['continueOnError']), ('pages', False, False, True))
+check('the badge read resolves the RESTAction as the caller (resolve: true), so its status.count comes back (frontend#1523)',
+      badge_step.get('resolve') is True, str(badge_step.get('resolve')))
 it = badge_step['dependsOn']['iterator']
 def iterate(pages):
     return json.loads(subprocess.run(_jqprog.argv(JQ, it), input=json.dumps({'pages': pages}), capture_output=True, text=True, check=True).stdout)
@@ -349,6 +351,19 @@ check('a fixed number is the static annotation', badges([S], []), {'/s': 3})
 check('a zero is a badge too (the frontend decides to hide it)', badges([B], [env(0, 0)]), {'/b': 0})
 check('control: a filter that drops the badge is caught', badges([B], [env(0, 5)]) == {'/b': 5} and
       run_on({'pages': [B], 'badges': [env(0, 5)]}, expr.replace('{ badge: $b }', '{}'))['items'][0].get('badge') is None, '')
+
+# --- two roots with the same name in different namespaces: each item names its own ref (frontend#1522) ------
+TWIN_A = page('page-desk', 'team-a', path='/desk-a', label='Desk A')
+TWIN_B = page('page-desk', 'team-b', path='/desk-b', label='Desk B', alias='/desk-b-old')
+LONE = page('page-lone', 'team-a', path='/lone', label='Lone')
+twins = run_on({'pages': [TWIN_A, TWIN_B, LONE]})
+twin_ids = sorted(r['id'] for r in twins['refs'])
+check('same-named roots get one ref each, told apart by namespace; a lone root keeps its name as id',
+      twin_ids == ['page-desk.team-a', 'page-desk.team-b', 'page-lone'], str(twin_ids))
+check('each item, alias included, names the root of its own namespace', misplaced(twins) == [], str(misplaced(twins)))
+shared = expr.replace('(._ref.name + "." + ._ref.namespace)', '._ref.name')
+check('control: one shared id for both roots is caught',
+      shared != expr and len(misplaced(run_on({'pages': [TWIN_A, TWIN_B, LONE]}, shared))) > 0, '')
 
 # --- groupKey: the catalog key of the group heading, on the grouped item only ------------------------------
 def group_keys(roots, filter_expr=expr):
