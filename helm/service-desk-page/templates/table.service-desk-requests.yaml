@@ -27,12 +27,13 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* `state` selects the rows, and "Mine" selects them per person. */}}
-  keyExtras: [state, range, view, q]
+  keyExtras: [state, range, view, q, origin]
   identityContext:
     - username
   widgetData:
     {{/* Shrink columns to the container rather than growing a horizontal scrollbar: a long subject
-         ellipsis-truncates and carries its full text on hover. */}}
+         ellipsis-truncates and carries its full text on hover. On a phone the subject stays and the rest are lines under it (stackBelow).
+         560, not 640: beside the figures this table is about 610px wide in a 1240px window, which is a desktop. */}}
     fitContent: true
     allowedResources: []
     bordered: false
@@ -47,21 +48,27 @@ spec:
     - valueKey: status
       title: Status
       titleKey: app.service-desk.table.column-status
+      stackBelow: 560
     - valueKey: priority
       title: Priority
       titleKey: app.service-desk.table.column-priority
+      stackBelow: 560
     - valueKey: kind
       title: Kind
       titleKey: app.service-desk.table.column-kind
+      stackBelow: 560
     - valueKey: zendesk
       title: Request #
       titleKey: app.service-desk.table.column-zendesk
+      stackBelow: 560
     - valueKey: raisedBy
       title: Raised by
       titleKey: app.service-desk.table.column-raised-by
+      stackBelow: 560
     - valueKey: updated
       title: Updated
       titleKey: app.service-desk.table.column-updated
+      stackBelow: 560
     dataSource: []
   widgetDataTemplate:
   {{/* Status, priority and kind carry their catalog key (stringValueKey) where Zendesk's value is one the catalog words; any other value is shown as Zendesk says it. The subject is capped at ~110 characters so it cannot crush the trailing columns. */}}

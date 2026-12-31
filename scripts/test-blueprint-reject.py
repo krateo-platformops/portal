@@ -77,7 +77,7 @@ check('the open button opens the form in a drawer', DOCS[('Button', 'blueprint-r
 # --- what a rejection looks like
 def rj(**kw):
     return state(step=kw.pop('step', 'approve'), **kw)['rejection']
-check('all five and the record\'s digest: shown', rj(record=rec(extra=REJ)), {'by': 'grace', 'at': '2026-12-23T09:12:00Z', 'version': '1.4.2', 'digest': D1, 'reason': 'The ingress is open to the world.', 'approvedVersion': ''})
+check('all five and the record\'s digest: shown', rj(record=rec(extra=REJ)), {'by': 'grace', 'at': '2026-12-23T09:12:00Z', 'version': '1.4.2', 'digest': D1, 'reason': 'The ingress is open to the world.', 'approvedVersion': '', 'nextStep': 'approve'})
 check('shown on any step, it is the record\'s', rj(record=rec(extra=REJ), step='sandbox') is not None, True)
 check('a rejection of another digest is not shown (a new version was submitted)', rj(record=rec(digest=D2, extra=REJ)), None)
 check('a partial set is not shown', [rj(record=rec(extra={k: v for k, v in REJ.items() if k != drop})) for drop in REJ], [None] * 5)

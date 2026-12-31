@@ -2,8 +2,9 @@
   THE DECLARED GATE (record rules 30 to 40, blueprint-rollout >= the guard of krateo-selfservice-blueprint #315): the critical actions a blueprint's chart
   declares, written by Register as `chart.gate` (a compact JSON array of capabilities) with `chart.resource` (the plural of the blueprint's own kind) and
   `chart.groups` (the CRDs the chart ships, "group/plural"), and carried by an approval as `approved.gate`, `approved.resource` and `approved.groups`.
-  NO GATE IS ALL THREE KEYS ABSENT, never "" or "[]": the strings below are "" for none, and the caller writes the key only when it is not "" (and, on an
-  approval, writes null, a merge-patch delete, when the record has none but the earlier approval had one).
+  NO GATE IS ALL THREE KEYS ABSENT, or `chart.gate` = `[]` alone: both mean none, for every reader. The strings below are "" for none, and the caller writes the key only when it is
+  not "" (and, on an approval, writes null, a merge-patch delete, when the record has none but the earlier approval had one). `[]` is written in one place, New version: a version
+  without critical actions says so while the approved one has them, and the approval copies it.
 
     gateModel   the list the guard's string is built from, read from the chart's default values: each capability of `blueprintContract.capabilities[]` that
                 has a `gate` ({label, operations[{group, resource, verbs}]}) gives {capability: its name, acr: its requiresAcr, label, operations, covers: its own

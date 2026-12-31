@@ -71,7 +71,8 @@ def blueprintEvidenceOf($bpName; $e; $want):
          (if $atApproval and ($lt == "" or (sameDigest($td; $cd) | not)) then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "met"; "app.blueprints.detail.evidence-before-approval"; "Checked before the approval."; {}; "blueprint-record-" + $bpName + ": approved.*"; false)
           elif $roFailed then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "unread"; "app.blueprints.detail.evidence-sandbox-unread"; "The sandbox test could not be checked right now: the rollout record could not be read."; {}; "blueprint-rollout: last-test, tested-digest"; false)
           elif $rolloutHidden then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "hidden"; "app.blueprints.detail.evidence-sandbox-admins"; "Visible to platform admins."; {}; "blueprint-rollout: last-test, tested-digest"; false)
-          elif ($lt | startswith("Passed")) and sameDigest($td; $cd) then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "met"; "app.blueprints.detail.evidence-sandbox-met"; "The sandbox install passed at this digest."; {}; "blueprint-rollout: last-test · tested-digest"; false)
+          elif ($lt | startswith("Passed")) and sameDigest($td; $cd) then (($lt | split(";") | .[2] // "" | if test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T") then dateTok else "" end) as $at
+            | evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "met"; (if $at == "" then "app.blueprints.detail.evidence-sandbox-met" else "app.blueprints.detail.evidence-sandbox-met-at" end); ("The sandbox install passed at this digest" + (if $at == "" then "." else ", " + $at end)); (if $at == "" then {} else { at: $at } end); "blueprint-rollout: last-test · tested-digest"; false))
           elif ($lt | startswith("Passed")) and $td != "" and (sameDigest($td; $cd) | not) then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "not"; "app.blueprints.detail.evidence-sandbox-moved"; "The sandbox test was made at another digest."; {}; "blueprint-rollout: last-test · tested-digest"; false)
           elif $lt != "" then evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "not"; "app.blueprints.detail.evidence-sandbox-not"; "The last sandbox test did not pass at this digest."; {}; "blueprint-rollout: last-test · tested-digest"; false)
           else evRow("app.blueprints.detail.evidence-sandbox"; "Tested in the sandbox"; "none"; "app.blueprints.detail.evidence-sandbox-none"; "Not sandbox-tested yet."; {}; "blueprint-rollout: last-test · tested-digest"; false) end),
@@ -103,11 +104,13 @@ def blueprintEvidenceOf($bpName; $e; $want):
          | { title: "Blueprint contract", titleKey: "app.blueprints.detail.evidence-contract", color: (if $v2 then "green" else "gray" end), icon: (if $v2 then "fa-check" elif $cUnread then "fa-question" else "fa-minus" end),
              label: (if $v2 then "Follows contract v2" elif $cUnread then "Could not be read" elif $v2rec then "Does not follow the contract" else "No contract recorded" end),
              labelKey: (if $v2 then "app.blueprints.detail.evidence-contract-v2" elif $cUnread then "app.blueprints.detail.evidence-contract-unread" elif $v2rec then "app.blueprints.detail.evidence-contract-not-followed" else "app.blueprints.detail.evidence-contract-none" end),
-             detail: (if $v2 then "Proven for this digest. Separate from certification." elif $cUnread then "The contract could not be checked right now: a record it needs could not be read." elif $v2rec then "The contract was proven for another digest of this blueprint." else "No contract version is recorded for this blueprint. This is neutral: adherence is optional." end),
+             detail: (if $v2 then "Proven for this digest. Separate from certification." elif $cUnread then "The contract could not be checked right now: a record it needs could not be read." elif $v2rec then "The contract was proven for another digest of this blueprint." else "The contract version is recorded when a blueprint is installed and tested here; nothing is recorded for this one. This is neutral: adherence is optional." end),
              detailKey: (if $v2 then "app.blueprints.detail.evidence-contract-v2-detail" elif $cUnread then "app.blueprints.detail.evidence-contract-unread-detail" elif $v2rec then "app.blueprints.detail.evidence-contract-other-detail" else "app.blueprints.detail.evidence-contract-not-followed-detail" end),
              source: ("blueprint-rollout: " + $bpName + ".tested-contract") })) as $contractRow
     | { krateo: (if $certified then { head: { titleKey: "app.blueprints.detail.evidence-head-krateo", params: { met: 1, total: 1 }, color: "green" }, rows: $krateoRows }
-                 else { head: { titleKey: "app.blueprints.detail.evidence-head-krateo-not", params: {}, color: "gray" }, rows: [] } end),
+                 else { head: { titleKey: "app.blueprints.detail.evidence-head-krateo-not", params: {}, color: "gray" },
+                        {{/* Which check is missing: the one criterion there is, with no evidence (not a failed one). */}}
+                        rows: [ evRow("app.blueprints.detail.evidence-install-test"; "Real install test passed"; "none"; "app.marketplace.detail.cert-krateo-value-no"; "No install test recorded for this version"; {}; "catalog entry: certified"; false) ] } end),
         approved: (if $recState == "unreadable" then (if $recDenied then null else { head: { titleKey: "app.blueprints.detail.evidence-record-unread", params: {}, color: "gray" }, rows: [] } end)
                    elif $approvedHere then { head: { titleKey: "app.blueprints.detail.evidence-head-approved", params: { met: 3, total: 3 }, color: "green" }, rows: $approvedRows }
                    elif $roFailed and $recState == "found" then { head: { titleKey: "app.blueprints.detail.evidence-head-approved-unread", params: {}, color: "gray" }, rows: $approvedRows }
@@ -289,6 +292,8 @@ spec:
       primaryTextKeyField: titleKey
       primaryTextParamsField: titleParams
       {{/* "Name · Met" on the title's own line, the value found under it. */}}
+      {{/* the record the row was read from */}}
+      trailingText: '{source}'
       subPrimaryText: '{label}'
       subPrimaryPlacement: inline
       subPrimaryTextKeyField: labelKey
@@ -360,6 +365,8 @@ spec:
       primaryTextKeyField: titleKey
       primaryTextParamsField: titleParams
       {{/* "Name · Met" on the title's own line, the value found under it. */}}
+      {{/* the record the row was read from */}}
+      trailingText: '{source}'
       subPrimaryText: '{label}'
       subPrimaryPlacement: inline
       subPrimaryTextKeyField: labelKey
@@ -429,6 +436,8 @@ spec:
       icon: '{icon}'
       primaryText: '{title}'
       {{/* "Name · Met" on the title's own line, the value found under it. */}}
+      {{/* the record the row was read from */}}
+      trailingText: '{source}'
       subPrimaryText: '{label}'
       subPrimaryPlacement: inline
       subSecondaryText: '{detail}'

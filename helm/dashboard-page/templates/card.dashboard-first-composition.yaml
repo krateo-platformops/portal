@@ -3,7 +3,7 @@
      its own words and the table's sentence, never a guess. Ready: its address when it publishes one, and what to do next. The card is the
      newest composition the caller may see, or the newest Ready one once any is; it shows while the guide does (the person has not hidden it, the
      guide is the default four, not a platform admin) and the compositions could be read, and is `hidden` otherwise (frontend 1.8.2xx; a Flex around it used to decide that, a round of the page). Every Agentiko button is secondary and stays locked
-     where Agentiko is off; the page has one primary, Create composition. Ready with no address to show, the one button stands in the header beside the status (extraRefId) and the card has no body: one line, no empty band. */}}
+     where Agentiko is off; the page has one primary, Create composition. Ready with no address to show, the foot is the button Open composition. */}}
 kind: Card
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -39,7 +39,7 @@ spec:
   - forPath: extraStatus
     expression: '${ if .first.card == "failed" then "error" elif .first.card == "ready" then "success" else "processing" end }'
   - forPath: items
-    expression: '${ (.first.card // "") as $c | [ { resourceRefId: "dashboard-fc-meta" } ] + (if $c == "creating" then [ { resourceRefId: "dashboard-fc-stages" } ] + [ { resourceRefId: "dashboard-fc-lagging-slot" } ] elif $c == "failed" then [ { resourceRefId: (if (.first.failure.sentence // "") != "" then "dashboard-fc-failure" else "dashboard-fc-failure-fallback" end) } ] + (if ((.first.failure.fields // []) | length) > 0 then [ { resourceRefId: "dashboard-fc-refused" } ] else [] end) + (if ((.first.failure.message // "") != "" or (.first.failure.lastError // "") != "") then [ { resourceRefId: "dashboard-fc-said-title" }, { resourceRefId: "dashboard-fc-said" } ] else [] end) else [] end) + (if $c == "creating" or $c == "failed" then [ { resourceRefId: "dashboard-fc-creates-slot" } ] else [] end) + (if $c == "ready" and (.first.ro.address.url // "") == "" then [] else [ { resourceRefId: "dashboard-fc-foot" } ] end) }'
+    expression: '${ (.first.card // "") as $c | [ { resourceRefId: "dashboard-fc-meta" } ] + (if $c == "creating" then [ { resourceRefId: "dashboard-fc-stages" } ] + [ { resourceRefId: "dashboard-fc-lagging-slot" } ] elif $c == "failed" then [ { resourceRefId: (if (.first.failure.sentence // "") != "" then "dashboard-fc-failure" else "dashboard-fc-failure-fallback" end) } ] + (if ((.first.failure.fields // []) | length) > 0 then [ { resourceRefId: "dashboard-fc-refused" } ] else [] end) + (if ((.first.failure.message // "") != "" or (.first.failure.lastError // "") != "") then [ { resourceRefId: "dashboard-fc-said-title" }, { resourceRefId: "dashboard-fc-said" } ] else [] end) else [] end) + (if $c == "creating" or $c == "failed" then [ { resourceRefId: "dashboard-fc-creates-slot" } ] else [] end) + [ { resourceRefId: "dashboard-fc-foot" } ] }'
   resourcesRefs:
     items:
     - id: dashboard-fc-meta

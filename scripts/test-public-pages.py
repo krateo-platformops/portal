@@ -579,6 +579,10 @@ def check_no_dead_ends_and_a_trail(chart):
             f.append(f'an expired link still has a request-again button: {r.get("extra")}')
         if ('link', '/login') not in {(a['kind'], a['href']) for a in r.get('extra', [])}:
             f.append(f'an expired link has no Sign in: {r.get("extra")}')
+        if ('link', '/public/request-access') not in {(a['kind'], a['href']) for a in r.get('extra', [])}:
+            f.append(f'an expired link has no way on where the intake sends no new links: {r.get("extra")}')
+        if r.get('subtitleKey') != 'app.public.request-access-confirm.link-expired-text':
+            f.append(f'an expired link does not say that a link works once: {r.get("subtitle")!r}')
     return f
 
 

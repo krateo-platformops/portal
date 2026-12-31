@@ -112,6 +112,16 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: maskCrdError
+    {{/* 2b) WHETHER THIS CALLER MAY OPEN THE LOGS: the caller's own right to read the Observability page's root. Only an explicit yes offers the button. */}}
+    - name: logsPage
+      continueOnError: true
+      errorKey: logsPageError
+      access:
+        verb: get
+        group: widgets.templates.krateo.io
+        resource: flexes
+        namespace: {{ include "resources.logsNamespace" . }}
+        name: page-observability
     {{/* 3) THE OWNER CHAIN (RES-2): the kinds that own the object (metadata.ownerReferences), then each owner read as an object to
          find ITS owner, up to three levels (a ReplicaSet, its Deployment, its Composition). Per level a discovery step resolves
          the owner's group/version to a plural (so each can be a link) and a read step fetches the owner. Discovery paths name no
@@ -264,6 +274,10 @@ spec:
     | {
         found: (($o.metadata.name // "") != ""),
         kindName: ($kind + " · " + ($o.metadata.name // (.name // ""))),
+        # THE LOGS OF A WORKLOAD: the Observability page's log stream, which finds the service of a workload or of one of its pods by the name. "" for a kind that writes no logs, an object that was not read, or a caller who may not open that page.
+        logsHref: (if (($o.metadata.name // "") != "") and (["Pod", "Deployment", "StatefulSet", "DaemonSet", "ReplicaSet", "Job"] | index($kind)) != null
+                      and ([ (.logsPage // empty) | [ . ] | flatten | .[] | objects | .allowed ] | index(true)) != null
+                   then "/observability?serviceName=" + ($o.metadata.name | @uri) + "&tab=Telemetry" else "" end),
         eyebrow: ($o.apiVersion // (if $g == "" then (.version // "") else ($g + "/" + (.version // "")) end)),
         # WHY NOTHING IS SHOWN (RES-2): found, forbidden (a 403: the code decides, never the reason), unread (the discovery or the object read failed, not a 404), notread (the portal
         # does not read this kind: fetchablePath refuses it, Secrets first) or notfound. Each is a Result with its own

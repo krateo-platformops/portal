@@ -20,8 +20,10 @@ spec:
     {{/* ?q=), but the field must be present or the CDC apply is rejected and the portal composition wedges. */}}
     name: q
     queryParam: q
-    placeholder: Search the catalog · press Enter
-    placeholderKey: app.marketplace.search.placeholder
+    {{/* Filters as you type (Input `commitWhileTyping`: 300 ms after the last key, at once on Enter or clear). */}}
+    commitWhileTyping: true
+    placeholder: Search the catalog
+    placeholderKey: app.marketplace.search.placeholder-live
     allowClear: true
     size: middle
   resourcesRefs:

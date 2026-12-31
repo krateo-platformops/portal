@@ -71,6 +71,8 @@ spec:
                warnFrom: (($end - 172800) | todate),
                plan: ($d.plan // "trial")
              }
+             {{/* WHOM TO ASK, when the operator wrote it (key `contact` of the same ConfigMap: an address or a page): a plain address only, so nothing in it can be read as one of the browser's tokens. */}}
+             + (($d.contact // "") | if type == "string" and test("^[A-Za-z0-9][A-Za-z0-9@._+:/ -]{2,199}$") then { contact: . } else {} end)
            end
        end) as $trial
     | ((.creditCm.data // null) | if type == "object" then . else null end) as $e

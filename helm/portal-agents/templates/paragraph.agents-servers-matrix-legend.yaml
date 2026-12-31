@@ -21,12 +21,13 @@ spec:
   {{/* Static fallback: true of every install, and claims nothing about which markers are present. */}}
   widgetData:
     text: Each cell is the number of tools that agent binds on that server.
+    textKey: app.agents.servers-matrix.legend
     type: secondary
   apiRef:
     name: agents-servers
     namespace: {{ $.Values.namespace }}
   widgetDataTemplate:
-  - forPath: text
-    expression: '${ .matrixLegend }'
+  - forPath: textParams
+    expression: '${ .matrixLegendParams // { state: "ok", reason: "other", hitl: "no", undisc: "no" } }'
   resourcesRefs:
     items: []

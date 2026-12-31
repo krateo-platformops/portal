@@ -25,7 +25,7 @@ spec:
     subTitle: ""
   widgetDataTemplate:
     - forPath: status
-      expression: '${ .unavailable.status // "warning" }'
+      expression: '${ (.unavailable.status // "") | if . == "" then "warning" else . end }'
     - forPath: titleKey
       expression: >-
         ${ { "not-configured": "app.groups.unavailable-not-configured.title-service", "signed-out": "app.groups.unavailable-signed-out.title", "denied": "app.groups.unavailable-denied.title",

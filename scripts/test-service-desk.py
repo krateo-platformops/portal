@@ -129,7 +129,7 @@ def resolve(chart, name, responses, extras):
                 dialled.append('access:%s:%s:%s' % (blk['verb'], blk['resource'], blk.get('namespace', '')))
                 raw = responses.get(sname)
                 if isinstance(raw, dict):
-                    raw = raw.get(blk['resource'])   # one answer per element: by the resource asked about, absent = no answer
+                    raw = raw.get(blk.get('namespace'), raw.get(blk['resource']))   # one answer per element: by the namespace or the resource asked about, absent = no answer
                 if isinstance(raw, Err):
                     data.setdefault(key, []).append(raw.value)
                 elif raw is not None:
@@ -148,6 +148,11 @@ def resolve(chart, name, responses, extras):
         if 'access' in step:
             data[sname] = collected   # a list, [] for an empty iterator
     return tbi.jq(ra['spec']['filter'], data), dialled
+
+
+def chips_of(chart, out, ex):
+    """The queue's chips as drawn: the open work, what is over, then All and Mine."""
+    return [c for group in ('work', 'done', 'whose') for c in widget(chart, 'Listy', f'service-desk-chips-{group}', out, ex, f'chips ({group})')['dataSource']]
 
 
 def widget(chart, kind, name, output, extras, label):
@@ -338,11 +343,11 @@ def check_chips(chart):
     # The Solved chip counts requests whose status is Solved, whatever their date, like Closed: the status chips add up to the requests that have a status.
     expect(f, 'counts', out['counts'], {'active': 5, 'all': 7, 'new': 1, 'open': 1, 'pending': 1, 'hold': 1,
                                         'solved': 1, 'closed': 1, 'attention': 0, 'mine': 3})
-    chips = widget(chart, 'Listy', 'service-desk-state-chips', out, ex, 'chips')['dataSource']
+    chips = chips_of(chart, out, ex)
     expect(f, 'chip order and words', [c['label'] for c in chips],
-           ['Active', 'All', 'New', 'Open', 'Pending', 'On-hold', 'Solved', 'Closed', 'Need attention', 'Mine'])
+           ['Active', 'New', 'Open', 'Pending', 'On-hold', 'Need attention', 'Solved', 'Closed', 'All', 'Mine'])
     expect(f, 'Active is the selected chip', [c['label'] for c in chips if c['active']], ['Active'])
-    expect(f, 'chip routes', chips[5]['route'], '/service-desk?state=hold')
+    expect(f, 'chip routes', chips[4]['route'], '/service-desk?state=hold')
     out, _ = queue(chart, mixed(), state='all')
     expect(f, 'All, newest change first', [r['name'] for r in out['rows']],
            ['zr-filing', 'zr-new', 'zr-open', 'zr-pending', 'zr-hold', 'zr-solved', 'zr-closed'])
@@ -433,7 +438,7 @@ def check_dashboard(chart):
     expect(f, 'the range: ?range=, 24h 7d 30d, 7d when absent (as zendesk-requests reads it)',
            (rng['queryParam'], [o['value'] for o in rng['options']], rng['defaultValue']), ('range', ['24h', '7d', '30d'], '7d'))
     expect(f, 'the state chips keep the range and the view', [c['route'] for c in out30['chips']][:2],
-           ['/service-desk?range=30d', '/service-desk?state=all&range=30d'])
+           ['/service-desk?range=30d', '/service-desk?state=new&range=30d'])
     card = widget(chart, 'Card', 'service-desk-list-card', out, ex, 'list card')
     expect(f, 'cards by default', ids(card['items']), ['service-desk-state-chips', 'service-desk-cards'])
     cards = widget(chart, 'Listy', 'service-desk-cards', out, ex, 'cards')['dataSource']
@@ -506,7 +511,8 @@ def check_dashboard(chart):
            ['/service-desk?state=attention'])
     for err in (DENIED, NOT_SERVED, BROKEN):
         expect(f, 'an unavailable or denied read is never a link', {t['route'] for t in queue(chart, err=err)[0]['stats']}, {''})
-    expect(f, 'the root names its filter keys', chart.get('Flex', 'page-service-desk')['metadata']['annotations'].get('krateo.io/filter-keys'), 'state,range,view,q')
+    # The chips' state, the figures' range, summary or full list, the search, and where a request came from.
+    expect(f, 'the root names its filter keys', chart.get('Flex', 'page-service-desk')['metadata']['annotations'].get('krateo.io/filter-keys'), 'state,range,view,q,origin')
     expect(f, 'the header has no subtitle', 'subtitle' in chart.get('PageHeader', 'service-desk-header')['spec']['widgetData'], False)
     return f
 
@@ -563,7 +569,7 @@ def check_solved_in_range(chart):
         ex = {'username': 'x', 'state': 'resolved', **({'range': rng} if rng else {})}
         out, _ = resolve(chart, 'zendesk-requests', {'requests': {'items': items}}, ex)
         tile = {t['title']: t['value'] for t in widget(chart, 'Listy', 'service-desk-stats', out, ex, 'stats')['dataSource']}['Solved or closed']
-        chips_ = {c['label']: c['count'] for c in widget(chart, 'Listy', 'service-desk-state-chips', out, ex, 'chips')['dataSource']}
+        chips_ = {c['label']: c['count'] for c in chips_of(chart, out, ex)}
         cards = [c['name'] for c in widget(chart, 'Listy', 'service-desk-cards', out, ex, 'cards')['dataSource']]
         table = widget(chart, 'Table', 'service-desk-requests', out, {**ex, 'view': 'table'}, 'table')['dataSource']
         subjects = [{c['valueKey']: c.get('stringValue') for c in row}['subject'] for row in table]
@@ -633,7 +639,7 @@ def check_search(chart):
            (2, 1, ['1', '1', '0']))
     expect(f, 'by Zendesk number and by raiser too', ([r['name'] for r in ask(q='101')['rows']], [r['name'] for r in ask('all', 'ana.rossi')['rows']]),
            (['zr-new'], ['zr-pend']))
-    expect(f, 'every route keeps it', [c['route'] for c in out['chips']][:2], ['/service-desk?q=vpn', '/service-desk?state=all&q=vpn'])
+    expect(f, 'every route keeps it', [c['route'] for c in out['chips']][:2], ['/service-desk?q=vpn', '/service-desk?state=new&q=vpn'])
     prompt = urllib.parse.parse_qs(out['askHref'].partition('?')[2])['ask'][0]
     expect(f, 'the prompt names it', prompt.startswith('Go through my organization’s service desk requests (active requests) matching the search "vpn": 1 in view'), True)
     none = ask(q='zzz')
@@ -644,7 +650,7 @@ def check_search(chart):
     expect(f, 'the search wrap holds the search', ids(chart.get('Flex', 'service-desk-search-wrap')['spec']['widgetData']['items']), ['service-desk-search'])
     search = chart.get('Input', 'service-desk-search')['spec']
     expect(f, 'the search writes ?q= on Enter, at the standard size', (search['widgetData']['queryParam'], search['widgetData']['size'], search['keyExtras']),
-           ('q', 'middle', ['state', 'range', 'view', 'q']))
+           ('q', 'middle', ['state', 'range', 'view', 'q', 'origin']))
     return f
 
 
@@ -1045,7 +1051,7 @@ def check_request_page(chart):
     expect(f, 'filing: the replies show under the asked card too', ids(widget(chart, 'Flex', 'request-detail-main', d, ex, 'detail main (filing)')['items']), ['request-asked-card', 'request-replies-card'])
     al = widget(chart, 'Alert', 'request-detail-alert', d, ex, 'alert (filing)')
     expect(f, 'filing: says reload, and does not say the state again (the pill does)',
-           (al['type'], d['alert']['title'], 'Filing' in d['alert']['title'] or 'Filing' in d['alert']['description']), ('info', 'Reload in a moment to see its request number', False))
+           (al['type'], d['alert']['title'], 'Filing' in d['alert']['title'] or 'Filing' in d['alert']['description']), ('info', 'Sending your request to the service desk', False))
     head = widget(chart, 'PageHeader', 'request-detail-header', d, ex, 'header (filing)')
     expect(f, 'filing: no number yet', head['subtitleParams'], {'state': 'raised', 'id': '', 'when': '{moment:2026-11-13T09:00:00Z}'})
     facts = {i['label']: i['value'] for i in widget(chart, 'Descriptions', 'request-detail-facts', d, ex, 'facts (filing)')['items']}
@@ -1365,7 +1371,10 @@ def check_ticket_desk_is_gone(chart):
     seen = set(re.findall(GROUP.replace('.', r'\.') + r'/[a-z0-9]+', text))
     expect(f, 'the Zendesk apiVersions across the chart are the defines\' two (request v2, configuration and the thread kinds v1alpha1)', seen, {ZAPI, ZCFG})
     expect(f, 'the configuration is read at its own version, never the request\'s',
-           [x for x in re.findall(r'/apis/[^"\' ]*zendeskrequestconfigurations', text)], [f'/apis/{ZCFG}/zendeskrequestconfigurations'])
+           sorted(set(re.findall(r'/apis/[^"\' ]*zendeskrequestconfigurations', text))), [f'/apis/{ZCFG}/zendeskrequestconfigurations'])
+    # Two steps read it: the raise form's (where may this person raise?) and the queue's `desks` (whose lists could not be read?).
+    expect(f, 'who reads the configuration', sorted((d['metadata']['name'], s['name']) for d in chart.docs if d['kind'] == 'RESTAction' for s in d['spec']['api']
+                                                    if str(s.get('path') or '').endswith('/zendeskrequestconfigurations')), [('request-raise-context', 'configs'), ('zendesk-requests', 'desks')])
     expect(f, 'ZendeskRequest is v2 and its Configuration v1alpha1 (zendesk-kog 0.2.1 assets; confirm on the served CRDs)',
            (ZAPI, ZCFG), (GROUP + '/v2', GROUP + '/v1alpha1'))
     rules = [r for d in chart.docs if d['kind'] == 'Role' for r in d['rules']]
@@ -1376,10 +1385,16 @@ def check_ticket_desk_is_gone(chart):
     # cannot disagree about Mine.
     readers = [d for d in chart.docs if isinstance(d.get('spec'), dict)
                and (d['spec'].get('apiRef') or {}).get('name') == 'zendesk-requests']
-    expect(f, 'the queue widgets reading zendesk-requests', len(readers), 18)
+    # By name: 20 draw the queue with or without a request list, and five only with one (its two notes, the Origin chips, the merged cards and table).
+    always = ['Alert/service-desk-unreachable', 'BarChart/service-desk-trend', 'Button/service-desk-ask-agentiko', 'Button/service-desk-raise', 'Card/service-desk-list-card',
+              'Card/service-desk-trend-card', 'Flex/page-service-desk', 'Flex/service-desk-side', 'Listy/service-desk-by-priority', 'Listy/service-desk-cards',
+              'Listy/service-desk-chips-done', 'Listy/service-desk-chips-whose', 'Listy/service-desk-chips-work', 'Listy/service-desk-stats', 'Listy/service-desk-waiting',
+              'PieChart/service-desk-by-status', 'Result/service-desk-empty', 'Result/service-desk-first', 'Result/service-desk-unavailable', 'Table/service-desk-requests']
+    with_list = ['Alert/service-desk-list-foot', 'Alert/service-desk-list-notes', 'Listy/service-desk-cards-all', 'Listy/service-desk-origin-chips', 'Table/service-desk-requests-all']
+    expect(f, 'the queue widgets reading zendesk-requests', sorted(f'{d["kind"]}/{d["metadata"]["name"]}' for d in readers), sorted(always + with_list))
     for d in readers:
             expect(f, f'{d["kind"]}/{d["metadata"]["name"]}: identity and the page\'s keys',
-                   (d['spec'].get('identityContext'), d['spec'].get('keyExtras')), (['username'], ['state', 'range', 'view', 'q']))
+                   (d['spec'].get('identityContext'), d['spec'].get('keyExtras')), (['username'], ['state', 'range', 'view', 'q', 'origin']))
     return f
 
 
@@ -1998,9 +2013,9 @@ def check_keyed_words(chart):
     expect(f, 'control, queue table: the odd values carry no key and read as they came', [(cell(byname['zr-odd'], k)['stringValue'], 'stringValueKey' in cell(byname['zr-odd'], k)) for k in ('status', 'kind')],
            [('awaiting-vendor', False), ('Idea', False)])
     expect(f, 'queue table: the priority a request asked for is keyed too', cell(byname['zr-new'], 'priority').get('stringValueKey'), 'app.service-desk.priority-urgent.label')
-    chips = widget(chart, 'Listy', 'service-desk-state-chips', out, ex, 'chips')['dataSource']
+    chips = chips_of(chart, out, ex)
     expect(f, 'chips: every chip has its key', [(c['label'], c['labelKey']) for c in chips],
-           [(l, 'app.service-desk.chip-%s.label' % k) for k, l in [('active', 'Active'), ('all', 'All'), ('new', 'New'), ('open', 'Open'), ('pending', 'Pending'), ('hold', 'On-hold'), ('solved', 'Solved'), ('closed', 'Closed'), ('attention', 'Need attention'), ('mine', 'Mine')]])
+           [(l, 'app.service-desk.chip-%s.label' % k) for k, l in [('active', 'Active'), ('new', 'New'), ('open', 'Open'), ('pending', 'Pending'), ('hold', 'On-hold'), ('attention', 'Need attention'), ('solved', 'Solved'), ('closed', 'Closed'), ('all', 'All'), ('mine', 'Mine')]])
     cards = widget(chart, 'Listy', 'service-desk-cards', out, ex, 'cards')
     tpl = cards['itemTemplate']
     expect(f, 'cards: the template reads the status and the line by key fields', (tpl['secondaryTextKeyField'], tpl['subPrimaryTextKeyField'], tpl['subPrimaryTextParamsField']), ('labelKey', 'lineKey', 'lineParams'))

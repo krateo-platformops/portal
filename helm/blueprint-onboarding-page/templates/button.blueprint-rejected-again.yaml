@@ -41,6 +41,8 @@ spec:
         payloadToOverride:
         - { name: 'data["chart.at"]', value: '${ now | todate }' }
   widgetDataTemplate:
+  - forPath: actions.rest[0].onSuccessNavigateTo
+    expression: '${ "/blueprints/onboard?name=" + .name + "&step=" + (.rejection.nextStep // "approve") }'
   - forPath: actions.rest[0].payload
     expression: '${ { data: { "rejected.by": null, "rejected.at": null, "rejected.version": null, "rejected.digest": null, "rejected.reason": null, "chart.by": (.username // "") } } + {{ include "blueprint.rvMeta" . }} }'
   {{- include "blueprint-onboarding.deniedButton" (dict "flag" ".denied.patch" "key" "app.blueprint-onboarding.record.denied" "also" "(.username // \"\") == \"\"") | nindent 2 }}

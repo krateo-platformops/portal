@@ -7,6 +7,9 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [name]
+  apiRef:
+    name: review-proposal
+    namespace: {{ $.Values.namespace }}
 
   widgetData:
     title: Why
@@ -16,12 +19,21 @@ spec:
     size: small
     items:
     - resourceRefId: review-proposal-rationale
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: (if (.rationale // "") == "" then "review-proposal-rationale-none" else "review-proposal-rationale" end) } ] }'
 
   resourcesRefs:
     items:
     - id: review-proposal-rationale
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: review-proposal-rationale
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: review-proposal-rationale-none
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: review-proposal-rationale-none
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET

@@ -1,0 +1,26 @@
+{{/* card.blueprint-detail-contents: the container images the chart renders, folded behind one line with their number. Closed by default. They are the images at the chart's
+     default values (core-provider's status.chartImages), so the line under them says a composition with other values may run another one. Mounted only when the list is recorded. */}}
+kind: Collapse
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-images
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    defaultActiveKey: []
+    ghost: true
+    headerVariant: link
+    itemTemplate:
+      primaryText: '{ref}'
+    items: []
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { key: "images", label: "Container images", labelKey: "app.blueprints.detail.images-fold", labelParams: { count: (.chartImages.count // 0) }, dataSource: (.chartImages.refs // []), footer: "At the chart’s default values; a composition with other values can run other images.", footerKey: "app.blueprints.detail.images-note" } ] }'
+  resourcesRefs:
+    items: []

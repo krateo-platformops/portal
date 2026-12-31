@@ -53,6 +53,11 @@
   in a folded block or inside a single-quoted YAML string.
 */}}
 {{- define "portal.compositionRolloutDefs" -}}
+{{/* WHY a creation or an upgrade stopped, as a word the catalog knows, read from the conditions' own reason codes and never from the wording of a message. "" when no
+     condition names a cause: the headline then says only that it failed. A cause in the chart or its permissions comes first, because the install waits for it. */}}
+def roStopCauses: { "ChartRenderable/ValuesSchemaViolation": "values", "ChartRenderable/TemplateRefused": "refused", "ChartRenderable/UnservedKind": "kind", "ChartRenderable/InspectorUnavailable": "check", "ChartRenderable/InspectorRejected": "check",
+    "RBACComplete/GrantRefused": "rights", "RBACComplete/ApplyFailed": "grant", "RBACComplete/NamespaceTerminating": "namespace", "Ready/CreateWithheldByPolicy": "policy", "Ready/HooksMayNotHaveRun": "hooks" };
+def roStopCause: . as $conds | [ "ChartRenderable", "RBACComplete", "Ready" ] | map(. as $t | $conds[]? | select(.type == $t and .status == "False") | roStopCauses[$t + "/" + (.reason // "")] | strings) | first // "";
 def roInstallReasons: ["InstallFailing", "HooksMayNotHaveRun", "CreateWithheldByPolicy"];
 def roAddress($ready; $v): (.status // {}) as $st | (($st.url // "") | tostring) as $url | ($ready.reason // "") as $reason
   | if $url == "" or $reason == "Creating" then null else
@@ -111,7 +116,7 @@ def compositionRollout($res): . as $o | ($o.status // {}) as $st
      elif $hl[0] == "app.compositions.rollout.submitted" then ["app.compositions.rollout.compact-submitted", "Waiting"]
      elif $hl[0] == "app.compositions.rollout.accepted" then ["app.compositions.rollout.compact-accepted", "Accepted"]
      else [$hl[0], $hl[1]] end) as $cp
-  | { phase: $phase, state: $v.state, upgrade: $upgrade, syncFailed: $syncFailed, stages: $stages, resources: $resources, percent: $percent, lagging: $lagging,
+  | { phase: $phase, state: $v.state, upgrade: $upgrade, syncFailed: $syncFailed, stopCause: (if $phase == "failed" and ($override or ($installed | not)) then ($conds | roStopCause) else "" end), stages: $stages, resources: $resources, percent: $percent, lagging: $lagging,
       address: ($o | roAddress($ready; $v)),
       headlineKey: ($hl[0]), headlineParams: ($hl[2]), headline: ($hl[1]), compactKey: ($cp[0]), compact: ($cp[1]) };
 def compositionFailure: . as $o | ($o | readyCondition) as $r | ($o | syncFailure) as $sf
@@ -119,7 +124,10 @@ def compositionFailure: . as $o | ($o | readyCondition) as $r | ($o | syncFailur
   | if $c == null then null else
     ($c | compositionReasonAction // {}) as $act
     | ($o | installRetried) as $r
-    | { sentence: (($act.action // "") | tostring), sentenceKey: (($act.actionKey // "") | tostring), condition: {type: ($c.type // ""), status: ($c.status // ""), reason: ($c.reason // "")}, message: ($o | readyFailureLine), reason: ($c.reason // ""),
+    | (if ($c.type // "") == "Ready" and ($c.reason // "") == "InstallFailing"
+       then {t: "Fix the error the message names, often in the composition’s values: saving the corrected value is enough. Krateo keeps retrying, and this page updates by itself.", k: "app.compositions.failed.install-next"}
+       else {t: (($act.action // "") | tostring), k: (($act.actionKey // "") | tostring)} end) as $next
+    | { sentence: $next.t, sentenceKey: $next.k, condition: {type: ($c.type // ""), status: ($c.status // ""), reason: ($c.reason // "")}, message: ($o | readyFailureLine), reason: ($c.reason // ""),
         retries: (if $r == null then null else {count: $r.count, line: ($o | installRetryLine), lineKey: "app.compositions.failure.retried", lineParams: ($o | installRetryParts)} end),
         lastError: (if ($o | installErrorLine) == "" then "" else (($o.status.installFailures.lastError // "") | tostring) end) } end;
 {{- end -}}

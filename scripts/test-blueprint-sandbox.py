@@ -211,7 +211,7 @@ def main():
           ({'type': 'info', 'text': 'Run requested. It is waiting for a runner; the namespace is created when the runner starts. Nothing is running yet.'}, 'Run', [('Status', 'Queued'), ('Run', RUN), ('Requested by', ADMIN)]))
     s = sb(sstate(req=request(), jb=job()))
     check('RUNNING: the sentence carries the stage, the age and the latest stop; the facts keep the run id alone, not the same things again', (al(s['alert']), nokey(s['facts']['items'])),
-          ({'type': 'info', 'text': f'Running for {{age:{STARTED}}}. It stops by {{moment:2026-12-09T15:26:00Z}} at the latest.'},
+          ({'type': 'info', 'text': f'Running, started {{ago:{STARTED}}}. It stops by {{moment:2026-12-09T15:26:00Z}} at the latest.'},
            [{'label': 'Run', 'labelKey': 'app.blueprint-onboarding.label.run', 'value': RUN}]))
     check('RUNNING: a Job with no start time keeps the status, the elapsed time and the deadline as facts', [i['label'] for i in sb(sstate(req=request(), jb=job(started=False, active=1)))['facts']['items']], ['Status', 'Run', 'Deadline'])
     s = sb(sstate(run=RUN, rollout=result(run=OTHER_RUN)))
@@ -249,12 +249,12 @@ def main():
     al_full = lambda x: (sb(x)['alert']['id'], sb(x)['alert']['params'], sb(x)['alert']['text'])  # noqa: E731
     check('SENTENCE: installing, recorded: the stage, the phase time as an age token, the latest stop as a moment token',
           al_full(with_pods(pods(pod(phase='installing')), req=request(), jb=job())),
-          ('running-since', {'stage': 'installing', 'since': f'{{age:{PHASE_AT}}}', 'until': '{moment:2026-12-09T15:26:00Z}'},
-           f'Installing for {{age:{PHASE_AT}}}. It stops by {{moment:2026-12-09T15:26:00Z}} at the latest.'))
+          ('running-started', {'stage': 'installing', 'started': f'{{ago:{PHASE_AT}}}', 'until': '{moment:2026-12-09T15:26:00Z}'},
+           f'Installing, started {{ago:{PHASE_AT}}}. It stops by {{moment:2026-12-09T15:26:00Z}} at the latest.'))
     check('SENTENCE: testing, recorded', al_full(with_pods(pods(pod(phase='testing')), req=request(), jb=job()))[1]['stage'], 'testing')
     check('SENTENCE: nothing recorded: Running, counted from the Job start, still with the latest stop', al_full(with_pods(pods(pod()), req=request(), jb=job())),
-          ('running-since', {'stage': 'running', 'since': f'{{age:{STARTED}}}', 'until': '{moment:2026-12-09T15:26:00Z}'},
-           f'Running for {{age:{STARTED}}}. It stops by {{moment:2026-12-09T15:26:00Z}} at the latest.'))
+          ('running-started', {'stage': 'running', 'started': f'{{ago:{STARTED}}}', 'until': '{moment:2026-12-09T15:26:00Z}'},
+           f'Running, started {{ago:{STARTED}}}. It stops by {{moment:2026-12-09T15:26:00Z}} at the latest.'))
     check('SENTENCE: the Job\'s own deadline is the latest stop', al_full(sstate(req=request(), jb=job(deadline=600)))[1]['until'], '{moment:2026-12-09T14:51:00Z}')
     check('SENTENCE: no deadline on the Job: the plain running sentence, no figure taken from the chart value', al_full(sstate(req=request(), jb=job(deadline=None)))[0], 'running')
     check('SENTENCE: no deadline, installing: still the plain running sentence', al_full(with_pods(pods(pod(phase='installing')), req=request(), jb=job(deadline=None)))[0], 'running')

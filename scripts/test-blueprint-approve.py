@@ -153,7 +153,7 @@ def main():
 
     s = state(record=rec(version='1.4.3', digest=D2, validated=('1.4.2', D1)))
     check('validated != chart (another version): disabled, names the version', view(s), ('approve', False, "1.4.3 hasn't been validated yet. Validate it, run the test, then approve."))
-    check('  the checks above it are met, this is the first unmet, and the test passed another digest', [r['ok'] for r in s['approval']['rows']], [True, False, False])
+    check('  it is the first of the points, and the test passed another digest', [r['ok'] for r in s['approval']['rows']], [False, False])
     check('validated != chart (same version, another digest: the tag moved)', view(state(record=rec(validated=('1.4.2', D2))))[1:], (False, "1.4.2 hasn't been validated yet. Validate it, run the test, then approve."))
     check('validated.digest = chart.digest but the version differs', view(state(record=rec(validated=('1.4.1', D1))))[1], False)
     check('never validated', view(state(record=rec(validated=None)))[1], False)
@@ -175,7 +175,7 @@ def main():
     both = state(username=SUBMITTER, rollout={})
     check('submitter and test both unmet: the submitter first (rule 16 before 18)', view(both)[2], 'You submitted this version. A second admin approves it.')
     check('validated and test both unmet: validated first (rule 17 before 18)', view(state(record=rec(validated=None), rollout={}))[2], "1.4.2 hasn't been validated yet. Validate it, run the test, then approve.")
-    check('submitter and validated both unmet: submitter first (rule 16 before 17)', view(state(username=SUBMITTER, record=rec(validated=None)))[2], 'You submitted this version. A second admin approves it.')
+    check('submitter and validated both unmet: validated first, nothing else can be done before it', view(state(username=SUBMITTER, record=rec(validated=None)))[2], "1.4.2 hasn't been validated yet. Validate it, run the test, then approve.")
 
     # --- who may approve: the groups come from the settings, and the viewer's from snowplow
     s = state(groups=('devs',))
@@ -223,7 +223,7 @@ def main():
     check('the facts say what you are approving', facts['spec']['widgetData']['title'], 'What you are approving')
     chk = DOCS[('Listy', 'blueprint-approve-checks')]
     check('the checks draw a mark per row, and say what stays approved', [(i['text'], i['icon']) for i in tpl(chk, state(record=rec(version='1.4.3', digest=D2, validated=None, approved={'approved.by': 'x', 'approved.at': 't', 'approved.version': '1.4.2', 'approved.digest': D1, 'approved.metering': 'host'})), 'dataSource')],
-          [("You didn't submit this version", 'fa-check'), ("1.4.3 hasn't been validated yet. Validate it, run the test, then approve.", 'fa-xmark'), ('The passing test is for an older digest.', 'fa-xmark'), ('Version 1.4.2 stays approved until 1.4.3 is approved.', '')])
+          [("1.4.3 hasn't been validated yet. Validate it, run the test, then approve.", 'fa-xmark'), ('The passing test is for an older digest.', 'fa-xmark'), ('Version 1.4.2 stays approved until 1.4.3 is approved.', '')])
     again = DOCS[('Button', 'blueprint-approve-again')]
     aref = again['spec']['resourcesRefs']['items'][0]
     check('Check again re-reads the state and writes nothing', (aref['verb'], aref['name'], aref['resource']), ('GET', 'blueprint-onboard-state', 'restactions'))

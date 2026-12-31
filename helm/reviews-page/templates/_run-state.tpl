@@ -12,7 +12,7 @@ def rs_cronjob($cron): (if $cron == null then null else
 def rs_banner($perr; $last; $cron; $rerr):
           if ($perr | test("404|not found|could not find"; "i")) then
             { kind: "notinstalled", type: "info", title: "The nightly review is not installed on this cluster",
-              description: "This page lists review.krateo.io proposals and review runs, and this cluster serves no such API. Ask a platform administrator to install the nightly review component; once it has run, its proposals appear here." }
+              description: "Each night the review reads the last 24 hours of telemetry and agent sessions and proposes changes; nothing is applied until someone approves it. It is an optional component. Ask a platform administrator to install it; its proposals appear here after the first run." }
           elif ($perr | test("403|forbidden"; "i")) then
             { kind: "denied", type: "warning", title: "Your role cannot read review proposals",
               description: "Listing review.krateo.io proposals in this namespace was refused for your account. Ask a platform administrator to grant read access to proposals and reviewruns." }
@@ -29,10 +29,10 @@ def rs_banner($perr; $last; $cron; $rerr):
           elif (($last.status.phase // "Pending") == "Running" or ($last.status.phase // "Pending") == "Pending") then
             ([ ($last.status.steps // [])[] | select(.phase == "Running") | .name ][0] // "") as $step
             | { kind: (if $step == "" then "running" else "running-step" end), type: "info", title: ("A review is running: " + $last.metadata.name),
-                params: { name: $last.metadata.name, started: ($last.status.startedAt | rv_when), step: $step },
+                params: { name: $last.metadata.name, started: ($last.status.startedAt | rv_when), step: $step, hasStep: (if $step == "" then "no" else "yes" end), how: (if ($last.metadata.name | test("-manual-")) then "manual" else "other" end) },
                 description: ("Started " + ($last.status.startedAt | rv_when)
                               + (if $step == "" then "" else " · current step: " + $step end)
-                              + ". The proposals below come from runs that finished.") }
+                              + ". The proposals below come from runs that finished. This page updates on its own.") }
           elif ($last.status.phase // "") == "Failed" then
             { kind: "failed", type: "error", title: ("The last review failed: " + $last.metadata.name),
               params: { name: $last.metadata.name, took: rv_dur($last.status.startedAt; $last.status.finishedAt) },

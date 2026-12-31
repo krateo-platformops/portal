@@ -93,6 +93,13 @@ def main():
     expect('an expired card is installable: its Install is exactly a valid card\'s (the level disables nothing)', (c['team-environment']['installVisible'], c['team-environment']['installBlocked']), (c['aws-postgresql']['installVisible'], c['aws-postgresql']['installBlocked']))
     expect('the expired one is shown without the community switch', [x['id'] for x in grid(community='')[0]['cards']], ['aws-postgresql', 'web-app', 'team-environment'])
     expect('the card is the listed version (version and digest)', (c['aws-postgresql']['version'], ), ('0.6.0',))
+    # A newer version is out and the list still names the tested one: the fetched catalog keeps {version, digest} of it and no more, so its name, day and words are the list's
+    _t = bp['entries']['aws-postgresql'][0]
+    _old = {'community': '1', 'catalog': copy.deepcopy(bp), 'operators': copy.deepcopy(ops), 'compdefs': {'items': []}, 'catalogStatus': {'result': 'OK', 'source': 'live'},
+            'catalogLive0': {'entries': {'aws-postgresql': live_entry('aws-postgresql', '9.0.0', 'f' * 64) + [{'version': _t['version'], 'digest': _t['digest']}]}}}
+    _c = {x['id']: x for x in jq(g, _old)['cards']}
+    expect('a tested version that is no longer the newest: its card, and every other one, is there', (sorted(_c), _c['aws-postgresql']['name'], _c['aws-postgresql']['version']), (['aws-postgresql', 'team-environment', 'web-app'], 'aws-postgresql', _t['version']))
+    expect('and a search finds it by its name', [x['id'] for x in jq(g, dict(_old, q='postgres'))['cards']], ['aws-postgresql'])
     # a part of the fetched catalog that was REFUSED or TIMED OUT is not "not fetched yet": the page says the list could not be read completely; a part with nothing in it does not
     def note(**extra):
         d = {'community': '1', 'catalog': copy.deepcopy(bp), 'operators': copy.deepcopy(ops), 'compdefs': {'items': []}, 'catalogStatus': {'result': 'OK', 'source': 'live'}, 'catalogLive1': {'entries': {}}, **extra}

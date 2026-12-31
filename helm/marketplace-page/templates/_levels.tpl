@@ -14,7 +14,7 @@
   listed (the grid leaves it out), an entry only the live index or a registry has is not in the list (a blueprint published from the Builder says Not approved yet, a registry chart
   Community, as before). A list that could not be read has no entries, so it is the old one: never "nothing is tested".
 
-  DESCRIPTION. For a listed blueprint the description is the LIST entry's, never the package's (the package keeps the sentence it was built with; the list is corrected without a new package). levelPick lays the list entry's description over the matched entry, on the card, the entry page and everywhere the entry is read.
+  DESCRIPTION. For a listed blueprint the description is the LIST entry's, never the package's (the package keeps the sentence it was built with; the list is corrected without a new package). Where the matched version is not the newest one the fetched catalog keeps only its version and digest: every other field (name, publish day, keywords) is then the list entry's own, which is that same package. levelPick lays the list entry's description over the matched entry, on the card, the entry page and everywhere the entry is read.
 
   A level that cannot be read does not refuse a card: an unknown maturity word or an unreadable date gives a card WITHOUT a level badge (the closed lists of the widget CRDs would
   refuse a value outside them, so the word is never passed on as it is).
@@ -46,7 +46,7 @@ def levelPick($key; $versions; $lst; $live):
     elif (levelRead($L).listed | not) then { drop: true }
     else ([ $versions[]? | select(type == "object" and .version == $L.version and ((.digest // "") | tostring | sub("^sha256:"; "")) == (($L.digest // "") | tostring | sub("^sha256:"; ""))) ] | first) as $m
       | if $m == null then { entry: ($versions | levelFirst), level: { listed: false } }
-        else { entry: ($m + { annotations: ((($m.annotations // {})) + (($L.annotations // {}))) } + (if ((($L.description // "") | tostring) | length) > 0 then { description: $L.description } else {} end)), level: (levelRead($L) + { listed: true }) } end end;
+        else { entry: ((if ($m.name // null) == null then $L else {} end) + $m + { annotations: ((($m.annotations // {})) + (($L.annotations // {}))) } + (if ((($L.description // "") | tostring) | length) > 0 then { description: $L.description } else {} end)), level: (levelRead($L) + { listed: true }) } end end;
 def certifiedOf: (((.registry // "") == "") and (((.certified // "") | tostring) == "true"));
 def levelWordKey($w): if $w == "alpha" then "app.marketplace.level.tested-alpha" elif $w == "beta" then "app.marketplace.level.tested-beta" elif $w == "stable" then "app.marketplace.level.tested-stable" else "" end;
 def levelFootKey($w): if $w == "alpha" then "app.marketplace.level.foot-alpha" elif $w == "beta" then "app.marketplace.level.foot-beta" elif $w == "stable" then "app.marketplace.level.foot-stable" else "" end;

@@ -9,7 +9,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order, openedFrom]
   apiRef:
     name: createable-blueprints
     namespace: {{ $.Values.namespace }}

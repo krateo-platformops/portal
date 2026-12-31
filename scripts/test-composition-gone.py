@@ -285,7 +285,7 @@ def main():
     evitems = lambda out: [i['resourceRefId'] for i in jq(template(evcard, 'items'), out)]
     check('events: the card shows the Paragraph when there are no events and no composition-id, the list otherwise',
           (evitems({'list': [], 'compositionId': ''}), evitems({'list': [], 'compositionId': 'abc'}), evitems({'list': [{'reason': 'x'}], 'compositionId': 'abc'})),
-          (['composition-detail-events-not-correlated'], ['list-composition-detail-events'], ['list-composition-detail-events']))
+          (['composition-detail-events-not-correlated', 'composition-detail-ask'], ['list-composition-detail-events'], ['list-composition-detail-events']))
     # Phone width: the last column of the values table is "Default", not "Blueprint default", which was cut off at the edge at 390 px.
     cols = named(docs, 'Table', 'table-composition-detail-values')['spec']['widgetData']['columns']
     check('values table: the last column header is short and keyed', (cols[-1]['title'], cols[-1]['titleKey']), ('Default', 'app.compositions.values.column-default-short'))
@@ -395,7 +395,7 @@ def main():
     # stage, usable on no answer. The link carries only the composition's name, namespace and kind.
     zr_ok = {'kind': 'APIResourceList', 'groupVersion': 'zendesk.ogen.krateo.io/v2', 'resources': [{'name': 'zendeskrequests', 'kind': 'ZendeskRequest', 'namespaced': True}]}
 
-    def sp(access, kind=zr_ok, kind_err=None):
+    def sp(access, kind=zr_ok, kind_err=None, page=None, page_err=None):
         o = labelled()
         data = {'crds': [dict(base, target='')], 'targets': [], 'found': [o], 'name': 'demo-1125', 'namespace': 'tenant-bob', 'cds': cdrec()}
         if access is not None:
@@ -404,6 +404,10 @@ def main():
             data['supportKind'] = kind
         if kind_err is not None:
             data['supportKindError'] = kind_err
+        if page is not None:
+            data['raisePage'] = page
+        if page_err is not None:
+            data['raisePageError'] = page_err
         return jq(program, data)
     gone404 = {'kind': 'Status', 'code': 404, 'reason': 'NotFound', 'message': 'the server could not find the requested resource'}
     check('support: served is false only when the kind is not there (a 404 either way, or a document without it); any other failure and no document are no answer',
@@ -412,6 +416,15 @@ def main():
           [True, False, False, True, True, False, False])
     check('support: allowed, denied, an empty iterator, no result, a failed stage', [sp(a)['support']['allowed'] for a in (acc(True, ns='krateo-service-desk', name='page-request-new', verb='get', group='widgets.templates.krateo.io', resource='flexes'), acc(False), [], None)],
           [True, False, None, None])
+    failed500 = [{'kind': 'Status', 'code': 500, 'message': 'etcd timed out'}]
+    cases = [sp(a, page=pg, page_err=e)['support'] for a, pg, e in
+             ((acc(True), True, None), (acc(True), False, None), (acc(True), None, [gone404]), (acc(False), False, None), (acc(True), None, failed500), (None, False, None), (acc(True), None, None))]
+    check('support: the entry is left out only when the raise page is known not to exist (200, empty for who may open it, 404, refused, 500, review unanswered, no read)',
+          ([c['served'] for c in cases], cases[3]['allowed']), ([True, False, False, True, True, True, True], False))
+    rp = steps['raisePage']
+    check('support: the raise page is read beside the other first reads (no dependsOn), refiltered, with its own errorKey',
+          (rp['path'], rp['userAccessFilter']['resource'], 'dependsOn' in rp, rp.get('continueOnError'), rp.get('errorKey')),
+          ('/apis/widgets.templates.krateo.io/v1beta1/namespaces/krateo-service-desk/flexes?fieldSelector=metadata.name%3Dpage-request-new', 'flexes', False, True, 'raisePageError'))
     check('support: a failed access stage is no answer, never a refusal', sp(None)['support']['allowed'], None)
     hrefs = sp(acc(True))['supportHref']
     check('support: the link carries the name, namespace, apiVersion and kind, and nothing else', hrefs,

@@ -20,11 +20,20 @@ spec:
     extraKey: app.reviews.run-summary.extra
     items:
     - resourceRefId: review-run-summary-text
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: (if (.summary // "") == "" then "review-run-summary-text-none" else "review-run-summary-text" end) } ] }'
   resourcesRefs:
     items:
     - id: review-run-summary-text
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: review-run-summary-text
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: review-run-summary-text-none
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: review-run-summary-text-none
       namespace: {{ $.Values.namespace }}
       resource: paragraphs
       verb: GET

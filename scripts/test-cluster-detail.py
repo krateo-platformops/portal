@@ -836,7 +836,7 @@ def check_a_target_being_deleted(chart):
     expect(f, 'terminating: the alert says what it waits for', (ra['show'], ra['type'], ra['title']),
            (True, 'warning', 'Retiring: waiting for credential copies to be removed'))
     expect(f, 'terminating: the copies still there are listed', ra['rows'][0:2], ['Still copied:', 'krateo-system/pull-a (used by blueprint krateo-system/alpha, team-b/beta)'])
-    expect(f, 'terminating: no Edit, no Retire', out['may'], {'edit': False, 'retire': False})
+    expect(f, 'terminating: no Edit, no Retire, greyed or not', (out['may'], out['denied']), ({'edit': False, 'retire': False}, {'edit': False, 'retire': False}))
     page = widget_data(chart, 'Flex', 'page-cluster-detail', out, ex(name='prod-eu'), 'page (terminating)')
     expect(f, 'terminating: the page carries the alert under the header', ids(page['items'])[:2], ['cluster-detail-page-header', 'cluster-detail-retiring-alert'])
     al = widget_data(chart, 'Alert', 'cluster-detail-retiring-alert', out, ex(name='prod-eu'), 'retiring alert')
@@ -1059,9 +1059,9 @@ def check_controls_follow_the_authorizer(chart):
     f = []
     targets, cds, comps = down_fleet(reason='Unreachable')
     cases = [('may both', SAR_YES, SAR_YES, ['cluster-detail-ask-agentiko', 'cluster-detail-edit', 'cluster-detail-more']),
-             ('may edit only', SAR_YES, SAR_NO, ['cluster-detail-ask-agentiko', 'cluster-detail-edit']),
-             ('may delete only', SAR_NO, SAR_YES, ['cluster-detail-ask-agentiko', 'cluster-detail-more']),
-             ('may neither', SAR_NO, SAR_NO, ['cluster-detail-ask-agentiko']),
+             ('may edit only', SAR_YES, SAR_NO, ['cluster-detail-ask-agentiko', 'cluster-detail-edit', 'cluster-detail-more']),
+             ('may delete only', SAR_NO, SAR_YES, ['cluster-detail-ask-agentiko', 'cluster-detail-edit', 'cluster-detail-more']),
+             ('may neither', SAR_NO, SAR_NO, ['cluster-detail-ask-agentiko', 'cluster-detail-edit', 'cluster-detail-more']),
              ('authorizer could not say', Err(UNAVAILABLE_503), Err(UNAVAILABLE_503), ['cluster-detail-ask-agentiko', 'cluster-detail-edit', 'cluster-detail-more'])]
     for label, patch, delete, want in cases:
         out, _ = run(chart, targets, cds, comps, patch=patch, delete=delete)
@@ -1070,6 +1070,9 @@ def check_controls_follow_the_authorizer(chart):
         dd = widget_data(chart, 'Dropdown', 'cluster-detail-more', out, ex(), f'menu ({label})')
         expect(f, f'{label}: the menu holds Retire only when the header mounts it', ids(dd['items']),
                ['cluster-detail-retire'] if 'cluster-detail-more' in want else [])
+        for b, sar, key in (('edit', patch, 'app.clusters.card.edit-denied'), ('retire', delete, 'app.clusters.retire.denied')):
+            w = widget_data(chart, 'Button', f'cluster-detail-{b}', out, ex(), f'{b} ({label})')
+            expect(f, f'{label}: {b} is greyed only on an explicit no, with its reason', (w['disabled'], w['disabledReasonKey']), (sar is SAR_NO, key))
     out, _ = run(chart, targets, cds, comps)
     hd = widget_data(chart, 'PageHeader', 'cluster-detail-page-header', out, ex(), 'header')
     expect(f, 'the pill and the second line', (hd['tags'], hd['subtitleKey'], hd['subtitleParams'], hd['title']),
@@ -1164,7 +1167,7 @@ def check_the_chart_leaves_the_old_spoke_values_behind(chart):
     values = open(os.path.join(CHART_DIR, 'values.yaml'), encoding='utf-8').read()
     schema = json.load(open(os.path.join(CHART_DIR, 'values.schema.json'), encoding='utf-8'))
     expect(f, 'values.yaml no longer carries the spoke read-back namespace', ('spoke' + 'Readback') in values, False)
-    expect(f, 'neither does the schema', sorted(schema['properties']), ['namespace', 'readerGroups'])
+    expect(f, 'neither does the schema', sorted(schema['properties']), ['namespace', 'readerGroups', 'serviceDeskNamespace'])
     return f
 
 

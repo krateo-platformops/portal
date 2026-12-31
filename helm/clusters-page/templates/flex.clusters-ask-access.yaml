@@ -1,0 +1,29 @@
+{{/* Holds the way to ask for more clusters, and nothing when Raise a request is not in the caller's menu. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: clusters-ask-access
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [health, q, view]
+  apiRef:
+    name: clusters-raise-page
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+    - buttons
+    items:
+    - resourceRefId: clusters-ask-access
+  widgetDataTemplate:
+  - forPath: items
+    expression: '${ if .raiseState == "no" then [] else [ { resourceRefId: "clusters-ask-access" } ] end }'
+  resourcesRefs:
+    items:
+    - id: clusters-ask-access
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: clusters-ask-access
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET

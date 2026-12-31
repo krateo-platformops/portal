@@ -46,6 +46,8 @@ def checks(chart):
     expect('update offered', out['updateTo'], '1.4.0')
     expect('create href', out['createHref'], '/blueprints/krateo-system/bp/new')
     expect('compositions listed', (out['compositionsState'], out['compositionsCount']), ('listed', 2))
+    expect('each composition says where it is; its version is added when its status has one', [r['place'] for r in out['compositionRows']], ['shop', 'shop'])
+    expect('nothing to set up: no sentence about a provider', out['providerNotSetUp'], False)
     expect('health words, with the shared catalog keys', sorted((r['readyLabel'], r['readyKey']) for r in out['compositionRows']), [('Not ready', 'app.shared.composition-state.failed'), ('Ready', 'app.shared.composition-state.healthy')])
     expect('prereqs', [(p['name'], p['range'], p['why']) for p in out['prerequisites']], [('x', '>= 1 · not found here', 'because')])
     expect('versions', [(v['version'], v['label']) for v in out['versionRows']], [('1.4.0', 'Latest in this registry'), ('1.3.0', 'Installed here')])
@@ -132,7 +134,7 @@ def checks(chart):
     kg, ng = k['evidence']['groups']['krateo'], nok['evidence']['groups']['krateo']
     expect('certified from the catalog entry: the Krateo group has its head and the one criterion, the install test', (kg['head']['titleKey'], kg['head']['params'], [(r['titleKey'], r['detailKey']) for r in kg['rows']]),
            ('app.blueprints.detail.evidence-head-krateo', {'met': 1, 'total': 1}, [('app.blueprints.detail.evidence-install-test', 'app.blueprints.detail.evidence-krateo-detail')]))
-    expect('CONTROL an annotation alone never certifies: the group says Not Krateo certified and has no criterion', (ng['head']['titleKey'], ng['rows']), ('app.blueprints.detail.evidence-head-krateo-not', []))
+    expect('CONTROL an annotation alone never certifies: the group says Not Krateo certified and its criterion has no evidence', (ng['head']['titleKey'], [r['labelKey'] for r in ng['rows']]), ('app.blueprints.detail.evidence-head-krateo-not', ['app.blueprints.detail.evidence-none']))
     texts = ' '.join(str(r.get('detail', '')) for r in kg['rows']).lower()
     expect('no support window and no count beyond one criterion in the row', [w for w in ('support', ' of 3') if w in texts], [])
     card = chart.get('Card', 'card-marketplace-detail-evidence')['spec']['widgetData']['items']

@@ -47,6 +47,16 @@ CHART = os.environ.get('BLUEPRINTS_CHART') or os.path.join(os.path.dirname(HERE)
 RELEASE_NS = 'krateo-blueprints-page'
 
 
+def greyed_failures(spec, out, want):
+    """A refused right greys the button and names the reason; an allowed or unanswered one leaves it usable."""
+    rules = [t['expression'] for t in spec.get('widgetDataTemplate', []) if t['forPath'] == 'disabled']
+    if len(rules) != 1:
+        return [f'{len(rules)} rules for disabled, want 1']
+    got, wd = jq(template(rules[0]), out), spec['widgetData']
+    f = [] if got is want else [f'disabled, may={out.get("may")}: {got} is not {want}']
+    return f + ([] if wd.get('disabledReason') and wd.get('disabledReasonKey') else ['a greyed button has no reason'])
+
+
 def render(*sets):
     with tempfile.TemporaryDirectory() as tmp:
         copy = os.path.join(tmp, 'chart')
@@ -249,10 +259,11 @@ def main():
         out = dict(base, may={'fleet': fleet_ok, 'uninstall': uninstall_ok, 'update': update_ok})
         if menu is not None:
             got_m = [i['resourceRefId'] for i in jq(menu, out)]
-            want_m = (['blueprint-detail-marketplace'] + (['blueprint-detail-fleet'] if fleet_ok else [])
-                      + (['blueprint-detail-delete'] if uninstall_ok else []))
+            want_m = ['blueprint-detail-marketplace', 'blueprint-detail-fleet', 'blueprint-detail-delete']
             if got_m != want_m:
                 f.append(f'menu, may={out["may"]}: {got_m} != {want_m}')
+        for b, ok in (('blueprint-detail-fleet', fleet_ok), ('blueprint-detail-delete', uninstall_ok), ('blueprint-detail-update-latest', update_ok), ('blueprint-detail-update-header', update_ok)):
+            f.extend(greyed_failures(get(docs, 'Button', b)['spec'], out, not ok))
         got_r = [i['resourceRefId'] for i in jq(right, out)]
         # BPD-1: the right column holds the conditions for EVERY reader (the Versions card, with the update flow, ends the left one); the update flow follows `may`.
         want_r = ['card-blueprint-detail-conditions']
@@ -261,6 +272,8 @@ def main():
     for label, out in [('no may', dict(base)), ('may with nulls', dict(base, may={'fleet': None, 'uninstall': None, 'update': None}))]:
         if menu is not None and [i['resourceRefId'] for i in jq(menu, out)] != ['blueprint-detail-marketplace', 'blueprint-detail-fleet', 'blueprint-detail-delete']:
             f.append(f'menu, {label}: {jq(menu, out)} — every control must stay')
+        for b in ('blueprint-detail-fleet', 'blueprint-detail-delete', 'blueprint-detail-update-latest', 'blueprint-detail-update-header'):
+            f.extend(greyed_failures(get(docs, 'Button', b)['spec'], out, False))
         if [i['resourceRefId'] for i in jq(right, out)] != ['card-blueprint-detail-conditions']:
             f.append(f'right column, {label}: {jq(right, out)} — the conditions must stay')
 

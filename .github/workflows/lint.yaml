@@ -1057,6 +1057,8 @@ jobs:
           grep '^version:' "$RUNNER_TEMP/crds/frontend-crds/Chart.yaml"
           python3 scripts/test-service-desk.py --crds "$RUNNER_TEMP/crds/frontend-crds"
           python3 scripts/test-service-desk.py --floor
+          python3 scripts/test-service-desk-all.py --crds "$RUNNER_TEMP/crds/frontend-crds"
+          python3 scripts/test-service-desk-all.py --floor
 
   # The /groups pages over the chart's own jq (the list, the group page, every refusal to read), with every widget it resolves validated against
   # frontend-crds, the newest and the floor groups-page declares. Its own job, as service-desk: it pulls the CRDs.

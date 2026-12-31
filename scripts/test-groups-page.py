@@ -231,6 +231,19 @@ def check_list_read_only_and_banner(chart):
     return f
 
 
+def check_a_page_that_was_read_still_gives_its_result_widget_a_valid_status(chart):
+    """The widget that stands in for a failed read is resolved on every page. On a good read its status falls back to the literal: the CRD's enum has no empty value."""
+    f = []
+    allowed = {'success', 'error', 'info', 'warning', '404', '403', '500'}
+    lst = listed(chart)
+    one, _ = detail(chart, group=full_group(), people={'items': [], 'next': '', 'total': 0}, all=listing(GROUPS))
+    for name, out, extras in (('groups-unavailable', lst, {}), ('group-unavailable', one, ID)):
+        expect(f, f'{name}: control, the read worked', (out.get('unavailable') or {}).get('status') or '', '')
+        got = wd(chart, 'Result', name, out, extras, name + '-good-read')['status']
+        expect(f, f'{name}: a status the CRD accepts', (got in allowed, got), (True, 'warning'))
+    return f
+
+
 def check_list_first_page(chart):
     f = []
     more = listed(chart, more=True)
@@ -1149,10 +1162,9 @@ def check_take_access_away(chart):
 def check_take_access_away_and_revoke_share_one_define(chart):
     """The binding-then-Role order is ONE define (access.deletePairOps): settings-page's Revoke and the group page's row action both use it (the copy is byte-identical: test-copied-helpers)."""
     f = []
-    rv = chart.get('Button', 'access-revoke') if any(d.get('kind') == 'Button' and d['metadata']['name'] == 'access-revoke' for d in chart.docs) else None
     here = open(os.path.join(CHART_DIR, 'templates', 'listy.group-bound.yaml'), encoding='utf-8').read()
     expect(f, 'the group page row action includes the shared define', 'include "access.deletePairOps"' in here, True)
-    src = open(os.path.join(REPO, 'helm', 'settings-page', 'templates', 'button.access-revoke.yaml'), encoding='utf-8').read()
+    src = open(os.path.join(REPO, 'helm', 'settings-page', 'templates', 'table.access-grants.yaml'), encoding='utf-8').read()
     expect(f, 'settings-page Revoke includes the same define', 'include "access.deletePairOps"' in src, True)
     expect(f, 'neither writes the pair by hand', ('- resourceRefId: delete-grant-binding' in here, '- resourceRefId: delete-grant-binding' in src), (False, False))
     return f
@@ -1798,7 +1810,7 @@ def check_against_the_served_crds(chart):
     return []   # filled by main() with --crds / --floor
 
 
-CHECKS = [check_one_number_per_page, check_the_groups_below_that_could_not_be_read_are_said, check_take_access_away, check_take_access_away_and_revoke_share_one_define, check_list_rows, check_list_notes_explain_and_do_not_decide, check_list_read_only_and_banner, check_list_first_page, check_list_failures_are_not_an_empty_list, check_an_empty_list_says_what_a_group_is_for_and_a_failed_read_does_not_look_like_it,
+CHECKS = [check_one_number_per_page, check_the_groups_below_that_could_not_be_read_are_said, check_take_access_away, check_take_access_away_and_revoke_share_one_define, check_list_rows, check_list_notes_explain_and_do_not_decide, check_list_read_only_and_banner, check_list_first_page, check_a_page_that_was_read_still_gives_its_result_widget_a_valid_status, check_list_failures_are_not_an_empty_list, check_an_empty_list_says_what_a_group_is_for_and_a_failed_read_does_not_look_like_it,
           check_list_without_a_service, check_detail_reads_and_shape, check_detail_details_and_description, check_detail_banner_is_one_and_ordered,
           check_detail_delete_is_disabled_with_the_true_reason, check_detail_failures, check_people_that_were_not_read_are_not_an_empty_group, check_detail_malformed_id_dials_nothing, check_contract_1_6_shapes, check_give_access_is_for_this_group_only, check_delete_sends_the_confirmed_number, check_rule_of_another_kind, check_give_access_per_row, check_a_refused_delete_is_explained_from_fresh_data, check_people_changes, check_create_and_describe, check_every_refusal_has_its_sentence, check_a_leftover_role_is_compared_before_it_is_reused, check_the_services_own_answers_read_as_a_person_would, check_every_recorded_answer_is_read_or_said, check_every_refusal_the_service_sent_has_its_sentence, check_contract_1_9_and_1_10, check_presets_are_one_definition_with_settings_page, check_when_a_change_takes_effect, check_more_people_asks_for_a_bigger_page,
           check_reads_are_as_the_caller_and_only_the_service, check_every_change_is_the_persons_own_confirmed_and_not_repeated, check_the_second_factor_answer_is_recorded_and_left_to_the_frontend, check_what_uses_the_group_is_decided_by_the_number_not_the_list, check_removing_yourself_or_the_last_person_is_warned_before, check_who_can_see_the_names_follows_the_reader_groups, check_a_protected_or_read_only_group_is_changed_by_nothing, check_nothing_is_cached_by_extras_it_does_not_read, check_no_product_name, check_list_page_phone_create_form_and_plain_missing_sentence, check_the_page_is_its_own_chart_with_readers,

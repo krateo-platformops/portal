@@ -21,7 +21,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ (.first.card // "") as $c | if $c == "ready" then [] elif $c == "creating" then [ { resourceRefId: "dashboard-fc-open" }, { resourceRefId: "dashboard-fc-ask-creating" }, { resourceRefId: "dashboard-fc-create-another" } ] elif $c == "failed" then [ { resourceRefId: "dashboard-fc-edit" }, { resourceRefId: "dashboard-fc-ask-failed" }, { resourceRefId: "dashboard-fc-open" } ] + (if (.first.plural // "") != "" then [ { resourceRefId: "dashboard-fc-delete" } ] else [] end) else [ { resourceRefId: "dashboard-fc-open" } ] end }'
+    expression: '${ (.first.card // "") as $c | if $c == "creating" then [ { resourceRefId: "dashboard-fc-open" }, { resourceRefId: "dashboard-fc-ask-creating" }, { resourceRefId: "dashboard-fc-create-another" } ] elif $c == "failed" then [ { resourceRefId: "dashboard-fc-edit" }, { resourceRefId: "dashboard-fc-ask-failed" }, { resourceRefId: "dashboard-fc-open" } ] + (if (.first.plural // "") != "" then [ { resourceRefId: "dashboard-fc-delete" } ] else [] end) else [ { resourceRefId: "dashboard-fc-open" } ] end }'
   resourcesRefs:
     items:
     - id: dashboard-fc-open

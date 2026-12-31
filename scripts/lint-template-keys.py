@@ -12,6 +12,9 @@ THE RULE, over EVERY chart:
      `"app.x.y.\\(.z)"`), has at least one catalog key that starts with it, in both languages.
 A finding names the chart, the file and line, and the key.
 
+  3. a widget that fills a message's values itself (`forPath: textParams` with an object written in the expression) fills
+     every placeholder of every key its `textKey` names: a value sent under another name leaves a hole in the sentence.
+
 NOT A KEY, and skipped: `app.kubernetes.io/…` labels (followed by `/`, or the `app.kubernetes.io` prefix), and a name
 reached through another name (`.Values.app.x`, `foo.app.x`): the character before `app.` is not a letter, digit, `.`, `_` or `-`.
 
@@ -114,7 +117,51 @@ def lint(chart, catalog, floors=False):
         for line, key, why in judge(found, catalog) + (judge(found, at_floor[1], at_floor[0]) if at_floor else []):
             print(f'{chart}: {os.path.relpath(path, ROOT)}:{line}: {key!r}: {why}')
             n += 1
+        for key, name in unfilled(text, catalog[0]):
+            print(f'{chart}: {os.path.relpath(path, ROOT)}: {key!r}: its placeholder {{{name}}} is never filled')
+            n += 1
     return n
+
+
+def placeholders(message):
+    """The argument names of an ICU message, read by its braces: the arms of a select are text, not names."""
+    names = set()
+
+    def text(i):
+        while i < len(message) and message[i] != '}':
+            i = argument(i + 1) if message[i] == '{' else i + 1
+        return i
+
+    def argument(i):
+        j = i
+        while j < len(message) and message[j] not in ',}':
+            j += 1
+        names.add(message[i:j].strip())
+        while j < len(message) and message[j] != '}':
+            j = text(j + 1) + 1 if message[j] == '{' else j + 1
+        return j + 1
+    text(0)
+    return {n for n in names if re.fullmatch(r'[A-Za-z_]\w*', n)}
+
+
+FORPATH = re.compile(r'forPath: ([\w.\[\]]+)\n\s*expression: (.*(?:\n(?!\s*(?:- forPath|resourcesRefs)).*)*)')
+
+
+def unfilled(text, catalog):
+    """[(key, placeholder)] a widget leaves empty. Only an expression that WRITES its object is judged; one that passes a field on (`.alert.params`) is the data's."""
+    said = dict(FORPATH.findall(uncommented(text)))
+    out = []
+    for path, expr in said.items():
+        if not path.endswith('Key') or path[:-3] + 'Params' not in said:
+            continue
+        params = said[path[:-3] + 'Params']
+        if re.search(r'[pP](?:aram|art)s\b', params) or '{' not in params.replace('${', '', 1):
+            continue
+        for _, key, _ in keys_in(expr):
+            for name in sorted(placeholders(catalog.get(key, ''))):
+                if not re.search(r'(?<![\w])"?' + name + r'"?\s*:', params):
+                    out.append((key, name))
+    return out
 
 
 def controls():
@@ -133,6 +180,11 @@ def controls():
     assert judge(keys_in('app.kubernetes.io/name: x\nv: .Values.app.a.b.wrong\n'), cat) == [], 'a label and a values path are no key'
     assert [w for _, _, w in judge(keys_in('k: app.a.b.c\n'), ({}, cat[1]), 'its floor, frontend 1.0.0')] == ['no entry in the catalog (en of its floor, frontend 1.0.0)'], 'a key missing at the floor must name the floor'
     assert len(judge(keys_in('k: app.a.b.c\n'), ({}, cat[1]))) == 1, 'a key missing from one language must be reported once'
+
+    pair = "- forPath: textKey\n  expression: '${ \"app.a.b.c\" }'\n- forPath: textParams\n  expression: '${ %s }'\n"
+    said = {'app.a.b.c': '{n, plural, one {# day} other {# days}} ago, {who}'}
+    assert unfilled(pair % '{ n: 1, when: .x }', said) == [('app.a.b.c', 'who')], 'a placeholder the widget sends under another name is reported'
+    assert unfilled(pair % '{ n: 1, who: .x }', said) == [] and unfilled(pair % '.alert.params // {}', said) == [], 'a filled message, and one whose values come from the data, pass'
 
 
 def main():

@@ -503,13 +503,13 @@
       "buttonConfig.secondary.label": "app.builders.configure.cancel"
     },
     "Input/blueprint-builder-search": {
-      "placeholder": "app.builders.search.placeholder"
+      "placeholder": "app.builders.search.placeholder-live"
     },
     "Input/controller-builder-search": {
-      "placeholder": "app.builders.search.placeholder"
+      "placeholder": "app.builders.search.placeholder-live"
     },
     "Input/portal-builder-search": {
-      "placeholder": "app.builders.search.placeholder"
+      "placeholder": "app.builders.search.placeholder-live"
     },
     "LineChart/blueprint-builder-trend": {
       "legendLabels[0].label": "app.builders.chart.series-published",

@@ -264,6 +264,26 @@ def create_pending_checks(docs, program, failures):
     check("the controller's words are a value of the message, one line, no placeholder syntax", words('cannot  tell\non ${name}'), (KEY + '-says', {'says': 'cannot tell on $ {name}'}))
 
 
+def logs_checks(docs, program, failures):
+    """Open logs: a workload that was read, for a caller who may open the Observability page, and nobody else."""
+    def check(label, got, want):
+        if got != want:
+            failures.append(f'logs: {label}: {got!r} != {want!r}')
+
+    yes, no = [{'allowed': True}], [{'allowed': False}]
+    link = '/observability?serviceName=orders-api&tab=Telemetry'
+    check('allowed', jq(program, dict(found(), logsPage=yes))['logsHref'], link)
+    check('refused, or not answered', [jq(program, dict(found(), logsPage=no))['logsHref'], jq(program, found())['logsHref']], ['', ''])
+    other = found()
+    other['object']['kind'] = 'ConfigMap'
+    other['plural'] = 'configmaps'
+    other['disco'] = {'resources': [{'name': 'configmaps', 'namespaced': True, 'kind': 'ConfigMap'}]}
+    check('a kind that writes no logs', jq(program, dict(other, logsPage=yes))['logsHref'], '')
+    header = [t for d in docs if d.get('kind') == 'PageHeader' for t in d['spec']['widgetDataTemplate'] if t['forPath'] == 'items'][0]['expression'].strip()[2:-1]
+    ids = lambda href: [i['resourceRefId'] for i in jq(header, {'state': 'found', 'logsHref': href})]
+    check('the header has the button only with an address', (ids(link), ids('')), (['resource-detail-logs', 'resource-detail-ask-agentiko'], ['resource-detail-ask-agentiko']))
+
+
 def owner_checks(docs, program, failures):
     """The owners the object names are links where the plural is known; a namespace link to Compositions; Ask Agentiko off with nothing read."""
     def check(label, got, want):
@@ -347,9 +367,9 @@ def owner_checks(docs, program, failures):
         check(f'header: {st} with no namespace has only the disabled Ask', ids({'state': st}), ['resource-detail-ask-agentiko-off'])
     back = [d for d in docs if d.get('kind') == 'Button' and d['metadata']['name'] == 'resource-detail-back'][0]
     bexpr = back['spec']['widgetDataTemplate'][0]['expression'].strip()[2:-1]
-    check('back: Back to Compositions, a plain button (the owning composition stays the one primary), into the route\'s namespace or the list',
-          (back['spec']['widgetData']['labelKey'], back['spec']['widgetData']['type'], jq(bexpr, {'namespaceHref': '/compositions?namespace=x'})['navigate'][0]['path'], jq(bexpr, {})['navigate'][0]['path']),
-          ('app.resources.state.back', 'default', '/compositions?namespace=x', '/compositions'))
+    check('back: Go back, a plain button (the owning composition stays the one primary): one step back, else into the route\'s namespace or the list',
+          (back['spec']['widgetData']['labelKey'], back['spec']['widgetData']['type'], jq(bexpr, {'namespaceHref': '/compositions?namespace=x'})['navigate'][0]['path'], jq(bexpr, {})['navigate'][0]['path'], jq(bexpr, {})['navigate'][0]['back']),
+          ('app.resources.state.go-back', 'default', '/compositions?namespace=x', '/compositions', True))
     off = [d for d in docs if d.get('kind') == 'Button' and d['metadata']['name'] == 'resource-detail-ask-agentiko-off'][0]['spec']['widgetData']
     check('the off button is disabled and says why', (off['disabled'], bool(off['disabledReasonKey']) and 'tooltip' not in off, off['clickActionId']), (True, True, 'none'))
     page = [d for d in docs if d.get('kind') == 'Flex' and d['metadata']['name'] == 'page-resource-detail'][0]
@@ -601,6 +621,7 @@ def main():
     clear_confirm_checks(docs, failures)
     create_pending_checks(docs, program, failures)
     owner_checks(docs, program, failures)
+    logs_checks(docs, program, failures)
     events_checks(docs, program, failures)
     mask_checks(docs, program, failures)
     for label, data, want in CASES:

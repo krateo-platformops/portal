@@ -1527,6 +1527,7 @@ def _():
            ('app.dashboard.capacity.row-cpu', 'app.dashboard.capacity.value-cores', {'hard': 4000, 'used': 1500}),
            ('app.dashboard.capacity.row-memory', 'app.dashboard.capacity.value-bytes', {'hard': 80, 'hardUnit': 'GiB', 'used': 32, 'usedUnit': 'GiB'}),
            ('app.dashboard.capacity.row-volumes', 'app.dashboard.capacity.value-count-text', {'limit': '5', 'used': '2'})])
+    check('capacity: each row leads to the quota it is measured against', {i.get('href') for i in resolved('dashboard-capacity-rows', 'Descriptions', out)['items']}, {f"/resources/{out['capacity']['namespace']}/core/v1/resourcequotas/{out['capacity']['rows'][0]['quota']}"})
     check('capacity: Use over time is the fixed sentence, under an eyebrow', got['over'],
           ({'text': 'Use over time', 'textKey': 'app.dashboard.capacity.over-time-label', 'variant': 'eyebrow'}, OVER_TIME))
     check('capacity: the data keeps the numbers in base units', [(r['key'], r['used'], r['hard']) for r in out['capacity']['rows']],

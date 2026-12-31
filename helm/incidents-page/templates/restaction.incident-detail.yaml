@@ -767,6 +767,8 @@ spec:
               contentParams: { kind: (if $said != "" then "said" else "nostatement" end), said: $said, hasRefs: (if ($cited | length) > 0 then "yes" else "no" end), refs: ($cited | join(", ")) } })),
         fixSteps: $fixSteps,
         fixCurrent: $fixCurrent,
+        {{/* The "Next step" line while the fix is to apply: which step it is of how many (Rollback is optional and not one of them), and what Apply does. */}}
+        nextApply: ({ n: 2, total: 4 } + ($applyParts | { word: (if .word == "" then "none" else .word end), obj, scope, nsName })),
         fixStepsForWidget: ($fixSteps | map({ eyebrow, eyebrowKey, eyebrowParams, title, titleKey, status, resourceRefId: ("incident-rem-step-" + (.i | tostring)) })),
         applyRunRows: $runRows,
         applyRunsMd: $runsMd,

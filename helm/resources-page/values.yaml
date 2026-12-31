@@ -6,6 +6,13 @@
 namespace: krateo-resources
 
 # @schema
+# description: The namespace the observability page chart installs into (its `namespace` value), where the Observability page's root lives. A workload's page offers its logs, which opens /observability filtered to it, only for a caller who may `get` that root there; anyone else sees no button rather than a link that would answer 403. A namespace name only; anything else fails the render. No schema default: the default lives here.
+# type: string
+# pattern: ^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$
+# @schema
+logsNamespace: krateo-observability
+
+# @schema
 # description: Groups granted read of these pages in `namespace`. A group listed here sees /resources/… in the sidebar and can open it; a group absent cannot list the page roots, so the entry never renders.
 # type: array
 # @schema

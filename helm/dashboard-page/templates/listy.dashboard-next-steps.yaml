@@ -1,8 +1,7 @@
 {{/* "Create another" (a link to the blueprints) is left out when the guide (`first.noBlueprint`) read the definitions and the list is EMPTY: nothing the person can see to create from, whatever the reason; a failed read keeps it.
-     "Change its values" is left out only when the caller's own access review (dashboard-guide, `first.may.patch`) answered a clear NO: a person who may only read the composition is not
-     offered a change they cannot make. With no answer (the read failed, a choice not among the two the review asks about) it stays, the apiserver deciding. The other two lead to pages that
-     read; they stay. THE THREE NEXT STEPS once the first composition is Ready (the approved dashboard canvas, frame 3): change its values, see what it is made of, create another. Each is a card that opens
-     where it is done: the first two the composition's own page (where Edit values and the resources live), the third the blueprints the person may create from. Placed by
+     "Change its values" opens the values form itself (composition-edit, in a drawer), so its card is no link. Its button is greyed out with the reason only when the caller's own access
+     review (dashboard-guide, `first.may.patch`) answered a clear NO; with no answer it stays usable, the apiserver deciding. The other two lead to pages that read. THE THREE NEXT STEPS once the first composition is Ready (the approved dashboard canvas, frame 3): change its values, see what it is made of, create another. Each is a card that opens
+     where it is done: the first the form, the second the composition's own page (its resources), the third the blueprints the person may create from. Placed by
      flex.dashboard-returning-below, only while the guide shows and the first composition is Ready. */}}
 kind: Listy
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -35,12 +34,41 @@ spec:
       description: '{text}'
       descriptionKeyField: textKey
       navigateTo: '{href}'
+      rowActionsDisplay: buttons
+      rowActions:
+        - actionId: open-edit
+          label: Edit values
+          labelKey: app.compositions.detail.edit-values
+          type: default
+          visibleWhenKey: edits
+          disabledWhenKey: editDenied
+          disabledReason: You don’t have permission to change this composition.
+          disabledReasonKey: app.compositions.edit.denied
       color:
         value: '{color}'
         default: cyan
+    actions:
+      openDrawer:
+        - id: open-edit
+          type: openDrawer
+          resourceRefId: edit-form
+          title: Edit composition
+          titleKey: app.compositions.detail.edit-drawer-title
+          size: large
+          extras:
+            name: name
+            namespace: ns
+            apiVersion: av
+            kind: kind
     dataSource: []
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ if (.first.card // "") != "ready" then [] else [ (if .first.may.patch == false then empty else { icon: "fa-pen", title: "Change its values", titleKey: "app.dashboard.next-steps.change-title", text: "Edit the values you entered. Saving rolls it out again.", textKey: "app.dashboard.next-steps.change-text", href: (.first.href // "/compositions"), color: "cyan" } end), { icon: "fa-sitemap", title: "See what it is made of", titleKey: "app.dashboard.next-steps.see-title", text: "The resources it created, live.", textKey: "app.dashboard.next-steps.see-text", href: (.first.href // "/compositions"), color: "cyan" }, (if .first.noBlueprint == true then empty else { icon: "fa-plus", title: "Create another", titleKey: "app.dashboard.next-steps.another-title", text: "Start the next one from a blueprint shared with you.", textKey: "app.dashboard.next-steps.another-text", href: "/blueprints", color: "cyan" } end) ] end }'
+    expression: '${ if (.first.card // "") != "ready" then [] else [ ({ edits: "true", editDenied: (if .first.may.patch == false then "true" else "false" end), name: (.first.name // ""), ns: (.first.ns // ""), av: (.first.av // ""), kind: (.first.kind // ""), icon: "fa-pen", title: "Change its values", titleKey: "app.dashboard.next-steps.change-title", text: "Edit the values you entered. Saving rolls it out again.", textKey: "app.dashboard.next-steps.change-text", href: "", color: "cyan" }), { icon: "fa-sitemap", title: "See what it is made of", titleKey: "app.dashboard.next-steps.see-title", text: "The resources it created, live.", textKey: "app.dashboard.next-steps.see-text", href: (.first.href // "/compositions"), color: "cyan" }, (if .first.noBlueprint == true then empty else { icon: "fa-plus", title: "Create another", titleKey: "app.dashboard.next-steps.another-title", text: "Start the next one from a blueprint shared with you.", textKey: "app.dashboard.next-steps.another-text", href: "/blueprints", color: "cyan" } end) ] end }'
   resourcesRefs:
-    items: []
+    items:
+    - id: edit-form
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: composition-edit
+      namespace: {{ $.Values.inboxPages.compositions.namespace }}
+      resource: forms
+      verb: GET

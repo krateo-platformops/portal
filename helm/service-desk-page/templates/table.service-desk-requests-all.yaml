@@ -1,0 +1,68 @@
+{{/* The table when there is a request list (zendesk-requests `.mergedRows`): every request of the organisation, with its Origin after
+     Status and no Kind (a list item has none). A request that only the list holds has no page here, so its row has no route. Without a list,
+     table.service-desk-requests is the table. A status word the portal doesn't know is written as the word, with no pill.
+     On a phone the columns are lines under the subject, as there; Raised by, which most rows do not have, already is in a 1240px window, so that
+     Updated stays in view. */}}
+kind: Table
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: service-desk-requests-all
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [state, range, view, q, origin]
+  identityContext:
+    - username
+  widgetData:
+    fitContent: true
+    allowedResources: []
+    bordered: false
+    size: small
+    rowNavigateTo: '{route}'
+    pagination:
+      defaultPageSize: 20
+    columns:
+    - valueKey: subject
+      minWidth: 150
+      wrap: true
+      title: Subject
+      titleKey: app.service-desk.table.column-subject
+    - valueKey: status
+      sizeToContent: true
+      title: Status
+      titleKey: app.service-desk.table.column-status
+      stackBelow: 560
+    - valueKey: origin
+      sizeToContent: true
+      title: Origin
+      titleKey: app.service-desk.origin.column
+      stackBelow: 560
+    - valueKey: priority
+      sizeToContent: true
+      title: Priority
+      titleKey: app.service-desk.table.column-priority
+      stackBelow: 560
+    - valueKey: zendesk
+      sizeToContent: true
+      title: No.
+      titleKey: app.service-desk.table.column-number
+      stackBelow: 560
+    - valueKey: raisedBy
+      title: Raised by
+      titleKey: app.service-desk.table.column-raised-by
+      stackBelow: 640
+    - valueKey: updated
+      sizeToContent: true
+      title: Updated
+      titleKey: app.service-desk.table.column-updated
+      stackBelow: 560
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ [ (.mergedRows // [])[] | [ {valueKey:"subject",kind:"jsonSchemaType",type:"string",stringValue:((.subject // "") | if . == "" then "—" elif length > 110 then (.[0:109] + "…") else . end)}, (if .word then {valueKey:"status",kind:"jsonSchemaType",type:"string",stringValue:(.label // "")} else ({valueKey:"status",kind:"tag",stringValue:(.label // ""),color:(.color // "gray")} + (if (.labelKey // "") != "" then {stringValueKey:.labelKey} else {} end)) end), {valueKey:"origin",kind:"jsonSchemaType",type:"string",stringValue:.originText,stringValueKey:.originKey}, ({valueKey:"priority",kind:"jsonSchemaType",type:"string",stringValue:(.priorityText // "—")} + (if (.priorityKey // "") != "" then {stringValueKey:.priorityKey} else {} end)), (if (.id // "") != "" then {valueKey:"zendesk",kind:"jsonSchemaType",type:"string",stringValue:("#" + .id)} else {valueKey:"zendesk",kind:"jsonSchemaType",type:"string",stringValue:"—",color:"faint"} end), (if (.raisedBy // "") != "" then {valueKey:"raisedBy",kind:"jsonSchemaType",type:"string",stringValue:.raisedBy} else {valueKey:"raisedBy",kind:"jsonSchemaType",type:"string",stringValue:"—",color:"faint"} end), (if (.sortKey // "") != "" then {valueKey:"updated",kind:"jsonSchemaType",type:"string",stringValue:.sortKey,format:"relative"} else {valueKey:"updated",kind:"jsonSchemaType",type:"string",stringValue:"—",color:"faint"} end), {valueKey:"route",kind:"jsonSchemaType",type:"string",stringValue:(.route // "")} ] ] }'
+  apiRef:
+    name: zendesk-requests
+    namespace: {{ $.Values.namespace }}
+  resourcesRefs:
+    items: []

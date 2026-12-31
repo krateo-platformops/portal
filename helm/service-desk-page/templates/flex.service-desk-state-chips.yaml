@@ -1,0 +1,40 @@
+{{/* The three groups of chips side by side, with room between them; they wrap as groups. The gap is 8px between lines, as inside a group and above the Origin row, and
+     16px between groups on one line. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: service-desk-state-chips
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [state, range, view, q, origin]
+  widgetData:
+    wrap: true
+    gap: 8px 16px
+    allowedResources:
+      - listies
+    items:
+      - resourceRefId: service-desk-chips-work
+      - resourceRefId: service-desk-chips-done
+      - resourceRefId: service-desk-chips-whose
+  resourcesRefs:
+    items:
+      - id: service-desk-chips-work
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: service-desk-chips-work
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+      - id: service-desk-chips-done
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: service-desk-chips-done
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+      - id: service-desk-chips-whose
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: service-desk-chips-whose
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET

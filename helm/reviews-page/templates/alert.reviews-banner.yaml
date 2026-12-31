@@ -40,7 +40,7 @@ spec:
       expression: >-
         ${ { "notinstalled": "app.reviews.banner-notinstalled.body", "denied": "app.reviews.banner-denied.body",
              "norun": "app.reviews.banner-norun.body", "norun-ask": "app.reviews.banner-norun-ask.body",
-             "running": "app.reviews.banner-running.body", "running-step": "app.reviews.banner-running-step.body",
+             "running": "app.reviews.banner-running.body-live", "running-step": "app.reviews.banner-running.body-live",
              "failed": "app.reviews.banner-failed.body", "partial": "app.reviews.banner-partial.body",
              "runs-unread": "app.reviews.banner-unread.body",
              "unread": "app.reviews.banner-proposals-unread.body" }[.banner.kind // ""] // "" }

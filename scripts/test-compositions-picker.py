@@ -106,6 +106,8 @@ def main():
     check('picker note: a clear no on listing blueprints says so (its own key), and a failed read still comes first', [note({'denied': True}), note({'denied': True, 'readFailed': True})],
           ['app.compositions.picker.none-shared', 'app.compositions.picker.read-failed'])
     check('picker note: a search with no match', note({'noMatch': True}), 'app.compositions.picker.no-match')
+    db = run(program(docs, 'Listy', 'compositions-picker-list', 'dataSource'), {'openedFrom': '/dashboard', 'blueprints': [{'name': 'shop', 'createHref': '/blueprints/x/shop/new'}]})
+    check('opened on another page, the form is told that page, so Cancel returns there', [r['createHref'] for r in db], ['/blueprints/x/shop/new?from=%2Fdashboard'])
     rows = run(program(docs, 'Listy', 'compositions-picker-list', 'dataSource'), {'blueprints': [{'name': 'shop', 'ns': 'x', 'kind': 'Shop', 'version': '1.0.0', 'createHref': '/blueprints/x/shop/new'}, {'name': 'bare', 'ns': 'x', 'version': '', 'createHref': '/blueprints/x/bare/new'}]})
     check('picker list: a row opens the create form, naming this page in ?from so Cancel returns here; Kind · version, either alone when the other is absent', rows,
           [{'name': 'shop', 'description': '', 'version': '1.0.0', 'kindVersion': 'Shop · 1.0.0', 'createHref': '/blueprints/x/shop/new?from=%2Fcompositions'},

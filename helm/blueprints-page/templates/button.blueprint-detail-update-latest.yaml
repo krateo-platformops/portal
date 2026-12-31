@@ -1,7 +1,7 @@
 {{/* "Update to <latest>" (BPD-2, approved board): the ONE update action of the blueprint page. It merge-patches the CompositionDefinition's
      spec.chart.version to the newest version the catalog lists, so core-provider re-pulls it; each composition still upgrades on its own. It replaces
      the version picker Form: the registry lists one version per chart, and choosing among versions is not what a person does here. Drawn only for
-     a caller who may patch the definition (blueprint-detail's `may.update`) while a newer version exists (the Versions card mounts it). */}}
+     every reader while a newer version exists, greyed out with the reason for one who may not patch the definition (blueprint-detail's `may.update`) (the Versions card mounts it). */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -20,6 +20,8 @@ spec:
     labelParams: {}
     type: primary
     size: middle
+    disabledReason: You don’t have permission to change this blueprint.
+    disabledReasonKey: app.blueprints.controller.lock-denied
     clickActionId: update
     actions:
       rest:
@@ -40,6 +42,9 @@ spec:
           loading:
             display: true
   widgetDataTemplate:
+    {{/* An explicit no from the access review greys the button with its reason; no answer leaves it usable. */}}
+    - forPath: disabled
+      expression: '${ .may.update == false }'
     - forPath: labelParams
       expression: '${ { version: (.latestVersion // "") } }'
     - forPath: actions.rest[0].payload

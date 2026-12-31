@@ -69,9 +69,16 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: incident-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     markdown: "**Next step** · Review and apply the fix · [How to fix ↓](#incident-how-to-fix)"
-    markdownKey: app.incidents.next.apply
+    markdownKey: app.incidents.next.apply-step
+  widgetDataTemplate:
+  - forPath: markdownParams
+    expression: '${ .nextApply // { n: 2, total: 4, word: "none", obj: "", scope: "cluster", nsName: "" } }'
   resourcesRefs:
     items: []
 ---

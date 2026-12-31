@@ -1,5 +1,5 @@
 {{/* The /clusters page header — title, subtitle, "Ask Agentiko →" and the register CTA, in one */}}
-{{/* CR. "Register cluster" (left out for a caller who may not register) is the one primary; the Agentiko button sits immediately left of it */}}
+{{/* CR. "Register cluster" (greyed out for a caller who may not register) is the one primary; the Agentiko button sits immediately left of it */}}
 {{/* and does not take that slot (P6). The header reads clusters-list itself, only to know whether the */}}
 {{/* caller may register (`mayRegister`); the Ask button carries its own apiRef. */}}
 {{/* */}}
@@ -43,13 +43,11 @@ spec:
     items:
     - resourceRefId: clusters-ask-agentiko
     - resourceRefId: register-cluster
-  {{/* Register cluster is mounted only for a caller the authorizer lets register in some namespace
-       (clusters-list `mayRegister`; hide, not disable; kept when the authorizer could not say, because the
-       apiserver still refuses a write the caller may not make). While the empty registry's checklist shows its own Register button the header has none (one button, where the person reads what to do). Ask Agentiko stays. `== false`, not
-       `// true`: jq's `//` replaces false as well as null. */}}
+  {{/* Register cluster greys itself, with the reason, for a caller who may register in no namespace (clusters-list `mayRegister`). While the empty
+       registry's checklist shows its own Register button the header has none (one button, where the person reads what to do). Ask Agentiko stays. */}}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ [ { resourceRefId: "clusters-ask-agentiko" } ] + (if (.mayRegister == false) or ((.registry // 0) == 0) then [] else [ { resourceRefId: "register-cluster" } ] end) }'
+      expression: '${ [ { resourceRefId: "clusters-ask-agentiko" } ] + (if ((.registry // 0) == 0) then [] else [ { resourceRefId: "register-cluster" } ] end) }'
   resourcesRefs:
     items:
     - id: clusters-ask-agentiko

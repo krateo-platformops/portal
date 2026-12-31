@@ -165,7 +165,7 @@ def check_apply_patches_a_composition(chart):
     expect(f, 'Apply, not "I applied it"', items(w), ['incident-rem-step-md-1', 'incident-rem-apply-actions'])
     act = w['incident-rem-apply']['actions']['rest'][0]
     first = act['ops'][0]
-    words = {k: first.pop(k) for k in ('errorMessage', 'errorMessageKey', 'errorMessageParams', 'errorDetails', 'errorDetailsKey')}
+    words = {k: first.pop(k) for k in ('errorMessage', 'errorMessageKey', 'errorMessageParams', 'errorDetails', 'errorDetailsKey', 'errorDetailsParams')}
     expect(f, 'ops', act['ops'], [{'resourceRefId': 'apply-target-patch', 'payload': COMPOSITION['payload']},
                                    {'resourceRefId': 'apply-mark-incident', 'payload': {'spec': {'applied': True}}}])
     expect(f, 'top-level ref is the first op', act['resourceRefId'], 'apply-target-patch')
@@ -173,11 +173,11 @@ def check_apply_patches_a_composition(chart):
     # sit on the write's op: a rest action with ops reads only its ops' words. It never explains the platform's RBAC model
     # (the status line of the toast already carries the server's word).
     expect(f, 'a refused apply says in one sentence what was not changed', words['errorMessage'], COMPOSITION['resource'] + ' was not changed.')
-    expect(f, 'the help says what to do', all(x in words['errorDetails'] for x in ('copy the fix and apply it yourself', 'ask someone who can', 'reload the incident')), True)
+    expect(f, 'the help says what to do', all(x in words['errorDetails'] for x in ('the permission to patch ' + COMPOSITION['resource'], 'copy the fix and ask someone who can to apply it', 'reload the incident')), True)
     expect(f, 'a refused apply does not explain RBAC', any(x in (words['errorMessage'] + words['errorDetails']).lower() for x in ('platform admin', 'forbidden', 'rbac')), False)
     expect(f, 'the sentence and the help are catalog keys, the kind a parameter',
            (words['errorMessageKey'], words['errorMessageParams'], words['errorDetailsKey']),
-           ('app.incidents.apply.refused-sentence', {'resource': COMPOSITION['resource']}, 'app.incidents.apply.refused-help'))
+           ('app.incidents.apply.refused-sentence', {'resource': COMPOSITION['resource']}, 'app.incidents.apply.refused-help-permission'))
     expect(f, 'the action itself carries no words (they would never be read)', [k for k in act if k.startswith('error')], [])
     r = {x['id']: x for x in refs(chart, 'Button', 'incident-rem-apply', out)}
     expect(f, 'only the patch target and the incident', sorted(r), ['apply-mark-incident', 'apply-target-patch'])
@@ -217,7 +217,7 @@ def check_apply_deletes_without_a_body(chart):
     out, w = resolve(chart, incident('del-1', apply_action=POD_DELETE), 'delete')
     ops = w['incident-rem-apply']['actions']['rest'][0]['ops']
     expect(f, 'delete op has no payload (only its words for a refusal)', {k: v for k, v in ops[0].items() if not k.startswith('error')}, {'resourceRefId': 'apply-target-delete'})
-    expect(f, 'the delete op carries the refusal words too', ops[0].get('errorDetailsKey'), 'app.incidents.apply.refused-help')
+    expect(f, 'the delete op carries the refusal words too', ops[0].get('errorDetailsKey'), 'app.incidents.apply.refused-help-permission')
     r = [x for x in refs(chart, 'Button', 'incident-rem-apply', out) if x['id'].startswith('apply-target-')]
     expect(f, 'one DELETE target', [(x['id'], x['resource'], x['name'], x['verb']) for x in r],
            [('apply-target-delete', 'pods', POD_DELETE['name'], 'DELETE')])

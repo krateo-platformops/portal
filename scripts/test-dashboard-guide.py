@@ -386,6 +386,17 @@ def main():
     check('description-reason keeps exactly the parameters it was released with (a new one breaks charts of an older frontend)', [sorted(i['descriptionParams']) for i in jq(se2, base)[0] if i['descriptionKey'] == 'app.dashboard.guide-steps.description-reason'][:1], [RELEASED])
     check('read failed: control, the Steps item of a step that is just not done keeps description-reason and says where it was checked', (jq(se2, base)[0][4]['descriptionKey'], jq(se2, base)[0][4]['descriptionParams']['note'], jq(se2, base)[0][4]['status']), ('app.dashboard.guide-steps.description-reason', 'checked', 'process'))
 
+    # A STEP'S OWN BUTTON (`link`): under a step that is not done, a path of this portal only
+    def linked(**link):
+        g = json.loads(json.dumps(GUIDE))
+        g['steps'][1]['link'] = link
+        g['steps'][0]['link'] = {'to': '/dashboard', 'label': 'Home'}
+        it = jq(se2, run('anna', guide=guide_stage({'data': {'onboarding.json': json.dumps(g)}})))[0]
+        return it[0].get('link'), it[1].get('link')
+    check('a step says where to do it, until it is done (the sign-in step is done, so it has no button)', linked(to='/blueprints?q=<user>', label='Browse'),
+          (None, {'label': 'Browse', 'labelKey': 'app.shared.operator-text.localized', 'labelParams': {'text': 'Browse', 'text_it': 'Browse'}, 'navigateTo': '/blueprints?q=anna'}))
+    check('an address outside the portal, or no words, is no button', [linked(to=x, label='L')[1] for x in ('https://x.example', '//x.example', 'blueprints', '/a b')] + [linked(to='/blueprints')[1]], [None] * 5)
+
     for f in failures:
         print('FAIL', f)
     print(f'test-dashboard-guide: {len(failures)} failure(s)')

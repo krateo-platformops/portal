@@ -721,6 +721,9 @@
     "Paragraph/agents-servers-bindings-title": {
       "text": "app.agents.servers.bindings-title"
     },
+    "Paragraph/agents-servers-matrix-legend": {
+      "text": "app.agents.servers-matrix.legend"
+    },
     "Paragraph/agents-token-none": {
       "text": [
         "app.agents.token-none.failed-denied",

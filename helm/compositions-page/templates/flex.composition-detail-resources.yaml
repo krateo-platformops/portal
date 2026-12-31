@@ -28,9 +28,15 @@ spec:
        with the link to the cluster, and draws neither the topology nor the list. */}}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ if ((.cluster.name // "") != "" and ((.cluster.hub // false) | not)) then [ { resourceRefId: "composition-detail-remote-resources" } ] else [ { resourceRefId: "composition-detail-architecture-row" }, { resourceRefId: "card-composition-detail-resources-graph" }, { resourceRefId: "card-composition-detail-relations" } ] end }'
+      expression: '${ if ((.cluster.name // "") != "" and ((.cluster.hub // false) | not)) then [ { resourceRefId: "composition-detail-remote-resources" } ] + (if ((.detail.status.managed // []) | length) > 0 then [ { resourceRefId: "card-composition-detail-remote-list" } ] else [] end) else [ { resourceRefId: "composition-detail-architecture-row" }, { resourceRefId: "card-composition-detail-resources-graph" }, { resourceRefId: "card-composition-detail-relations" } ] end }'
   resourcesRefs:
     items:
+      - id: card-composition-detail-remote-list
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: card-composition-detail-remote-list
+        namespace: {{ $.Values.namespace }}
+        resource: cards
+        verb: GET
       - id: composition-detail-remote-resources
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: composition-detail-remote-resources

@@ -51,6 +51,15 @@ spec:
         | { total: (($i.entries // {}) | length),
             generated: ($i.generated // ""),
             listed: ([ ($i.entries // {}) | to_entries[] | select(((.value[0].annotations // {})["{{ $m.listedAnnotation }}"] // "") == "{{ $m.listedValue }}") ] | length) }
+    {{/* What the last fetch of the built-in list did (the portal chart's fetcher writes it, portal.catalogPartNames): its result, and since when the list is what it is. */}}
+    - name: builtinStatus
+      path: /api/v1/namespaces/{{ $ns }}/configmaps/{{ $m.builtinConfigMapName }}-status
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: builtinStatusError
+      filter: '((.builtinStatus.data // {})["status.json"] // "{}" | if type == "string" then (fromjson? // {}) else {} end)'
     {{/* THE INSTALLED BLUEPRINTS, for the Remove confirmation: the CompositionDefinitions the caller may list, projected to their chart */}}
     {{/* address and generated kind, and the compositions of each kind they may list (cluster-wide, narrowed per person by */}}
     {{/* userAccessFilter, the same form blueprint-detail ships). A registry's blueprints are the definitions whose chart address is the */}}
@@ -118,6 +127,7 @@ spec:
     (((.builtinError // null) | errCause) != "") as $builtinUnread
     | ((((.indexError // null) | errCause) != "") and (((.indexError // null) | readCauseKind) != "notfound")) as $indexUnread
     | ((.builtin | objects) // { total: 0, generated: "", listed: 0 }) as $b
+    | ((.builtinStatus | objects) // {}) as $bs
     | ((.index | objects | .data) // {}) as $idx
     | ([ (.portal | if type == "array" then .[0] else . end) | objects ] | first // {}) as $p
     | (if $p.liveIndex == false then false else true end) as $live
@@ -150,7 +160,7 @@ spec:
         rows: (
           [ { name: "{{ $m.builtinRegistry.name }}", builtin: true, url: "{{ $m.builtinRegistry.url }}",
               listed: $b.listed, total: $b.total, generated: $b.generated,
-              unread: $builtinUnread, result: "", lastFetch: "", enabled: true, addedBy: "", credentials: "", fetched: true, affected: { state: "none", blueprints: 0, compositions: 0, items: [] } } ]
+              unread: $builtinUnread, result: ($bs.result // ""), reason: ($bs.reason // ""), lastFetch: "", changedAt: ($bs.updatedAt // ""), failedSince: ($bs.failedSince // ""), enabled: true, addedBy: "", credentials: "", fetched: true, affected: { state: "none", blueprints: 0, compositions: 0, items: [] } } ]
           + [ ((.regs | objects | .items) // [])[]
               | (.metadata.name) as $n
               | (stats($n + ".json")) as $s

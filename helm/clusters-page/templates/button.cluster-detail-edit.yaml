@@ -1,7 +1,7 @@
 {{/* Edit credentials: opens a Drawer hosting the cluster-detail-edit Form, which patches the target's
      `kubeconfigRef` (Secret name, namespace, key). As alert-detail-edit: the button only points the drawer at
-     the form; the form resolves the cluster from the route and owns the PATCH. Mounted only for a caller the
-     authorizer lets patch this target (cluster-detail `may.edit`). */}}
+     the form; the form resolves the cluster from the route and owns the PATCH. Greyed out, with the
+     reason, for a caller the authorizer does not let patch this target (cluster-detail `denied.edit`). */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -11,12 +11,17 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [namespace, name]
+  apiRef:
+    name: cluster-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     label: Edit credentials
     labelKey: app.clusters.edit.button
     icon: fa-key
     type: default
     size: middle
+    disabledReason: You need edit access to this cluster to change its credentials
+    disabledReasonKey: app.clusters.card.edit-denied
     clickActionId: open-edit
     actions:
       openDrawer:
@@ -25,6 +30,9 @@ spec:
           resourceRefId: edit-form
           title: Edit credentials
           titleKey: app.clusters.edit.drawer-title
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ .denied.edit == true }'
   resourcesRefs:
     items:
       - id: edit-form

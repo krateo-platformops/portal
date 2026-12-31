@@ -853,7 +853,7 @@ spec:
         # The Onboard entry (ONB-2): for a caller who may install, on a blueprint with no onboarding record and an OCI chart (the onboarding page pins by digest).
         onboard: { show: ((shown(.mayCreate)) and ($recState == "none") and (($chart.url // "") | startswith("oci://"))),
                    href: ("/blueprints/onboard?name=" + ($bpName | @uri) + "&url=" + (($chart.url // "") | @uri) + "&version=" + ($cur | @uri)) },
-        evidence: { show: (($recState != "unreadable" or $certified or ($evx.recDenied | not)) and ($defAlert == null)), rows: $evidenceRows, groups: $evGroups, level: (if $certified then "certified" elif $approvedHere then "approved" else "community" end) },
+        evidence: { show: ($recState != "unreadable" or $certified or ($evx.recDenied | not)), rows: $evidenceRows, groups: $evGroups, level: (if $certified then "certified" elif $approvedHere then "approved" else "community" end) },
         {{/* The header's second pill: the ONE level this blueprint holds (Krateo certified, else Approved here, else Community), the evidence panel's `level`. Not drawn
              when it cannot be told: the onboarding record or the rollout is refused to the caller (Not shown to you), or the record could not be read. */}}
         badge: (if $certified then { label: "Krateo certified", labelKey: "app.blueprints.detail.evidence-krateo", color: "violet" }
@@ -957,6 +957,8 @@ spec:
         # render error itself, free text). It does not affect Ready, so it is a warning beside any failed Alert, not a verdict. It draws for
         # False/TooManyImages and Unknown/NotRendered only; Recorded, no condition (an older core-provider), any other
         # reason and a status that does not belong to the reason say nothing: null, and nothing is mounted.
+        {{/* THE IMAGES THE CHART RENDERS (status.chartImages, at most 256, never a cut list): null when none are recorded, which is not "it runs none"; the alert below says why when core-provider gave a reason. */}}
+        chartImages: ((($d.status.chartImages // {}).images // []) | [ .[]? | objects | (.ref // "") | tostring | select(. != "") ] | unique | if length == 0 then null else { count: length, refs: map({ ref: . }) } end),
         chartImagesAlert: (([ ($d.status.conditions // [])[]? | objects | select(.type == "ChartImagesRecorded") ] | first // {}) as $cir
           | if (($cir.status == "False" and $cir.reason == "TooManyImages") or ($cir.status == "Unknown" and $cir.reason == "NotRendered"))
             then { title: "This blueprint\u0027s images are not recorded",

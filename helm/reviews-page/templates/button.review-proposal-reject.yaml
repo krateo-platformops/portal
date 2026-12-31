@@ -8,11 +8,16 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [name]
+  apiRef:
+    name: review-proposal
+    namespace: {{ $.Values.namespace }}
   widgetData:
     label: Reject
     labelKey: app.reviews.reject.label
     type: default
     icon: fa-xmark
+    disabledReason: You don’t have permission to decide on proposals.
+    disabledReasonKey: app.reviews.decide.denied
     clickActionId: open-reject
     actions:
       openDrawer:
@@ -22,6 +27,9 @@ spec:
           title: Reject this proposal
           titleKey: app.reviews.reject.drawer-title
           size: default
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ .decideDenied == true }'
   resourcesRefs:
     items:
     - id: review-reject

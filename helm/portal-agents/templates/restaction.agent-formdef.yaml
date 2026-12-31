@@ -409,7 +409,7 @@ spec:
         { k: "__approvals__",
           v: {
             type: "array",
-            title: "Require human approval (HITL)",
+            title: "Ask a person before running",
             description: ("The subset of the tools above that must pause for a human to approve or reject before the agent may run them. Anything selected here that is not also selected above is dropped on submit."
               + (if $srvErr != "" then (" The tool list could not be read (" + $srvErr + "), so there is nothing to select here — that is a failed read, not an agent with no tools.")
                  elif $nsBlocked != "" then (" Nothing could be offered here because " + $nsBlocked + " — see the Namespace field.")

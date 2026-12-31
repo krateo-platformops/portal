@@ -1,0 +1,25 @@
+{{/* The Theme card's menu: Reset to the default look, with its own confirmation. */}}
+kind: Dropdown
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-more
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  widgetData:
+    allowedResources:
+      - buttons
+    ariaLabel: More actions
+    ariaLabelKey: app.settings.theme-more.aria
+    placement: bottomRight
+    items:
+      - resourceRefId: settings-theme-reset
+  resourcesRefs:
+    items:
+      - id: settings-theme-reset
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: settings-theme-reset
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

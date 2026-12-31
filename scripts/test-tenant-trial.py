@@ -163,6 +163,9 @@ def main():
     ended_admin = rows(adm, '2026-12-16T10:00:00+00:00')[0]['description']
     check('an admin, ended: one plain sentence, no "contact your platform admin"', ended_admin, 'It ended on 2026-12-09 10:00 UTC.')
     check('a member, ended: still told whom to ask', rows(notadm, '2026-12-16T10:00:00+00:00')[0]['description'], RED[3])
+    told = fjq({'trialCm': {'data': {'expiresAt': '2026-12-09T10:00:00Z', 'contact': 'help@acme.example'}}, 'admin': [{'allowed': False}]})
+    check('a member, ended, with an address written: that address', rows(told, '2026-12-16T10:00:00+00:00')[0]['description'], 'It ended on 2026-12-09 10:00 UTC. To keep this environment, contact help@acme.example.')
+    check('an address with a brace or a bar is not shown', [trial({'expiresAt': '2026-12-09T10:00:00Z', 'contact': c})['trial'].get('contact') for c in ('{from:x|y}', 'a|b', '')], [None] * 3)
     # LLM credit (selfservice #27): the same ConfigMap's credit keys. State, reason, allowance and dates; never spend.
     base = {'expiresAt': '2026-12-09T10:00:00Z', 'plan': 'pilot'}
     plain = trial(base)

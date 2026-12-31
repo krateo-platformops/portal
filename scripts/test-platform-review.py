@@ -1582,7 +1582,34 @@ def check_overview_today_and_table(chart):
     expect(f, 'the page root names them', chart.get('Flex', 'page-reviews')['metadata']['annotations'].get('krateo.io/filter-keys'), ','.join(RKX))
     return f
 
+def check_a_refused_right_greys_the_decisions(chart):
+    """An explicit no greys Open change request, Reject and Record with the reason, on the page, in the table and on the cards; an allowed or unanswered review changes nothing."""
+    f = []
+    ex, key = {'name': 'p-cccc000000000003'}, 'app.reviews.decide.denied'
+    no, yes = [{'allowed': False}], [{'allowed': True}]
+    for label, over, open_no, reject_no in (('refused', {'mayDecide': no, 'mayPublish': no}, True, True), ('only publishing refused', {'mayDecide': yes, 'mayPublish': no}, True, False),
+                                            ('allowed', {'mayDecide': yes, 'mayPublish': yes}, False, False), ('unanswered', {}, False, False), ('review failed', {'mayDecide': 'ERROR:boom', 'mayPublish': 'ERROR:boom'}, False, False)):
+        out = resolved(chart, 'review-proposal', detail_responses(ex['name'], **over), ex)
+        w = resolve_widgets(chart, 'review-proposal', out, ex, f'right {label}')
+        o, r, rec = (w['review-proposal-' + n] for n in ('open-pr', 'reject', 'record'))
+        expect(f, f'{label}: the page (open, reject, record)', (o['disabled'], r['disabled'], rec['disabled']), (open_no, reject_no, reject_no))
+        expect(f, f'{label}: the reason of Open', o.get('disabledReasonKey') == key, open_no)
+        expect(f, f'{label}: Reject and Record carry their reason', (r['disabledReasonKey'], rec['disabledReasonKey']), (key, key))
+        expect(f, f'{label}: both actions stay mounted', {'review-proposal-reject', 'review-proposal-open-pr'} <= {i['resourceRefId'] for i in w['review-proposal-actions']['items']}, True)
+        out = resolved(chart, 'platform-reviews', list_responses(**over), {})
+        w = resolve_widgets(chart, 'platform-reviews', out, {}, f'list right {label}')
+        want = (key if open_no else '', key if reject_no else '')
+        cells = [{c['valueKey']: c.get('stringValue') for c in row} for row in w['platform-proposals']['dataSource']]
+        expect(f, f'{label}: every table row', {(c['openReasonKey'], c['rejectReasonKey']) for c in cells}, {want})
+        expect(f, f'{label}: every card', {(c['openReasonKey'], c['rejectReasonKey']) for c in w['reviews-cards']['dataSource']}, {want})
+        for name in ('platform-proposals', 'reviews-cards'):
+            acts = {a['actionId']: a.get('disabledReasonKeyField') for a in (w[name].get('rowActions') or w[name]['itemTemplate']['rowActions'])}
+            expect(f, f'{name}: the actions read the row\'s reason', (acts['open-pr'], acts['reject']), ('openReasonKey', 'rejectReasonKey'))
+    return f
+
+
 CHECKS = [
+    check_a_refused_right_greys_the_decisions,
     check_list_groups_by_finding_oldest_first_while_waiting,
     check_kind_and_target_checks,
     check_recent_runs,

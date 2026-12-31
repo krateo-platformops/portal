@@ -65,6 +65,10 @@ cases = FORM['spec']['widgetData']['actions']['rest'][0]['errorMessageCases']
 expect('the form names the 409 case first and [rule 62] second, by key', [c['key'] for c in cases], ['app.blueprint-onboarding.record.changed', K + 'pending-refused'])
 when = cases[1]['when']
 expect('the [rule 62] case matches the guard text that ends in the rule number', (O.jq(O.expr(when), {'response': {'message': 'admission webhook denied the request: blueprint-rollout: only the submitter may change a submitted version [rule 62]'}}), O.jq(O.expr(when), {'response': {'message': 'blueprint-rollout: something else [rule 61]'}}), O.jq(O.expr(when), {'response': {'message': 'blueprint-rollout: no number'}})), (True, False, False))
+OTHER_REFUSAL = 'blueprint-rollout: web-app: Any other reason of the platform, in full. What to do about it.'
+ctx = {'response': {'message': 'admission webhook "x.example.io" denied the request: Policy x failed: ' + OTHER_REFUSAL}}
+expect('any other refusal of the guard: no sentence of the page takes its place', [O.jq(O.expr(c['when']), ctx) for c in cases], [False, False])
+expect('any other refusal of the guard: the form says its reason, from its prefix on', O.jq(O.expr(FORM['spec']['widgetData']['actions']['rest'][0]['errorMessage']), ctx), OTHER_REFUSAL)
 print(f'{"FAILED" if f else "ok"}: new version while a version of another person is undecided ({len(f)} failure(s))')
 for x in f:
     print('  ' + x)

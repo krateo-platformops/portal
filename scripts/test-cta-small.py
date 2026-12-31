@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Seven small findings of the CTA audit, each checked on the rendered chart, each with a CONTROL on the chart of 1.8.313, the last release before the change (OLD_REF; a tag, since main is the new chart once this is merged) that must fail:
-  155 Settings > Theme: a note above Reset says how it differs from Discard changes     160 the grant-scope placeholder names the namespace and says what it is
+  155 Settings > Theme: Reset is in the card's menu, apart from Discard changes     160 the grant-scope placeholder names the namespace and says what it is
   163 the existing-grants card says a row click re-scopes the page                       179 the reviews' two caps (24, then 8 a page) are said once, with the numbers
   184 "Record as change request open" has a sentence saying what it does                 199 Save draft says the draft stays in this browser
   40  Clusters search filters as you type.
@@ -58,14 +58,13 @@ def tmpl(docs, kind, name):
 
 # each: chart, what to read, the wanted value; the control reads the same from the old chart and must NOT equal it
 CASES = [
-    ('settings-page', '155 the Reset note exists and is the footer\'s first child',
-     lambda d: (('Paragraph', 'settings-theme-reset-note') in d and ('Flex', 'settings-theme-reset-row') in d and [i['resourceRefId'] for i in d[('Flex', 'settings-theme-reset-row')]['spec']['widgetData']['items']] == ['settings-theme-reset-note', 'settings-theme-reset'] and 'settings-theme-reset-row' in tmpl(d, 'Card', 'settings-theme-card')['items']), True),
-    ('settings-page', '155 the note is keyed', lambda d: wd(d, 'Paragraph', 'settings-theme-reset-note').get('textKey') if ('Paragraph', 'settings-theme-reset-note') in d else None, 'app.settings.theme-reset.note'),
+    ('settings-page', '155 Reset is in the Theme card\'s menu, apart from Discard changes',
+     lambda d: [i['resourceRefId'] for i in wd(d, 'Dropdown', 'settings-theme-more')['items']] if ('Dropdown', 'settings-theme-more') in d else None, ['settings-theme-reset']),
     ('settings-page', '160 the placeholder is keyed with the namespace as its parameter',
      lambda d: (wd(d, 'Select', 'access-ns-select').get('placeholderKey'), wd(d, 'Select', 'access-ns-select').get('placeholderParams')),
      ('app.settings.access-grant.namespace-placeholder', {'namespace': 'krateo-system'})),
     ('settings-page', '160 the placeholder no longer says "(default)"', lambda d: '(default)' in wd(d, 'Select', 'access-ns-select')['placeholder'], False),
-    ('settings-page', '163 the grants card says a row click re-scopes the page', lambda d: wd(d, 'Card', 'access-grants-card').get('headerLeftKey'), 'app.settings.access-grants.row-hint'),
+    ('settings-page', '163 the grants card says a row click re-scopes the page', lambda d: wd(d, 'Card', 'access-grants-card').get('headerLeftKey'), 'app.settings.access-grants.row-hint-preview'),
     ('reviews-page', '179 the two caps are one keyed sentence, read from the data, with the English beside it',
      lambda d: tuple(t.get('forPath') and t['forPath'] for t in d[('Paragraph', 'reviews-more')]['spec']['widgetDataTemplate']),
      ('text', 'textKey', 'textParams')),
@@ -92,7 +91,7 @@ def validate_against(crds_dir):
     settings = chart('settings-page')
     tsp.CHART = settings
     theme_out = tsp.read(tsp.ALL)
-    for kind, name, out in (('Card', 'settings-theme-card', theme_out), ('Flex', 'settings-theme-reset-row', {}), ('Paragraph', 'settings-theme-reset-note', {}),
+    for kind, name, out in (('Card', 'settings-theme-card', theme_out), ('Flex', 'settings-theme-header', theme_out), ('Dropdown', 'settings-theme-more', {}),
                             ('Button', 'settings-theme-reset', theme_out), ('Select', 'access-ns-select', {'options': [{'label': 'team-a', 'value': 'team-a'}]}), ('Card', 'access-grants-card', {})):
         tbi.resolved_widget(settings, kind, name, out, {}, f'{kind}/{name}')
     reviews = chart('reviews-page')

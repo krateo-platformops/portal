@@ -275,6 +275,7 @@
       "app.blueprints.detail.evidence-sandbox",
       "app.blueprints.detail.evidence-sandbox-admins",
       "app.blueprints.detail.evidence-sandbox-met",
+      "app.blueprints.detail.evidence-sandbox-met-at",
       "app.blueprints.detail.evidence-sandbox-moved",
       "app.blueprints.detail.evidence-sandbox-none",
       "app.blueprints.detail.evidence-sandbox-not",
@@ -618,7 +619,7 @@
       "buttonConfig.secondary.label": "app.marketplace.install.cancel"
     },
     "Input/marketplace-search": {
-      "placeholder": "app.marketplace.search.placeholder"
+      "placeholder": "app.marketplace.search.placeholder-live"
     },
     "Listy/blueprint-install-prereq-list": {
       "itemTemplate.rowActions[0].label": "app.marketplace.detail.install-definitions"
@@ -753,7 +754,10 @@
       "text": "app.marketplace.detail.prereq-how-checked"
     },
     "Paragraph/marketplace-detail-prereqs-unmet": {
-      "text": "app.marketplace.detail.prereq-unmet-proceed"
+      "text": [
+        "app.marketplace.detail.prereq-unmet-proceed",
+        "app.marketplace.detail.prereq-unmet-provider"
+      ]
     },
     "Paragraph/marketplace-detail-versions-note": {
       "text": [

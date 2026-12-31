@@ -23,6 +23,8 @@
      second language; anything else is ignored). Absent, or without one of the two, the default text is used for that language. It is
      data: never parsed as a message, so braces in it are safe. A step may instead name a catalog key for its title (`titleKey`,
      `titleParams`, string values) when the operator ships its own catalog entry; the key wins over `translations`.
+     A step that asks for something may carry where to do it: `link: { "to": "/blueprints", "label": "Browse blueprints" }`, a path of this portal (`<user>` is
+     filled in) and the button's words, with `translations.it.link` for Italian. It is drawn under the step until the step is done.
      `<user>` in a doneWhen is the signed-in username (the platform has already written namespaceTemplate into them).
 
      HOW THE CHECKS ARE READ (snowplow's contract for an iterator stage, answered from its code, 2026-12-02):
@@ -71,7 +73,8 @@ spec:
                             def paramsOf($k): if (.[$k] | type) == "object" then (.[$k] | with_entries(select((.value | type) == "string" or (.value | type) == "number" or (.value | type) == "boolean") | .value |= tostring)) else {} end;
                             {{/* The guide's own texts may name catalog keys (titleKey, with its string params) and its own translations (`translations.it.title`, `.description`, and `.reason` for a child step's doneWhen.reason; plain text): the operator's wording, in the viewer's language when the catalog has it. The written text stays the fallback. */}}
                             { id: .id, title: (.title // .id), actor: (.actor // ""), description: (.description // ""),
-                              titleKey: keyOf("titleKey"), titleParams: paramsOf("titleParams"), translations: ((.translations // {}) | if type == "object" then ((.it // {}) | if type == "object" then { it: { title: (if (.title | type) == "string" and .title != "" then .title else null end), description: (if (.description | type) == "string" and .description != "" then .description else null end), reason: (if (.reason | type) == "string" and .reason != "" then .reason else null end) } } else {} end) else {} end),
+                              titleKey: keyOf("titleKey"), titleParams: paramsOf("titleParams"), translations: ((.translations // {}) | if type == "object" then ((.it // {}) | if type == "object" then { it: { title: (if (.title | type) == "string" and .title != "" then .title else null end), description: (if (.description | type) == "string" and .description != "" then .description else null end), reason: (if (.reason | type) == "string" and .reason != "" then .reason else null end), link: (if (.link | type) == "string" and .link != "" then .link else null end) } } else {} end) else {} end),
+                              link: ((.link // null) | if type == "object" then { to: ((.to // "") | tostring), label: ((.label // "") | tostring) } else null end),
                               doneWhen: (.doneWhen // {}) } ] }
           else null end
     {{/* THE SERVED VERSION OF EACH KIND, resolved, because a doneWhen names a group and a kind and NO version (a pinned version
@@ -284,7 +287,11 @@ spec:
               | ([ $acc[] | select(.verb == $w.access.verb and .group == $w.access.group and .resource == $w.access.resource and (.namespace // "") == $ns and .allowed == true) ] | length > 0) as $ok
               | { done: $ok, found: $ok, objs: [] }
             else { done: false, found: false, objs: [] } end) as $r
-         | { id: $s.id, title: $s.title, actor: $s.actor, description: $s.description, titleKey: $s.titleKey, titleParams: $s.titleParams, itTitle: ($s.translations.it.title // null), itDescription: ($s.translations.it.description // null), itReason: ($s.translations.it.reason // null), kind: $k,
+         {{/* Only a path of this portal (one slash, then a path: never //host, a scheme, a space or a backslash) is a link; anything else is no link. */}}
+         | (($s.link // null) | if type == "object" and ((.to // "") | type) == "string" and ((.label // "") | type) == "string" and (.label // "") != ""
+              then (.to | sub_user) as $to | (if ($to | test("^/[A-Za-z0-9]") and (test("//") | not) and (test("[\\\\\\s]") | not) and (length <= 512)) then { to: $to, label: .label, it: (($s.translations.it.link // .label) | tostring) } else null end)
+              else null end) as $link
+         | { id: $s.id, link: $link, title: $s.title, actor: $s.actor, description: $s.description, titleKey: $s.titleKey, titleParams: $s.titleParams, itTitle: ($s.translations.it.title // null), itDescription: ($s.translations.it.description // null), itReason: ($s.translations.it.reason // null), kind: $k,
              done: $r.done, found: $r.found,
              unread: (($r.done | not) and (($k == "parent" and ($r.found | not) and ($parentErrs | length) > 0) or ($k == "access" and ($accessErrs | length) > 0))),
              unreadCause: (if $k == "access" then ($accessErrs | readCauseSlug) else ($parentErrs | readCauseSlug) end),
@@ -341,7 +348,7 @@ spec:
          | select(isPlatformNs(.ns) | not)
          | ({status: ((.st // {}) + {conditions: (.conditions // []), workloadHealthy: .wh})}) as $o
          | { name: .name, ns: .ns, ts: (.ts // ""), kind: (.kind // ""), av: (.av // ""), writeAv: writeAv, writeUnknown: writeUnknown, plural: (((.kind // "") as $k | ((.av // "") | split("/") | .[1] // "") as $v | [ $served[] | objects | select(.kind == $k and .version == $v and $k != "" and $v != "") | .plural ] | first) // ""), href: ("/compositions/" + .ns + "/" + .name + (if ((.av // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end)),
-             ro: ($o | compositionRollout(null)), failure: (($o | compositionFailure) as $f | if $f == null then null else $f + { sentenceKey: (if $f.sentence == "" then "" else readyReasonKey((($o | readyCondition).status // ""); $f.reason) end), fields: (([ schemaFields($f.message), schemaFields($f.lastError) ] | add) | unique) } end),
+             ro: ($o | compositionRollout(null)), failure: (($o | compositionFailure) as $f | if $f == null then null else $f + { sentenceKey: (if $f.sentence == "" then "" elif $f.sentenceKey == "app.compositions.failed.install-next" then $f.sentenceKey else readyReasonKey((($o | readyCondition).status // ""); $f.reason) end), fields: (([ schemaFields($f.message), schemaFields($f.lastError) ] | add) | unique) } end),
              version: ((.av // "") | split("/") | .[1] // "" | ltrimstr("v") | gsub("-"; ".")),
              {{/* HOW LONG IT TOOK: from the composition's creation to the first time core-provider saw it Ready (status.firstReadyTime), in seconds; null when either is missing or unreadable, so the guide never says a time it was not given. */}}
              took: (try (if ((.st.firstReadyTime // "") != "") and ((.ts // "") != "") then ((.st.firstReadyTime | fromdateiso8601) - (.ts | fromdateiso8601)) else null end) catch null) } ]

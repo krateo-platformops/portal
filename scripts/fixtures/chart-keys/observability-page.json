@@ -317,6 +317,9 @@
         ],
         "Table/obs-recon-table columns": [
           "app.observability.columns.composition",
+          "app.observability.columns.created",
+          "app.observability.columns.kind",
+          "app.observability.columns.last-reconcile",
           "app.observability.columns.p95",
           "app.observability.columns.state"
         ],
@@ -339,6 +342,9 @@
           "app.observability.trace.status-none"
         ],
         "Table/trace-detail-spans columns": [
+          "app.observability.columns.span",
+          "app.observability.columns.status",
+          "app.observability.trace-spans.timeline",
           "app.observability.trace.status-none"
         ],
         "Table/trace-detail-spans dataSource": [
@@ -1020,7 +1026,9 @@
         },
         "Table/obs-recon-table": {
           "columns[0].title": "app.observability.columns.composition",
+          "columns[1].title": "app.observability.columns.kind",
           "columns[2].title": "app.observability.columns.state",
+          "columns[3].title": "app.observability.columns.created",
           "rowActions[0].label": "app.observability.open.composition-row"
         },
         "Table/obs-slo-latency": {
@@ -1038,6 +1046,11 @@
           "columns[5].title": "app.observability.columns.status",
           "columns[6].title": "app.observability.columns.trace",
           "rowActions[0].label": "app.observability.open.trace-row"
+        },
+        "Table/trace-detail-spans": {
+          "columns[0].title": "app.observability.columns.span",
+          "columns[1].title": "app.observability.trace-spans.timeline",
+          "columns[2].title": "app.observability.columns.status"
         },
         "Tabs/obs-main": {
           "items[0].label": "app.observability.tabs.reconciliation",
@@ -1362,6 +1375,9 @@
         ],
         "Table/obs-recon-table columns": [
           "app.observability.columns.composition",
+          "app.observability.columns.created",
+          "app.observability.columns.kind",
+          "app.observability.columns.last-reconcile",
           "app.observability.columns.p95",
           "app.observability.columns.state"
         ],
@@ -1390,6 +1406,9 @@
           "app.observability.trace.status-none"
         ],
         "Table/trace-detail-spans columns": [
+          "app.observability.columns.span",
+          "app.observability.columns.status",
+          "app.observability.trace-spans.timeline",
           "app.observability.trace.status-none"
         ],
         "Table/trace-detail-spans dataSource": [
@@ -2258,7 +2277,9 @@
         },
         "Table/obs-recon-table": {
           "columns[0].title": "app.observability.columns.composition",
+          "columns[1].title": "app.observability.columns.kind",
           "columns[2].title": "app.observability.columns.state",
+          "columns[3].title": "app.observability.columns.created",
           "rowActions[0].label": "app.observability.open.composition-row"
         },
         "Table/obs-reconcile-by-composition": {
@@ -2300,6 +2321,11 @@
         "Table/sp-http-p95": {
           "columns[0].title": "app.observability.columns.route",
           "columns[1].title": "app.observability.columns.p95"
+        },
+        "Table/trace-detail-spans": {
+          "columns[0].title": "app.observability.columns.span",
+          "columns[1].title": "app.observability.trace-spans.timeline",
+          "columns[2].title": "app.observability.columns.status"
         },
         "Tabs/obs-main": {
           "items[0].label": "app.observability.tabs.reconciliation",

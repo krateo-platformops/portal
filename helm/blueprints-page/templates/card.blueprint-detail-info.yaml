@@ -31,11 +31,11 @@ spec:
     items:
       - resourceRefId: descriptions-blueprint-detail-info
   widgetDataTemplate:
-    {{/* The update actions (BPD-2) under the rows, only for a caller who may update while the catalog lists a newer version. */}}
+    {{/* The update actions (BPD-2) under the rows, while the catalog lists a newer version; without the right to update, the button is greyed out with its reason. */}}
     - forPath: items
-      expression: '${ [ { resourceRefId: "descriptions-blueprint-detail-info" } ] + (if (.platform // false) then [ { resourceRefId: "blueprint-detail-platform-version" } ] elif (.updateAvailable // false) and (.may.update != false) then [ { resourceRefId: "blueprint-detail-update-actions" } ] elif ((.currentVersion // "") != "") and ((.currentVersion // "") == (.latestVersion // "")) and ((.definitionAlert // null) == null) then [ { resourceRefId: "blueprint-detail-update-none" } ] elif (.addRegistry.show // false) then [ { resourceRefId: "blueprint-detail-add-registry" } ] else [] end) }'
+      expression: '${ [ { resourceRefId: "descriptions-blueprint-detail-info" } ] + (if (.platform // false) then [ { resourceRefId: "blueprint-detail-platform-version" } ] elif (.updateAvailable // false) then [ { resourceRefId: "blueprint-detail-update-actions" } ] elif ((.currentVersion // "") != "") and ((.currentVersion // "") == (.latestVersion // "")) then [ { resourceRefId: "blueprint-detail-update-none" } ] elif (.addRegistry.show // false) then [ { resourceRefId: "blueprint-detail-add-registry" } ] else [] end) }'
     - forPath: extraKey
-      expression: '${ if (.definitionAlert // null) != null or (.platform // false) then "" elif .updateAvailable then "app.blueprints.detail.versions-update-available" elif (.latestVersion // "") != "" then "app.blueprints.detail.versions-uptodate" else "" end }'
+      expression: '${ if (.platform // false) then "" elif .updateAvailable then "app.blueprints.detail.versions-update-available" elif (.latestVersion // "") != "" then "app.blueprints.detail.versions-uptodate" else "" end }'
     - forPath: extraParams
       expression: '${ { latest: (.latestVersion // "") } }'
     {{/* A value of the Card CRD's extraStatus list ("orange" is not in it, and a value outside it has the whole card refused). */}}

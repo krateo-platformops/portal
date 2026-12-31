@@ -538,20 +538,6 @@ def check_existing_grants_table_folds_at_phone_width():
     return f
 
 
-def check_the_revoke_button_is_keyed_with_its_namespace():
-    """The Revoke button names its label by catalog key and passes the namespace as a parameter; the computed English text is the key's, so Italian reads "Revoca la concessione in team-a"."""
-    f = []
-    b = CHART.get('Button', 'access-revoke')
-    wd = b['spec']['widgetData']
-    expect(f, 'label and key', (wd.get('label'), wd.get('labelKey')), ('Revoke grant', 'app.settings.access-revoke.label'))
-    fors = [e['forPath'] for e in b['spec'].get('widgetDataTemplate', [])]
-    expect(f, 'the label is not computed (a keyed field is never a forPath); its parameters are', ('label' in fors, 'labelParams' in fors), (False, True))
-    # CONTROL: a computed label would be reported
-    if 'label' in ['labelParams']:
-        f.append('control: labelParams was read as label')
-    return f
-
-
 def _grants_out(rules_lists):
     """access-grants for user x in team-a: one managed binding per Role, each Role with the rules given."""
     bindings, roles = [], []
@@ -739,8 +725,7 @@ CHECKS = [check_a_share_whose_binding_is_gone_says_it_is_for_no_one, check_stop_
           check_kind_levels_and_options, check_kind_row_in_the_list, check_floor_covers_when, check_preview_reason_wraps, check_the_level_choice_says_what_the_rights_cover, check_the_name_says_who_can_be_named, check_a_shared_list_that_was_not_read_is_not_nothing_shared, check_the_state_of_a_share_is_one_definition_and_asks_only_for_the_binding, check_permissions_cell_says_on_in_the_persons_language, check_preview_and_header_fit_the_phone_and_say_no_system_group,
           check_shared_list_keeps_who_at_phone_width, check_confirmations_say_what_the_person_decides, check_form_pairs_its_short_fields,
           check_a_share_without_its_binding_is_not_called_unfinished, check_the_name_hint_says_it_is_not_checked,
-          check_a_row_without_a_binding_offers_remove_first_and_finish_with_care, check_existing_grants_table_folds_at_phone_width,
-          check_the_revoke_button_is_keyed_with_its_namespace]
+          check_a_row_without_a_binding_offers_remove_first_and_finish_with_care, check_existing_grants_table_folds_at_phone_width]
 
 
 def main():

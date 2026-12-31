@@ -107,7 +107,7 @@ spec:
       subSecondaryText: '{updatedAt}'
       formats:
         subSecondaryText: moment
-      navigateTo: /service-desk/{namespace}/{name}
+      navigateTo: '{link}'
       {{/* The colour is already chosen (_zendesk.tpl); this map only hands each palette name through. */}}
       color:
         value: '{color}'

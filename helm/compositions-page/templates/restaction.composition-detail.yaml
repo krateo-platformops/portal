@@ -245,6 +245,8 @@ spec:
         resource: flexes
         namespace: {{ include "compositions.serviceDeskNamespace" . | quote }}
         name: page-request-new
+    {{/* And whether that page exists at all: without it the entry is left out (portal.raisePageStage). */}}
+    {{- include "portal.raisePageStage" (include "compositions.serviceDeskNamespace" .) | nindent 4 }}
     {{- include "compositions.syncNowSteps" . | nindent 4 }}
     {{- include "compositions.deleteRightSteps" . | nindent 4 }}
     - name: fleet
@@ -265,6 +267,7 @@ spec:
       filter: '{count: ([ .fleet.items[]? ] | length), versions: [ .fleet.items[]? | ((.metadata.labels // {})["krateo.io/composition-version"] // "") ]}'
   filter: >
     {{- include "portal.accessAnswerDefs" . | nindent 4 }}
+    {{- include "portal.raisePageDefs" . | nindent 4 }}
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "portal.placementDefs" . | nindent 4 }}
     {{- include "portal.readyReasonDefs" . | nindent 4 }}
@@ -546,7 +549,8 @@ spec:
              composition's name, namespace and kind, and the name of the cluster it runs on when that is not this platform (words for the description, never a path); service-desk-page's request-raise-context reads the composition itself, as the caller. */}}
         support: (((.supportKindError // null) | if . == null then [] elif type == "array" then . else [.] end) as $se
           | ($se | map(if type == "object" then ((.code // 0) == 404 or ((.message // "") | tostring | test("404|not found|could not find"; "i"))) else (tostring | test("404|not found|could not find"; "i")) end) | any) as $gone
-          | { served: (($gone | not) and (((.supportKind // null) | type) != "object" or ((.supportKind.resources // null) | type) != "array" or ([ .supportKind.resources[] | select((.kind // "") == "ZendeskRequest") ] | length) > 0)),
+          | raisePageGone(.raisePage; .raisePageError; accessVerdict(.maySupport) == true) as $noPage
+          | { served: (($gone | not) and ($noPage | not) and (((.supportKind // null) | type) != "object" or ((.supportKind.resources // null) | type) != "array" or ([ .supportKind.resources[] | select((.kind // "") == "ZendeskRequest") ] | length) > 0)),
               allowed: accessVerdict(.maySupport) }),
         supportHref: ("/service-desk/new?compositionName=" + ($cn | @uri) + "&compositionNamespace=" + ($cns | @uri)
           + "&compositionApiVersion=" + (($d.apiVersion // "") | @uri) + "&compositionKind=" + (($d.kind // "") | @uri)

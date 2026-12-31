@@ -231,7 +231,7 @@ spec:
       copy:
         - id: copy-address
           type: copy
-          text: "/request-access"
+          text: "{portalAddress}/public/request-access"
           successMessage: Address copied.
           successMessageKey: app.access-requests.request-address.copied
   resourcesRefs:
@@ -1015,7 +1015,7 @@ metadata:
 spec:
   keyExtras: [q, status]
   widgetData:
-    text: "/request-access"
+    text: "{portalAddress}/public/request-access"
     code: true
   resourcesRefs:
     items: []

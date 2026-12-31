@@ -20,8 +20,10 @@ spec:
     {{/* ("spec.widgetData.name: Required value") and the whole portal composition wedges (ReconcileError). */}}
     name: q
     queryParam: q
-    placeholder: Search blueprints · press Enter
-    placeholderKey: app.blueprints.toolbar.search-placeholder
+    {{/* Filters as you type (Input `commitWhileTyping`: 300 ms after the last key, at once on Enter or clear). */}}
+    commitWhileTyping: true
+    placeholder: Search blueprints
+    placeholderKey: app.blueprints.toolbar.search-placeholder-live
     allowClear: true
     size: middle
   resourcesRefs:

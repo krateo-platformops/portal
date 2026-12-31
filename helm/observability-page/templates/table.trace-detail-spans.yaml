@@ -49,15 +49,18 @@ spec:
     columns:
     - valueKey: span
       title: Span
+      titleKey: app.observability.columns.span
     - valueKey: timeline
       title: Timeline
+      titleKey: app.observability.trace-spans.timeline
       minWidth: 240
     - valueKey: status
       title: Status
+      titleKey: app.observability.columns.status
     dataSource: []
   widgetDataTemplate:
   - forPath: columns
-    expression: '${ {{ include "obs.traces.format" . }} (.spans // []) as $s | [ {valueKey:"span",title:"Span"}, ({valueKey:"timeline",title:"Timeline",minWidth:240} + (if ($s | length) == 0 then {} else (([ $s[] | .startUs ] | min) as $t0 | ([ $s[] | .startUs + (.durationNs / 1000) ] | max) as $t1 | {rulerStart:"0", rulerEnd:((($t1 - $t0) * 1000) | traceDuration)}) end)), {valueKey:"status",title:"Status"} ] }'
+    expression: '${ {{ include "obs.traces.format" . }} (.spans // []) as $s | [ {valueKey:"span",title:"Span",titleKey:"app.observability.columns.span"}, ({valueKey:"timeline",title:"Timeline",titleKey:"app.observability.trace-spans.timeline",minWidth:240} + (if ($s | length) == 0 then {} else (([ $s[] | .startUs ] | min) as $t0 | ([ $s[] | .startUs + (.durationNs / 1000) ] | max) as $t1 | {rulerStart:"0", rulerEnd:((($t1 - $t0) * 1000) | traceDuration)}) end)), {valueKey:"status",title:"Status",titleKey:"app.observability.columns.status"} ] }'
   - forPath: dataSource
     expression: '${ {{ include "obs.traces.format" . }} def pct: (. * 100 | . * 100 | round / 100) | if . < 0 then 0 elif . > 100 then 100 else . end; (.spans // []) as $s | (([ $s[] | .startUs ] | min) // 0) as $t0 | (([ $s[] | .startUs + (.durationNs / 1000) ] | max) // 0) as $t1 | ($t1 - $t0) as $len | (reduce $s[] as $x ({}; .[$x.spanId] = $x.parentId)) as $par | [ $s[] | ([ limit(64; .spanId | recurse(($par[.] // "") | select(. != "" and $par[.] != null))) ] | length - 1) as $depth | (((if (.httpStatus // "") == "" then [] else [.httpStatus] end) + (if .status == "Error" then ["error"] else [] end)) | join(" · ")) as $st | (.durationNs | traceDuration) as $dur | [ ({valueKey:"span",kind:"jsonSchemaType",type:"string",stringValue:.span,secondaryText:(if .service == "" then "—" else .service end)} + (if $depth > 0 then {indent:$depth} else {} end)), {valueKey:"timeline",kind:"span",offsetPercent:(if $len > 0 then ((.startUs - $t0) / $len | pct) else 0 end),widthPercent:(if $len > 0 then ((.durationNs / 1000) / $len | pct) else 100 end),color:(if .status == "Error" then "red" else "gray" end),stringValue:$dur,tooltip:("starts at " + (((.startUs - $t0) * 1000) | traceDuration) + ", lasts " + $dur)}, (if .status == "Error" then {valueKey:"status",kind:"tag",stringValue:$st,color:"red"} + (if (.message // "") != "" then {tooltip:.message} else {} end) else {valueKey:"status",kind:"jsonSchemaType",type:"string",stringValue:(if $st == "" then "—" else $st end)} end) ] ] }'
   resourcesRefs:

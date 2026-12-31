@@ -1,0 +1,33 @@
+{{/* The word "Origin" and its two chips (?origin=), on one line that wraps. Drawn only while there is a request list. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: service-desk-origin-row
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [state, range, view, q, origin]
+  widgetData:
+    allowedResources:
+    - paragraphs
+    - listies
+    gap: small
+    align: center
+    items:
+    - resourceRefId: service-desk-origin-label
+    - resourceRefId: service-desk-origin-chips
+  resourcesRefs:
+    items:
+    - id: service-desk-origin-label
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: service-desk-origin-label
+      namespace: {{ $.Values.namespace }}
+      resource: paragraphs
+      verb: GET
+    - id: service-desk-origin-chips
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: service-desk-origin-chips
+      namespace: {{ $.Values.namespace }}
+      resource: listies
+      verb: GET

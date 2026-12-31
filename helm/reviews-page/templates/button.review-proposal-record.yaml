@@ -21,6 +21,8 @@ spec:
     tooltipKey: app.reviews.record.tooltip
     type: default
     icon: fa-code-pull-request
+    disabledReason: You don’t have permission to decide on proposals.
+    disabledReasonKey: app.reviews.decide.denied
     clickActionId: record
     actions:
       rest:
@@ -35,6 +37,8 @@ spec:
           verify: '${ . as $in | [ ($in.json.spec // {}) | paths((type != "object" and type != "array") or . == []) ] | all(. as $p | (($in.response.spec // {}) | getpath($p)) == ($in.json.spec | getpath($p))) }'
           payload: {}
   widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ .decideDenied == true }'
     - forPath: actions.rest[0].payload
       expression: '${ { spec: { decision: { phase: "PrOpen", claim: (.claimName // "") } } } }'
   resourcesRefs:

@@ -41,6 +41,13 @@
      "Mine" is a convenience view and never a permission. The username comes from snowplow
      (identityContext on every widget reading this), never from the browser.
 
+     EVERY REQUEST OF THE ORGANISATION, for whoever may list its request list (_request-list.tpl): the same rows plus those only the service desk
+     knows. With no list object to read, nothing below differs from a page without them.
+     mergedRows  : the rows with their origin and their route ("" = no page here); cards carry the same. Only with a list.
+     originChips : This portal · Other (?origin=), counted over the view's other filters.
+     listNotes   : one sentence per list that was never read, could not be refreshed, or is cut to the requests that changed last.
+     scopeNotes  : what a list holds, one per organisation, under the rows.
+
      THE STATE OF EACH REQUEST, its label and its colour come from _zendesk.tpl, shared with the
      request page, and are read from condition status and reason only. */}}
 apiVersion: templates.krateo.io/v1
@@ -65,12 +72,54 @@ spec:
         namespaceFrom: .metadata.namespace
       continueOnError: true
       errorKey: requestsError
+    {{/* The lists, one per organisation (_request-list.tpl). Filtered by the caller's `list` on THEIR OWN resource: a right on zendeskrequests does not
+         show a list. A cluster that does not serve the kind answers 404, and the page is then as without them; snowplow stores that answer from 1.12.98 on
+         (this chart's floor), so a page without the kind is not read anew at every visit. */}}
+    - name: lists
+      path: /apis/{{ include "servicedesk.requestListAPIVersion" . }}/{{ include "servicedesk.requestListPlural" . }}
+      verb: GET
+      userAccessFilter:
+        verb: list
+        group: {{ include "servicedesk.zendeskGroup" . }}
+        resource: {{ include "servicedesk.requestListPlural" . }}
+        namespaceFrom: .metadata.namespace
+      continueOnError: true
+      errorKey: listsError
+    {{/* ONLY FOR A FAILED READ OF THE LISTS: may this person read them at all? Someone with a clear NO sees the page as without lists, with no
+         sentence. The namespaces asked about are those of the requests the caller sees and of the desks they may raise in (`desks`), so a person
+         who never raised anything is asked about too. */}}
+    - name: desks
+      dependsOn:
+        name: lists
+        iterator: '[ select(.listsError != null and ([ .listsError | if type == "array" then .[] else . end | objects | .code ] | any(. == 404 or . == 403) | not)) ]'
+      path: /apis/{{ include "servicedesk.zendeskConfigurationAPIVersion" . }}/zendeskrequestconfigurations
+      verb: GET
+      userAccessFilter:
+        verb: list
+        group: {{ include "servicedesk.zendeskGroup" . }}
+        resource: zendeskrequestconfigurations
+        namespaceFrom: .metadata.namespace
+      continueOnError: true
+      errorKey: desksError
+    - name: mayReadLists
+      dependsOn:
+        name: desks
+        iterator: '[ select(.listsError != null and ([ .listsError | if type == "array" then .[] else . end | objects | .code ] | any(. == 404 or . == 403) | not)) | (((.requests | objects | .items) // []) + [ .desks // empty | [ . ] | flatten | .[] | objects | (.items // [])[] ]) | [ .[] | objects | .metadata.namespace | strings ] | unique | .[] ] | map({ namespace: . })'
+      continueOnError: true
+      errorKey: mayReadListsError
+      access:
+        verb: list
+        group: {{ include "servicedesk.zendeskGroup" . | quote }}
+        resource: {{ include "servicedesk.requestListPlural" . }}
+        namespace: ${ .namespace }
   {{/* Literal `|` block: the filter carries `#` comments, which a folded block would join into one
        line and so comment out the rest of the program. */}}
   filter: |
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "servicedesk.requestDefs" . | nindent 4 }}
     {{- include "portal.tileDefs" . | nindent 4 }}
+    {{- include "servicedesk.listDefs" . | nindent 4 }}
+    {{- include "portal.accessAnswerDefs" . | nindent 4 }}
     def cap($n): if length > $n then (.[0:($n - 1)] + "…") else . end;
     def n($k; $one; $many): ($k | tostring) + " " + (if $k == 1 then $one else $many end);
     def andjoin: if length <= 1 then (.[0] // "") elif length == 2 then (.[0] + " and " + .[1]) else ((.[0:-1] | join(", ")) + " and " + .[-1]) end;
@@ -82,16 +131,16 @@ spec:
     # every request someone has to act on (needsSomeone: the red card mark);
     # Mine is every request the caller raised, whatever its status.
     def chips: [
-      { key: "active", label: "Active", labelKey: "app.service-desk.chip-active.label", noun: "active requests" },
-      { key: "all", label: "All", labelKey: "app.service-desk.chip-all.label", noun: "requests" },
-      { key: "new", label: "New", labelKey: "app.service-desk.chip-new.label", noun: "new requests" },
-      { key: "open", label: "Open", labelKey: "app.service-desk.chip-open.label", noun: "open requests" },
-      { key: "pending", label: "Pending", labelKey: "app.service-desk.chip-pending.label", noun: "pending requests" },
-      { key: "hold", label: "On-hold", labelKey: "app.service-desk.chip-hold.label", noun: "requests on hold" },
-      { key: "solved", label: "Solved", labelKey: "app.service-desk.chip-solved.label", noun: "solved requests" },
-      { key: "closed", label: "Closed", labelKey: "app.service-desk.chip-closed.label", noun: "closed requests" },
-      { key: "attention", label: "Need attention", labelKey: "app.service-desk.chip-attention.label", noun: "requests that need attention" },
-      { key: "mine", label: "Mine", labelKey: "app.service-desk.chip-mine.label", noun: "requests you raised" } ];
+      { key: "active", label: "Active", labelKey: "app.service-desk.chip-active.label", noun: "active requests", group: "work" },
+      { key: "new", label: "New", labelKey: "app.service-desk.chip-new.label", noun: "new requests", group: "work" },
+      { key: "open", label: "Open", labelKey: "app.service-desk.chip-open.label", noun: "open requests", group: "work" },
+      { key: "pending", label: "Pending", labelKey: "app.service-desk.chip-pending.label", noun: "pending requests", group: "work" },
+      { key: "hold", label: "On-hold", labelKey: "app.service-desk.chip-hold.label", noun: "requests on hold", group: "work" },
+      { key: "attention", label: "Need attention", labelKey: "app.service-desk.chip-attention.label", noun: "requests that need attention", group: "work" },
+      { key: "solved", label: "Solved", labelKey: "app.service-desk.chip-solved.label", noun: "solved requests", group: "done" },
+      { key: "closed", label: "Closed", labelKey: "app.service-desk.chip-closed.label", noun: "closed requests", group: "done" },
+      { key: "all", label: "All", labelKey: "app.service-desk.chip-all.label", noun: "requests", group: "whose" },
+      { key: "mine", label: "Mine", labelKey: "app.service-desk.chip-mine.label", noun: "requests you raised", group: "whose" } ];
     # A request with no Zendesk status yet (filing, refused, held, an unknown reason) is Active and
     # All, and under no status chip: it has no status to be filed under.
     def inChip($k; $me):
@@ -121,6 +170,24 @@ spec:
     | ($failed and (($codes | index(404)) != null or ($err | test("404|not found|could not find|no matches for"; "i")))) as $absent
     | ($failed and ($absent | not) and (($codes | index(403)) != null or ($err | test("403|forbidden"; "i")))) as $denied
     | ((.username // "") | labelslug) as $me
+    | ((.lists // {}) | if type == "object" then (.items // []) else [] end | if type == "array" then . else [] end | map(select(type == "object")) | sort_by(listOrg)) as $listObjs
+    | ((.listsError // null) | errtext) as $listsErr
+    | ([ (.listsError // null) | if type == "array" then .[] else . end | objects | .code // empty ]) as $listsCodes
+    # A 404 is the kind not installed and a 403 a reader without the right: nothing to say. Any other failure (a timeout, a 5xx) is a list that was
+    # not read, unless the check of the right answered a clear NO for every place this person could have one. No answer is not a no.
+    # The status code decides where there is one: a server error's words may hold "not found" (a conversion webhook's service, seen on a real
+    # apiserver), and that is still a list that was not read. The words are read only for a failure with no code.
+    | ($listsErr != "" and ((if ($listsCodes | length) > 0 then (($listsCodes | index(404)) != null or ($listsCodes | index(403)) != null)
+                             else ($listsErr | test("404|403|forbidden|not found|could not find|no matches for"; "i")) end) | not)) as $readFailed
+    | ([ (((.requests | objects | .items) // []) + [ .desks // empty | [ . ] | flatten | .[] | objects | (.items // [])[] ])[] | objects | (.metadata | obj).namespace | str | select(. != "") ] | unique) as $places
+    | ([ accessAnswers(.mayReadLists)[] | select(.allowed == false) | .namespace ]) as $refused
+    | ($places - $refused) as $mayPlaces
+    | ($readFailed and (($places | length) == 0 or ($mayPlaces | length) > 0)) as $listsUnreadable
+    | ($listObjs | length > 0) as $hasLists
+    | ((.origin // "") | str | ascii_downcase | if $hasLists and IN("portal", "other") then . else "" end) as $originSel
+    # Something the service desk may hold is not in these rows.
+    | ($listsUnreadable or ([ $listObjs[] | select(listState != "ok") ] | length > 0)) as $unread
+    | ($listObjs | listRows($items)) as $listRows
     # The default state is the view's: Active on the Summary, All on the Full list (?view=table shows
     # everything unless a state was picked). A route leaves its view's default out of the URL.
     | ((.view // "") | str | . == "table") as $tableView
@@ -140,7 +207,8 @@ spec:
         ([ (if $st != (if $table then "all" else "active" end) then "state=" + ($st | @uri) else empty end),
            (if $rng != "7d" then "range=" + $rng else empty end),
            (if $table then "view=table" else empty end),
-           (if $qRaw != "" then "q=" + ($qRaw | @uri) else empty end) ] | join("&")) as $qs
+           (if $qRaw != "" then "q=" + ($qRaw | @uri) else empty end),
+           (if $originSel != "" then "origin=" + $originSel else empty end) ] | join("&")) as $qs
         | "/service-desk" + (if $qs == "" then "" else "?" + $qs end);
       .
     | ((.range // "") | str | if IN("24h", "7d", "30d") then . else "7d" end) as $range
@@ -161,9 +229,12 @@ spec:
       .
     | ([ (chips + [ { key: "resolved", label: "Solved or closed", labelKey: "", noun: "requests solved or closed in the range" } ])[] | select(.key == $sel) ] | .[0]) as $chip
     | ($chip != null) as $valid
-    | ([ $items[] | select(type == "object") | requestView
+    | ([ (($items[] | select(type == "object") | requestView), $listRows[])
          | . + { sortKey: (if .updated != "" then .updated elif .created != "" then .created else .portalCreated end) } ]
-       | sort_by(.sortKey) | reverse) as $allRows
+       | sort_by(.sortKey) | reverse) as $everyRow
+    | def originOf: if .source == "list" then .origin else "portal" end;
+      def originWord($o): if $o == "portal" then { label: "This portal", labelKey: "app.service-desk.origin.portal" } else { label: "Other", labelKey: "app.service-desk.origin.other" } end;
+      ($everyRow | map(select($originSel == "" or originOf == $originSel))) as $allRows
     | ($allRows | map(select($q == "" or ([ .subject, .description, .id, .kindText, .label, .raisedBy, .name ] | map(tostring | ascii_downcase) | any(contains($q)))))) as $rows
     | ($rows | length) as $total
     | (chips | map(.key as $k | { key: $k, value: ([ $rows[] | select(inview($k)) ] | length) }) | from_entries) as $counts
@@ -175,7 +246,7 @@ spec:
     | ($down | map(. as $o | if ([ $down[] | select(.namespace == $o.namespace) ] | length) > 1 and $o.name != "" then ($o.namespace + " (" + $o.name + ")") else $o.namespace end)) as $downLabels
     | (if $failed then
          "The service-desk queue could not be read (" + $cause + "). Explain what that error means and what an administrator has to fix."
-       elif ($allRows | length) == 0 then
+       elif ($allRows | length) == 0 and ($unread | not) and $originSel == "" then
          "I have no service desk requests yet. Explain what the service desk on this platform can be asked for, and what a good request includes."
        else
          "Go through my organization’s service desk requests"
@@ -198,7 +269,43 @@ spec:
            { t: $t, series: "Solved", v: ([ $solvedAt[] | select(. >= $start) | ((. - $start) / $b.size | floor) | select(. == $i) ] | length) } ]) as $trend
     | ([ $rows[] | select(inChip("active"; $me)) ]) as $active
     | ([ "urgent", "high", "normal", "low" ] | map(. as $p | { key: $p, count: ([ $active[] | select(.priority == $p) ] | length) })) as $prio
+    # The service desk's own requests may have no priority. With a list they are a last row, so the bars add up to the active requests.
+    | def noPriority: { label: "No priority", labelKey: "app.service-desk.priority-none.label" };
+      ($prio + (if $hasLists then [ { key: "none", count: ([ $active[] | select(.priority == "") ] | length) } ] else [] end)) as $prio
     | (([ $prio[].count ] | max) // 0) as $prioMax
+    | def matches: $q == "" or ([ .subject, .description, .id, .kindText, .label, .raisedBy, .name ] | map(tostring | ascii_downcase) | any(contains($q)));
+      ($listsUnreadable or ([ $listObjs[] | select(listState == "not-checked") ] | length > 0)) as $otherUnknown
+    | ([ "portal", "other" ] | map({ key: . } + originWord(.))
+       | map(. as $o
+             | (if $originSel == $o.key then "" else $o.key end) as $next
+             | ([ (if $sel != (if $tableView then "all" else "active" end) then "state=" + ($sel | @uri) else empty end),
+                  (if $range != "7d" then "range=" + $range else empty end),
+                  (if $tableView then "view=table" else empty end),
+                  (if $qRaw != "" then "q=" + ($qRaw | @uri) else empty end),
+                  (if $next != "" then "origin=" + $next else empty end) ] | join("&")) as $qs
+             | { label: $o.label, labelKey: $o.labelKey, active: ($originSel == $o.key), route: ("/service-desk" + (if $qs == "" then "" else "?" + $qs end)) }
+               # A number that would leave out a list that was not read is not shown.
+               + (if $o.key == "other" and $otherUnknown then {}
+                  else { count: ([ $everyRow[] | select(originOf == $o.key and matches and $valid and inview($sel)) ] | length) } end))) as $originChips
+    # The sentences, one per list and case, each naming its organisation. A list that could not be read at all is named by the namespaces
+    # whose requests the caller sees: there is no object to take a name from.
+    | ((if $listsUnreadable then
+          ($mayPlaces
+           | map({ textKey: "app.service-desk.list.unreadable", text: (. + ": the list couldn’t be read."), textParams: { organization: . } }))
+        else [] end)
+       + [ $listObjs[] | listOrg as $org | listState as $st | (listReady.lastTransitionTime | mom) as $when
+           | if $st == "not-checked" then { textKey: "app.service-desk.list.not-checked", text: ($org + ": the list hasn’t been read yet."), textParams: { organization: $org } }
+             elif $st == "stale" and $when != "" then { textKey: "app.service-desk.list.stale-since", text: ($org + ": the list couldn’t be refreshed since " + $when + ". It shows the last list that could be read."), textParams: { organization: $org, when: $when } }
+             elif $st == "stale" then { textKey: "app.service-desk.list.stale", text: ($org + ": the list couldn’t be refreshed. It shows the last list that could be read."), textParams: { organization: $org } }
+             else empty end ]
+       # Cut to the requests that changed last: how many of how many, or only how many when the service desk did not say.
+       + [ $listObjs[] | select(listState != "not-checked" and .status.truncated == true) | listOrg as $org | (.status.items | length) as $shownCount | .status.total as $held
+           | n($shownCount; "request"; "requests") as $some
+           | if ($held | type) == "number" and $held > $shownCount
+             then { textKey: "app.service-desk.list.recent-of", text: ($org + ": showing the " + $some + " that changed last, of " + ($held | tostring) + ". An older request can be missing here, even if it is still open. The figures count only what is shown."), textParams: { organization: $org, shown: $shownCount, total: $held } }
+             else { textKey: "app.service-desk.list.recent-some", text: ($org + ": showing the " + $some + " that changed last. The service desk holds more. An older request can be missing here, even if it is still open. The figures count only what is shown."), textParams: { organization: $org, shown: $shownCount } } end ]) as $listNotes
+    | ([ $listObjs[] | select(listState != "not-checked") | listOrg as $org
+         | { textKey: "{{ include "portal.tenancyKey" (list . "app.service-desk.list.scope-note") }}", text: ($org + ": {{ include "portal.tenancyText" (list . "the list shows the requests the tenant’s support contact can read in the service desk. Names aren’t included." "the list shows the requests the organization’s support contact can read in the service desk. Names aren’t included.") }}"), textParams: { organization: $org } } ]) as $scopeNotes
     | {
         failed: $failed,
         absent: $absent,
@@ -209,7 +316,7 @@ spec:
         # raise page says why (the decided design).
         showRaise: ($absent | not),
         {{/* True only for an empty queue nobody has filtered or searched: the one case that offers "Raise a request". */}}
-        firstRun: ($total == 0 and ($failed | not) and $q == ""),
+        firstRun: ($total == 0 and ($failed | not) and $q == "" and ($unread | not) and $originSel == ""),
         unavailable: (if $absent then
                         { kind: "absent", status: "info", title: "Requests can’t be raised on this platform",
                           subTitle: "No service desk is connected to this platform. Ask your platform administrator to connect one, or use the support address your organization gave you." }
@@ -229,7 +336,7 @@ spec:
         state: $sel,
         q: $qRaw,
         stateValid: $valid,
-        chips: (chips | map({ label: .label, labelKey: .labelKey, count: ($counts[.key] // 0), active: (.key == $sel), route: href(.key; $range; $tableView) })),
+        chips: (chips | map({ group: .group, label: .label, labelKey: .labelKey, count: ($counts[.key] // 0), active: (.key == $sel), route: href(.key; $range; $tableView) })),
         unreachable: (if ($downLabels | length) == 0 then { show: false, titleParams: {} }
                       else { show: true,
                              titleParams: { count: ($downLabels | length), first: ($downLabels[0:-1] | join(", ")), last: ($downLabels | last) } } end),
@@ -256,6 +363,8 @@ spec:
         {{/* The same sentence by catalog key: which case it is, and the values inside it. */}}
         emptyKind: (if $failed or ($shown | length) > 0 then ""
                     elif ($valid | not) then "invalid"
+                    elif $unread and $originSel != "portal" and ($total == 0 or ($sel | IN("mine", "attention") | not)) then "unread"
+                    elif $originSel != "" and $total == 0 and $q == "" then "origin"
                     elif $q != "" and $total == 0 then "search"
                     elif $total == 0 then "none"
                     elif $sel == "active" then (if $total == 1 then "active-one" else "active-all" end)
@@ -264,7 +373,7 @@ spec:
                     elif $sel == "attention" then "attention"
                     elif $total == 1 then "status-one" else "status-many" end),
         emptyParams: { q: ($qRaw | cap(80)), range: $range, status: ($chip.label // ""), total: $total },
-        askHref: ("/service-desk?" + (if $valid and $sel != "active" then "state=" + $sel + "&" else "" end) + "ask=" + ($prompt | @uri)),
+        askHref: ("/service-desk?" + (if $valid and $sel != "active" then "state=" + $sel + "&" else "" end) + (if $originSel != "" then "origin=" + $originSel + "&" else "" end) + "ask=" + ($prompt | @uri)),
         range: $range,
         rangeText: $rangeText,
         view: (if $tableView then "table" else "" end),
@@ -306,12 +415,39 @@ spec:
         byStatus: ([ $rows[] | { label, labelKey } ] | group_by(.label) | map({ status: .[0].label, statusKey: .[0].labelKey, count: length }) | sort_by(-.count, .status)),
         trend: $trend,
         trendUnit: $b.unit,
-        byPriority: [ $prio[] | select(.count > 0) | { name: ({ urgent: "Urgent", high: "High", normal: "Normal", low: "Low" }[.key]), nameKey: ({ urgent: "app.service-desk.priority-urgent.label", high: "app.service-desk.priority-high.label", normal: "app.service-desk.priority-normal.label", low: "app.service-desk.priority-low.label" }[.key]), count: (.count | tostring),
-                      percent: (if $prioMax > 0 then (.count * 100 / $prioMax | floor) else 0 end), tone: .key } ],
+        byPriority: [ $prio[] | select(.count > 0) | { name: (if .key == "none" then noPriority.label else { urgent: "Urgent", high: "High", normal: "Normal", low: "Low" }[.key] end), nameKey: ({ urgent: "app.service-desk.priority-urgent.label", high: "app.service-desk.priority-high.label", normal: "app.service-desk.priority-normal.label", low: "app.service-desk.priority-low.label" }[.key] // noPriority.labelKey), count: (.count | tostring),
+                      percent: (if $prioMax > 0 then (.count * 100 / $prioMax | floor) else 0 end), tone: (if .key == "none" then "low" else .key end) } ],
         # The requests Zendesk is waiting on someone here for, the longest-waiting first.
         waiting: ([ $rows[] | select(.zendeskStatus == "pending") ] | sort_by(.sortKey) | .[0:5]
                   | map({ name: (.subject | cap(80)), why: ((if .id != "" then "#" + .id + " · " else "" end) + "waiting since " + ((.sortKey | utcstamp) | if . == "" then "unknown" else . end)),
                           whyKey: "app.service-desk.waiting.why",
                           whyParams: { hasNumber: (if .id != "" then "yes" else "no" end), number: .id, hasWhen: (if (.sortKey | mom) != "" then "yes" else "no" end), when: (.sortKey | mom) },
-                          href: ("/service-desk/" + .namespace + "/" + .name) }))
+                          href: (if .source == "list" then "" else "/service-desk/" + .namespace + "/" + .name end) }))
       }
+      # Nothing about lists is added when there is none and none failed to be read: the page is then as without them.
+      + (if $hasLists or $listsUnreadable then { hasLists: $hasLists, originChips: (if $hasLists then $originChips else [] end), listNotes: $listNotes, scopeNotes: $scopeNotes } else {} end)
+      | if .emptyKind == "unread" then
+          . + { emptyTitle: "Not all requests can be shown right now", emptyTitleKey: "app.service-desk.empty-unread.title",
+                emptyText: "Some of them couldn’t be read. Try again in a few minutes.", emptyTextKey: "app.service-desk.empty-unread.body" }
+        elif .emptyKind == "origin" then
+          . + { emptyTitle: "No request has this origin.", emptyTitleKey: "app.service-desk.empty-origin.title",
+                emptyText: "Select the origin again to see every request.", emptyTextKey: "app.service-desk.empty-origin.body" }
+        else . end
+      | if $hasLists | not then . else
+          # The merged table's and cards' own fields, in the order of the rows in view.
+          .mergedRows = [ $shown[] | originOf as $o
+            | { name, namespace, subject, label, labelKey, color, priorityText, priorityKey, id, raisedBy, sortKey,
+                word: (.zendeskStatus != "" and .statusCode == ""),
+                originText: originWord($o).label, originKey: originWord($o).labelKey,
+                route: (if .source == "list" then "" else "/service-desk/" + .namespace + "/" + .name end) } ]
+          | .cards = [ range(0; $shown | length) as $i | $shown[$i] as $row | ($row | originOf) as $o | .cards[$i] as $card
+            | $card + { lineKey: "app.service-desk.cards.line-optional",
+                lineParams: ($card.lineParams + { hasKind: (if $row.kind != "" then "yes" else "no" end), hasPriority: (if $row.priority != "" then "yes" else "no" end) }),
+                route: (if $row.source == "list" then "" else "/service-desk/" + $row.namespace + "/" + $row.name end),
+                cta: (if $row.source == "list" then "" else "Open request" end), ctaKey: (if $row.source == "list" then "" else "app.service-desk.cards.open" end),
+                originText: (if $o == "other" then originWord($o).label else "" end), originKey: (if $o == "other" then originWord($o).labelKey else "" end) }
+            + (if $row.source == "list" then
+                 {{/* The same line without the dashes: a request only the list holds has no kind, and may have no priority. */}}
+                 { line: ($card.line | sub(" · —( · — [a-z]+)?"; "")) }
+               else {} end) ]
+        end

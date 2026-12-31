@@ -21,11 +21,11 @@
       "app.incidents.delete.confirm-alert"
     ],
     "Button/incident-rem-apply actions": [
-      "app.incidents.apply.refused-help",
+      "app.incidents.apply.refused-help-permission",
       "app.incidents.apply.refused-sentence"
     ],
     "Button/incident-rem-apply-stale-btn actions": [
-      "app.incidents.apply.refused-help",
+      "app.incidents.apply.refused-help-permission",
       "app.incidents.apply.refused-sentence"
     ],
     "Button/incident-rem-run-apply actions": [
@@ -269,9 +269,9 @@
     "Alert/incidents-read-failed": {
       "description": "app.incidents.read-failed.description",
       "details": [
-        "app.incidents.read-failed.denied",
-        "app.incidents.read-failed.unexpected",
-        "app.incidents.read-failed.unreachable"
+        "app.incidents.read-failed.denied-code",
+        "app.incidents.read-failed.unexpected-code",
+        "app.incidents.read-failed.unreachable-code"
       ],
       "title": "app.incidents.read-failed.title"
     },
@@ -436,7 +436,7 @@
       "markdown": "app.incidents.next.applied"
     },
     "Markdown/incident-next-step-apply": {
-      "markdown": "app.incidents.next.apply"
+      "markdown": "app.incidents.next.apply-step"
     },
     "Markdown/incident-next-step-by-person": {
       "markdown": "app.incidents.next.by-person"

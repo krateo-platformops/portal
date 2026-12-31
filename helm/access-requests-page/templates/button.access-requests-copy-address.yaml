@@ -19,7 +19,7 @@ spec:
       copy:
         - id: copy-address
           type: copy
-          text: {{ (dig "publicRequestAddress" "" $.Values.AsMap) | default "/request-access" | quote }}
+          text: {{ (dig "publicRequestAddress" "" $.Values.AsMap) | default "{portalAddress}/public/request-access" | quote }}
           successMessage: Address copied.
           successMessageKey: app.access-requests.request-address.copied
   resourcesRefs:

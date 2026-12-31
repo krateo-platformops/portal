@@ -23,7 +23,7 @@ spec:
       - resourceRefId: cluster-detail-retire
   widgetDataTemplate:
     - forPath: items
-      expression: '${ if ((.found // false) and (.may.retire != false)) then [ { resourceRefId: "cluster-detail-retire" } ] else [] end }'
+      expression: '${ if ((.found // false) and ((.may.retire != false) or (.denied.retire == true))) then [ { resourceRefId: "cluster-detail-retire" } ] else [] end }'
   resourcesRefs:
     items:
       - id: cluster-detail-retire

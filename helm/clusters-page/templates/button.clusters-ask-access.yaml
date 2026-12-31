@@ -1,0 +1,23 @@
+{{/* The way to ask for the clusters a person cannot see, under the notice that says so: the service desk's Raise a request form. Not drawn when that page is not in the caller's menu. */}}
+kind: Button
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: clusters-ask-access
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [health, q, view]
+  widgetData:
+    label: Request access
+    labelKey: app.clusters.ask-access.label
+    size: middle
+    type: default
+    clickActionId: request-access
+    actions:
+      navigate:
+        - id: request-access
+          type: navigate
+          path: /service-desk/new
+  resourcesRefs:
+    items: []

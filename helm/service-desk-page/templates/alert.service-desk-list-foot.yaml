@@ -1,0 +1,32 @@
+{{/* One box with one line per sentence of zendesk-requests `.scopeNotes`, however many organisations there are: the first is the title, the others
+     its rows. Drawn only when there is at least one. */}}
+kind: Alert
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: service-desk-list-foot
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [state, range, view, q, origin]
+  identityContext:
+    - username
+  apiRef:
+    name: zendesk-requests
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: ""
+    type: info
+    showIcon: true
+    compact: true
+  widgetDataTemplate:
+    - forPath: title
+      expression: '${ (.scopeNotes[0].text // "") }'
+    - forPath: titleKey
+      expression: '${ (.scopeNotes[0].textKey // "") }'
+    - forPath: titleParams
+      expression: '${ (.scopeNotes[0].textParams // {}) }'
+    - forPath: rowItems
+      expression: '${ [ (.scopeNotes // [])[1:][] | { text, textKey, textParams } ] }'
+  resourcesRefs:
+    items: []

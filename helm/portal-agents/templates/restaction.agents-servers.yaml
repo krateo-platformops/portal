@@ -296,7 +296,7 @@ spec:
         emptyText: (if $serversDenied then "The tool servers could not be read (" + $err.servers.why + "), so nothing on this tab counts them."
                     elif ($rowsOK | length) == 0 then "There is no tool server you can read."
                     else ({ attention: "No tool server needs attention.", healthy: "No tool server is healthy.", accepted: "No tool server is Accepted.",
-                            notaccepted: "No tool server is NotAccepted.", advisory: "No tool server has an advisory.", all: "There is no tool server you can read." }[$grp]) end),
+                            notaccepted: "Every tool server is accepted.", advisory: "No tool server has an advisory.", all: "There is no tool server you can read." }[$grp]) end),
         byState: ( [ { state: "Healthy", count: ($healthy | length) },
                      { state: "Advisory", count: ([ $attention[] | select(.tone == "warn") ] | length) },
                      { state: "NotAccepted", count: ([ $attention[] | select(.tone == "bad") ] | length) } ] | map(select(.count > 0)) ),
@@ -331,9 +331,6 @@ spec:
         # calls anything".
         matrixCols:    ( if ($agentsDenied or (($matrixCols | length) == 0)) then [] else $matrixCols end ),
         matrixRows:    ( if $agentsDenied then [] else $matrixRows end ),
-        matrixLegend:  ( if $agentsDenied
-                         then "Agent bindings are not readable - the Agent list did not answer, so this matrix is empty rather than sparse."
-                         else ( "Each cell is the number of tools that agent binds on that server."
-                                + ( if $anyHitl then "  ! some of them are gated by requireApproval and pause for a human." else "" end )
-                                + ( if $anyUndisc then "  ? at least one bound name is not in the server's discovered list, which is not automatically a fault - a deliberate compatibility binding looks the same." else "" end ) ) end ),
+        # The facts of the legend, as arguments of the catalog's sentence (app.agents.servers-matrix.legend).
+        matrixLegendParams: { state: (if $agentsDenied then "unreadable" else "ok" end), reason: "other", hitl: (if $anyHitl then "yes" else "no" end), undisc: (if $anyUndisc then "yes" else "no" end) },
         consumerCount: ( if $agentsDenied then null else ([ $bindings[].agent ] | unique | length) end ) }

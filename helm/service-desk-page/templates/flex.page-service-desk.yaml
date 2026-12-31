@@ -42,12 +42,12 @@ metadata:
     "krateo.io/nav-order": "40"
     "krateo.io/nav-path": "/service-desk"
     "krateo.io/scope-ignored": "true"
-    "krateo.io/filter-keys": "state,range,view,q"
+    "krateo.io/filter-keys": "state,range,view,q,origin"
     "krateo.io/verbose": "true"
 spec:
   {{/* The extras keys that partition this widget's cache cell: which child is drawn depends on
        the ?state= chip. */}}
-  keyExtras: [state, range, view, q]
+  keyExtras: [state, range, view, q, origin]
   identityContext:
     - username
   apiRef:
@@ -76,7 +76,9 @@ spec:
         + (if (.failed // false) then [ { resourceRefId: "service-desk-unavailable" } ]
            else
              (if (.unreachable.show // false) then [ { resourceRefId: "service-desk-unreachable" } ] else [] end)
-             + [ { resourceRefId: "service-desk-toolbar" }, { resourceRefId: "service-desk-active-search" }, { resourceRefId: "service-desk-stats" }, { resourceRefId: "service-desk-main" } ]
+             + [ { resourceRefId: "service-desk-toolbar" }, { resourceRefId: "service-desk-active-search" } ]
+             + (if ((.listNotes // []) | length) > 0 then [ { resourceRefId: "service-desk-list-notes" } ] else [] end)
+             + [ { resourceRefId: "service-desk-stats" }, { resourceRefId: "service-desk-main" } ]
            end) }
   resourcesRefs:
     items:
@@ -121,4 +123,10 @@ spec:
       name: service-desk-unavailable
       namespace: {{ $.Values.namespace }}
       resource: results
+      verb: GET
+    - id: service-desk-list-notes
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: service-desk-list-notes
+      namespace: {{ $.Values.namespace }}
+      resource: alerts
       verb: GET

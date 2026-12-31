@@ -426,6 +426,7 @@ def check_reset_password_never_leaks():
     wd = form['widgetData']
     pw = wd['schema']['properties']['password']
     expect(f, 'masked and write-only', (pw.get('format'), pw.get('writeOnly')), ('password', True))
+    expect(f, 'at least 12 characters, and it says so before it refuses', (pw.get('minLength'), pw['description'].startswith('At least 12 characters.')), (12, True))
     act = wd['actions']['rest'][0]
     ops = act['ops']
     expect(f, 'one write, to the Secret', [(o['resourceRefId'], o['payload']['kind']) for o in ops], [('patch-password', 'Secret')])
@@ -604,27 +605,42 @@ def grant_responses(role):
     return {'bindings': {'items': [binding]}, 'roles': {'items': [raw_role]}}
 
 
+def grant_row(out):
+    """The one row of the grants table: its cells by name."""
+    rows = widget_doc('Table', 'access-grants', out, {'username': 'x', 'ns': 'team-a'})['spec']['widgetData']['dataSource']
+    return {c['valueKey']: c.get('stringValue') for c in rows[0]}
+
+
 def check_revoke_names_who_where_and_what():
-    """Revoking a grant is confirmed in words that name the person, the namespace and what they lose (the grant's own rules),
-    read from the live grant, so the sentence cannot say something other than what is deleted."""
+    """Every grant row has Change and Revoke. Revoking is confirmed in words that name the person, the namespace and what they
+    lose (the grant's own rules, from the clicked row), and that it is recorded; the writes name the row's own objects."""
     f = []
     role = {'name': 'krateo-access-x-team-a', 'namespace': 'team-a', 'rules': [{'apiGroups': ['composition.krateo.io'], 'resources': ['*'], 'verbs': ['get', 'list']}]}
-    out = tbi.resolve(CHART, 'access-grants', grant_responses(role), {'username': 'x', 'ns': 'team-a'})
-    conf = widget_doc('Button', 'access-revoke', out, {'username': 'x', 'ns': 'team-a'})['spec']['widgetData']['actions']['rest'][0].get('confirmation') or {}
-    expect(f, 'the dialog is keyed, title, message and the OK label',
-           (conf.get('titleKey'), conf.get('messageKey'), conf.get('okLabelKey')),
-           ('app.settings.access-revoke.confirm-title', 'app.settings.access-revoke.confirm-message-rules', 'app.settings.access-revoke.confirm-ok'))
-    expect(f, 'the title names the person and the namespace', conf.get('titleParams'), {'user': 'x', 'namespace': 'team-a'})
-    expect(f, 'the message names them and what the grant allowed, as the rule\'s verbs and resources (the word between them is the message\'s, in the person\'s language)', conf.get('messageParams'),
-           {'user': 'x', 'namespace': 'team-a', 'count': 1, 'v1': 'get/list', 'r1': '* (composition.krateo.io)', 'v2': '', 'r2': '', 'v3': '', 'r3': '', 'rest': -2})
-    expect(f, 'the English beside the keys says the same', (conf.get('title'), conf.get('okLabel')), ('Revoke x’s grant in team-a?', 'Revoke grant'))
-    expect(f, 'it says the GRANT is removed, and that a group or another grant may still give the right',
-           conf.get('message'), 'This removes the grant that lets x do this in team-a: get/list on * (composition.krateo.io). They keep what they have through a group or another grant.')
-    for label, rules in (('no rules', []), ('empty verbs and resources', [{'apiGroups': [], 'resources': [], 'verbs': []}])):
-        out0 = tbi.resolve(CHART, 'access-grants', grant_responses({'name': role['name'], 'namespace': 'team-a', 'rules': rules}), {'username': 'x', 'ns': 'team-a'})
-        c0 = widget_doc('Button', 'access-revoke', out0, {'username': 'x', 'ns': 'team-a'})['spec']['widgetData']['actions']['rest'][0].get('confirmation') or {}
-        expect(f, f'{label}: no list, no ": ." and the other key', (c0.get('message'), c0.get('messageKey'), c0.get('messageParams')),
-               ('This removes x’s grant in team-a. What it allows couldn’t be read.', 'app.settings.access-revoke.confirm-message-unread', {'user': 'x', 'namespace': 'team-a'}))
+    page = {'username': 'x', 'ns': 'another'}
+    out = tbi.resolve(CHART, 'access-grants', grant_responses(role), page)
+    table = CHART.get('Table', 'access-grants')['spec']['widgetData']
+    expect(f, 'the two actions of a row', [(a['actionId'], a['disabledWhenKey'], bool(a.get('disabledReasonKey'))) for a in table['rowActions']], [('change', 'cannotChange', True), ('revoke', 'cannotRevoke', True)])
+    expect(f, 'Change opens the form of the row\'s namespace', table['actions']['navigate'][0]['path'], '/settings/access/${pageUser}/change?ns=${namespace}')
+    action = table['actions']['rest'][0]
+    conf = action['confirmation']
+    expect(f, 'the dialog is keyed, and takes its words from the row', (conf['titleKey'], conf['messageKey'], conf['okLabelKey'], conf['titleParams'], conf['messageParams']),
+           ('app.settings.access-revoke.confirm-title', 'app.settings.access-grants.revoke-message', 'app.settings.access-revoke.confirm-ok', {'user': '${pageUser}', 'namespace': '${namespace}'},
+            {'user': '${pageUser}', 'namespace': '${namespace}', 'known': '${rightsKnown}', 'rights': '${rights}'}))
+    expect(f, 'the audit trail is named', 'recorded in the audit trail' in conf['message'], True)
+    expect(f, 'the binding goes first, then the role, each by the name in the row', [(o['resourceRefId'], o['payloadToOverride'][0]['value']) for o in action['ops']],
+           [('delete-grant-binding', '${ .json.bindingName }'), ('delete-grant-role', '${ .json.roleName }')])
+    row = grant_row(out)
+    expect(f, 'the row, whatever namespace the page is on', {k: row[k] for k in ('namespace', 'pageUser', 'bindingName', 'roleName', 'roleShared', 'rights', 'rightsKnown', 'cannotChange', 'cannotRevoke')},
+           {'namespace': 'team-a', 'pageUser': 'x', 'bindingName': role['name'], 'roleName': role['name'], 'roleShared': 'false', 'rights': 'get/list on * (composition.krateo.io)', 'rightsKnown': 'yes', 'cannotChange': 'false', 'cannotRevoke': 'false'})
+    expect(f, 'a role without rules: the message has its other arm', grant_row(tbi.resolve(CHART, 'access-grants', grant_responses({**role, 'rules': []}), page))['rightsKnown'], 'no')
+    two = grant_responses(role)
+    two['bindings']['items'].append({**two['bindings']['items'][0], 'metadata': {'name': 'other', 'namespace': 'team-a', 'labels': {'krateo.io/subject': 'y'}}})
+    expect(f, 'a role another binding still uses is kept', grant_row(tbi.resolve(CHART, 'access-grants', two, page))['roleShared'], 'true')
+    no = lambda resource, verb: [{'verb': verb, 'group': 'rbac.authorization.k8s.io', 'resource': resource, 'namespace': 'team-a', 'name': role['name'], 'allowed': False}]  # noqa: E731
+    for label, extra, want in (('may not patch the role', {'rowPatchRole': no('roles', 'patch')}, ('true', 'false')), ('may not delete the binding', {'rowDeleteBinding': no('rolebindings', 'delete')}, ('false', 'true')),
+                               ('may not delete the role', {'rowDeleteRole': no('roles', 'delete')}, ('false', 'true')), ('no answer is not a no', {'rowPatchRole': None, 'rowDeleteBinding': None, 'rowDeleteRole': None}, ('false', 'false'))):
+        got = grant_row(tbi.resolve(CHART, 'access-grants', {**grant_responses(role), **extra}, page))
+        expect(f, label, (got['cannotChange'], got['cannotRevoke']), want)
     return f
 
 
@@ -665,8 +681,6 @@ def check_access_page_is_navigable():
         resp = grant_responses(role)
         out = tbi.resolve(CHART, 'access-grants', resp, {'username': 'x', 'ns': 'team-a'})
         expect(f, f'preset of {verbs}', out['currentPreset'], want)
-    actions = widget_doc('Flex', 'access-grants-actions', tbi.resolve(CHART, 'access-grants', resp, {'username': 'x', 'ns': 'team-a'}))
-    expect(f, 'Change sits beside Revoke', [i['resourceRefId'] for i in actions['spec']['widgetData']['items']], ['access-change', 'access-revoke'])
     form = CHART.get('Form', 'access-change')['spec']['widgetData']
     op = form['actions']['rest'][0]
     expect(f, 'change patches the Role', (op['resourceRefId'], [t['template']['verb'] for t in CHART.get('Form', 'access-change')['spec']['resourcesRefsTemplate']]), ('patch-role', ['PATCH']))
@@ -776,7 +790,9 @@ def check_audit_trail_is_on_audit_page():
     except LookupError as exc:
         f.append(str(exc))
         text = ''
-    expect(f, 'the line links to /audit and nowhere else', re.findall(r'\]\(([^)]*)\)', text), ['/audit'])
+    expect(f, 'the line links to the changes to users on /audit and nowhere else', re.findall(r'\]\(([^)]*)\)', text), ['/audit?auditKind=users'])
+    link = CHART.get('Markdown', LINK)['spec']['widgetData']
+    expect(f, 'its message gets the same address', (link['markdownKey'], link['markdownParams']), ('app.settings.users.audit-link', {'url': '/audit?auditKind=users'}))
     # The referent, not just the reference: some page root in the rendered set routes /audit.
     routed = [d['metadata']['name'] for d in CHART.docs if d.get('kind') == 'Flex'
               and ((d['metadata'].get('annotations') or {}).get('krateo.io/nav-path')) == '/audit']

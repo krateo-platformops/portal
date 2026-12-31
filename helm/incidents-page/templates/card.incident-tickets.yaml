@@ -45,7 +45,7 @@ spec:
         + (if ((.sections // {}).ticketRows // false) then [ { resourceRefId: "incident-tickets-list" } ] else [] end) }
     {{/* One entry to the form: while the proposal row offers "Review and raise" the header's own raise is not drawn. */}}
     - forPath: extraRefId
-      expression: '${ if ((.sections // {}).proposal // false) then "" else "incident-raise-ticket" end }'
+      expression: '${ if ((.sections // {}).proposal // false) or (.raisePageGone // false) then "" else "incident-raise-ticket" end }'
     - forPath: headerLeft
       expression: '${ .ticketsNote // "" }'
     - forPath: headerLeftKey
@@ -114,7 +114,7 @@ spec:
       subSecondaryText: '{updatedAt}'
       formats:
         subSecondaryText: moment
-      navigateTo: /service-desk/{namespace}/{name}
+      navigateTo: '{link}'
       {{/* The colour is already chosen (_zendesk.tpl); this map only hands each palette name through. */}}
       color:
         value: '{color}'

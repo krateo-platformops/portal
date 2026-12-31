@@ -69,6 +69,49 @@ spec:
         resource: roles
         namespace: ${ .namespace }
         name: ${ .name }
+    {{/* MAY THE CALLER CHANGE AND REVOKE EACH GRANT: asked per row, by the name of its Role and its RoleBinding. No answer is not a no. */}}
+    - name: rowPatchRole
+      dependsOn:
+        name: bindings
+        iterator: >-
+          [ ((.username // "") | ascii_downcase | gsub("[^a-z0-9-]"; "-")) as $s
+          | (.bindings // [])[] | select(.subject == $s) | { namespace: .namespace, name: .roleName } | select(.namespace != "" and (.name // "") != "") ]
+      continueOnError: true
+      errorKey: rowPatchRoleError
+      access:
+        verb: patch
+        group: rbac.authorization.k8s.io
+        resource: roles
+        namespace: ${ .namespace }
+        name: ${ .name }
+    - name: rowDeleteBinding
+      dependsOn:
+        name: bindings
+        iterator: >-
+          [ ((.username // "") | ascii_downcase | gsub("[^a-z0-9-]"; "-")) as $s
+          | (.bindings // [])[] | select(.subject == $s) | { namespace: .namespace, name: .bindingName } | select(.namespace != "" and (.name // "") != "") ]
+      continueOnError: true
+      errorKey: rowDeleteBindingError
+      access:
+        verb: delete
+        group: rbac.authorization.k8s.io
+        resource: rolebindings
+        namespace: ${ .namespace }
+        name: ${ .name }
+    - name: rowDeleteRole
+      dependsOn:
+        name: bindings
+        iterator: >-
+          [ ((.username // "") | ascii_downcase | gsub("[^a-z0-9-]"; "-")) as $s
+          | (.bindings // [])[] | select(.subject == $s) | { namespace: .namespace, name: .roleName } | select(.namespace != "" and (.name // "") != "") ]
+      continueOnError: true
+      errorKey: rowDeleteRoleError
+      access:
+        verb: delete
+        group: rbac.authorization.k8s.io
+        resource: roles
+        namespace: ${ .namespace }
+        name: ${ .name }
     {{/* MAY THE CALLER GRANT in the namespace the page is on (the one the form starts with)? Create a Role AND a RoleBinding there. No answer is not a no. */}}
     - name: mayGrantRole
       dependsOn:
@@ -106,11 +149,19 @@ spec:
     | ((.username // "") | slug) as $subject
     | (if (.ns // "") != "" then .ns else {{ .Release.Namespace | quote }} end) as $ns
     | (.roles // []) as $roles
+    | (.bindings // []) as $allBindings
+    | . as $answers
+    | def refused($stage; $n; $name): ([ ($answers[$stage] | if type == "array" then .[] elif type == "object" then . else empty end) | objects | select(.namespace == $n and .name == $name and .allowed == false) ] | length) > 0;
+    .
     | ([ (.bindings // [])[]
         | select(.subject == $subject)
         | . as $b
         | ((([ $roles[] | select(.namespace == $b.namespace and .name == $b.roleName) ] | first) | .rules) // []) as $rules
         | $b + {
+            {{/* the Role goes with the grant unless another binding still uses it */}}
+            roleShared: (($b.roleKind // "Role") != "Role" or ([ $allBindings[] | select(.namespace == $b.namespace and .roleName == $b.roleName) ] | length) > 1),
+            cannotChange: refused("rowPatchRole"; $b.namespace; $b.roleName),
+            cannotRevoke: (refused("rowDeleteBinding"; $b.namespace; $b.bindingName) or refused("rowDeleteRole"; $b.namespace; $b.roleName)),
             rulesSummary: (if ($rules | length) > 0 then
                 ([ $rules[] | (((.verbs // [])|join("/")) + " on " + ((.resources // [])|join(","))
                    + (if ((.apiGroups // []) | map(select(. != "")) | length) > 0 then " (" + ((.apiGroups // []) | map(select(. != "")) | join(",")) + ")" else "" end)) ]

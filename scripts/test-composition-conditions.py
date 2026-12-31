@@ -125,6 +125,14 @@ def main():
         folds = jq(rest_prog, data)
         return top, (folds[0]['dataSource'] if folds else []), folds
 
+    told = {'rollout': {'phase': 'failed', 'stages': []}, 'failure': {'message': 'boom', 'lastError': ''}}
+    failing = [c('Ready', 'False', 'InstallFailing', message='boom'), c('Synced', 'False', 'ReconcileError', message='other')]
+    row = {r['type']: r for r in jq(rows_prog, {'conditions': failing, **told})}
+    check('a failed Ready the Status section explains is told once: no message, no advice again; the other rows keep theirs',
+          (row['Ready']['descriptionKey'], row['Ready']['hint'], 'boom' in json.dumps(row['Ready']), row['Synced']['description']), ('app.compositions.conditions.told-in-status', '', False, 'other'))
+    row = {r['type']: r for r in jq(rows_prog, {'conditions': failing, 'rollout': {'phase': 'failed', 'stages': []}, 'failure': {'message': '', 'lastError': ''}})}
+    check('nothing in the Status section: the row keeps its own message', (row['Ready']['description'], 'descriptionKey' in row['Ready']), ('boom', False))
+
     tmpl = lst['spec']['widgetData']['itemTemplate']
     top, rest, folds = split([c('Ready', 'True', 'Available', message='ok', at='2026-12-03T10:00:00Z'), {'type': 'Synced', 'status': 'True'}])
     check('compact check list: "Type · reason" on the left, the browser-written date on the right, the message beneath',

@@ -19,6 +19,9 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [namespace, name]
+  apiRef:
+    name: cluster-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     label: Retire cluster
     labelKey: app.clusters.retire.button
@@ -26,6 +29,8 @@ spec:
     type: default
     danger: true
     size: middle
+    disabledReason: You don’t have permission to retire this cluster.
+    disabledReasonKey: app.clusters.retire.denied
     clickActionId: open-retire
     actions:
       openDrawer:
@@ -34,6 +39,9 @@ spec:
           resourceRefId: retire-form
           title: Retire cluster
           titleKey: app.clusters.retire.drawer-title
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ .denied.retire == true }'
   resourcesRefs:
     items:
       - id: retire-form

@@ -32,6 +32,8 @@ spec:
     type: default
     danger: true
     size: middle
+    disabledReason: You don’t have permission to change this blueprint.
+    disabledReasonKey: app.blueprints.controller.lock-denied
     clickActionId: delete
     actions:
       rest:
@@ -47,6 +49,9 @@ spec:
           loading:
             display: true
   widgetDataTemplate:
+    {{/* An explicit no from the access review greys the button with its reason; no answer leaves it usable. */}}
+    - forPath: disabled
+      expression: '${ .may.uninstall == false }'
     - forPath: actions.rest[0].confirmation
       expression: '${ .confirmation }'
   resourcesRefs:

@@ -22,12 +22,15 @@ def conditionTone: (.status | tostring) as $s | (.reason // "") as $r
     elif .type == "Ready" and $s == "False" and ($r | isConvergingFalse) then "converging"
     elif .type == "Ready" or .type == "Workload" then (if $s == "True" then "healthy" elif $s == "False" then "failed" else "unknown" end)
     else (compDisplay[.type + "/" + $s + "/" + $r]) as $d | (if $d == "error" or $d == "warning" or $d == "info" then $d elif $s == "True" then "healthy" elif $s == "False" then "info" else "unknown" end) end;
-def conditionRows: (((.conditions // []) + workloadRows) | sort_by({Ready: 0, Synced: 1, Workload: 2}[.type] // 3))
+def conditionRows: ((.rollout.phase // "") == "failed" and (((.failure.message // "") != "") or ((.failure.lastError // "") != ""))) as $toldAbove
+  | (((.conditions // []) + workloadRows) | sort_by({Ready: 0, Synced: 1, Workload: 2}[.type] // 3))
   | map((.status | tostring) as $s | (.reason // "") as $r | conditionTone as $tone
     | (.type == "Ready" or .type == "Synced" or ($tone | IN("failed", "error", "warning", "converging"))) as $top
     | (compositionReasonAction) as $h
     | { type: .type, status: $s, title: (.type + (if ($r | length) > 0 then " · " + $r else "" end)), description: (.message // ""),
         since: (if ((.lastTransitionTime // "") | length) > 0 then "{date:" + .lastTransitionTime + "}" else "" end), tone: $tone, top: $top }
       + (if (.notEvaluated // false) then { title: "Workload · not evaluated", titleKey: "app.compositions.conditions.workload-not-evaluated" } + (if (.nothingRunning // false) then { description: "nothing is running yet", descriptionKey: "app.compositions.conditions.workload-nothing-running" } else {} end) else {} end)
-      + (if $top and ($tone | IN("healthy", "paused") | not) and $h != null and (($h.action // "") != "") then { hint: $h.action, hintKey: ($h.actionKey // "") } else {} end));
+      + (if $top and ($tone | IN("healthy", "paused") | not) and $h != null and (($h.action // "") != "") then { hint: $h.action, hintKey: ($h.actionKey // "") } else {} end)
+      {{/* A failed Ready is told once: the Status card already prints its message and what to do. */}}
+      + (if $toldAbove and .type == "Ready" and $tone == "failed" then { description: "The Status section says why and what to do.", descriptionKey: "app.compositions.conditions.told-in-status", hint: "", hintKey: "" } else {} end));
 {{- end -}}

@@ -70,7 +70,7 @@ spec:
                replicas: { type: "integer", title: "Replicas", titleKey: "app.observability.component.scale-replicas", minimum: 0, maximum: 20,
                            description: "0 stops the component. Kubernetes starts the change right away.", descriptionKey: "app.observability.component.scale-replicas-help-2" } } } }
     - forPath: actions
-      {{/* The confirmation names the component, says what 0 means and lists the change (`changes`: the Form fills "Replicas: 3 -> 5" from the seeded and the typed value). The rest of the action is the one written
+      {{/* The confirmation names the component, says what 0 means and lists the change (`changes`: the Form fills "Replicas: 3 -> 5" from the seeded and the typed value). 0 stops the component, so for 0 the name is asked too, as "Scale to zero" does. The rest of the action is the one written
            under widgetData.actions, repeated here because forPath replaces the whole block. */}}
       expression: >-
         ${ (.name // "") as $n
@@ -82,7 +82,8 @@ spec:
         message: ("Kubernetes starts the change right away. With 0 replicas, " + $n + " stops until you scale it up again."),
         messageKey: "app.observability.component.scale-confirm-message", messageParams: { name: $n },
         okLabel: "Scale", okLabelKey: "app.observability.component.scale",
-        changes: [ { name: "replicas", label: "Replicas", labelKey: "app.observability.components.replicas" } ] },
+        changes: [ { name: "replicas", label: "Replicas", labelKey: "app.observability.components.replicas" } ],
+        typeToConfirm: { value: $n, when: { field: "replicas", values: ["0"] } } },
         loading: { display: true } } ] } }
     - forPath: initialValues
       {{/* Seeded with what it is NOW, so the form opens showing the truth rather than a blank

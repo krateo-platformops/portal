@@ -326,7 +326,7 @@ def check_empty_and_failed():
                items_of('Card', 'incidents-list-card', out), ['incidents-read-failed'])
         expect(f, f'failed read ({label}): said in a warning, its cause by class behind Details, never the backend\'s words',
                (al['type'], al['titleKey'], al['detailsKey'], 'forbidden' in json.dumps(al), 'timeout' in json.dumps(al)),
-               ('warning', 'app.incidents.read-failed.title', 'app.incidents.read-failed.' + slug, False, False))
+               ('warning', 'app.incidents.read-failed.title', 'app.incidents.read-failed.' + slug + '-code', False, False))
         expect(f, f'failed read ({label}): Retry unless the read was refused (nobody can retry a refusal)',
                [a['resourceRefId'] for a in al['actions']], [] if slug == 'denied' else ['incidents-retry'])
         expect(f, f'failed read ({label}): no chart drawn from it',

@@ -44,6 +44,7 @@
       "app.blueprint-onboarding.sandbox.row-values",
       "app.blueprint-onboarding.sandbox.value-values-changed",
       "app.blueprint-onboarding.sandbox.value-values-typed",
+      "app.blueprint-onboarding.validate.result-not-checked",
       "app.blueprint-onboarding.value.by",
       "app.blueprint-onboarding.value.by-at",
       "app.blueprint-onboarding.value.usage-new-meter",
@@ -222,6 +223,7 @@
       "app.blueprint-onboarding.label.run",
       "app.blueprint-onboarding.label.status",
       "app.blueprint-onboarding.label.tested-digest",
+      "app.blueprint-onboarding.newversion.no-actions-unread",
       "app.blueprint-onboarding.newversion.stays-until",
       "app.blueprint-onboarding.progress.state-approve",
       "app.blueprint-onboarding.progress.state-approve-mine",
@@ -298,6 +300,7 @@
       "app.blueprint-onboarding.start.crit-second-detail",
       "app.blueprint-onboarding.start.crit-validated",
       "app.blueprint-onboarding.start.crit-validated-detail",
+      "app.blueprint-onboarding.start.installed-at",
       "app.blueprint-onboarding.start.not-oci",
       "app.blueprint-onboarding.start.port-443",
       "app.blueprint-onboarding.validate.check-chart-renders",
@@ -387,6 +390,7 @@
       "app.blueprint-onboarding.label.run",
       "app.blueprint-onboarding.label.status",
       "app.blueprint-onboarding.label.tested-digest",
+      "app.blueprint-onboarding.newversion.no-actions-unread",
       "app.blueprint-onboarding.newversion.stays-until",
       "app.blueprint-onboarding.progress.state-approve",
       "app.blueprint-onboarding.progress.state-approve-mine",
@@ -463,6 +467,7 @@
       "app.blueprint-onboarding.start.crit-second-detail",
       "app.blueprint-onboarding.start.crit-validated",
       "app.blueprint-onboarding.start.crit-validated-detail",
+      "app.blueprint-onboarding.start.installed-at",
       "app.blueprint-onboarding.start.not-oci",
       "app.blueprint-onboarding.start.port-443",
       "app.blueprint-onboarding.validate.check-chart-renders",
@@ -689,7 +694,7 @@
         "app.blueprint-onboarding.sandbox.alert-install-only",
         "app.blueprint-onboarding.sandbox.alert-queued",
         "app.blueprint-onboarding.sandbox.alert-running",
-        "app.blueprint-onboarding.sandbox.alert-running-since",
+        "app.blueprint-onboarding.sandbox.alert-running-started",
         "app.blueprint-onboarding.sandbox.alert-unavailable",
         "app.blueprint-onboarding.sandbox.alert-unproven",
         "app.blueprint-onboarding.sandbox.alert-unread",
@@ -733,7 +738,7 @@
         "app.blueprint-onboarding.sandbox.alert-install-only",
         "app.blueprint-onboarding.sandbox.alert-queued",
         "app.blueprint-onboarding.sandbox.alert-running",
-        "app.blueprint-onboarding.sandbox.alert-running-since",
+        "app.blueprint-onboarding.sandbox.alert-running-started",
         "app.blueprint-onboarding.sandbox.alert-unavailable",
         "app.blueprint-onboarding.sandbox.alert-unproven",
         "app.blueprint-onboarding.sandbox.alert-unread",
@@ -819,7 +824,10 @@
       "label": "app.blueprint-onboarding.approve.continue"
     },
     "Button/blueprint-approve-go-sandbox": {
-      "label": "app.blueprint-onboarding.approve.go-sandbox"
+      "label": [
+        "app.blueprint-onboarding.approve.go-sandbox",
+        "app.blueprint-onboarding.register.continue"
+      ]
     },
     "Button/blueprint-contract-disabled": {
       "label": "app.blueprint-onboarding.contract.opt-in-words"

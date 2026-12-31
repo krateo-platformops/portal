@@ -33,6 +33,9 @@ spec:
           title: Create composition
           titleKey: app.dashboard.new-composition.picker-title
           size: default
+          {{/* The create form's Cancel comes back here, where the person started. */}}
+          extrasValues:
+            openedFrom: /dashboard
   widgetDataTemplate:
   - forPath: disabled
     expression: '${ (.noNamespace // false) == true }'

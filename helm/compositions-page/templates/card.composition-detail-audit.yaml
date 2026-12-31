@@ -15,7 +15,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [name, namespace, apiVersion, kind]
+  keyExtras: [name, namespace, apiVersion, kind, plural]
   apiRef:
     name: composition-audit
     namespace: {{ $.Values.namespace }}
@@ -28,6 +28,7 @@ spec:
     allowedResources:
       - listies
       - paragraphs
+      - flexes
     items:
       - resourceRefId: list-composition-detail-audit
   widgetDataTemplate:
@@ -35,7 +36,7 @@ spec:
     - forPath: extraKey
       expression: '${ if .scope == "none" then "app.compositions.detail.audit-extra-not-shared" elif .failed then "app.compositions.detail.audit-extra-failed" else "app.compositions.detail.audit-extra-window" end }'
     - forPath: items
-      expression: '${ if .scope == "none" or .failed or ((.rows // []) | length) == 0 then [ { resourceRefId: "paragraph-composition-detail-audit-note" } ] else [ { resourceRefId: "list-composition-detail-audit" } ] end }'
+      expression: '${ if .scope == "none" or .failed or ((.rows // []) | length) == 0 then ([ { resourceRefId: "paragraph-composition-detail-audit-note" } ] + (if .scope == "none" then [ { resourceRefId: "composition-detail-ask" } ] else [] end)) else [ { resourceRefId: "list-composition-detail-audit" } ] end }'
   resourcesRefs:
     items:
       - id: list-composition-detail-audit
@@ -43,6 +44,12 @@ spec:
         name: list-composition-detail-audit
         namespace: {{ $.Values.namespace }}
         resource: listies
+        verb: GET
+      - id: composition-detail-ask
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-ask
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
         verb: GET
       - id: paragraph-composition-detail-audit-note
         apiVersion: widgets.templates.krateo.io/v1beta1

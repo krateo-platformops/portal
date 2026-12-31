@@ -32,11 +32,19 @@ spec:
     - forPath: items
       expression: >-
         ${ (.contents.state // "none") as $s
+        | (.chartImages.count // 0) as $imgs
         | if $s == "known" then [ { resourceRefId: "list-blueprint-detail-contents" }, { resourceRefId: "paragraph-blueprint-detail-contents-foot" } ]
         elif $s == "unknown" then [ { resourceRefId: "paragraph-blueprint-detail-contents-title-unknown" }, { resourceRefId: "paragraph-blueprint-detail-contents-body" }, { resourceRefId: "paragraph-blueprint-detail-contents-hint" } ]
-        else [ { resourceRefId: "paragraph-blueprint-detail-contents-title-none" }, { resourceRefId: "paragraph-blueprint-detail-contents-body" } ] end }
+        else [ { resourceRefId: "paragraph-blueprint-detail-contents-title-none" }, { resourceRefId: "paragraph-blueprint-detail-contents-body" } ] end
+        | . + (if $imgs > 0 then [ { resourceRefId: "collapse-blueprint-detail-images" } ] else [] end) }
   resourcesRefs:
     items:
+      - id: collapse-blueprint-detail-images
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-images
+        namespace: {{ $.Values.namespace }}
+        resource: collapses
+        verb: GET
       - id: list-blueprint-detail-contents
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: list-blueprint-detail-contents

@@ -38,12 +38,17 @@
     "Listy/dashboard-recent-list dataSource": [
       "app.dashboard.recent.change"
     ],
+    "Listy/dashboard-returning-list dataSource": [
+      "app.dashboard.returning.row-creation-stopped",
+      "app.dashboard.returning.row-upgrade-stopped"
+    ],
     "Listy/dashboard-returning-recent-list dataSource": [
       "app.dashboard.returning.change-in",
       "app.dashboard.returning.change-named",
       "app.dashboard.returning.change-who"
     ],
     "Listy/dashboard-since-list dataSource": [
+      "app.dashboard.since.alerts-ok-again",
       "app.dashboard.since.clusters-went-down",
       "app.dashboard.since.compositions-ready-again",
       "app.dashboard.since.incidents-cleared",
@@ -52,6 +57,7 @@
       "app.dashboard.since.proposals-new"
     ],
     "Listy/dashboard-since-list sessionPick": [
+      "app.dashboard.since.alerts-ok-again",
       "app.dashboard.since.clusters-went-down",
       "app.dashboard.since.compositions-ready-again",
       "app.dashboard.since.incidents-cleared",
@@ -76,12 +82,14 @@
     ],
     "Listy/dashboard-trial dataSource": [
       "app.dashboard.trial.description",
+      "app.dashboard.trial.description-contact",
       "app.dashboard.trial.title"
     ],
     "PieChart/dashboard-needs-by-source legendLabels": [
       "app.dashboard.needs.section"
     ],
     "RESTAction/dashboard-first-composition-health": [
+      "app.compositions.failed.install-next",
       "app.compositions.failure.retried",
       "app.compositions.resources.state-healthy",
       "app.compositions.resources.state-unread",
@@ -302,6 +310,7 @@
       "app.shared.reason-composition.synced-unknown-not-observed"
     ],
     "RESTAction/dashboard-guide": [
+      "app.compositions.failed.install-next",
       "app.compositions.failure.retried",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
@@ -714,6 +723,7 @@
       "app.audit.table.trace-not-arrived"
     ],
     "RESTAction/dashboard-returning": [
+      "app.compositions.failed.install-next",
       "app.compositions.failure.retried",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
@@ -1141,6 +1151,9 @@
       "title": "app.dashboard.recent.title"
     },
     "Card/dashboard-returning-attention-card": {
+      "extra": [
+        "app.dashboard.returning.attention-for"
+      ],
       "title": "app.dashboard.returning.attention-title"
     },
     "Card/dashboard-returning-compositions": {
@@ -1183,6 +1196,11 @@
     },
     "Listy/dashboard-needs-cards": {
       "actions.openDrawer[0].title": "app.dashboard.needs.edit-title"
+    },
+    "Listy/dashboard-next-steps": {
+      "actions.openDrawer[0].title": "app.compositions.detail.edit-drawer-title",
+      "itemTemplate.rowActions[0].disabledReason": "app.compositions.edit.denied",
+      "itemTemplate.rowActions[0].label": "app.compositions.detail.edit-values"
     },
     "Listy/dashboard-recent-list": {
       "footer": [
