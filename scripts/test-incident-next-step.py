@@ -110,6 +110,10 @@ def check_next_step_per_state(chart):
         ex = {'name': 'ns-1', 'namespace': NS}
         block = tbi.resolved_widget(chart, 'Flex', 'incident-detail-header-block', out, ex, f'{label}: header block')['spec']['widgetData']['items']
         ids = [i['resourceRefId'] for i in block]
+        if want == 'apply':
+            p = tbi.resolved_widget(chart, 'Markdown', 'incident-next-step-apply', out, {}, label)['spec']['widgetData']['markdownParams']
+            expect(f, f'{label}: which step of how many, and what Apply does', p,
+                   {'n': 2, 'total': 4, **({'word': 'update', 'obj': '`deployments/snowplow`', 'scope': 'namespaced', 'nsName': '`krateo-system`'} if kw.get('apply_action') else {'word': 'none', 'obj': '', 'scope': 'cluster', 'nsName': ''})})
         expect(f, f'{label}: the header shows its line, or none',
                [i for i in ids if i.startswith('incident-next-step-')], [f'incident-next-step-{want}'] if want else [])
     return f
@@ -122,7 +126,7 @@ def check_every_key_has_its_widget(chart):
     expect(f, 'one Markdown per key', sorted(docs), sorted(f'incident-next-step-{k}' for k in keys))
     for k in keys:
         wd = docs[f'incident-next-step-{k}']['spec']['widgetData']
-        expect(f, f'{k}: catalog key', wd.get('markdownKey'), 'app.incidents.next.' + ('verified' if k == 'resolved' else k))
+        expect(f, f'{k}: catalog key', wd.get('markdownKey'), 'app.incidents.next.' + {'resolved': 'verified', 'apply': 'apply-step'}.get(k, k))
         expect(f, f'{k}: an English literal that opens with the label', wd.get('markdown', '').startswith('**Next step** · '), True)
     apply_md = docs['incident-next-step-apply']['spec']['widgetData']['markdown']
     expect(f, 'apply links to the How to fix card', '(#incident-how-to-fix)' in apply_md, True)

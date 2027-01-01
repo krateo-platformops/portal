@@ -95,6 +95,14 @@ def check_list():
     b = r[0]
     expect(f, 'built-in: source, listed, no actions', (b['registry']['secondaryTextKey'], b['listed']['stringValueParams'], b['actRmNone']['stringValue'], b['actOff']['stringValue']),
            ('app.settings.registries.source-builtin', {'listed': 2, 'total': 5}, 'false', 'false'))
+    status = lambda **s: rows(tbi.resolve(CHART, RA, {'regs': REGS, 'index': INDEX, 'builtin': BUILTIN, 'builtinStatus': {'data': {'status.json': json.dumps(s)}}}, {}))[0]['result']  # noqa: E731
+    good = status(result='OK', updatedAt='2026-12-14T04:30:00Z')
+    expect(f, 'built-in: the last fetch worked, and when the list last changed', (good['stringValueKey'], good['color'], good['secondaryTextKey'], good['secondaryTextParams']),
+           ('app.settings.registries.result-ok', 'green', 'app.settings.registries.builtin-changed', {'at': '{date:2026-12-14T04:30:00Z}'}))
+    bad = status(result='Failed', reason='FetchFailed', failedSince='2026-12-15T04:30:00Z', updatedAt='2026-12-14T04:30:00Z')
+    expect(f, 'built-in: it did not, since when, and why on hover', (bad['stringValueKey'], bad['color'], bad['secondaryTextKey'], bad['secondaryTextParams'], bad['tooltip']),
+           ('app.settings.registries.builtin-failed', 'red', 'app.settings.registries.builtin-failed-since', {'at': '{date:2026-12-15T04:30:00Z}'}, 'FetchFailed'))
+    expect(f, 'built-in: no record of a fetch is a dash, not a result', b['result']['stringValue'], '—')
     a = r[1]
     expect(f, 'acme: listed of total, added by, OK tag', (a['listed']['stringValueParams'], a['registry']['secondaryTextParams'], a['result']['stringValue'], a['result']['color']),
            ({'listed': 3, 'total': 5}, {'name': 'priya'}, 'OK', 'green'))

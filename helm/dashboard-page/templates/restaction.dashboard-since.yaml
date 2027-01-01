@@ -4,6 +4,8 @@
      per series the times of that day's events (epoch milliseconds, sorted) and `later`, the number after that day.
        incidents-new      spec.triggeredAt (else creationTimestamp)
        incidents-cleared  status.resolution.at of a Resolved or Closed incident
+       alerts-ok          an alert that is OK now and not paused: when its state last changed (status.stateSince) MINUS when it was created. Exactly "there on or before the sign-in,
+                          OK again after it": an alert made after the sign-in is not one that cleared.
        proposals-new      creationTimestamp
        proposals-decided  spec.decision.decidedAt (else status.decidedAt)
        clusters-down      a registered cluster (KubernetesTarget) whose connection is Down now: when its Ready condition last changed
@@ -47,6 +49,31 @@ spec:
     filter: '[.incidents.items[]? | {ns: (.metadata.namespace // "{{ $.Release.Namespace }}"), at: (.spec.triggeredAt // .metadata.creationTimestamp // ""), cleared: (if ((.status.state // "") | IN("Resolved", "Closed")) then (.status.resolution.at // "") else "" end)}]'
     continueOnError: true
     errorKey: incidentsError
+  {{/* The alerts behind the same kind of gate, the inbox's own (the Alerts page is the caller's, or alerts are not counted at all). */}}
+  - name: gateAlerts
+    path: {{ include "dashboard.inboxPage" (dict "Values" $.Values "key" "alerts") }}
+    verb: GET
+    headers:
+      - 'Accept: application/json'
+    filter: 'if ((.gateAlerts // {}) | (.metadata.name // "")) != "" then [true] else [] end'
+    continueOnError: true
+    errorKey: gateAlertsError
+  - name: alerts
+    dependsOn:
+      name: gateAlerts
+      iterator: '(.gateAlerts // [])'
+    path: /apis/observability.krateo.io/v1alpha1/alerts
+    verb: GET
+    headers:
+      - 'Accept: application/json'
+    userAccessFilter:
+      verb: list
+      group: observability.krateo.io
+      resource: alerts
+      namespaceFrom: .metadata.namespace
+    filter: '[.alerts.items[]? | {ns: (.metadata.namespace // "{{ $.Release.Namespace }}"), created: (.metadata.creationTimestamp // ""), ok: (if ((.status.state // "") | ascii_downcase) == "ok" and (((.metadata.annotations // {})["krateo.io/paused"] // "") != "true") then (.status.stateSince // "") else "" end)}]'
+    continueOnError: true
+    errorKey: alertsError
   {{/* Platform review is the caller's, or proposals are not listed at all (the inbox's gate, restaction.dashboard-inbox.yaml): where the review API is not installed the apiserver
        answers 404, which snowplow counts as a stage error and never stores the answer. The gate is an array, `[true]` when the Reviews page is the caller's and `[]` when not, and
        the list iterates over it, so a caller without the page makes no request to review.krateo.io at all (and reads `proposals: null`, as before). */}}
@@ -129,6 +156,7 @@ spec:
     | (.incidents // null) as $incAll
     | (if ($incAll | type) == "array" then [ $incAll[] | select(($projSel | length) == 0 or inProjects($projSel; .ns)) ] else null end) as $inc
     | (.proposals // null) as $prop
+    | (if (.alerts | type) == "array" then [ .alerts[] | select(($projSel | length) == 0 or inProjects($projSel; .ns)) | { first: (.created | ms), last: (.ok | ms) } | select(.first < .last) ] else null end) as $al
     | (.targets // null) as $tg
     {{/* The rows go through portal.compositionRows: the ones the caller may list and the ones shared with them by name. Unread (both reads absent) stays null, so the series is left out. */}}
     | (if (.allCompositions // null) == null and (.sharedCompositions // null) == null then null else ({{ include "portal.compositionRows" . }}) end) as $cps
@@ -138,6 +166,7 @@ spec:
           | select(.first < .last) ] end) as $again
     | { series:
           ((if ($inc | type) == "array" then { "incidents-new": series([ $inc[] | .at ] | times), "incidents-cleared": series([ $inc[] | .cleared ] | times) } else {} end)
+           + (if $al != null then { "alerts-ok": series([ $al[] | .last ] | sort; [ $al[] | .first ] | sort) } else {} end)
            + (if ($prop | type) == "array" then { "proposals-new": series([ $prop[] | .created ] | times), "proposals-decided": series([ $prop[] | .decided ] | times) } else {} end)
            + (if ($tg | type) == "array" then { "clusters-down": series([ $tg[] | select(.conn == "Down") | .since ] | times) } else {} end)
            + (if $again != null then { "compositions-ready": series([ $again[] | .last ] | sort; [ $again[] | .first ] | sort) } else {} end)) }

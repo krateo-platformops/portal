@@ -1,0 +1,52 @@
+{{/* The cards when there is a request list: as listy.service-desk-cards, with the origin pill on a request raised outside the portal.
+     A request that only the list holds has no page here: its card has no "Open request" and does not navigate. */}}
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: service-desk-cards-all
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [state, range, view, q, origin]
+  identityContext:
+    - username
+  apiRef:
+    name: zendesk-requests
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    grid:
+      gutter: 12
+      column: 1
+    split: false
+    pagination:
+      pageSize: 8
+    itemTemplate:
+      rowVariant: card
+      icon: fa-headset
+      iconVariant: tile
+      primaryText: '{subject}'
+      secondaryText: '{label}'
+      secondaryTextKeyField: labelKey
+      subPrimaryText: '{line}'
+      subPrimaryTextKeyField: lineKey
+      subPrimaryTextParamsField: lineParams
+      cardCta: '{cta}'
+      cardCtaKeyField: ctaKey
+      navigateTo: '{route}'
+      extraTag:
+        text: '{originText}'
+        textKeyField: originKey
+      color:
+        value: '{color}'
+        default: gray
+      status:
+        icon: '{markIcon}'
+        color: red
+        tooltip: '{markTip}'
+    dataSource: []
+  widgetDataTemplate:
+  - forPath: dataSource
+    expression: '${ .cards // [] }'
+  resourcesRefs:
+    items: []

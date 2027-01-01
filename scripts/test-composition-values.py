@@ -108,6 +108,7 @@ def main():
     check('title falls back to the key', (by['tier']['title'], by['storageGb']['title']), ('Machine size', 'storageGb'))
     check('types', {k: (by[k]['kind'], by[k]['items']) for k in ('name', 'region', 'storageGb', 'ha', 'nets')},
           {'name': ('string', ''), 'region': ('enum', ''), 'storageGb': ('integer', ''), 'ha': ('boolean', ''), 'nets': ('list', 'string')})
+    check('the choices of an enum are its type', ({k: by[k]['choices'] for k in ('region', 'name')},), ({'region': 'a / b', 'name': ''},))
     check('required', (by['name']['required'], by['tier']['required']), (True, False))
     check('changed: only where a default exists and differs', {k: by[k]['changed'] for k in ('name', 'tier', 'region', 'storageGb', 'ha', 'nets', 'db.engine')},
           {'name': False, 'tier': True, 'region': False, 'storageGb': True, 'ha': True, 'nets': True, 'db.engine': False})
@@ -165,6 +166,8 @@ def main():
     cells = subprocess.run([JQ, '-c', tbl.strip()[3:-1]], input=json.dumps({'rows': [r70['instanceName'], r70['q0']]}), capture_output=True, text=True, check=True).stdout
     dflt = [[c for c in row if c['valueKey'] == 'default'][0].get('stringValueKey') for row in json.loads(cells)]
     check('Default column: set without a default is "Not declared", not set is "none"', dflt, ['app.compositions.values.not-declared', 'app.compositions.values.none'])
+    typ = json.loads(subprocess.run([JQ, '-c', tbl.strip()[3:-1]], input=json.dumps({'rows': [by['region'], by['storageGb']]}), capture_output=True, text=True, check=True).stdout)
+    check('Type column: the choices of an enum, the type of anything else', [next(c for c in row if c['valueKey'] == 'type')['stringValueParams'] for row in typ], [{'type': 'a / b'}, {'type': 'integer'}])
     # THE COMPOSITION WAS NOT READ: no count (null), never "0 of N differ"
     nf = subprocess.run([JQ, '-c', prog], input=json.dumps({'name': 'orders', 'namespace': 'shop', 'found': [],
                         'jsonschema': {'metadata': {'name': 'x'}, 'data': {'values.schema.json': json.dumps(S2)}}}), capture_output=True, text=True, check=False)
@@ -368,6 +371,7 @@ def main():
     _ids = lambda data: [i['resourceRefId'] for i in json.loads(subprocess.run(_jqprog.argv(JQ, _items), input=json.dumps(data), capture_output=True, text=True, check=True).stdout)]
     check('the source note comes right after the "differ" line and above the table', _ids({'rows': [{}], 'configMap': 'cm', 'changed': 0, 'comparable': 1, 'set': 0}), ['composition-detail-values-differ', 'composition-detail-values-source', 'table-composition-detail-values'])
     check('no schema read: no source note (CONTROL)', _ids({'rows': [{}], 'configMap': '', 'changed': 0, 'comparable': 1, 'set': 0}), ['composition-detail-values-differ', 'table-composition-detail-values'])
+    check('a secret setting: the note is there without a ConfigMap too, it explains the dots', _ids({'rows': [{'secret': True}], 'configMap': '', 'changed': 0, 'comparable': 1, 'set': 0}), ['composition-detail-values-differ', 'composition-detail-values-source', 'table-composition-detail-values'])
     check('the summary line is left out when the composition was not read (no count) or nothing is comparable and nothing is set',
           [_ids({'rows': [{}], 'configMap': '', 'changed': None, 'comparable': 1, 'set': None}), _ids({'rows': [{}], 'configMap': '', 'changed': 0, 'comparable': 0, 'set': 0})],
           [['table-composition-detail-values']] * 2)

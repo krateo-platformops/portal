@@ -111,7 +111,7 @@ spec:
           onSuccessNavigateTo: '${ "/agents/" + .json.metadata.namespace + "/" + .json.metadata.name }'
           successMessage: Agent created. Nobody can call it until a platform admin registers it at the gateway.
           successMessageKey: app.agents.create.created
-          errorMessage: Agent not created — an agent with that name may already exist in that namespace (409), or you may not hold create on agents.kagent.dev there.
+          errorMessage: "Agent not created. Check that no agent in this namespace already has this name, and that you may create agents there."
           errorMessageKey: app.agents.create.error
           loading:
             display: true

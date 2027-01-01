@@ -13,12 +13,17 @@ metadata:
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
   widgetData:
     label: Deploy to clusters
     labelKey: app.blueprints.detail.deploy
     icon: fa-share-nodes
     type: default
     size: middle
+    disabledReason: You don’t have permission to deploy this blueprint to clusters.
+    disabledReasonKey: app.blueprints.detail.deploy-denied
     clickActionId: open-fleet-rollout
     actions:
       openDrawer:
@@ -28,6 +33,10 @@ spec:
           title: Deploy to clusters
           titleKey: app.blueprints.detail.deploy
           size: large
+  widgetDataTemplate:
+    {{/* An explicit no from the access review greys the button with its reason; no answer leaves it usable. */}}
+    - forPath: disabled
+      expression: '${ .may.fleet == false }'
   resourcesRefs:
     items:
       - id: fleet-rollout-form

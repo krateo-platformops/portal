@@ -9,7 +9,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [state, range, view, q]
+  keyExtras: [state, range, view, q, origin]
   widgetData:
     name: q
     queryParam: q

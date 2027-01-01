@@ -1,5 +1,5 @@
 {{/* "Update to <latest>" in the page header, beside Create (the canvas): the same update as the Versions card's (blueprint-detail-update-latest), drawn as a default
-     button because the header's filled one is Create. Mounted by blueprint-detail-actions while a newer version exists and the caller may patch. */}}
+     button because the header's filled one is Create. Mounted by blueprint-detail-actions while a newer version exists; greyed out, with the reason, for a caller who may not patch. */}}
 kind: Button
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -18,6 +18,8 @@ spec:
     labelParams: {}
     type: default
     size: middle
+    disabledReason: You don’t have permission to change this blueprint.
+    disabledReasonKey: app.blueprints.controller.lock-denied
     clickActionId: update
     actions:
       rest:
@@ -38,6 +40,9 @@ spec:
           loading:
             display: true
   widgetDataTemplate:
+    {{/* An explicit no from the access review greys the button with its reason; no answer leaves it usable. */}}
+    - forPath: disabled
+      expression: '${ .may.update == false }'
     - forPath: labelParams
       expression: '${ { version: (.latestVersion // "") } }'
     - forPath: actions.rest[0].payload

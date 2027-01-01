@@ -118,7 +118,8 @@ def resolve_one(chart, name, responses, extras=EX):
                 assert step.get('continueOnError'), f'{sname} fails without continueOnError'
                 data.setdefault(key, []).append(raw.value)
                 continue
-            data[sname] = raw
+            # snowplow runs a step's own filter over its answer; only the raise page's is run here (the other fixtures are written filtered).
+            data[sname] = tbi.jq(step['filter'], {sname: raw}) if sname == 'raisePage' else raw
     return tbi.jq(ra['spec']['filter'], data), dialled
 
 
@@ -438,7 +439,8 @@ def check_tickets_card(chart):
     rows = w['incident-tickets-list']['dataSource']
     expect(f, 'most recently updated first, this incident\'s only', [r['name'] for r in rows], ['zr-luca-bianchi-2', 'zr-maria-rossi-1'])
     expect(f, 'a filed row', rows[1], {'name': 'zr-maria-rossi-1', 'namespace': ORG_NS, 'subject': 'Subject of zr-maria-rossi-1',
-                                       'label': 'Open', 'color': 'slate', 'labelKey': 'app.service-desk.status-open.label', 'zendesk': '#48213', 'zendeskKey': '', 'updatedAt': '2026-10-02T20:00:00Z'})
+                                       'label': 'Open', 'color': 'slate', 'labelKey': 'app.service-desk.status-open.label', 'zendesk': '#48213', 'zendeskKey': '', 'updatedAt': '2026-10-02T20:00:00Z',
+                                       'link': f'/service-desk/{ORG_NS}/zr-maria-rossi-1'})
     expect(f, 'a row still filing', (rows[0]['label'], rows[0]['color'], rows[0]['zendesk'], rows[0]['zendeskKey'], rows[0]['namespace']),
            ('Filing…', 'orange', 'No request number yet', 'app.incidents.requests.no-zendesk-number', 'tern-logistics'))
     tmpl = w['incident-tickets-list']['itemTemplate']
@@ -447,7 +449,7 @@ def check_tickets_card(chart):
     expect(f, 'the Zendesk # is a catalog message when there is none, the time is the browser\'s moment', (tmpl['subPrimaryTextKeyField'], tmpl['formats']), ('zendeskKey', {'subSecondaryText': 'moment'}))
     expect(f, 'the status pill is the service desk\'s catalog message, so an Italian page reads Aperta', (tmpl['secondaryTextKeyField'], [(r['label'], r['labelKey']) for r in rows]),
            ('labelKey', [('Filing…', 'app.service-desk.status-filing.label'), ('Open', 'app.service-desk.status-open.label')]))
-    expect(f, 'a row opens the service desk\'s page for it', tmpl['navigateTo'], '/service-desk/{namespace}/{name}')
+    expect(f, 'a row opens the service desk\'s page for it', tmpl['navigateTo'], '{link}')
     expect(f, 'the colour is the one _zendesk.tpl chose', (tmpl['color']['value'], all(k == v for k, v in tmpl['color']['map'].items())), ('{color}', True))
     card = w['incident-tickets-card']
     expect(f, 'title', (card['title'], card['titleKey']), ('Service desk requests', 'app.incidents.tickets.requests-title'))
@@ -524,6 +526,34 @@ def check_raise_greys_only_on_a_clear_no(chart):
     return f
 
 
+def check_raise_needs_the_page(chart):
+    """The access review says who may open the raise form, not that it is installed. A 404, or an empty answer for somebody who may
+    open it, takes both buttons and the proposal away; a refusal keeps the greyed button; a failed read keeps the usable one."""
+    f = []
+    inc = incident(owner='customer', evidence=EVIDENCE)
+    there = {'items': [{'metadata': {'name': 'page-request-new', 'namespace': 'krateo-service-desk'}}]}
+    allowed, denied = {'accessRaise': {'allowed': True}}, {'accessRaise': {'allowed': False}}
+    failed = Err(status(500, 'InternalError', 'etcd timed out'))
+    for label, page_read, access, linked, disabled in (
+            ('200', there, allowed, True, False), ('404', Err(NO_CRD), allowed, False, False),
+            ('empty, may open', {'items': []}, allowed, False, False), ('403', {'items': []}, denied, True, True),
+            ('500', failed, allowed, True, False), ('empty, review unanswered', {'items': []}, {'accessRaise': Err('the server is currently unable to handle the request')}, True, False)):
+        out, _, w = page(chart, inc, EMPTY, f'raise page {label}', {**access, 'raisePage': page_read})
+        card = w['incident-tickets-card']
+        offered = card.get('extraRefId') == 'incident-raise-ticket' or 'incident-ticket-proposal' in ids(card.get('items') or [])
+        expect(f, f'{label}: a way to the raise form is drawn', offered, linked)
+        if linked:
+            expect(f, f'{label}: the button is greyed', w['incident-raise-ticket'].get('disabled'), disabled)
+        rows = page(chart, inc, listing(zrequest('zr-row', '2026-10-02T20:00:00Z')), f'rows {label}', {**access, 'raisePage': page_read})[0]['ticketRows']
+        expect(f, f'{label}: a row is a link unless the pages are known to be missing', bool(rows and rows[0]['link']), label not in ('404', 'empty, may open'))
+    step = [s for s in chart.get('RESTAction', 'incident-tickets')['spec']['api'] if s['name'] == 'raisePage']
+    expect(f, 'one read of the page root, refiltered, no dependsOn (no extra wave), its own errorKey',
+           [(s['path'], s['userAccessFilter']['resource'], 'dependsOn' in s, s.get('continueOnError'), s.get('errorKey')) for s in step],
+           [('/apis/widgets.templates.krateo.io/v1beta1/namespaces/krateo-service-desk/flexes?fieldSelector=metadata.name%3Dpage-request-new',
+             'flexes', False, True, 'raisePageError')])
+    return f
+
+
 def check_raise_checks_have_teeth(chart):
     import copy
     f = []
@@ -594,7 +624,7 @@ def main():
     runs = [(check_owner_absent_is_todays_page, (chart, base_chart())), (check_owner_krateo_and_customer, (chart,)),
             (check_owner_unknown, (chart,)), (check_proposal_conditions, (chart,)),
             (check_proposal_actions, (chart, desk_chart)), (check_tickets_card, (chart,)),
-            (check_raise_greys_only_on_a_clear_no, (chart,)), (check_raise_checks_have_teeth, (chart,)),
+            (check_raise_greys_only_on_a_clear_no, (chart,)), (check_raise_needs_the_page, (chart,)), (check_raise_checks_have_teeth, (chart,)),
             (check_state_mapping_is_one_definition, (chart, desk_chart))]
     failed = 0
     for check, a in runs:

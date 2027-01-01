@@ -1,0 +1,31 @@
+{{/* The way to ask, under a card that can't show its content to this person (the audit trail that isn't shared, events that can't be matched): the header menu's own
+     "Raise a support request", which carries this composition into the form. Left out when the cluster serves no such request (`support.served`), greyed with its reason
+     on an explicit no, exactly as in the menu. */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-ask
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind, plural]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    allowedResources:
+      - buttons
+    items:
+      - resourceRefId: composition-detail-support
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ if .support.served == false then [] else [ { resourceRefId: "composition-detail-support" } ] end }'
+  resourcesRefs:
+    items:
+      - id: composition-detail-support
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-support
+        namespace: {{ $.Values.namespace }}
+        resource: buttons
+        verb: GET

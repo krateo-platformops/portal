@@ -596,7 +596,7 @@ def check_partial_permission(chart):
     expect(f, 'it is a count of evidence, not of the registry', out['registry'], 1)
     page = widget_data(chart, 'Flex', 'page-clusters', out, {}, 'page (partial)')
     expect(f, 'page: the warning above the toolbar', ids(page['items']),
-           ['clusters-page-header', 'clusters-partial', 'clusters-toolbar', 'clusters-active-search', 'clusters-stats', 'clusters-main'])
+           ['clusters-page-header', 'clusters-partial', 'clusters-ask-access', 'clusters-toolbar', 'clusters-active-search', 'clusters-stats', 'clusters-main'])
     al = widget_data(chart, 'Alert', 'clusters-partial', out, {}, 'partial alert')
     expect(f, 'alert: a warning with its title, a fallback sentence and the message that carries the clusters as values',
            (al['type'], al['title'], al['description'].startswith('Blueprints you can see deploy to clusters'), al['descriptionParams'] == out['partial']['descriptionParams']),
@@ -673,7 +673,7 @@ def check_widgets_draw_what_the_data_says(chart):
     out, _ = run(chart, targets, cds, comps, ex)
     page = widget_data(chart, 'Flex', 'page-clusters', out, ex, 'page (mixed)')
     expect(f, 'page: header, the warning (the stray blueprint), toolbar, figures, main', ids(page['items']),
-           ['clusters-page-header', 'clusters-partial', 'clusters-toolbar', 'clusters-active-search', 'clusters-stats', 'clusters-main'])
+           ['clusters-page-header', 'clusters-partial', 'clusters-ask-access', 'clusters-toolbar', 'clusters-active-search', 'clusters-stats', 'clusters-main'])
     card = widget_data(chart, 'Card', 'clusters-list-card', out, ex, 'list card (cards)')
     expect(f, 'card: the cards by default, as /compositions', ids(card['items']), ['clusters-cards'])
     ctable = widget_data(chart, 'Card', 'clusters-list-card', out | {'view': 'table'}, ex, 'list card (table)')
@@ -747,19 +747,21 @@ def check_header_and_asks_are_unchanged(chart):
 
 def check_register_follows_the_authorizer(chart):
     """The Register entry is the caller's own access, asked of the authorizer (the namespaces where the caller may
-    create kubernetestargets), and is hidden, not disabled, only on an explicit no. A read that failed says nothing,
+    create kubernetestargets), and is greyed out with its reason only on an explicit no. A read that failed says nothing,
     so the entry stays. The empty registry's sentence stops pointing at a button that is not there."""
     f = []
     targets, cds, comps = fleet()
     cases = [('may register in a namespace', ('krateo-system',), True, ['clusters-ask-agentiko', 'register-cluster']),
              ('may register in several', ('krateo-system', 'team-payments'), True, ['clusters-ask-agentiko', 'register-cluster']),
-             ('may register nowhere', (), False, ['clusters-ask-agentiko']),
+             ('may register nowhere', (), False, ['clusters-ask-agentiko', 'register-cluster']),
              ('the authorizer could not say', Err(UNAVAILABLE_503), True, ['clusters-ask-agentiko', 'register-cluster'])]
     for label, register, may, want in cases:
         out, _ = run(chart, targets, cds, comps, register=register)
         expect(f, f'{label}: mayRegister', out['mayRegister'], may)
         hdr = widget_data(chart, 'PageHeader', 'clusters-page-header', out, {}, f'header ({label})')
         expect(f, f'{label}: the header\'s actions', ids(hdr['items']), want)
+        reg = widget_data(chart, 'Button', 'register-cluster', out, {}, f'Register ({label})')
+        expect(f, f'{label}: Register is greyed only on an explicit no, with its reason', (reg['disabled'], reg['disabledReasonKey']), (not may, 'app.clusters.empty.no-permission'))
     for label, register, want in (('nowhere to register', (), ['clusters-empty-intro', 'clusters-empty-steps', 'clusters-empty-no-permission']),
                                   ('may register', ('krateo-system',), ['clusters-empty-intro', 'clusters-empty-steps', 'register-cluster']),
                                   ('the authorizer could not say', Err(UNAVAILABLE_503), ['clusters-empty-intro', 'clusters-empty-steps', 'register-cluster'])):

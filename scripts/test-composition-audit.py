@@ -171,7 +171,7 @@ def main():
 
     _, c = view({'namespaces': nsl([]), 'allNamespaces': False})
     check('no grant: said, in the header too', (c['extra'], c['kids'], c['note'][0] == 'app.compositions.detail.audit-note-not-shared'),
-          ('app.compositions.detail.audit-extra-not-shared', ['paragraph-composition-detail-audit-note'], True))
+          ('app.compositions.detail.audit-extra-not-shared', ['paragraph-composition-detail-audit-note', 'composition-detail-ask'], True))
     # NO ANSWER IS NOT A NO: access stages that FAILED (or never answered) are "could not be read", never "not shared with you"; the explicit
     # no from the apiserver (a 403 or a 404 on a stage) is still "not shared", so these cases tell the two apart.
     failed_note = ('app.compositions.detail.audit-extra-failed', ['paragraph-composition-detail-audit-note'], ('app.compositions.detail.audit-note-failed', 'warning'))

@@ -52,9 +52,12 @@ spec:
       disabledWhenKey: targetBlocked
       disabledReason: The proposed target is not an owner/name repository, so a change request cannot be opened from this proposal. Reject it.
       disabledReasonKey: app.reviews.open-pr.blocked-target
+      disabledReasonKeyField: openReasonKey
     - actionId: reject
       label: Reject
       labelKey: app.reviews.reject.label
+      disabledReason: You don’t have permission to decide on proposals.
+      disabledReasonKeyField: rejectReasonKey
       visibleWhenKey: canDecide
     actions:
       openDrawer:
@@ -82,6 +85,8 @@ spec:
         {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:.name},
         {valueKey:"canDecide",kind:"jsonSchemaType",type:"string",stringValue:(.canDecide // "false")},
         {valueKey:"targetBlocked",kind:"jsonSchemaType",type:"string",stringValue:(.targetBlocked // "false")},
+        {valueKey:"openReasonKey",kind:"jsonSchemaType",type:"string",stringValue:(.openReasonKey // "")},
+        {valueKey:"rejectReasonKey",kind:"jsonSchemaType",type:"string",stringValue:(.rejectReasonKey // "")},
         {valueKey:"title",kind:"jsonSchemaType",type:"string",stringValue:.title,tooltip:.title},
         {valueKey:"kind",kind:"tag",stringValue:.kind,stringValueKey:(.kindKey // ""),color:"gray"},
         {valueKey:"checks",kind:"conditions",stringValue:.checks},

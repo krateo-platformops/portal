@@ -31,7 +31,7 @@ spec:
       expression: '${ ((.list // []) | length) > 0 }'
     {{/* No events and nothing to match them by: the sentence is a Paragraph (a list row is one line and cut it); otherwise the list, which says "none" itself. */}}
     - forPath: items
-      expression: '${ if ((.list // []) | length) == 0 and (.compositionId // "") == "" then [ { resourceRefId: "composition-detail-events-not-correlated" } ] else [ { resourceRefId: "list-composition-detail-events" } ] end }'
+      expression: '${ if ((.list // []) | length) == 0 and (.compositionId // "") == "" then [ { resourceRefId: "composition-detail-events-not-correlated" }, { resourceRefId: "composition-detail-ask" } ] else [ { resourceRefId: "list-composition-detail-events" } ] end }'
   apiRef:
     name: composition-events
     namespace: {{ $.Values.namespace }}
@@ -42,6 +42,12 @@ spec:
         name: composition-detail-history-link
         namespace: {{ $.Values.namespace }}
         resource: buttons
+        verb: GET
+      - id: composition-detail-ask
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-ask
+        namespace: {{ $.Values.namespace }}
+        resource: flexes
         verb: GET
       - id: composition-detail-events-not-correlated
         apiVersion: widgets.templates.krateo.io/v1beta1

@@ -66,11 +66,17 @@ spec:
          rest a False is not a fault (Progressing=False after a rollout, ReplicaFailure=False). */}}
     {{/* What the header offers depends on whether the object was read (RES-2): Ask Agentiko when it was; Ask Agentiko disabled with its reason when it was not. The namespace is a link inside the subtitle. */}}
     - forPath: items
-      expression: '${ if (.state // "") == "found" then [ { resourceRefId: "resource-detail-ask-agentiko" } ] else [ { resourceRefId: "resource-detail-ask-agentiko-off" } ] end }'
+      expression: '${ if (.state // "") == "found" then (if (.logsHref // "") != "" then [ { resourceRefId: "resource-detail-logs" } ] else [] end) + [ { resourceRefId: "resource-detail-ask-agentiko" } ] else [ { resourceRefId: "resource-detail-ask-agentiko-off" } ] end }'
     - forPath: tags
       expression: '${ [ (.conditions // [])[] | select((.status // "") == "False" and ((.type // "") | IN("Available", "Ready", "Healthy", "Established"))) | { label: ("Not" + .type), color: "red" } ] | unique_by(.label) }'
   resourcesRefs:
     items:
+    - id: resource-detail-logs
+      apiVersion: widgets.templates.krateo.io/v1beta1
+      name: resource-detail-logs
+      namespace: {{ $.Values.namespace }}
+      resource: buttons
+      verb: GET
     - id: resource-detail-ask-agentiko
       apiVersion: widgets.templates.krateo.io/v1beta1
       name: resource-detail-ask-agentiko

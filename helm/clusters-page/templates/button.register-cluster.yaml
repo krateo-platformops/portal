@@ -7,6 +7,9 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   keyExtras: [health, q, view]
+  apiRef:
+    name: clusters-list
+    namespace: {{ $.Values.namespace }}
   widgetData:
     label: Register cluster
     labelKey: app.clusters.action.register
@@ -14,11 +17,16 @@ spec:
     icon: fa-plus
     {{/* Registering a spoke = create a KubernetesTarget → navigate to the register form page */}}
     {{/* (/clusters/register, a hidden route in the sidebar-nav → page-clusters-register). */}}
+    disabledReason: Your role may not register a cluster; ask an administrator to.
+    disabledReasonKey: app.clusters.empty.no-permission
     clickActionId: register-cluster-nav
     actions:
       navigate:
         - id: register-cluster-nav
           path: /clusters/register
           type: navigate
+  widgetDataTemplate:
+    - forPath: disabled
+      expression: '${ .mayRegister == false }'
   resourcesRefs:
     items: []

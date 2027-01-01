@@ -481,6 +481,8 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
     {{/* The same states as message keys (a message for the person, no field names): [key, params]. */}}
     def contractKey($v; $never): if $v == "v2" then (if $never then ["app.blueprint-onboarding.contract.state-v2-unproven", {}] else ["app.blueprint-onboarding.contract.state-v2", {}] end) elif $v == "" then ["app.blueprint-onboarding.contract.state-none", {}] else ["app.blueprint-onboarding.contract.state-other", { value: $v }] end;
     def errmsg($e): if $e == null then "" else ([ $e | if type == "array" then .[] else . end | if type == "object" then (.message // .reason // tojson) else tostring end ] | map(select(. != "")) | unique | join("; ")) end;
+    {{/* THE STEP A RECORD STILL NEEDS (validate, sandbox or approve), by unfinishedOf's own rules, for a record holding $data: a write says where the page goes next, never the address it was made from. */}}
+    def nextStepOf($n; $data): ([ unfinishedOf([ { name: $n, data: $data } ]; (cm("rollout") | (.data // {})); (errmsg(.rolloutError) != "" and ((.rolloutError | [ .[]? | objects | .code // empty ] | index(404)) == null)); ((.username // "") | str))[] ] | first | .step) // "approve";
     {{/* THE DECLARED USAGE (record rules 22 to 25): `chart.usage` is a compact JSON array of {name, unit, kind} strings, sorted by name, written by Register; `approved.usage` is the
          copy an approval carries. Both are shown as PLAIN TEXT lines "name · unit · kind" (a field is projected through `str`, so only strings leave this filter, whatever the
          string held). A value that is not such an array counts as none: the guard refuses it on write, and the card never invents a meter. The difference against the approved
@@ -579,7 +581,7 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
     {{/* THE UPDATE (a new version of a registered blueprint): computed from the record, the answer of `resolveUpdate` and the typed `version`. It compares the NEW chart with the approved
          version (approved.*), never with chart.*, which holds what was last submitted. Rows on main: the usage meters and the metering (Removed first, then Changed, then Added: the order is the
          server's), each with what it was and what it is. Critical actions are compared on Approve (approved.gate), not here; kinds and inputs are not compared, see the test. `submit` is the data the write carries: chart.version, the digest, chart.by (the caller) and the usage, metering and critical actions (chart.gate, chart.resource, chart.groups) of the new chart; chart.at is added by the Form at
-         click time. A key the record holds and the new chart no longer declares is written null (a merge-patch delete), because the guard cannot see a leftover, and so is every
+         click time. A key the record holds and the new chart no longer declares is written null (a merge-patch delete), because the guard cannot see a leftover (chart.gate is written `[]` instead where the guard wants it said, see $uNone), and so is every
          rejected.* key (a new submission removes the earlier rejection). */}}
     | (($rec.data // {}) as $ud
        | (($ud["chart.url"] // "") | str) as $uurl
@@ -603,10 +605,20 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
           elif ($uGm | length) == 0 then null
           elif ($uPlural == "" or ($uHasCrds | not)) then rf("app.blueprint-onboarding.refuse.gate-service-old"; {}; "The chart service did not report the blueprint's resource or the CRDs the chart ships (an older version), so the gate can't be checked. A chart without a gate is not affected.")
           else gateFirstRefusal($uGm; $uLevels; $uPlural; $uGroups) end) as $uGateErr
-       | (if ($uGm | length) > 0 and $uGateErr == null then { "chart.gate": gateString($uGm), "chart.resource": $uPlural, "chart.groups": gateGroupsNamed($uGm; $uGroups) } else { "chart.gate": "", "chart.resource": "", "chart.groups": "" } end) as $uDecl
-       | (if $uMetErr != null then { title: "The chart declares a metering that is not valid", message: $uMetErr.t } elif $uUseErr != null then { title: "The chart declares a usage that is not valid", message: $uUseErr.t } elif $uGateErr != null then { title: "The chart declares a gate that is not valid", message: $uGateErr.t, messageKey: $uGateErr.k, messageParams: $uGateErr.p } else null end) as $uRefuse
-       | (($ud["chart.version"] // "") | str) as $from
+       {{/* A VERSION WITHOUT CRITICAL ACTIONS SAYS SO: while approved.gate names an action, the record guard (its rule 74) wants chart.gate `[]` from a chart that declares none, and refuses the key left out.
+            A guard before that rule refuses `[]` and wants the key gone. The guard's own chart says which one it is: it writes the key `activeRules` in its settings ConfigMap from the release that brought rule 74 on,
+            whatever is switched on, and never before. Settings that could not be read say neither, so nothing is submitted and the page says why. `$uNone`: "" (the key goes, or was never there), say, unread. */}}
+       | (cm("approverSettings")) as $uSet
+       | (if ($uGm | length) > 0 or $uGateErr != null or (($ud["approved.gate"] // "") | str | IN("", "[]")) then ""
+          elif $uSet == null then "unread"
+          elif (($uSet.data // {}) | has("activeRules")) then "say"
+          else "" end) as $uNone
+       | (if ($uGm | length) > 0 and $uGateErr == null then { "chart.gate": gateString($uGm), "chart.resource": $uPlural, "chart.groups": gateGroupsNamed($uGm; $uGroups) } else { "chart.gate": (if $uNone == "say" then "[]" else "" end), "chart.resource": "", "chart.groups": "" } end) as $uDecl
        | (($ud["chart.digest"] // $ud["chart.archiveDigest"] // "") | str) as $curDigest
+       | (if $uMetErr != null then { title: "The chart declares a metering that is not valid", message: $uMetErr.t } elif $uUseErr != null then { title: "The chart declares a usage that is not valid", message: $uUseErr.t } elif $uGateErr != null then { title: "The chart declares a gate that is not valid", message: $uGateErr.t, messageKey: $uGateErr.k, messageParams: $uGateErr.p }
+          elif $uNone == "unread" and $uDigest != "" and $uDigest != $curDigest then { title: "", message: "The approved version has critical actions and this version has none. The platform’s approval settings couldn’t be read, so nothing was submitted. Try again, or ask a person who can approve blueprints to submit it.", messageKey: "app.blueprint-onboarding.newversion.no-actions-unread", messageParams: {} }
+          else null end) as $uRefuse
+       | (($ud["chart.version"] // "") | str) as $from
        | (($ud["approved.version"] // "") | str) as $av
        | (($ud["approved.digest"] // "") | str) as $ad
        | usageOf(($ud["approved.usage"] // "") | str) as $aUse
@@ -652,7 +664,9 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
                            + (if usageString($uVals) != "" then { "chart.usage": usageString($uVals) } else (if $ud["chart.usage"] != null then { "chart.usage": null } else {} end) end)
                            + ([ "chart.gate", "chart.groups", "chart.resource" ] | map(. as $k | if $uDecl[$k] != "" then { key: $k, value: $uDecl[$k] } elif $ud[$k] != null then { key: $k, value: null } else empty end) | from_entries)
                            + ([ "rejected.by", "rejected.at", "rejected.version", "rejected.digest", "rejected.reason" ] | map(select($ud[.] != null) | { key: ., value: null }) | from_entries) ) end),
-           pending: (if ((($ud["chart.by"] // "") | str) != "") and ((($ud["chart.by"] // "") | str) != ((.username // "") | str)) and ((($ud["approved.digest"] // "") | str) != $curDigest) and ((($ud["rejected.digest"] // "") | str) != $curDigest) then { version: $from, by: (($ud["chart.by"] // "") | str) } else null end) }) as $update
+           pending: (if ((($ud["chart.by"] // "") | str) != "") and ((($ud["chart.by"] // "") | str) != ((.username // "") | str)) and ((($ud["approved.digest"] // "") | str) != $curDigest) and ((($ud["rejected.digest"] // "") | str) != $curDigest) then { version: $from, by: (($ud["chart.by"] // "") | str) } else null end) }) as $update0
+    {{/* Where the page goes once this version is submitted: the step it still needs, from the record as the write leaves it. */}}
+    | ($update0 + { nextStep: (if $update0.submit == null then "" else nextStepOf($name; (($rec.data // {}) + $update0.submit) | with_entries(select(.value != null))) end) }) as $update
     | (($rec.data // {}) as $rd
        | ((.validate // null) | if type == "object" then . else {} end) as $v
        | (($v.error // "") | str) as $vsvc
@@ -674,7 +688,7 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
        | (if $sbxRefusal != "" then $sbxStatus elif ($missingText | length) > 0 and $verr == "" then "needs-values" elif $schemaErr and $sbxStatus == "none" then "needed" elif ($giveText | length) > 0 then "give-values" else "" end) as $sbxProblem
        | ([ $verr | split("\n")[] | gsub("^\\s+|\\s+$"; "") | select(startswith("- at ")) | ltrimstr("- ") ]) as $schemaLines
        | {
-           state: (if ($rd["validated.digest"] // "") != "" and ($rd["validated.digest"] // "") == $pinned then "validated"
+           state: (if ($rd["validated.digest"] // "") != "" and ($rd["validated.digest"] // "") == $pinned and ($rd["validated.version"] // "") == ($rd["chart.version"] // "") then "validated"
                    elif $verr != "" then "invalid"
                    elif $sbxProblem == "needs-values" then "needs"
                    elif $vdig == "" then "pending"
@@ -700,11 +714,14 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
     | (((.mayDecide // null) | if type == "object" then (.allowed == true) else false end)) as $mayDecide
     | (if $rec == null then null else
         (($rec.data // {}) as $rj
+         | [ nextStepOf($name; $rj | with_entries(select(.key | startswith("rejected.") | not))) ] as $next
          | ((($rj["chart.digest"] // $rj["chart.archiveDigest"] // "")) | str) as $rcd
          | { by: (($rj["rejected.by"] // "") | str), at: (($rj["rejected.at"] // "") | str), version: (($rj["rejected.version"] // "") | str), digest: (($rj["rejected.digest"] // "") | str), reason: (($rj["rejected.reason"] // "") | str),
              approvedVersion: (($rj["approved.version"] // "") | str) }
          | select(.by != "" and .at != "" and .version != "" and .digest != "" and .reason != "" and .digest == $rcd)
-         | (if $mayDecide then . else (. + { by: "" }) end)) // null end) as $rejection
+         | (if $mayDecide then . else (. + { by: "" }) end)
+         {{/* Where Submit again leads: the step this version still needs, from the record as it is without the rejection. */}}
+         | . + { nextStep: $next[0] }) // null end) as $rejection
     | (if ((.step // "") | tostring) != "approve" or $rec == null then null else
         (($rec.data // {}) as $d
          | (cm("rollout") | (.data // {})) as $ro
@@ -751,14 +768,17 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
          | (($ad != "" and $ad == $cd and $av == $cv and $am == $cm and $au == $cu)) as $approved
          | ([ $approvers[] | select(. as $g | ($mine | map(select(. == $g)) | length) > 0) ] | length > 0) as $isApprover
          | ($cm | if . == "adapter" then "Blueprint reports its own usage" elif . == "host" then "Krateo meters its containers" else . end) as $meteringText
+         | ($cd != "" and $vv == $cv and $vd == $cd) as $isValidated
          | ([ { id: "submitter", ok: ($cby != "" and $me != "" and $cby != $me),
                 label: "You didn't submit this version", labelKey: "app.blueprint-onboarding.approve.check-submitter",
                 reason: (if $cby == "" then "This version has no submitter on record, so it cannot be approved." else "You submitted this version. A second admin approves it." end),
                 reasonKey: (if $cby == "" then "app.blueprint-onboarding.approve.check-submitter-none" else "app.blueprint-onboarding.approve.check-submitter-self" end) },
-              { id: "validated", ok: ($cd != "" and $vv == $cv and $vd == $cd),
+              { id: "validated", ok: $isValidated,
                 label: "Validated version and digest match", labelKey: "app.blueprint-onboarding.approve.check-validated",
                 reason: ($cv + " hasn't been validated yet. Validate it, run the test, then approve."),
-                reasonKey: "app.blueprint-onboarding.approve.check-validated-reason", reasonParams: { version: $cv } } ]) as $checks
+                reasonKey: "app.blueprint-onboarding.approve.check-validated-reason", reasonParams: { version: $cv } } ]
+            {{/* A version that is not validated is named first: nothing after it can be done before. */}}
+            | if $isValidated then . else reverse end) as $checks
          | ([ $checks[] | select(.ok | not) ] | first // null) as $unmet
          | ([ $checks[] | .id ] | index($unmet.id // "")) as $unmetAt
          | { view: (if $approved then "approved"
@@ -832,7 +852,9 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
                       then [ { label: "The validated version and digest are the submitted ones", labelKey: "app.blueprint-onboarding.approve.check-ok-validated", ok: true }, { label: "You're a rollout approver, and you didn't submit this version", labelKey: "app.blueprint-onboarding.approve.check-ok-approver", ok: true }, $testRow ]
                       else [ $checks | to_entries[] | select(.key <= $unmetAt) | .value | { label: (if .ok then .label else .reason end), labelKey: (if .ok then .labelKey else .reasonKey end), labelParams: (if .ok then {} else (.reasonParams // {}) end), ok: .ok } ] + [ $testRow ] end),
              submitted: { by: $cby, at: (($d["chart.at"] // "") | str) },
-             validated: { by: (($d["validated.by"] // "") | str), at: (($d["validated.at"] // "") | str) },
+             {{/* Who validated and when only for the version and digest submitted now: the record keeps the earlier version's until this one is validated. */}}
+             validated: (if $isValidated then { by: (($d["validated.by"] // "") | str), at: (($d["validated.at"] // "") | str) } else { by: "", at: "" } end),
+             isValidated: $isValidated,
              test: (if $ltRaw == "" and ($rolloutAbsent or $rolloutUnread) then "Not readable"
                     elif $ltRaw == "" then "none yet"
                     elif ($ltRaw | startswith("Passed")) and $td == $cd then ("Passed on " + ($cd | shortDigest) + (if ($lt[2] // "") != "" then " at {moment:" + $lt[2] + "}" else "" end))
@@ -851,7 +873,8 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
              contractInfo: (if $approved and $proof.opted and $proof.state == "never" then { text: ($name + " " + $cv + " is approved. Opting in to contract v2 changes nothing about that. A re-test on the same digest can prove the contract; it needs no new approval.") } else null end),
              testState: (if $tested and $tv.changed then "changed" elif $tested then "passed" elif $rolloutAbsent or $rolloutUnread then "unread" elif ($ltRaw | startswith("Failed")) and $td == $cd and $cd != "" then "failed" elif ($ltRaw | startswith("Passed")) and $td != "" and $td != $cd then "other" elif ($ltRaw | startswith("Failed")) and $td != "" and $td != $cd then "otherFailed" else "none" end),
              gate: { state: $gate,
-                     alert: (if $gate == "open" and $unmet == null then null
+                     alert: (if ($isValidated | not) then { type: "warning", text: ($cv + " hasn't been validated yet. Validate it, run the test, then approve."), textKey: "app.blueprint-onboarding.approve.check-validated-reason", params: { version: $cv } }
+                            elif $gate == "open" and $unmet == null then null
                             elif $gate == "contractNever" and $unmet == null then { type: "warning", text: "Approve is not available. This blueprint has opted in to contract v2 and has never been tested with the contract. The last sandbox test passed without it. Run the sandbox test again.", textKey: "app.blueprint-onboarding.approve.test-contract-never", params: {} }
                              elif $gate == "valuesChanged" then { type: "warning", text: "Approve is not available. The test values were changed or deleted after the last sandbox test passed, so that pass no longer counts. Run the sandbox test again.", textKey: "app.blueprint-onboarding.approve.test-values-changed", params: {} }
                              elif $gate == "older" then { type: "warning", text: ("Approve is not available. The last sandbox test passed on another digest (" + ($td | shortDigest) + "), not on the digest you are approving (" + ($cd | shortDigest) + "). Run the sandbox test again."), textKey: "app.blueprint-onboarding.approve.test-older", params: { tested: ($td | shortDigest), current: ($cd | shortDigest) } }
@@ -861,8 +884,9 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
                              else null end),
                      beside: (if $unmet != null then "" elif $gate == "valuesChanged" then "The test values changed after the pass." elif $gate == "older" then "The passing test is for an older digest." elif $gate == "none" then "Run a sandbox test that passes first." elif $gate == "contractNever" then "The contract is not proven for this digest." elif $gate == "contractFailed" then "The last test did not pass." else "" end),
                      besideKey: (if $unmet != null then "" elif $gate == "valuesChanged" then "app.blueprint-onboarding.approve.beside-values-changed" elif $gate == "older" then "app.blueprint-onboarding.approve.beside-older" elif $gate == "none" then "app.blueprint-onboarding.approve.beside-none" elif $gate == "contractNever" then "app.blueprint-onboarding.approve.beside-contract-never" elif $gate == "contractFailed" then "app.blueprint-onboarding.approve.beside-failed" else "" end),
-                     toSandbox: ($gate == "none" or $gate == "valuesChanged" or $gate == "older" or $gate == "contractNever" or $gate == "contractFailed"),
-                     primary: ($gate == "none" or $gate == "valuesChanged" or $gate == "older" or $gate == "contractNever" or $gate == "contractFailed") },
+                     toValidate: ($isValidated | not),
+                     toSandbox: ($isValidated and ($gate == "none" or $gate == "valuesChanged" or $gate == "older" or $gate == "contractNever" or $gate == "contractFailed")),
+                     primary: (($isValidated | not) or $gate == "none" or $gate == "valuesChanged" or $gate == "older" or $gate == "contractNever" or $gate == "contractFailed") },
              approvedRecord: { by: (($d["approved.by"] // "") | str), at: (($d["approved.at"] // "") | str), version: $av, digest: $ad, metering: $am },
              payload: ({ "approved.by": $me, "approved.version": $vv, "approved.digest": $vd, "approved.metering": $cm } + (if $cu != "" then { "approved.usage": $cu } elif $au != "" then { "approved.usage": null } else {} end)
                        + (if $cg != "" then { "approved.gate": $cg } elif $ag != "" then { "approved.gate": null } else {} end)
@@ -925,8 +949,8 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
                               | (($job.spec.activeDeadlineSeconds // null) | if type == "number" and . > 0 then floor else null end) as $own
                               | (if $own == null then "" else (try ((($job.status.startTime // "") | str) | fromdateiso8601 | . + $own | todateiso8601) catch "") end) as $until
                               | if $since == "" or $until == "" then { type: "info", id: "running", params: { id: $runId }, text: ("Running in namespace bp-sbx-" + $runId + ". This page updates when the result is written.") }
-                                else { type: "info", id: "running-since", params: { stage: $stage, since: ("{age:" + $since + "}"), until: ("{moment:" + $until + "}") },
-                                       text: ((if $stage == "installing" then "Installing" elif $stage == "testing" then "Testing" else "Running" end) + " for {age:" + $since + "}. It stops by {moment:" + $until + "} at the latest.") } end)
+                                else { type: "info", id: "running-started", params: { stage: $stage, started: ("{ago:" + $since + "}"), until: ("{moment:" + $until + "}") },
+                                       text: ((if $stage == "installing" then "Installing" elif $stage == "testing" then "Testing" else "Running" end) + ", started {ago:" + $since + "}. It stops by {moment:" + $until + "} at the latest.") } end)
                                           elif $vchanged then { type: "warning", id: "values-changed", params: { what: $what }, text: ($what + " passed its sandbox test, but the test values were changed or deleted after it. The pass no longer counts. Run again to test with the current values.") }
                                           elif $phase == "done" and $kind == "passed" and $unproven then { type: "warning", id: "unproven", params: { what: $what }, text: ($what + " passed its sandbox test. Contract v2 not proven by the last test; run the test again.") }
                                           elif $phase == "done" and $kind == "installOnly" then { type: "warning", id: "install-only", params: { what: $what }, text: ($what + " passed as install only. This blueprint is metered by the host, so the run checked that it installs and becomes healthy. It did not check usage reporting, because there is none to check in the sandbox.") }
@@ -1010,8 +1034,10 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
              stateKey: (if .ready == "True" then "app.blueprints.ready.label" else "app.blueprints.notready.label" end),
              color: (if .ready == "True" then "green" else "orange" end),
              onboardable: (if $oci and $vok then "true" else "false" end),
-             detail: (if $oci and $vok then "" elif $badPort then "Onboarding reaches repositories on port 443 only." else "Its chart source is not an OCI reference or a Helm repository with a chart name, so it cannot be onboarded here." end),
-             detailKey: (if $oci and $vok then "" elif $badPort then "app.blueprint-onboarding.start.port-443" else "app.blueprint-onboarding.start.not-oci" end) } ]
+             detail: (if $oci and $vok then (if (.created // "") == "" then "" else "Installed {date:" + .created + "}" end) elif $badPort then "Onboarding reaches repositories on port 443 only." else "Its chart source is not an OCI reference or a Helm repository with a chart name, so it cannot be onboarded here." end),
+             {{/* Since when it is installed here: the definition's own creation time. Who installed it is recorded nowhere, so no name is given. */}}
+             detailParams: (if $oci and $vok and (.created // "") != "" then { at: ("{date:" + .created + "}") } else {} end),
+             detailKey: (if $oci and $vok then (if (.created // "") == "" then "" else "app.blueprint-onboarding.start.installed-at" end) elif $badPort then "app.blueprint-onboarding.start.port-443" else "app.blueprint-onboarding.start.not-oci" end) } ]
        | sort_by(.name)) as $startRows
     | (((.startInstalledError | errCause) != "") or ((.startRecordsError | errCause) != "")) as $startUnread
     | (cm("startRollout") | (.data // {})) as $sro
@@ -1055,15 +1081,17 @@ def phValuesOf($i; $sb): (reduce phStandIns($i; $sb)[] as $x ({}; setpath($x.pat
         groups: ((.groups // []) | if type == "array" then [ .[] | strings ] else [] end),
         history: (($rec.data // {}) as $h
                   | (cm("rollout") | (.data // {})) as $hro
-                  | ((($h["chart.digest"] // "") | str)) as $hd
+                  | ((($h["chart.digest"] // $h["chart.archiveDigest"] // "") | str)) as $hd
+                  {{/* Evidence is for the version AND the digest submitted now; an earlier version's person and time are not this one's. Step 1 is the submission of this version. */}}
                   | (($hro[$name + ".last-test"] // "") | str | split(";")) as $hlt
                   | (($hro[$name + ".tested-digest"] // "") | str) as $htd
-                  | def who($k): (($h[$k + ".by"] // "") | str);
+                  | def mine($k): ($h[$k + ".digest"] // "") != "" and ($h[$k + ".digest"] // "") == $hd and ($h[$k + ".version"] // "") == ($h["chart.version"] // "");
+                    def who($k): (($h[$k + ".by"] // "") | str);
                     def when($k): (($h[$k + ".at"] // "") | str | if test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$") then . else "" end);
-                    { registered: { by: who("registered"), at: when("registered") },
-                      validated: { by: (if ($h["validated.digest"] // "") != "" and ($h["validated.digest"] // "") == $hd then who("validated") else "" end), at: (if ($h["validated.digest"] // "") != "" and ($h["validated.digest"] // "") == $hd then when("validated") else "" end) },
+                    { registered: (if who("chart") != "" or when("chart") != "" then { by: who("chart"), at: when("chart") } else { by: who("registered"), at: when("registered") } end),
+                      validated: { by: (if mine("validated") then who("validated") else "" end), at: (if mine("validated") then when("validated") else "" end) },
                       tested: { by: "", at: (if $hd != "" and $htd == $hd and ($hlt[0] // "" | startswith("Passed")) then (($hlt[2] // "") | if test("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$") then . else "" end) else "" end) },
-                      approved: { by: (if ($h["approved.digest"] // "") != "" and ($h["approved.digest"] // "") == $hd then who("approved") else "" end), at: (if ($h["approved.digest"] // "") != "" and ($h["approved.digest"] // "") == $hd then when("approved") else "" end) } }),
+                      approved: { by: (if mine("approved") then who("approved") else "" end), at: (if mine("approved") then when("approved") else "" end) } }),
         update: $update,
         denied: { create: clearNo(.mayCreateRecord), patch: clearNo(.mayDecide) },
         {{/* "Ask Agentiko →" in the header: this page again with an ?ask seed the rail consumes on mount, the person's own first message, built here so the click is a plain navigate. */}}

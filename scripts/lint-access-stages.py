@@ -22,6 +22,7 @@ SWITCHES = {'observability-page': ['observability.snowplowSli=true']}
 # and an entry whose stage no longer asks a cluster-wide question (or no longer exists) is a finding too, so the list cannot go stale.
 ADMIN = 'the shared platform-admin gate (portal.adminAccessStage): "may this caller list every composition in every namespace?" is what an administrator IS here, a permission and never a group'
 CLUSTER_WIDE = {
+    ('portal', 'compositions-list', 'patchKinds'): 'whether the caller may patch a kind of composition in EVERY namespace: a yes answers for all its rows at once; a no is asked again per namespace and per name',
     ('blueprints-page', 'blueprint-controller', 'mayListAll'): 'whether the caller may list composition definitions in EVERY namespace: how many blueprints share a pool is stated only then; a part of them would be a wrong number',
     ('blueprints-page', 'controller-pool', 'mayListAll'): 'whether the caller may list composition definitions in EVERY namespace: how many blueprints share a pool is stated only then; a part of them would be a wrong number',
     ('blueprints-page', 'blueprint-controller', 'mayListComps'): 'whether the caller may list the blueprint compositions in EVERY namespace: how many compositions keep its controller running is stated only then',

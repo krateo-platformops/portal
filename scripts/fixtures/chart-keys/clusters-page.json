@@ -369,16 +369,22 @@
     },
     "Button/cluster-detail-edit": {
       "actions.openDrawer[0].title": "app.clusters.edit.drawer-title",
+      "disabledReason": "app.clusters.card.edit-denied",
       "label": "app.clusters.edit.button"
     },
     "Button/cluster-detail-retire": {
       "actions.openDrawer[0].title": "app.clusters.retire.drawer-title",
+      "disabledReason": "app.clusters.retire.denied",
       "label": "app.clusters.retire.button"
+    },
+    "Button/clusters-ask-access": {
+      "label": "app.clusters.ask-access.label"
     },
     "Button/clusters-ask-agentiko": {
       "label": "app.clusters.action.ask-agentiko"
     },
     "Button/register-cluster": {
+      "disabledReason": "app.clusters.empty.no-permission",
       "label": "app.clusters.action.register"
     },
     "Card/card-cluster-detail-blueprints": {

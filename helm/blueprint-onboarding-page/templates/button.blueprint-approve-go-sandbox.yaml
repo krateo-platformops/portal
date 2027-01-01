@@ -15,7 +15,6 @@ spec:
     namespace: {{ $.Values.namespace }}
   widgetData:
     label: Go to Sandbox test
-    labelKey: app.blueprint-onboarding.approve.go-sandbox
     type: default
     clickActionId: go
     actions:
@@ -24,9 +23,12 @@ spec:
           type: navigate
           path: /blueprints/onboard
   widgetDataTemplate:
+  {{/* A version that is not validated yet goes to Validate: the platform refuses its sandbox test. */}}
+  - forPath: labelKey
+    expression: '${ if .approval.gate.toValidate == true then "app.blueprint-onboarding.register.continue" else "app.blueprint-onboarding.approve.go-sandbox" end }'
   - forPath: type
     expression: '${ if .approval.gate.primary == true then "primary" else "default" end }'
   - forPath: actions.navigate[0].path
-    expression: '${ "/blueprints/onboard?name=" + .name + "&step=sandbox" }'
+    expression: '${ "/blueprints/onboard?name=" + .name + "&step=" + (if .approval.gate.toValidate == true then "validate" else "sandbox" end) }'
   resourcesRefs:
     items: []

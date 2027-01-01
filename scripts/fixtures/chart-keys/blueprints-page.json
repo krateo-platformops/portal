@@ -19,6 +19,10 @@
     "Alert/alert-blueprint-detail-definitions rowItems": [
       "app.blueprints.definitions.install-first"
     ],
+    "Collapse/blueprint-detail-images items": [
+      "app.blueprints.detail.images-fold",
+      "app.blueprints.detail.images-note"
+    ],
     "Descriptions/descriptions-blueprint-detail-info items": [
       "app.blueprints.detail.fact-compositions-unread",
       "app.blueprints.detail.inputs-title",
@@ -72,6 +76,12 @@
       "app.blueprints.cert.approved",
       "app.blueprints.cert.certified",
       "app.blueprints.cert.community",
+      "app.blueprints.notready.reason",
+      "app.blueprints.notready.reason-chart",
+      "app.blueprints.notready.reason-controller",
+      "app.blueprints.notready.reason-installing",
+      "app.blueprints.notready.reason-paused",
+      "app.blueprints.notready.reason-unobserved",
       "app.blueprints.origin.platform",
       "app.blueprints.tile.creates-more",
       "app.blueprints.tile.creates-one"
@@ -210,6 +220,7 @@
       "app.blueprints.detail.evidence-sandbox",
       "app.blueprints.detail.evidence-sandbox-admins",
       "app.blueprints.detail.evidence-sandbox-met",
+      "app.blueprints.detail.evidence-sandbox-met-at",
       "app.blueprints.detail.evidence-sandbox-moved",
       "app.blueprints.detail.evidence-sandbox-none",
       "app.blueprints.detail.evidence-sandbox-not",
@@ -304,6 +315,7 @@
       "app.blueprints.update.ok",
       "app.blueprints.update.waiting-ok",
       "app.compositions.details.written-by",
+      "app.marketplace.detail.cert-krateo-value-no",
       "app.marketplace.detail.label-registry",
       "app.marketplace.detail.registry-self-declared",
       "app.marketplace.detail.registry-value",
@@ -729,10 +741,12 @@
     },
     "Button/blueprint-detail-delete": {
       "actions.rest[0].successMessage": "app.blueprints.detail.uninstalled",
+      "disabledReason": "app.blueprints.controller.lock-denied",
       "label": "app.blueprints.detail.uninstall"
     },
     "Button/blueprint-detail-fleet": {
       "actions.openDrawer[0].title": "app.blueprints.detail.deploy",
+      "disabledReason": "app.blueprints.detail.deploy-denied",
       "label": "app.blueprints.detail.deploy"
     },
     "Button/blueprint-detail-marketplace": {
@@ -745,11 +759,13 @@
     "Button/blueprint-detail-update-header": {
       "actions.rest[0].confirmation.okLabel": "app.blueprints.update.ok",
       "actions.rest[0].successMessage": "app.blueprints.update.updated",
+      "disabledReason": "app.blueprints.controller.lock-denied",
       "label": "app.blueprints.update.to-latest"
     },
     "Button/blueprint-detail-update-latest": {
       "actions.rest[0].confirmation.okLabel": "app.blueprints.update.ok",
       "actions.rest[0].successMessage": "app.blueprints.update.updated",
+      "disabledReason": "app.blueprints.controller.lock-denied",
       "label": "app.blueprints.update.to-latest"
     },
     "Button/blueprint-detail-update-preview": {
@@ -926,7 +942,7 @@
       "buttonConfig.primary.label": "app.blueprints.detail.deploy"
     },
     "Input/blueprints-search": {
-      "placeholder": "app.blueprints.toolbar.search-placeholder"
+      "placeholder": "app.blueprints.toolbar.search-placeholder-live"
     },
     "Listy/blueprint-detail-facts": {
       "itemTemplate.subPrimaryTextLinks[0].label": "app.blueprints.detail.fact-version-see-changes"
@@ -1084,8 +1100,8 @@
     },
     "Result/blueprints-empty-state": {
       "subTitle": [
-        "app.blueprints.empty.subtitle-admin",
-        "app.blueprints.empty.subtitle-user"
+        "app.blueprints.empty.subtitle-admin-outcome",
+        "app.blueprints.empty.subtitle-user-stages"
       ],
       "title": [
         "app.blueprints.empty.title",
@@ -1101,9 +1117,9 @@
     },
     "Result/blueprints-refused-state": {
       "subTitle": [
-        "app.blueprints.refused.denied",
-        "app.blueprints.refused.unexpected",
-        "app.blueprints.refused.unreachable"
+        "app.blueprints.refused.denied-code",
+        "app.blueprints.refused.unexpected-code",
+        "app.blueprints.refused.unreachable-code"
       ],
       "title": "app.blueprints.refused.title"
     },

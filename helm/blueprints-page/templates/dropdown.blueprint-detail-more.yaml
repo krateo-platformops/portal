@@ -1,8 +1,8 @@
 {{/* The header's "⋯" menu (UX audit BP-4: Uninstall never sits next to Create). Since 2026-12-04 it also
      holds View in marketplace and Deploy to clusters: the row keeps only Ask Agentiko and Create. The items
      are the same Button widgets as before, with their own confirmations and permission behaviour.
-     blueprint-detail's `may` decides what is mounted: Deploy to clusters for a caller allowed to make its
-     request (may.fleet), Uninstall for one whose DELETE the authorizer allows (may.uninstall); View in
+     blueprint-detail's `may` decides what is mounted: Deploy to clusters always (greyed out, with its reason,
+     for a caller who may not make its request, may.fleet), Uninstall always (greyed out, with its reason, when the authorizer refuses the DELETE, may.uninstall); View in
      marketplace always drawn (greyed out, with its reason, for a caller who may not open the Marketplace), so a tenant's menu is never empty. The Deploy to clusters drawer and the
      Uninstall confirmation outlive the menu: antd keeps its content mounted once opened.
      Needs frontend-crds >= 1.8.54 (Dropdown). */}}
@@ -30,7 +30,7 @@ spec:
       - resourceRefId: blueprint-detail-delete
   widgetDataTemplate:
     - forPath: items
-      expression: '${ [ { resourceRefId: "blueprint-detail-marketplace" } ] + (if (.may.fleet != false) then [ { resourceRefId: "blueprint-detail-fleet" } ] else [] end) + (if (.may.uninstall != false) then [ { resourceRefId: "blueprint-detail-delete" } ] else [] end) }'
+      expression: '${ [ { resourceRefId: "blueprint-detail-marketplace" } ] + [ { resourceRefId: "blueprint-detail-fleet" } ] + [ { resourceRefId: "blueprint-detail-delete" } ] }'
   resourcesRefs:
     items:
       - id: blueprint-detail-marketplace

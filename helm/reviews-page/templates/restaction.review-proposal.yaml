@@ -79,10 +79,30 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: prsError
+    {{/* WHETHER THE CALLER MAY DECIDE: every decision patches the proposal (its spec.decision); opening a change request also creates a BuilderPublish.
+         Two reviews for the whole page, never one per row. An explicit no greys the actions with the reason; no answer leaves them usable. */}}
+    - name: mayDecide
+      continueOnError: true
+      errorKey: mayDecideError
+      access:
+        verb: patch
+        group: review.krateo.io
+        resource: proposals
+        namespace: {{ $.Release.Namespace | quote }}
+    - name: mayPublish
+      continueOnError: true
+      errorKey: mayPublishError
+      access:
+        verb: create
+        group: composition.krateo.io
+        resource: builderpublishes
+        namespace: {{ $.Release.Namespace | quote }}
   filter: |
+    {{- include "portal.accessAnswerDefs" . | nindent 4 }}
     {{- include "portal.reviewDefs" . | nindent 4 }}
     {{- include "portal.readFailureDefs" . | nindent 4 }}
-    rv_served_gvs as $served
+    . as $in
+    | rv_served_gvs as $served
     | rv_kinds_by_gv as $kinds
     | (.name // "") as $name
     | (if (.proposal.kind // "") == "Proposal" then .proposal else null end) as $p
@@ -138,7 +158,7 @@ spec:
             kindKey: (($p.spec.kind // "") | rv_kind_key),
             phaseLabelKey: ({ "Proposed": "app.reviews.proposal-state.waiting", "PrOpen": "app.reviews.proposal-state.change-open", "Merged": "app.reviews.proposal-state.merged", "Rejected": "app.reviews.proposal-state.rejected", "Failed": "app.reviews.proposal-state.failed", "Superseded": "app.reviews.lineage.superseded-title" }[$ph] // null),
             runPath: (if ($p.spec.producedBy.runRef // "") == "" then "" else "/reviews/runs/" + $p.spec.producedBy.runRef end),
-            rationale: ($p.spec.rationale // "No rationale recorded."),
+            rationale: ($p.spec.rationale // ""),
             {{/* evidence[].query is historical and model-invented: never read, never rendered. */}}
             evidenceRows: [ ($p.spec.evidence // [])[] | { source: (.source // "unknown"), summary: (.summary // "—"),
                             counted: (if .observedCount == null then "—" else (.observedCount | rv_num) end),
@@ -213,10 +233,15 @@ spec:
             targetBlocked: ($tc.state == "invalid"),
             {{/* The action is not hidden when the claim could not be read: it is greyed with its reason, because opening one now could collide with a change request that is already there. */}}
             openUnread: (($ph == "Proposed") and $claim == null and $claimFailed and ((.bpError // null) == null)),
-            openReason: (if $tc.state == "invalid" then "The proposed target is not an owner/name repository, so a change request cannot be opened from this proposal. Reject it."
+            {{/* The right comes first: a caller who may not decide reads that, not what is wrong with the target. */}}
+            openDenied: (accessVerdict($in.mayDecide) == false or accessVerdict($in.mayPublish) == false),
+            decideDenied: (accessVerdict($in.mayDecide) == false),
+            openReason: (if (accessVerdict($in.mayDecide) == false or accessVerdict($in.mayPublish) == false) then "You don’t have permission to decide on proposals."
+                         elif $tc.state == "invalid" then "The proposed target is not an owner/name repository, so a change request cannot be opened from this proposal. Reject it."
                          elif ($ph == "Proposed") and $claim == null and $claimFailed and ((.bpError // null) == null) then "Whether a change request is already open could not be read, so a new one is not offered now."
                          else "" end),
-            openReasonKey: (if $tc.state == "invalid" then "app.reviews.open-pr.blocked-target"
+            openReasonKey: (if (accessVerdict($in.mayDecide) == false or accessVerdict($in.mayPublish) == false) then "app.reviews.decide.denied"
+                            elif $tc.state == "invalid" then "app.reviews.open-pr.blocked-target"
                             elif ($ph == "Proposed") and $claim == null and $claimFailed and ((.bpError // null) == null) then "app.reviews.open-pr.blocked-unread"
                             else "" end),
             kindCheck: $kc,

@@ -221,6 +221,14 @@ check('failure: Ready=True with a failed reconcile names the Synced condition, i
       (f['condition'], bool(f['sentence']), f['message']), ({'type': 'Synced', 'status': 'False', 'reason': 'ReconcileError'}, True, 'update failed: upgrading helm chart: cannot patch x'))
 check('failure: the sentence carries its shared catalog key, so the Italian page shows the Italian sentence', f['sentenceKey'], 'app.shared.reason-composition.synced-false-reconcile-error')
 check('control: Ready=True and Synced=True has no failure', failure(comp(READY, managed=[{'a': 1}])), None)
+FAILING = cond('Ready', 'False', 'InstallFailing', 'm')
+for typ, reason, cause in (('ChartRenderable', 'ValuesSchemaViolation', 'values'), ('ChartRenderable', 'TemplateRefused', 'refused'), ('ChartRenderable', 'UnservedKind', 'kind'), ('RBACComplete', 'GrantRefused', 'rights'), ('RBACComplete', 'ApplyFailed', 'grant')):
+    check(f'{typ} {reason}: the failed creation names that cause', rollout(comp([FAILING, cond(typ, 'False', reason, 'x')]))['stopCause'], cause)
+check('the Ready reason itself can be the cause, on a creation and on an upgrade', [rollout(comp([cond('Ready', 'False', r_)], **kw))['stopCause'] for r_, kw in (('CreateWithheldByPolicy', {}), ('HooksMayNotHaveRun', {'managed': [{'a': 1}]}))], ['policy', 'hooks'])
+check('no condition names a cause (the message is never read for one): none is claimed', rollout(comp([cond('Ready', 'False', 'InstallFailing', 'values do not match the schema')]))['stopCause'], '')
+check('a cause on a composition that did not fail to install is not a stop', [rollout(comp(c_, **kw))['stopCause'] for c_, kw in (([cond('Ready', 'False', 'Unavailable', 'x'), cond('ChartRenderable', 'False', 'UnservedKind')], {'managed': [{'a': 1}]}), (READY + [cond('ChartRenderable', 'False', 'UnservedKind')], {}), ([cond('Ready', 'Unknown', 'HelmOperationInProgress'), cond('ChartRenderable', 'False', 'UnservedKind')], {}))], ['', '', ''])
+f = failure(comp([FAILING]))
+check('a failing install: saving the corrected value is enough, by its own key', (f['sentenceKey'], 'saving the corrected value is enough' in f['sentence']), ('app.compositions.failed.install-next', True))
 f = failure(comp([cond('Ready', 'False', 'InstallFailing', 'Install failed 3 times'), UPD]))
 check('failure: a Ready that is failing is the condition, not Synced', f['condition']['type'], 'Ready')
 

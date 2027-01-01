@@ -1,5 +1,5 @@
 {{/* One row per blueprint the caller may create a composition from: a tile, its name, the catalog's description, "Kind · version", and a Create button. A row (and its Create)
-     opens the blueprint's create form (createHref, /blueprints/<ns>/<name>/new) naming this page in ?from, so the form's Cancel returns here (portal#916). The tile
+     opens the blueprint's create form (createHref, /blueprints/<ns>/<name>/new) naming the page the picker was opened on in ?from (`openedFrom`, which that page's button sends; this page when it sends none), so the form's Cancel returns there (portal#916). The tile
      is a glyph: the Listy draws no initials. */}}
 kind: Listy
 apiVersion: widgets.templates.krateo.io/v1beta1
@@ -9,7 +9,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order]
+  keyExtras: [projects, namespace, scope, status, kind, cluster, q, view, pick, sort, order, openedFrom]
   apiRef:
     name: createable-blueprints
     namespace: {{ $.Values.namespace }}
@@ -39,6 +39,6 @@ spec:
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ [ (.blueprints // [])[] | { name: .name, description: (.description // ""), version: (.version // ""), kindVersion: ([ (.kind // ""), (.version // "") ] | map(select(. != "")) | join(" · ")), createHref: (.createHref + "?from=" + ("/compositions" | @uri)) } ] }'
+      expression: '${ ((.openedFrom // "") | tostring | if . == "" then "/compositions" else . end) as $from | [ (.blueprints // [])[] | { name: .name, description: (.description // ""), version: (.version // ""), kindVersion: ([ (.kind // ""), (.version // "") ] | map(select(. != "")) | join(" · ")), createHref: (.createHref + "?from=" + ($from | @uri)) } ] }'
   resourcesRefs:
     items: []

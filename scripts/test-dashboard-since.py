@@ -100,9 +100,9 @@ def main():
     stages = {s['name']: s for s in ra['spec']['api']}
     T0 = '2026-12-10T10:00:00Z'
 
-    def data(inc=None, prop=None, projects=None, tg=None, cps=None, shared=None, day=None):
+    def data(inc=None, prop=None, projects=None, tg=None, cps=None, shared=None, day=None, al=None):
         d = {}
-        for name, value in (('projects', projects), ('incidents', inc), ('proposals', prop), ('targets', tg), ('allCompositions', cps), ('sharedCompositions', shared), ('sessionDay', day)):
+        for name, value in (('projects', projects), ('incidents', inc), ('proposals', prop), ('targets', tg), ('allCompositions', cps), ('sharedCompositions', shared), ('sessionDay', day), ('alerts', al)):
             if value is not None:
                 d[name] = value
         return d
@@ -210,15 +210,23 @@ def main():
             d[e['forPath']] = jq(unwrap(e['expression']), out)
         return d
 
-    out = jq(ra['spec']['filter'], data(inc=INC, prop=PROP, tg=TG, cps=CPS))
+    AL = [{'ns': 'team-a', 'created': '2026-12-01T00:00:00Z', 'ok': '2026-12-12T00:00:00Z'}, {'ns': 'team-b', 'created': '2026-12-01T00:00:00Z', 'ok': '2026-12-02T00:00:00Z'},
+          {'ns': 'team-a', 'created': '2026-12-11T00:00:00Z', 'ok': '2026-12-12T00:00:00Z'}, {'ns': 'team-a', 'created': '2026-12-01T00:00:00Z', 'ok': ''}]
+    check('alerts OK again: there before the sign-in and OK since after it; not one OK since before, one made after it, nor one that is not OK',
+          (since(al=AL), since(al=AL, projects='team-b'), since(al=[])), ({'alerts-ok': 1}, {'alerts-ok': 0}, {'alerts-ok': 0}))
+    ast = lambda state, **ann: jq(stages['alerts']['filter'], {'alerts': {'items': [{'metadata': {'namespace': 'a', 'creationTimestamp': T0, 'annotations': ann}, 'status': {'state': state, 'stateSince': T0}}]}})[0]['ok']  # noqa: E731
+    check('an alert is OK by its state, and a paused one is not', (ast('OK'), ast('ALERT'), ast('OK', **{'krateo.io/paused': 'true'})), (T0, '', ''))
+    ag = stages['gateAlerts']
+    check('alerts are listed behind the Alerts page gate, the inbox\'s own', (stages['alerts']['dependsOn']['name'], ag['path'] == next(x for x in named(docs, 'RESTAction', 'dashboard-inbox')['spec']['api'] if x['name'] == 'gateAlerts')['path']), ('gateAlerts', True))
+    out = jq(ra['spec']['filter'], data(inc=INC, prop=PROP, tg=TG, cps=CPS, al=AL))
     listy = widget('Listy', 'dashboard-since-list', out)
     check('each sentence by catalog key, in order, each a link to its page', [(r['descriptionKey'], r['href']) for r in listy['dataSource']], [
         ('app.dashboard.since.incidents-new', '/incidents'), ('app.dashboard.since.proposals-new', '/reviews'), ('app.dashboard.since.incidents-cleared', '/incidents'),
-        ('app.dashboard.since.proposals-decided', '/reviews'), ('app.dashboard.since.clusters-went-down', '/clusters'), ('app.dashboard.since.compositions-ready-again', '/compositions')])
+        ('app.dashboard.since.alerts-ok-again', '/alerts'), ('app.dashboard.since.proposals-decided', '/reviews'), ('app.dashboard.since.clusters-went-down', '/clusters'), ('app.dashboard.since.compositions-ready-again', '/compositions')])
     check('each line has its entry for the browser: same series, the count written into the line, the line removed at 0',
           [(e['value'], e['key'], e['into'], e['removeWhenZero'], sorted(k for k in e if k.endswith(('ays', 'imes')))) for e in listy['sessionPick']],
-          [('previousLogin', k, f'dataSource.{n}.descriptionParams.count', f'dataSource.{n}', ['days', 'minusDays'] if k == 'compositions-ready' else ['days'])
-           for n, k in enumerate(['incidents-new', 'proposals-new', 'incidents-cleared', 'proposals-decided', 'clusters-down', 'compositions-ready'])])
+          [('previousLogin', k, f'dataSource.{n}.descriptionParams.count', f'dataSource.{n}', ['days', 'minusDays'] if k in ('compositions-ready', 'alerts-ok') else ['days'])
+           for n, k in enumerate(['incidents-new', 'proposals-new', 'incidents-cleared', 'alerts-ok', 'proposals-decided', 'clusters-down', 'compositions-ready'])])
     some = widget('Listy', 'dashboard-since-list', jq(ra['spec']['filter'], data(tg=TG)))
     check('a series that was not read has no line and no entry', ([r['href'] for r in some['dataSource']], [e['key'] for e in some['sessionPick']]), (['/clusters'], ['clusters-down']))
     flex = named(docs, 'Flex', 'dashboard-since')['spec']

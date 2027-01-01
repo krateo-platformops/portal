@@ -718,6 +718,56 @@ def check_row_write_target():
     return f
 
 
+def ask_patch(items, may, broken=()):
+    """The three patch stages run as snowplow runs them: each iterator over what is known so far, `may(resource, namespace, name)` the caller's rights.
+    Returns the stages' answers and how many questions each one asked."""
+    stages = {a['name']: a for a in CH.get('RESTAction', 'compositions-list')['spec']['api']}
+    data, asked = {'cds': CDS, 'allCompositions': items, 'sharedCompositions': []}, {}
+    for name in ('patchKinds', 'patchPlaces', 'patchNames'):
+        questions = tbi.jq(stages[name]['dependsOn']['iterator'], data)
+        asked[name] = len(questions)
+        if name in broken:
+            data[name + 'Error'] = ['boom']
+            continue
+        data[name] = [{'verb': 'patch', 'group': 'composition.krateo.io', 'resource': q['resource'], 'namespace': q.get('namespace', ''), 'name': q.get('name', ''),
+                       'allowed': may(q['resource'], q.get('namespace', ''), q.get('name', ''))} for q in questions]
+    return {k: v for k, v in data.items() if k.startswith('patch')}, asked
+
+
+def check_pause_without_the_right():
+    f = []
+    P, R = 'app.compositions.pause.denied', 'app.compositions.resume.denied'
+    items = FLEET + [placed('stopped', 'WebApp', 'web-bp', ready='False', reason='ReconcilePaused')]
+
+    def reasons(may, broken=()):
+        more, asked = ask_patch(items, may, broken)
+        out = resolve({'status': 'all'}, items, cds=CDS, targets=TARGETS, more=more)
+        return {r['name']: (r['pauseReasonKey'], r['resumeReasonKey']) for r in out['rows']}, asked, out
+
+    got, asked, _ = reasons(lambda r, ns, n: True)
+    expect(f, 'the right on every composition: no reason, one question per kind and none after', (set(got.values()), asked), ({('', '')}, {'patchKinds': 2, 'patchPlaces': 0, 'patchNames': 0}))
+    got, asked, _ = reasons(lambda r, ns, n: ns == 'team-a')
+    expect(f, 'the right in the namespace: no reason, and no question by name', (set(got.values()), asked), ({('', '')}, {'patchKinds': 2, 'patchPlaces': 2, 'patchNames': 0}))
+    got, asked, _ = reasons(lambda r, ns, n: n == 'eu-pay')
+    expect(f, 'the right on ONE composition: that row is free, the others say why', (got['eu-pay'], got['hub-web'], got['stopped'], got['us-ledger']), (('', ''), (P, R), (P, R), (P, R)))
+    expect(f, 'a row nobody can write to anyway (no plural) is never asked about', (asked['patchNames'], got['edge-1'], got['unlabelled']), (5, ('', ''), ('', '')))
+    got, asked, out = reasons(lambda r, ns, n: False)
+    expect(f, 'no right: the action stays on the row and carries its reason', [(r['canPause'], r['canResume'], r['pauseReasonKey'], r['resumeReasonKey']) for r in out['rows'] if r['name'] in ('hub-web', 'stopped')],
+           [(r['canPause'], r['canResume'], P, R) for r in fleet(items=items)['rows'] if r['name'] in ('hub-web', 'stopped')])
+    for stage in ('patchKinds', 'patchPlaces', 'patchNames'):
+        got, _, _ = reasons(lambda r, ns, n: True, broken=(stage,))
+        expect(f, f'{stage} failed and the right is there: no row claims it is missing', set(got.values()), {('', '')})
+    got, _, _ = reasons(lambda r, ns, n: False, broken=('patchNames',))
+    expect(f, 'the last question failed: not known is not a no', set(got.values()), {('', '')})
+    for kind, name, menu in (('Listy', 'compositions-cards', lambda x: x['itemTemplate']['rowActions']), ('Table', 'compositions-table', lambda x: x['rowActions'])):
+        wd = w(kind, name, out)
+        expect(f, f'{name}: Pause and Resume read their reason from the row', [(a['actionId'], a.get('disabledReasonKeyField')) for a in menu(wd) if a['actionId'] in ('pause', 'pause-down', 'resume')],
+               [('pause', 'pauseReasonKey'), ('pause-down', 'pauseReasonKey'), ('resume', 'resumeReasonKey')])
+    cells = {c['valueKey']: c.get('stringValue') for c in w('Table', 'compositions-table', out)['dataSource'][0]}
+    expect(f, 'the table row carries both reasons as cells', (cells.get('pauseReasonKey'), cells.get('resumeReasonKey')), (P, R))
+    return f
+
+
 def check_cluster_filter_and_chips():
     f = []
     names = lambda out: sorted(i['name'] for i in out['filtered'])
@@ -936,7 +986,7 @@ def check_one_attention_definition():
     return f
 
 
-CHECKS = [check_row_pin, check_failed_card_says_the_reason_in_words, check_paused_card_says_words, check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_cluster_placement, check_row_links, check_row_write_target, check_server_sort, check_down_cluster_is_unknown, check_cluster_filter_and_chips, check_cluster_notice, check_cluster_card_field, check_cluster_reads_nothing_it_must_not, check_state_chips, check_header_line, check_stats_and_empty, check_stat_tiles_route, check_filter_count_and_kind, check_cards, check_charts,
+CHECKS = [check_row_pin, check_failed_card_says_the_reason_in_words, check_paused_card_says_words, check_paused_is_not_ready, check_paused_never_needs_attention, check_one_attention_definition, check_cluster_placement, check_row_links, check_row_write_target, check_pause_without_the_right, check_server_sort, check_down_cluster_is_unknown, check_cluster_filter_and_chips, check_cluster_notice, check_cluster_card_field, check_cluster_reads_nothing_it_must_not, check_state_chips, check_header_line, check_stats_and_empty, check_stat_tiles_route, check_filter_count_and_kind, check_cards, check_charts,
           check_narrowing, check_search_looks_everywhere, check_table_view, check_full_list_shows_all, check_filter_keys]
 
 

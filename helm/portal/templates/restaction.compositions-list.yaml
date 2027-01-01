@@ -36,7 +36,10 @@ spec:
   {{/* to {name, ns, target}. ALL of them, not just the remote ones, so "this CD is local" (target "") and */}}
   {{/* "this CD is not visible to the caller" (no row) stay apart: the second says nothing about the cluster */}}
   {{/* and must not read as the hub. */}}
+  {{/* After the rows and before the questions about the write right, which read both: a step may wait for one other step only. The shared steps stay as every page has them. */}}
   - name: cds
+    dependsOn:
+      name: sharedCompositions
     path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
     verb: GET
     headers:
@@ -91,6 +94,55 @@ spec:
   {{- include "portal.allCompositionsStage" . | nindent 2 }}
   {{- include "portal.sharedKindsStages" (dict "ctx" . "after" "allCompositions") | nindent 2 }}
   {{- include "portal.sharedCompositionsStage" . | nindent 2 }}
+  {{/* WHOSE COMPOSITIONS THE CALLER MAY PAUSE AND RESUME (both patch the composition). Asked from wide to narrow, so a list of many rows asks little: once per kind for
+       the whole cluster, then once per namespace that holds one, then by name only for what is still refused (a person may hold the right on ONE shared composition).
+       A row is greyed out only when the last question says no; a stage that failed says nothing. */}}
+  - name: patchKinds
+    dependsOn:
+      name: cds
+      iterator: >-
+        (((.cds // []) | if type == "array" then . else [] end) | map({key: (.ns + "/" + .name), value: (.plural // "")}) | from_entries) as $pl
+        | [ {{ include "portal.compositionRows" . }}[] | {resource: ($pl[(.cdNs // "") + "/" + (.cd // "")] // ""), namespace: (.ns // ""), name: (.name // "")} | select(.resource != "" and .namespace != "" and .name != "") ]
+        | map({resource}) | unique
+    continueOnError: true
+    errorKey: patchKindsError
+    access:
+      verb: patch
+      group: composition.krateo.io
+      resource: ${ .resource }
+      namespace: ""
+  - name: patchPlaces
+    dependsOn:
+      name: patchKinds
+      iterator: >-
+        ([ ((.patchKinds // []) | [ . ] | flatten | .[] | objects | select(.allowed == true) | .resource) ]) as $wide
+        | (((.cds // []) | if type == "array" then . else [] end) | map({key: (.ns + "/" + .name), value: (.plural // "")}) | from_entries) as $pl
+        | [ {{ include "portal.compositionRows" . }}[] | {resource: ($pl[(.cdNs // "") + "/" + (.cd // "")] // ""), namespace: (.ns // ""), name: (.name // "")} | select(.resource != "" and .namespace != "" and .name != "") ]
+        | map(select(.resource as $r | ($wide | index($r)) == null) | {resource, namespace}) | unique
+    continueOnError: true
+    errorKey: patchPlacesError
+    access:
+      verb: patch
+      group: composition.krateo.io
+      resource: ${ .resource }
+      namespace: ${ .namespace }
+  - name: patchNames
+    dependsOn:
+      name: patchPlaces
+      iterator: >-
+        ([ ((.patchKinds // []) | [ . ] | flatten | .[] | objects | select(.allowed == true) | .resource) ]) as $wide
+        | (([ ((.patchPlaces // []) | [ . ] | flatten | .[] | objects | select(.allowed == true) | (.resource + "/" + .namespace)) ]) | map({key: ., value: true}) | from_entries) as $there
+        | (((.cds // []) | if type == "array" then . else [] end) | map({key: (.ns + "/" + .name), value: (.plural // "")}) | from_entries) as $pl
+        | [ {{ include "portal.compositionRows" . }}[] | {resource: ($pl[(.cdNs // "") + "/" + (.cd // "")] // ""), namespace: (.ns // ""), name: (.name // "")} | select(.resource != "" and .namespace != "" and .name != "") ]
+        | map(select(.resource as $r | ($wide | index($r)) == null) | select($there[.resource + "/" + .namespace] != true)) | unique
+    continueOnError: true
+    errorKey: patchNamesError
+    access:
+      verb: patch
+      group: composition.krateo.io
+      resource: ${ .resource }
+      namespace: ${ .namespace }
+      name: ${ .name }
   {{- include "portal.labelServedStage" . | nindent 2 }}
   {{/* Final shape. `list` stays the FULL (ns-scoped) set — the dashboard stat/donut/delta */}}
   {{/* widgets share this RA and read `.list` for totals, so it must NOT be date/status */}}
@@ -242,12 +294,16 @@ spec:
         | ($av | split("/")) as $p
         | $lvFailed and $l != "" and ($p | length) == 2 and $l != $p[1] and (($lvServed | index($l + "/" + $k)) == null)
           and ($l | test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"));
-    def rowTarget: (if (.cd // "") != "" then ($cdPlural[(.cdNs // "") + "/" + .cd] // "") else "" end) as $pl
+    ((.patchNames // []) | [ . ] | flatten | map(objects | select(.allowed == false) | {key: ((.resource // "") + "/" + (.namespace // "") + "/" + (.name // "")), value: true}) | from_entries) as $noPatch
+    | def rowTarget: (if (.cd // "") != "" then ($cdPlural[(.cdNs // "") + "/" + .cd] // "") else "" end) as $pl
+        | ($noPatch[$pl + "/" + (.ns // "") + "/" + (.name // "")] == true) as $no
         | { hasBlueprint: ((.cd // "") != "" and (.cdNs // "") != ""), blueprintNs: (.cdNs // ""), blueprintName: (.cd // ""),
             apiVersion: writeAv, resource: $pl,
             canPause: ((.railState != "paused") and (.av // "") != "" and $pl != "" and ((.clusterDown // false) | not) and (writeUnknown | not)),
             canPauseDown: ((.railState != "paused") and (.av // "") != "" and $pl != "" and (.clusterDown // false) and (writeUnknown | not)),
-            canResume: ((.railState == "paused") and (.av // "") != "" and $pl != "" and (writeUnknown | not)) };
+            canResume: ((.railState == "paused") and (.av // "") != "" and $pl != "" and (writeUnknown | not)),
+            {{/* Without the right the action stays in the menu, greyed out with this reason. */}}
+            pauseReasonKey: (if $no then "app.compositions.pause.denied" else "" end), resumeReasonKey: (if $no then "app.compositions.resume.denied" else "" end) };
     ((.targets | lst) | map({key: (.ns + "/" + .name), value: .conn}) | from_entries) as $tgConn
     | def placeOf: ((.cdNs // "") + "/" + (.cd // "")) as $k
         | (if ($cdTarget | has($k)) then $cdTarget[$k] else null end) as $t

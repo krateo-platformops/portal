@@ -50,18 +50,24 @@ spec:
           labelKey: app.compositions.menu.pause
           icon: fa-pause
           visibleWhenKey: canPause
+          disabledReason: You don’t have permission to pause this composition.
+          disabledReasonKeyField: pauseReasonKey
           type: default
         - actionId: pause-down
           label: Pause
           labelKey: app.compositions.menu.pause
           icon: fa-pause
           visibleWhenKey: canPauseDown
+          disabledReason: You don’t have permission to pause this composition.
+          disabledReasonKeyField: pauseReasonKey
           type: default
         - actionId: resume
           label: Resume
           labelKey: app.compositions.menu.resume
           icon: fa-play
           visibleWhenKey: canResume
+          disabledReason: You don’t have permission to resume this composition.
+          disabledReasonKeyField: resumeReasonKey
           type: default
         - actionId: open-blueprint
           label: Open blueprint

@@ -7,7 +7,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [state, range, view, q]
+  keyExtras: [state, range, view, q, origin]
   widgetData:
     text: 'The support team is waiting for a reply. The requester on record is your organization’s support account, so the reply goes through whoever reads that mailbox.'
     textKey: app.service-desk.cards.pending-waiting-note

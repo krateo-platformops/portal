@@ -43,7 +43,7 @@ spec:
         | ({status: ((.st // {}) + {conditions: (.conditions // []), workloadHealthy: .wh})}) as $o
         | { name: .name, ns: .ns, ts: (.ts // ""), kind: (.kind // ""),
             route: ("/compositions/" + .ns + "/" + .name + (if ((.av // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.av | @uri) + "&kind=" + (.kind | @uri) else "" end)),
-            ro: ($o | compositionRollout(null)), failure: (($o | compositionFailure) as $f | if $f == null then null else $f + { sentenceKey: (if ($f.sentence // "") == "" then "" else readyReasonKey((($o | readyCondition).status // ""); $f.reason) end) } end), wh: .wh, whMsg: (.whMsg // "") } ] as $all
+            ro: ($o | compositionRollout(null)), failure: (($o | compositionFailure) as $f | if $f == null then null else $f + { sentenceKey: (if ($f.sentence // "") == "" then "" elif $f.sentenceKey == "app.compositions.failed.install-next" then $f.sentenceKey else readyReasonKey((($o | readyCondition).status // ""); $f.reason) end) } end), wh: .wh, whMsg: (.whMsg // ""), notReadySince: (($o | readyCondition) as $rc | if ($rc.status // "") == "False" then (($rc.lastTransitionTime // "") | tostring) else "" end) } ] as $all
     | ($all | map(. + { rank: rank(.) }) | sort_by(.rank, (.ts | explode | map(-.))) ) as $sorted
     | ([ $all[] | select(.ro.phase == "ready") ] | length) as $ready
     | ([ $all[] | select(.ro.state | compositionNeedsAttention) ] | length) as $attn
@@ -53,9 +53,12 @@ spec:
         readSlug: $cread.slug,
         total: ($all | length), ready: $ready, needs: $attn, progress: $prog,
         namespaces: ($all | map(.ns) | unique),
-        rows: [ $sorted[0:5][] | { name: .name, ns: .ns, kind: .kind, route: .route, ts: .ts, status: tag(.) } ],
+        rows: [ $sorted[0:5][] | { name: .name, ns: .ns, kind: .kind, route: .route, ts: .ts, status: tag(.),
+            {{/* Why a composition is not ready, on the row itself: the cause a condition names (by key), else the platform's own words, verbatim. */}}
+            why: (if .rank != 0 then "" elif (.ro.stopCause // "") != "" then "" else ([ (.failure.message // ""), (.failure.lastError // ""), (if .wh == false then .whMsg else "" end) ] | map(select(. != "")) | first // "") | gsub("\\s+"; " ") end),
+            cause: (if .rank == 0 then (.ro.stopCause // "") else "" end), upgrade: (.ro.upgrade // false) } ],
         attention: (if $bad == null then null else
             ([ ($bad.failure.message // ""), ($bad.failure.lastError // "") ] | map(select(. != "")) | join(" · ")) as $said
             | (if $said != "" then $said elif ($bad.wh == false) then $bad.whMsg else "" end) as $text
-            | { name: $bad.name, ns: $bad.ns, route: $bad.route, text: $text, sentence: ($bad.failure.sentence // ""), sentenceKey: ($bad.failure.sentenceKey // ""),
+            | { name: $bad.name, ns: $bad.ns, route: $bad.route, since: $bad.notReadySince, text: $text, sentence: ($bad.failure.sentence // ""), sentenceKey: ($bad.failure.sentenceKey // ""),
                 ask: ("Why is the composition " + $bad.name + " in the namespace " + $bad.ns + " not ready? Explain what is wrong from its conditions and managed resources, and what to fix first.") } end) }

@@ -1,5 +1,7 @@
 {
   "dataKeys": [
+    "Alert/service-desk-list-foot title",
+    "Alert/service-desk-list-notes title",
     "Form/request-new notice",
     "Result/request-new-unavailable subTitle",
     "Result/request-new-unavailable title",
@@ -97,6 +99,8 @@
     ],
     "RESTAction/zendesk-requests": [
       "app.service-desk.cards.line-number-first",
+      "app.service-desk.cards.line-optional",
+      "app.service-desk.cards.open",
       "app.service-desk.chip-active.label",
       "app.service-desk.chip-all.label",
       "app.service-desk.chip-attention.label",
@@ -107,10 +111,24 @@
       "app.service-desk.chip-open.label",
       "app.service-desk.chip-pending.label",
       "app.service-desk.chip-solved.label",
+      "app.service-desk.empty-origin.body",
+      "app.service-desk.empty-origin.title",
+      "app.service-desk.empty-unread.body",
+      "app.service-desk.empty-unread.title",
       "app.service-desk.kind-bug.label",
       "app.service-desk.kind-feature-request.label",
+      "app.service-desk.list.not-checked",
+      "app.service-desk.list.recent-of",
+      "app.service-desk.list.recent-some",
+      "app.service-desk.list.scope-note",
+      "app.service-desk.list.stale",
+      "app.service-desk.list.stale-since",
+      "app.service-desk.list.unreadable",
+      "app.service-desk.origin.other",
+      "app.service-desk.origin.portal",
       "app.service-desk.priority-high.label",
       "app.service-desk.priority-low.label",
+      "app.service-desk.priority-none.label",
       "app.service-desk.priority-normal.label",
       "app.service-desk.priority-urgent.label",
       "app.service-desk.stats-active.caption",
@@ -161,6 +179,12 @@
         "app.service-desk.request-stalled.title",
         "app.service-desk.request-unreachable.title"
       ]
+    },
+    "Alert/service-desk-list-foot": {
+      "title": []
+    },
+    "Alert/service-desk-list-notes": {
+      "title": []
     },
     "Alert/service-desk-unreachable": {
       "description": [
@@ -283,6 +307,9 @@
     "Paragraph/request-replies-zendesk-only": {
       "text": "app.service-desk.replies-zendesk-only.text"
     },
+    "Paragraph/service-desk-origin-label": {
+      "text": "app.service-desk.origin.column"
+    },
     "Paragraph/service-desk-range-label": {
       "text": "app.service-desk.toolbar.range-label-raised"
     },
@@ -315,10 +342,12 @@
         "app.service-desk.empty-invalid.body",
         "app.service-desk.empty-mine.body",
         "app.service-desk.empty-none.body",
+        "app.service-desk.empty-origin.body",
         "app.service-desk.empty-search.body",
         "app.service-desk.empty-solved.body",
         "app.service-desk.empty-status.body-many",
-        "app.service-desk.empty-status.body-one"
+        "app.service-desk.empty-status.body-one",
+        "app.service-desk.empty-unread.body"
       ],
       "title": [
         "app.service-desk.empty-active.title",
@@ -326,9 +355,11 @@
         "app.service-desk.empty-invalid.title",
         "app.service-desk.empty-mine.title",
         "app.service-desk.empty-none.title",
+        "app.service-desk.empty-origin.title",
         "app.service-desk.empty-search.title",
         "app.service-desk.empty-solved.title",
-        "app.service-desk.empty-status.title"
+        "app.service-desk.empty-status.title",
+        "app.service-desk.empty-unread.title"
       ]
     },
     "Result/service-desk-first": {
@@ -364,6 +395,15 @@
       "columns[2].title": "app.service-desk.table.column-priority",
       "columns[3].title": "app.service-desk.table.column-kind",
       "columns[4].title": "app.service-desk.table.column-zendesk",
+      "columns[5].title": "app.service-desk.table.column-raised-by",
+      "columns[6].title": "app.service-desk.table.column-updated"
+    },
+    "Table/service-desk-requests-all": {
+      "columns[0].title": "app.service-desk.table.column-subject",
+      "columns[1].title": "app.service-desk.table.column-status",
+      "columns[2].title": "app.service-desk.origin.column",
+      "columns[3].title": "app.service-desk.table.column-priority",
+      "columns[4].title": "app.service-desk.table.column-number",
       "columns[5].title": "app.service-desk.table.column-raised-by",
       "columns[6].title": "app.service-desk.table.column-updated"
     },

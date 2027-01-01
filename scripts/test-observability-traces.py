@@ -598,9 +598,9 @@ def check_trace_page_waterfall(c):
         ('message/send', 3, 'span', 37.35, 23.75, 'gray'),
         ('POST /llm/v1/chat/completions', 4, 'span', 61.96, 37.52, 'gray')])
     expect(p, 'the columns: Span, the timeline with its ruler, Status', cols, [
-        {'valueKey': 'span', 'title': 'Span'},
-        {'valueKey': 'timeline', 'title': 'Timeline', 'minWidth': 240, 'rulerStart': '0', 'rulerEnd': '5.81 s'},
-        {'valueKey': 'status', 'title': 'Status'}])
+        {'valueKey': 'span', 'title': 'Span', 'titleKey': 'app.observability.columns.span'},
+        {'valueKey': 'timeline', 'title': 'Timeline', 'titleKey': 'app.observability.trace-spans.timeline', 'minWidth': 240, 'rulerStart': '0', 'rulerEnd': '5.81 s'},
+        {'valueKey': 'status', 'title': 'Status', 'titleKey': 'app.observability.columns.status'}])
     expect(p, "the ruler's end is the header's length", cols[1]['rulerEnd'], sub.split(' · ')[2])
     cols, bars, _ = view(TRACE_C, TRACE_C_SPANS)
     expect(p, 'demo-cluster trace ff5a…f304: only the failing span is red; two clocks drawn as recorded', bars, [

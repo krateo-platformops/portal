@@ -101,10 +101,14 @@ spec:
               status: warning
               title: "This link has expired or was already used."
               titleKey: app.public.request-access-confirm.link-expired-title
+              subtitle: "A confirmation link works once and only for a limited time."
+              subtitleKey: app.public.request-access-confirm.link-expired-text
               items:
                 - resourceRefId: request-access-resend
               extra:
                 - { kind: link, text: "Already have an account?", textKey: app.public.request-access-confirm.tries-sign-in-text, label: "Sign in", labelKey: app.public.request-access-confirm.tries-sign-in-label, href: /login }
+                {{/* The way on that needs no setting: the resend form above is drawn only where the intake sends links again. */}}
+                - { kind: link, text: "No request yet?", textKey: app.public.request-access-confirm.start-over-text, label: "Request an account", labelKey: app.public.request-access-confirm.start-over-label, href: /public/request-access }
           {{/* 400 {rule}: the rules live only in the intake; the page maps each to its copy (F4–F7). */}}
           - when: { status: [400] }
             validateStatus: error
@@ -143,10 +147,14 @@ spec:
           status: warning
           title: "This link has expired or was already used."
           titleKey: app.public.request-access-confirm.link-expired-title
+          subtitle: "A confirmation link works once and only for a limited time."
+          subtitleKey: app.public.request-access-confirm.link-expired-text
           items:
             - resourceRefId: request-access-resend
           extra:
             - { kind: link, text: "Already have an account?", textKey: app.public.request-access-confirm.tries-sign-in-text, label: "Sign in", labelKey: app.public.request-access-confirm.tries-sign-in-label, href: /login }
+            {{/* The way on that needs no setting: the resend form above is drawn only where the intake sends links again. */}}
+            - { kind: link, text: "No request yet?", textKey: app.public.request-access-confirm.start-over-text, label: "Request an account", labelKey: app.public.request-access-confirm.start-over-label, href: /public/request-access }
       responses:
         - when: { status: [200], bodyField: status, equals: [filed] }
           result:
@@ -169,10 +177,14 @@ spec:
             status: warning
             title: "This link has expired or was already used."
             titleKey: app.public.request-access-confirm.link-expired-title
+            subtitle: "A confirmation link works once and only for a limited time."
+            subtitleKey: app.public.request-access-confirm.link-expired-text
             items:
               - resourceRefId: request-access-resend
             extra:
               - { kind: link, text: "Already have an account?", textKey: app.public.request-access-confirm.tries-sign-in-text, label: "Sign in", labelKey: app.public.request-access-confirm.tries-sign-in-label, href: /login }
+              {{/* The way on that needs no setting: the resend form above is drawn only where the intake sends links again. */}}
+              - { kind: link, text: "No request yet?", textKey: app.public.request-access-confirm.start-over-text, label: "Request an account", labelKey: app.public.request-access-confirm.start-over-label, href: /public/request-access }
         {{/* Three taken names: the link is spent. No request-again button — the address can ask
              again only once this link has expired. */}}
         - when: { status: [200], bodyField: status, equals: [limit] }

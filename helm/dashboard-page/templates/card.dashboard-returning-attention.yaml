@@ -16,6 +16,7 @@ spec:
     variant: outlined
     title: A composition is not ready
     titleKey: app.dashboard.returning.attention-title
+    extra: ""
     allowedResources:
     - paragraphs
     - flexes
@@ -26,6 +27,11 @@ spec:
     expression: '${ (.attention // null) == null }'
   - forPath: titleParams
     expression: '${ { name: (.attention.name // "") } }'
+  {{/* Since when, beside the title: a token the browser writes ("for 12 minutes"); nothing when the platform recorded no time. */}}
+  - forPath: extraKey
+    expression: '${ if (.attention.since // "") != "" then "app.dashboard.returning.attention-for" else "" end }'
+  - forPath: extraParams
+    expression: '${ { age: ("{age:" + (.attention.since // "") + "}") } }'
   - forPath: items
     expression: '${ (if ((.attention.sentence // "") != "") then [ { resourceRefId: "dashboard-returning-attention-sentence" } ] else [] end) + (if ((.attention.text // "") != "") then [ { resourceRefId: "dashboard-fc-said-title" }, { resourceRefId: "dashboard-returning-attention-detail" } ] else [] end) + [ { resourceRefId: "dashboard-returning-attention-actions" } ] }'
   resourcesRefs:

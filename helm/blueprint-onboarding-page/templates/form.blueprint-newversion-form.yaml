@@ -55,7 +55,7 @@ spec:
   - forPath: actions.rest[0].payload
     expression: '${ { data: (.update.submit // {}) } + {{ include "blueprint.rvMeta" . }} }'
   - forPath: actions.rest[0].onSuccessNavigateTo
-    expression: '${ "/blueprints/onboard?name=" + .name + "&step=approve" }'
+    expression: '${ "/blueprints/onboard?name=" + .name + "&step=" + (if (.update.nextStep // "") != "" then .update.nextStep else "validate" end) }'
   resourcesRefs:
     items:
     - id: blueprint-newversion-cancel

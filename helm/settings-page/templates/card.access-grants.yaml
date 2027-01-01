@@ -19,11 +19,10 @@ spec:
     titleVariant: eyebrow
     variant: outlined
     {{/* Choosing a row changes more than the row: the page re-scopes to that grant's namespace (the access preview and the Revoke row follow it). */}}
-    headerLeft: Choose a row to look at that namespace. The access preview and the Revoke action follow it.
-    headerLeftKey: app.settings.access-grants.row-hint
+    headerLeft: Choose a row to look at that namespace. The access preview follows it.
+    headerLeftKey: app.settings.access-grants.row-hint-preview
     items:
     - resourceRefId: access-grants
-    - resourceRefId: access-grants-actions
   resourcesRefs:
     items:
     - id: access-grants
@@ -31,10 +30,4 @@ spec:
       name: access-grants
       namespace: {{ $.Values.namespace }}
       resource: tables
-      verb: GET
-    - id: access-grants-actions
-      apiVersion: widgets.templates.krateo.io/v1beta1
-      name: access-grants-actions
-      namespace: {{ $.Values.namespace }}
-      resource: flexes
       verb: GET

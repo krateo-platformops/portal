@@ -26,7 +26,10 @@ spec:
     - resourceRefId: incidents-retry
   widgetDataTemplate:
   - forPath: detailsKey
-    expression: '${ { "denied": "app.incidents.read-failed.denied", "unreachable": "app.incidents.read-failed.unreachable", "unexpected": "app.incidents.read-failed.unexpected" }[.readCauseSlug // "unexpected"] // "app.incidents.read-failed.unexpected" }'
+    expression: '${ { "denied": "app.incidents.read-failed.denied-code", "unreachable": "app.incidents.read-failed.unreachable-code", "unexpected": "app.incidents.read-failed.unexpected-code" }[.readCauseSlug // "unexpected"] // "app.incidents.read-failed.unexpected-code" }'
+  {{/* For the administrator: the status the server gave (a number, never its words) and what was read. */}}
+  - forPath: detailsParams
+    expression: '${ { hasCode: (if (.readCauseCode // 0) > 0 then "yes" else "no" end), code: ((.readCauseCode // 0) | tostring), resource: "incidents.observability.krateo.io" } }'
   {{/* Refused: nothing to retry, so no button; the detail says who can fix it. */}}
   - forPath: actions
     expression: '${ if (.readCauseSlug // "") == "denied" then [] else [ { resourceRefId: "incidents-retry" } ] end }'

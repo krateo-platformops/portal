@@ -30,6 +30,7 @@
       "app.reviews.check.kind-not-served",
       "app.reviews.check.target-invalid",
       "app.reviews.check.target-unverified",
+      "app.reviews.decide.denied",
       "app.reviews.empty.change-open",
       "app.reviews.empty.failed",
       "app.reviews.empty.merged",
@@ -92,6 +93,7 @@
       "app.reviews.check.kind-not-served",
       "app.reviews.check.target-invalid",
       "app.reviews.check.target-unverified",
+      "app.reviews.decide.denied",
       "app.reviews.fact-change-request.label",
       "app.reviews.fact-change-request.value",
       "app.reviews.fact-decision.label",
@@ -201,8 +203,7 @@
         "app.reviews.banner-notinstalled.body",
         "app.reviews.banner-partial.body",
         "app.reviews.banner-proposals-unread.body",
-        "app.reviews.banner-running-step.body",
-        "app.reviews.banner-running.body",
+        "app.reviews.banner-running.body-live",
         "app.reviews.banner-unread.body"
       ],
       "title": [
@@ -232,11 +233,13 @@
     },
     "Button/review-proposal-record": {
       "actions.rest[0].successMessage": "app.reviews.record.success",
+      "disabledReason": "app.reviews.decide.denied",
       "label": "app.reviews.record.label",
       "tooltip": "app.reviews.record.tooltip"
     },
     "Button/review-proposal-reject": {
       "actions.openDrawer[0].title": "app.reviews.reject.drawer-title",
+      "disabledReason": "app.reviews.decide.denied",
       "label": "app.reviews.reject.label"
     },
     "Button/review-proposal-replacement": {
@@ -397,11 +400,17 @@
     "Paragraph/review-open-pr-preview": {
       "text": "app.reviews.open-pr-preview.title"
     },
+    "Paragraph/review-proposal-rationale-none": {
+      "text": "app.reviews.proposal.no-rationale"
+    },
     "Paragraph/review-reject-intro": {
       "text": "app.reviews.reject.intro-final"
     },
     "Paragraph/review-run-sources-empty": {
       "text": "app.reviews.run-sources.empty"
+    },
+    "Paragraph/review-run-summary-text-none": {
+      "text": "app.reviews.run.no-summary"
     },
     "Paragraph/reviews-empty": {
       "text": []

@@ -1,0 +1,38 @@
+{{/* The Theme card's header: who changed it last, and the menu that holds Reset, away from Save (nothing to reset, no menu). */}}
+kind: Flex
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: settings-theme-header
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  apiRef:
+    name: platform-settings
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    wrap: true
+    align: center
+    gap: small
+    allowedResources:
+      - markdowns
+      - dropdowns
+    items:
+      - resourceRefId: settings-theme-audit-link
+  widgetDataTemplate:
+    - forPath: items
+      expression: '${ [ { resourceRefId: "settings-theme-audit-link" } ] + (if .theme.state == "present" then [ { resourceRefId: "settings-theme-more" } ] else [] end) }'
+  resourcesRefs:
+    items:
+      - id: settings-theme-audit-link
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: settings-theme-audit-link
+        namespace: {{ $.Values.namespace }}
+        resource: markdowns
+        verb: GET
+      - id: settings-theme-more
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: settings-theme-more
+        namespace: {{ $.Values.namespace }}
+        resource: dropdowns
+        verb: GET

@@ -269,6 +269,19 @@ RH = named(docs, 'Paragraph', 'composition-detail-rollout-headline')
 check('one headline style in every state: the rollout headline is bold in the full card and in the quiet card, and so is the remote one',
       ((RH['spec']['widgetData'].get('strong'), RH['spec']['widgetData'].get('type')), (WORD['spec']['widgetData'].get('strong'), WORD['spec']['widgetData'].get('type'))), ((True, None), (True, None)))
 check('Built from no longer carries the last copy (the Status card does): no Last mirrored row there', [r['label'] for r in jq(tpl(BUILT, 'items'), cat_out) if r['label'] == 'Last mirrored'], [])
+# THE RESOURCES BY NAME: what the controller recorded, never a state; no list when nothing is recorded
+RES = named(docs, 'Flex', 'composition-detail-resources')
+LIST = named(docs, 'Listy', 'list-composition-detail-remote')
+MANAGED = [{'path': '/apis/apps/v1/namespaces/shop/deployments/web'}, {'path': '/api/v1/namespaces/shop'}, {'path': '/apis/rbac.authorization.k8s.io/v1/clusterroles/reader'}]
+away = {'cluster': {'name': 'edge-1', 'hub': False}, 'detail': {'status': {'managed': MANAGED}}}
+check('remote: where it runs, then its resources by name', [i['resourceRefId'] for i in jq(tpl(RES, 'items'), away)], ['composition-detail-remote-resources', 'card-composition-detail-remote-list'])
+check('remote with nothing recorded: only where it runs', [i['resourceRefId'] for i in jq(tpl(RES, 'items'), {**away, 'detail': {'status': {}}})], ['composition-detail-remote-resources'])
+check('a namespaced object, a Namespace and a cluster-scoped one', jq(tpl(LIST, 'dataSource'), away),
+      [{'name': 'reader', 'resource': 'clusterroles', 'ns': ''}, {'name': 'web', 'resource': 'deployments', 'ns': 'shop'}, {'name': 'shop', 'resource': 'namespaces', 'ns': ''}])
+DET = named(docs, 'Descriptions', 'descriptions-composition-detail-details')
+changed = lambda **st: [(r['value'], r.get('valueParams')) for r in jq(tpl(DET, 'items'), {'detail': {'status': st}}) if r['labelKey'] == 'app.compositions.details.resources-changed']
+check('the last change made more resources: both numbers', changed(managedChildrenCount=14, previousManagedCount=12), [('14, before 12', {'now': 14, 'before': 12})])
+check('the same number, the first install, or an unrecorded count: no row', [changed(managedChildrenCount=14, previousManagedCount=14), changed(managedChildrenCount=14, previousManagedCount=0), changed(managedChildrenCount=14)], [[], [], []])
 for f in failures:
     print('FAIL', f)
 print(f'test-composition-remote-status: {len(failures)} failure(s)')

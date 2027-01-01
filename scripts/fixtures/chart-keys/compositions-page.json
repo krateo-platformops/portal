@@ -49,6 +49,7 @@
     ],
     "Collapse/composition-detail-conditions-rest items": [
       "app.compositions.conditions.others",
+      "app.compositions.conditions.told-in-status",
       "app.compositions.conditions.workload-not-evaluated",
       "app.compositions.conditions.workload-nothing-running",
       "app.shared.reason-blueprint.api-ref-rbac-complete-false-extras-too-large",
@@ -268,6 +269,8 @@
       "app.compositions.details.helm-release",
       "app.compositions.details.kind",
       "app.compositions.details.managed-by",
+      "app.compositions.details.resources-changed",
+      "app.compositions.details.resources-changed-value",
       "app.compositions.details.uid",
       "app.compositions.details.written-by"
     ],
@@ -335,6 +338,7 @@
       "app.compositions.scope.chip-workloads"
     ],
     "Listy/list-composition-detail-conditions dataSource": [
+      "app.compositions.conditions.told-in-status",
       "app.compositions.conditions.workload-not-evaluated",
       "app.compositions.conditions.workload-nothing-running",
       "app.shared.reason-blueprint.api-ref-rbac-complete-false-extras-too-large",
@@ -623,6 +627,7 @@
       "app.compositions.audit.see-all"
     ],
     "RESTAction/composition-detail": [
+      "app.compositions.failed.install-next",
       "app.compositions.failure.retried",
       "app.compositions.rollout.accepted",
       "app.compositions.rollout.compact-accepted",
@@ -882,6 +887,7 @@
       "app.service-desk.status-solved.label"
     ],
     "RESTAction/composition-resources": [
+      "app.compositions.failed.install-next",
       "app.compositions.failure.retried",
       "app.compositions.resources.state-healthy",
       "app.compositions.resources.state-unread",
@@ -1151,6 +1157,9 @@
       "app.compositions.pill.synced",
       "app.compositions.pill.synced-unknown",
       "app.compositions.pill.unhealthy",
+      "app.compositions.rollout.creation-stopped-why",
+      "app.compositions.rollout.failed-upgrade",
+      "app.compositions.rollout.upgrade-stopped-why",
       "app.compositions.table.column-status-changed-tooltip",
       "app.compositions.table.owner-not-recorded-cell",
       "app.shared.composition-state.creating",
@@ -1452,6 +1461,9 @@
     "Card/card-composition-detail-relations": {
       "title": "app.compositions.relations.title"
     },
+    "Card/card-composition-detail-remote-list": {
+      "title": "app.compositions.relations.title"
+    },
     "Card/card-composition-detail-resources-graph": {
       "title": "app.compositions.resources-graph.title"
     },
@@ -1639,6 +1651,9 @@
     "Paragraph/composition-detail-relations-note": {
       "text": "app.compositions.relations.not-created-note"
     },
+    "Paragraph/composition-detail-remote-list-note": {
+      "text": "app.compositions.detail.remote-list-note"
+    },
     "Paragraph/composition-detail-resources-graph-legend": {
       "text": [
         "app.compositions.resources-graph.legend-dashed"
@@ -1659,9 +1674,12 @@
     "Paragraph/composition-detail-rollout-headline": {
       "text": [
         "app.compositions.rollout.converging-pending",
+        "app.compositions.rollout.creation-stopped-why",
+        "app.compositions.rollout.failed-upgrade",
         "app.compositions.rollout.ready",
         "app.compositions.rollout.ready-since",
-        "app.compositions.rollout.unknown"
+        "app.compositions.rollout.unknown",
+        "app.compositions.rollout.upgrade-stopped-why"
       ]
     },
     "Paragraph/composition-detail-rollout-lagging": {
@@ -1676,9 +1694,9 @@
     },
     "Paragraph/composition-detail-rollout-time": {
       "text": [
-        "app.compositions.rollout.time-installed",
+        "app.compositions.rollout.time-installed-when",
         "app.compositions.rollout.time-running-since",
-        "app.compositions.rollout.time-started"
+        "app.compositions.rollout.time-started-usually"
       ]
     },
     "Paragraph/composition-detail-rollout-unreadable": {
@@ -1758,7 +1776,11 @@
       "text": "app.compositions.values.hidden-no-schema"
     },
     "Paragraph/composition-detail-values-source": {
-      "text": "app.compositions.values.source-schema"
+      "text": [
+        "app.compositions.values.source-schema",
+        "app.compositions.values.source-schema-secret",
+        "app.compositions.values.source-secret"
+      ]
     },
     "Paragraph/composition-detail-values-text-hidden": {
       "text": "app.compositions.values.text-hidden"

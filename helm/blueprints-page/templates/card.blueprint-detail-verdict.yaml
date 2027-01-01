@@ -23,10 +23,11 @@ spec:
       - resourceRefId: paragraph-blueprint-detail-verdict-title
       - resourceRefId: listy-blueprint-detail-facts
   {{/* The verdict is the card's first line (no eyebrow above it): the sentence in its colour, what it means under it, then the four facts. A failed definition has its
-       red notice, with the reason and what to do: the sentence would say the same a second time, so the card keeps only the facts then. */}}
+       red notice, with the reason and what to do: the sentence would say the same a second time, so the card keeps only the facts then. A controller that does
+       not run is the exception: the notice says what to fix, the sentence what it means for new and for existing compositions. */}}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ (if (.definitionAlert // null) != null then [] else [ { resourceRefId: "paragraph-blueprint-detail-verdict-title" } ] + (if ((.verdict.descriptionKey // "") != "") then [ { resourceRefId: "paragraph-blueprint-detail-verdict-meaning" } ] else [] end) end) + [ { resourceRefId: "listy-blueprint-detail-facts" } ] }'
+      expression: '${ (if (.definitionAlert // null) != null and (.verdict.state // "") != "blocked" then [] else [ { resourceRefId: "paragraph-blueprint-detail-verdict-title" } ] + (if ((.verdict.descriptionKey // "") != "") then [ { resourceRefId: "paragraph-blueprint-detail-verdict-meaning" } ] else [] end) end) + [ { resourceRefId: "listy-blueprint-detail-facts" } ] }'
   resourcesRefs:
     items:
       - id: paragraph-blueprint-detail-verdict-title

@@ -591,6 +591,8 @@ spec:
         compositionsCaption: { shown: ($cmRows[0:100] | length), total: ($cmRows | length), max: 100 },
         stale: ($down and ($cmRows | length) > 0),
         may: { edit: (shown(.mayPatch) and ($deleting | not)), retire: (shown(.mayDelete) and ($deleting | not)) },
+        {{/* An explicit no of the authorizer: the action is drawn greyed out with its reason (a target being deleted has none of them, whoever asks). */}}
+        denied: { edit: ((shown(.mayPatch) | not) and ($deleting | not)), retire: ((shown(.mayDelete) | not) and ($deleting | not)) },
         # A target being deleted: core-provider's finalizer is removing the credential copies it made on the cluster.
         retiringAlert: { show: $deleting,
                          type: "warning",

@@ -1,0 +1,83 @@
+{{/* What a composition on another cluster is made of: the names its controller recorded (status.managed), so the section is not only "it runs elsewhere".
+     Names only, never a state: this platform does not read that cluster's objects, and the sentence under the title says so. Mounted only when names are recorded. */}}
+kind: Card
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: card-composition-detail-remote-list
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind, plural]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    title: Resources
+    titleKey: app.compositions.relations.title
+    titleVariant: eyebrow
+    variant: outlined
+    allowedResources:
+      - listies
+      - paragraphs
+    items:
+      - resourceRefId: composition-detail-remote-list-note
+      - resourceRefId: list-composition-detail-remote
+  resourcesRefs:
+    items:
+      - id: composition-detail-remote-list-note
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: composition-detail-remote-list-note
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: list-composition-detail-remote
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: list-composition-detail-remote
+        namespace: {{ $.Values.namespace }}
+        resource: listies
+        verb: GET
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: composition-detail-remote-list-note
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind, plural]
+  widgetData:
+    text: As recorded at its last install or upgrade. Their state is on the cluster.
+    textKey: app.compositions.detail.remote-list-note
+    type: secondary
+  resourcesRefs:
+    items: []
+---
+kind: Listy
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: list-composition-detail-remote
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace, apiVersion, kind, plural]
+  apiRef:
+    name: composition-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    pagination:
+      pageSize: 20
+    itemTemplate:
+      ellipsis: true
+      primaryText: '{name}'
+      subPrimaryText: '{resource}'
+      subPrimaryTextMono: true
+      secondaryText: '{ns}'
+    dataSource: []
+  widgetDataTemplate:
+    - forPath: dataSource
+      expression: '${ [ (.detail.status.managed // [])[] | objects | ((.path // "") | tostring | split("/")) as $p | select(($p | length) > 2) | { name: $p[-1], resource: $p[-2], ns: (($p | index("namespaces")) as $i | if $i != null and ($p | length) > ($i + 3) then $p[$i + 1] else "" end) } ] | sort_by(.resource, .ns, .name) }'
+  resourcesRefs:
+    items: []

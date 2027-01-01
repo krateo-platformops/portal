@@ -1410,6 +1410,7 @@ def check_row_menu_access(c):
     expect(f, 'scale form: the confirmation names the component, says what 0 means, and does not state old and new counts',
            (sa['requireConfirmation'], sa['confirmation']['titleKey'], sa['confirmation']['titleParams'], sa['confirmation']['messageKey'], sa['confirmation']['messageParams'], sa['payloadToOverride'][0]['name'], 'from' in sa['confirmation']['message']),
            (True, K + 'scale-confirm-title', {'name': 'snowplow'}, K + 'scale-confirm-message', {'name': 'snowplow'}, 'spec', False))
+    expect(f, 'scale form: 0 stops the component, so for 0 the name is asked', sa['confirmation'].get('typeToConfirm'), {'value': 'snowplow', 'when': {'field': 'replicas', 'values': ['0']}})
     expect(f, 'events note: empty and failed each name their message', (wd(c, 'Paragraph', 'component-detail-events-empty', d1, {'name': 'snowplow'})['textKey'], d1['eventsNoteKey']), (K + 'events-empty', K + 'events-empty'))
     _, _, de = gates.resolve(c.get('RESTAction', 'component-detail'), {'name': 'snowplow'}, {'dep': dep('snowplow', 2, 2), 'pods': {'items': []}, 'events': {'__status__': {'kind': 'Status', 'code': 403, 'message': 'forbidden'}}, 'patchAccess': review(snowplow=True)})
     expect(f, 'events note: a failed read names its own message', (de['eventsFailed'], wd(c, 'Paragraph', 'component-detail-events-empty', de, {'name': 'snowplow'})['textKey']), (True, K + 'events-failed'))

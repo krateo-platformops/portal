@@ -17,12 +17,12 @@ spec:
     status: info
     title: No blueprint is offered to you yet
     titleKey: app.blueprints.empty.title-user
-    subTitle: Ask an administrator to install a blueprint; it will show up here.
-    subTitleKey: app.blueprints.empty.subtitle-user
+    subTitle: Blueprints reach a team in stages, so one can be installed and not offered to you yet. Ask an administrator to offer one to your namespace; it will show up here.
+    subTitleKey: app.blueprints.empty.subtitle-user-stages
   widgetDataTemplate:
     - forPath: titleKey
       expression: '${ if (.mayInstall // false) then "app.blueprints.empty.title" else "app.blueprints.empty.title-user" end }'
     - forPath: subTitleKey
-      expression: '${ if (.mayInstall // false) then "app.blueprints.empty.subtitle-admin" else "app.blueprints.empty.subtitle-user" end }'
+      expression: '${ if (.mayInstall // false) then "app.blueprints.empty.subtitle-admin-outcome" else "app.blueprints.empty.subtitle-user-stages" end }'
   resourcesRefs:
     items: []

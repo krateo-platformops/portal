@@ -225,8 +225,8 @@ spec:
             icon: fa-envelope
             title: "Check your inbox"
             titleKey: app.public.request-access.sent-title
-            subtitle: "We’ve sent a link to confirm your email address. After you confirm, an administrator reviews your request; if it’s approved, you’ll get an email to set your password and sign in. Nothing arrived? Make sure the address was right, or use a different email."
-            subtitleKey: app.public.request-access.sent-text-nothing-arrived
+            subtitle: "We’ve sent a link to confirm your email address. After you confirm, an administrator reviews your request; if it’s approved, you’ll get an email to set your password and sign in. Nothing arrived? Look in your spam folder and make sure the address was right, or use a different email."
+            subtitleKey: app.public.request-access.sent-text-spam
             {{/* "Nothing arrived?" right here, where the person is looking: the spam folder, a new link, another address. */}}
             items:
               - resourceRefId: request-access-resend-sent

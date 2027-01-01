@@ -34,13 +34,5 @@
  "reviews-page Markdown/review-proposal-change-content markdown": {
   "sentence": "No change recorded.",
   "reason": "Platform review is for administrators; keyed in the 1.8.246 line."
- },
- "reviews-page Paragraph/review-proposal-rationale text": {
-  "sentence": "No rationale recorded.",
-  "reason": "Platform review is for administrators; keyed in the 1.8.246 line."
- },
- "reviews-page Paragraph/review-run-summary-text text": {
-  "sentence": "No summary recorded.",
-  "reason": "Platform review is for administrators; keyed in the 1.8.246 line."
  }
 }

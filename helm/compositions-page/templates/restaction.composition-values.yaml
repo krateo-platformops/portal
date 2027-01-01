@@ -160,6 +160,8 @@ spec:
         | (if ($l.schema.enum | type) == "array" then "enum" elif $l.schema.type == "array" then "list" else (($l.schema.type // "string") | if type == "array" then (map(select(. != "null")) | .[0] // "string") else . end) end) as $kind
         | { key: ($l.path | join(".")), title: (($l.schema.title // "") | if . == "" then ($l.path | last) else . end),
             kind: $kind, items: (if $kind == "list" then ($l.schema.items.type // "string" | tostring) else "" end),
+            {{/* the choices of an enum, as the Type cell names them; a long list ends in an ellipsis */}}
+            choices: (if $kind == "enum" then ([ $l.schema.enum[] | select(. != null) | show ] | (.[0:6] | join(" / ")) + (if length > 6 then " / …" else "" end)) else "" end),
             required: $l.required,
             current: masked($sec; $cur), default: (if $hasDef then masked($sec; $def) else "" end), hasDefault: $hasDef, secret: $sec,
             empty: ($cur != null and ($cur | type) == "array" and ($cur | length) == 0), changed: $changed, set: $isSet } ] as $rows

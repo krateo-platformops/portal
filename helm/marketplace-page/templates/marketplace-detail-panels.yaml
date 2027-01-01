@@ -159,7 +159,7 @@ spec:
           unknown: gray
         default: gray
       primaryText: '{name}'
-      subPrimaryText: '{namespace}'
+      subPrimaryText: '{place}'
       subPrimaryTextMono: true
       secondaryText: '{readyLabel}'
       secondaryTextKeyField: readyKey
@@ -269,6 +269,12 @@ spec:
     text: "You can still install it: the platform shows these prerequisites but doesn’t enforce them."
     textKey: app.marketplace.detail.prereq-unmet-proceed
     type: secondary
+  apiRef:
+    name: marketplace-detail
+    namespace: {{ $.Values.namespace }}
+  widgetDataTemplate:
+    - forPath: textKey
+      expression: '${ if (.providerNotSetUp // false) then "app.marketplace.detail.prereq-unmet-provider" else "app.marketplace.detail.prereq-unmet-proceed" end }'
   resourcesRefs:
     items: []
 ---

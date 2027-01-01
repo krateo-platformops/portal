@@ -136,7 +136,7 @@ row = {
 rows = jq(source, {'filtered': [row], 'list': [row]})
 # `route` is the one cell that is not a column: the row's complete page route, which rowNavigateTo uses verbatim.
 # The row-menu data rides in hidden cells (no column): the owner blueprint and the write target of Pause and Resume.
-HIDDEN = ['blueprintNs', 'blueprintName', 'hasBlueprint', 'apiVersion', 'resource', 'canPause', 'canPauseDown', 'canResume']
+HIDDEN = ['blueprintNs', 'blueprintName', 'hasBlueprint', 'apiVersion', 'resource', 'canPause', 'canPauseDown', 'canResume', 'pauseReasonKey', 'resumeReasonKey']
 cells = [c['valueKey'] for c in rows[0] if c['valueKey'] != 'route' and c['valueKey'] not in HIDDEN]
 check('cells match columns in order', cells, columns)
 _wd = table['spec']['widgetData']
@@ -397,8 +397,8 @@ check('0 of 4 is a bar at 0 and says so (healthyChildrenCount is 0, written)', (
 _cell, _ = status_cell(_raw('d2', [_c('Ready', 'False', 'Creating')], managed=[{'path': 'x'}], managedChildrenCount=4))
 check('healthyChildrenCount ABSENT (CRD not regenerated yet) with managedChildrenCount present: the phase only, never 0 of 4, no bar', (_cell['kind'], _cell['stringValue'], _cell['stringValueKey']), ('tag', 'Waiting for resources', 'app.compositions.rollout.compact-converging-unknown'))
 _cell, _ = status_cell(_raw('e', [_c('Ready', 'False', 'Unavailable', 'a child failed. See its events.')], managed=[{'path': 'x'}]))
-check('failed: a red NotReady tag, the reason table sentence under it', (_cell['kind'], _cell['stringValue'], _cell['color'], _cell['stringValueKey'], bool(_cell['secondaryText']), '. ' in _cell['secondaryText']),
-      ('tag', 'Not ready', 'red', 'app.shared.composition-state.failed', True, False))
+check('failed: a red NotReady tag, what the platform said under it, whole', (_cell['kind'], _cell['stringValue'], _cell['color'], _cell['stringValueKey'], bool(_cell['secondaryText']), '. ' in _cell['secondaryText']),
+      ('tag', 'Not ready', 'red', 'app.shared.composition-state.failed', True, True))
 _cell, _ = status_cell(_raw('f', [_c('Ready', 'False', 'AReasonNotInTheTable', 'the controller said this. And more.')]))
 check('the NotReady reason line is its first clause, short enough for a narrow cell', status_cell(_raw('k2', [_c('Ready', 'False', 'Unavailable', 'x')]))[0]['secondaryText'].count(','), 0)
 # The Status column is sized to what its pills measure, in the viewer's language (Table `sizeToContent`, frontend 1.8.220): Pronta + Allineata are wider than
@@ -412,8 +412,8 @@ check('the Name column is pinned to the left edge', _cols['name'].get('fixed'), 
 check('every column but Name is sized to its content, Name alone is flexible', {k: bool(c.get('sizeToContent')) for k, c in _cols.items()},
       {'name': False, 'status': True, 'kind': True, 'ns': True, 'cluster': False, 'coverage': True, 'reconcile': True, 'age': True, 'statusChanged': True})
 check('Name and Cluster wrap: the name is the row\'s identity and breaks at its hyphens, an owner message is free text, both read in full', (_cols['cluster'].get('wrap'), _cols['name'].get('wrap')), (True, True))
-check('the NotReady reason line is not cut by the RA (the Table clamps it at two lines, the whole text on hover)', status_cell(_raw('k', [_c('Ready', 'False', 'AReasonNotInTheTable', 'x' * 300)]))[0]['secondaryText'], 'x' * 300 + '.')
-check('failed with a reason the table does not list: the message stands, its first sentence', _cell['secondaryText'], 'the controller said this.')
+check('the NotReady reason line is not cut by the RA (the Table clamps it at two lines, the whole text on hover)', status_cell(_raw('k', [_c('Ready', 'False', 'AReasonNotInTheTable', 'x' * 300)]))[0]['secondaryText'], 'x' * 300)
+check('failed with a reason the table does not list: the message stands, whole', _cell['secondaryText'], 'the controller said this. And more.')
 # A failed composition whose condition has no message and a reason the table does not hold: no line under the tag at all, never a lone '.'.
 _cell, _ = status_cell(_raw('nm', [_c('Ready', 'False', 'Failed')]))
 check('failed with no sentence and no message: the tag alone, no secondaryText (never a lone dot)', (_cell['kind'], _cell['stringValue'], 'secondaryText' in _cell), ('tag', 'Not ready', False))

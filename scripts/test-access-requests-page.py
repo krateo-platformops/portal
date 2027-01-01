@@ -371,9 +371,9 @@ def check_empty_and_denied():
     expect(f, 'empty: the next step, then the address, then a Copy address button', [i['resourceRefId'] for i in card['items']], ['access-requests-none-waiting', 'access-requests-request-address', 'access-requests-copy-address'])
     expect(f, 'the words', CHART.get('Paragraph', 'access-requests-none-waiting')['spec']['widgetData']['text'], 'Nothing is waiting for a decision. People ask for an account at this address:')
     addr = CHART.get('Paragraph', 'access-requests-request-address')['spec']['widgetData']
-    expect(f, 'the address is the portal path when no address is configured, and has no copy icon of its own beside the button', (addr.get('copyable'), addr['text']), (None, '/request-access'))
+    expect(f, 'the address is the portal path when no address is configured, and has no copy icon of its own beside the button', (addr.get('copyable'), addr['text']), (None, '{portalAddress}/public/request-access'))
     btn = CHART.get('Button', 'access-requests-copy-address')['spec']['widgetData']
-    expect(f, 'Copy address is a button that copies that address', (btn['label'], btn['clickActionId'], btn['actions']['copy']), ('Copy address', 'copy-address', [{'id': 'copy-address', 'type': 'copy', 'text': '/request-access', 'successMessage': 'Address copied.', 'successMessageKey': 'app.access-requests.request-address.copied'}]))
+    expect(f, 'Copy address is a button that copies that address', (btn['label'], btn['clickActionId'], btn['actions']['copy']), ('Copy address', 'copy-address', [{'id': 'copy-address', 'type': 'copy', 'text': '{portalAddress}/public/request-access', 'successMessage': 'Address copied.', 'successMessageKey': 'app.access-requests.request-address.copied'}]))
     named = tbi.Chart(tbi.render(CHART_DIR, ('publicRequestAddress=https://portal.example.com/request-access',)))
     expect(f, 'a configured address is the one shown and the one copied', (named.get('Paragraph', 'access-requests-request-address')['spec']['widgetData']['text'], named.get('Button', 'access-requests-copy-address')['spec']['widgetData']['actions']['copy'][0]['text']), ('https://portal.example.com/request-access',) * 2)
     busy = tbi.resolved_widget(CHART, 'Card', 'access-requests-waiting-card', out_of(ITEMS), {}, 'waiting card')['spec']['widgetData']

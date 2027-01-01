@@ -88,6 +88,12 @@ def main():
     check('CONTROL: another headline or another phase keep their own key',
           [headline('failed', 'app.compositions.rollout.not-ready', MSG)[0], headline('installing', 'app.compositions.rollout.installing', MSG)[0]],
           ['app.compositions.rollout.not-ready', 'app.compositions.rollout.installing'])
+    def stopped(key, cause):
+        data = {'rollout': {'phase': 'failed', 'headlineKey': key, 'headlineParams': {}, 'stopCause': cause}, 'composition': {}}
+        return jq(tpl(head, 'textKey'), data), jq(tpl(head, 'textParams'), data)
+    check('a cause a condition names stands in the headline, on a creation and on an upgrade',
+          [stopped('app.compositions.rollout.failed-install', 'values'), stopped('app.compositions.rollout.failed-upgrade', 'rights')],
+          [('app.compositions.rollout.creation-stopped-why', {'cause': 'values'}), ('app.compositions.rollout.upgrade-stopped-why', {'cause': 'rights'})])
     card = tpl(doc('Card', 'card-composition-detail-status'), 'items')
 
     def below(phase, key, message):

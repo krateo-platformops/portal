@@ -54,8 +54,8 @@ spec:
              | [ { title: ("{until:" + $e + "|Trial ends {ago:" + $e + "}}{from:" + $e + "|Your trial has ended}"), titleKey: "app.dashboard.trial.title", titleParams: { end: $e },
                    icon: ("{until:" + $e + "|fa-hourglass-half}{from:" + $e + "|fa-hourglass-end}"),
                    color: ("{until:" + $w + "|blue}{from:" + $w + "|{until:" + $e + "|orange}}{from:" + $e + "|red}"),
-                   description: ("{until:" + $e + "|Ends on " + $when + ". When it ends, this environment and its data are deleted.}{from:" + $e + "|It ended on " + $when + "." + (if $adm then "" else " Contact your platform admin to keep this environment." end) + "}"),
-                   descriptionKey: "app.dashboard.trial.description", descriptionParams: { end: $e, when: $when, admin: (if $adm then "yes" else "no" end) } } ]
+                   description: ("{until:" + $e + "|Ends on " + $when + ". When it ends, this environment and its data are deleted.}{from:" + $e + "|It ended on " + $when + "." + (if $adm then "" else (if ($t.contact // "") != "" then " To keep this environment, contact " + $t.contact + "." else " Contact your platform admin to keep this environment." end) end) + "}"),
+                   descriptionKey: (if ($t.contact // "") != "" then "app.dashboard.trial.description-contact" else "app.dashboard.trial.description" end), descriptionParams: ({ end: $e, when: $when, admin: (if $adm then "yes" else "no" end) } + (if ($t.contact // "") != "" then { contact: $t.contact } else {} end)) } ]
            end) as $trialRows
            | $trialRows }
   resourcesRefs:

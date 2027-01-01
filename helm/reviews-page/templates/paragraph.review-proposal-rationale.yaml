@@ -1,3 +1,4 @@
+{{/* The recorded text. Without one the card shows review-proposal-rationale-none instead, whose sentence is translated. */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -11,9 +12,25 @@ spec:
     name: review-proposal
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: No rationale recorded.
+    text: "—"
   widgetDataTemplate:
     - forPath: text
-      expression: '${ .rationale // "No rationale recorded." }'
+      expression: '${ .rationale // "" }'
+  resourcesRefs:
+    items: []
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: review-proposal-rationale-none
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  widgetData:
+    type: secondary
+    text: No rationale recorded.
+    textKey: app.reviews.proposal.no-rationale
   resourcesRefs:
     items: []

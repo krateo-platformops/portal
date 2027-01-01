@@ -93,8 +93,8 @@ def listing(*items):
     return {'kind': 'ZendeskRequestList', 'apiVersion': ZAPI, 'items': list(items)}
 
 
-def out(composition, tickets, err=None, extras=EX):
-    data = dict(extras)
+def out(composition, tickets, err=None, extras=EX, **steps_read):
+    data = {**extras, **steps_read}
     if composition is not None:
         data['composition'] = composition
     if tickets is not None:
@@ -107,7 +107,7 @@ def out(composition, tickets, err=None, extras=EX):
 # 1. As the caller, gated.
 check('the two composition steps read as the caller', [(n, 'userAccessFilter' in steps[n], 'endpointRef' in steps[n]) for n in ('compositionApi', 'composition')],
       [('compositionApi', False, False), ('composition', False, False)])
-check('the requests step is the only one under a userAccessFilter', [n for n, s in steps.items() if 'userAccessFilter' in s], ['zendeskRequests'])
+check('the requests and the raise page are the only steps under a userAccessFilter', [n for n, s in steps.items() if 'userAccessFilter' in s], ['zendeskRequests', 'raisePage'])
 it = steps['compositionApi']['dependsOn']['iterator']
 check('the discovery read is gated on the four parameters', [len(jq(it, EX)), len(jq(it, {k: v for k, v in EX.items() if k != 'kind'})), len(jq(it, {**EX, 'apiVersion': 'composition.krateo.io'})),
                                                               len(jq(it, {**EX, 'apiVersion': '../../x/y'})), len(jq(it, {}))], [1, 0, 0, 0, 0])
@@ -120,10 +120,18 @@ check('a list for another groupVersion: no read', jq(it2, {**EX, 'compositionApi
 # 2. Rows by uid.
 rows = out(comp(), listing(zr('a', updated='2026-12-23T08:00:00Z'), zr('b', updated='2026-12-23T09:30:00Z'), zr('c', uid='another-uid'), zr('d', labels={'krateo.io/composition-uid': NAME}), zr('e', labels={})))['ticketRows']
 check('only the requests carrying this uid, newest first', [r['name'] for r in rows], ['b', 'a'])
-check('a row opens the request in the service desk', sorted(rows[0]), ['color', 'label', 'labelKey', 'name', 'namespace', 'subject', 'updatedAt', 'zendesk', 'zendeskKey'])
+check('a row opens the request in the service desk', sorted(rows[0]), ['color', 'label', 'labelKey', 'link', 'name', 'namespace', 'subject', 'updatedAt', 'zendesk', 'zendeskKey'])
 
 # 3. States.
 o = out(comp(), listing())
+may, may_not = [{'allowed': True}], [{'allowed': False}]
+link = lambda **kw: out(comp(), listing(zr('a')), **kw)['ticketRows'][0]['link']  # noqa: E731
+gone404 = [{'kind': 'Status', 'code': 404, 'reason': 'NotFound', 'message': 'the server could not find the requested resource'}]
+check('a row is a link only while the service desk\'s pages are not known to be missing (200, empty for who may open it, 404, refused, 500, no read)',
+      [link(raisePage=True, mayOpenDesk=may), link(raisePage=False, mayOpenDesk=may), link(mayOpenDesk=may, raisePageError=gone404), link(raisePage=False, mayOpenDesk=may_not),
+       link(mayOpenDesk=may, raisePageError=[{'kind': 'Status', 'code': 500, 'message': 'etcd timed out'}]), link()],
+      ['/service-desk/acme-retail/a', '', '', '/service-desk/acme-retail/a', '/service-desk/acme-retail/a', '/service-desk/acme-retail/a'])
+check('the list takes its address from the row, so an empty one is no link', named(docs, 'composition-requests-list', 'Listy')['spec']['widgetData']['itemTemplate']['navigateTo'], '{link}')
 check('none yet: the card says so', (o['sections'], o['ticketsNote']), ({'tickets': True, 'retry': False, 'ticketRows': False}, 'No support requests for this composition yet.'))
 o = out(None, listing(zr('a')))
 check('the composition could not be read: no card, no rows', (o['sections']['tickets'], o['ticketRows']), (False, []))

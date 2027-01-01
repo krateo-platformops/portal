@@ -269,6 +269,10 @@ APPROVED = {'approved.version': '1.4.2', 'approved.digest': A.D1, 'approved.by':
 THREE = ('chart.gate', 'chart.resource', 'chart.groups')
 
 
+NVF_ = DOCS[('Alert', 'blueprint-newversion-failed')]
+refs_gate = lambda st: [x['resourceRefId'] for x in A.tpl(A.DOCS[('Card', 'blueprint-onboard-approve')], st, 'items') if x['resourceRefId'].startswith('blueprint-gate-')]  # noqa: E731
+
+
 def new_version(gate, answer_has_crds=True, mutate=None):
     rec = A.rec(extra=sev, approved=APPROVED)
     rec['data']['chart.url'] = URL
@@ -301,6 +305,69 @@ check('new version with a changed action: Approve shows Changed, none Removed', 
 rec, up = new_version([], mutate=lambda r: r.update(crds=[]))
 check('new version whose chart declares no critical actions: the three keys are written null', [up['submit'].get(k, 'ABSENT') for k in THREE], [None, None, None])
 check('and Approve then shows them as Removed', set(approve_after(rec, up['submit'])), {K + 'gate-diff-removed'})
+
+
+# --- a version without critical actions says so (rule 74): `[]` where the guard wants it said (its settings carry the key activeRules), the key removed where the guard is older, nothing sent where the settings
+#     could not be read. The whole line: approve, withdraw, approve, declare again.
+UNREAD_KEY = 'app.blueprint-onboarding.newversion.no-actions-unread'
+APPR = {'approverGroups': '["admins"]', 'gatedActionLevels': json.dumps(list(LEVELS))}
+OLDGUARD, NEWGUARD = APPR, {**APPR, 'activeRules': '[]'}
+
+
+def submit_on(settings, gate, data=None, digest=NEWD, version='9.9.9', error=None):
+    """-> (the record's data before, `update`): New version over a record holding `data` (default: an approved version with critical actions)."""
+    rec = A.rec(extra=sev, approved=APPROVED)
+    if data is not None:
+        rec['data'] = data
+    rec['data']['chart.url'] = URL
+    r = resolve_answer(sev, gate)
+    r['digest'] = digest
+    d = {'username': 'admin-a', 'name': rec['metadata']['name'][len('blueprint-record-'):], 'version': version, 'record': rec, 'resolveUpdate': r}
+    if settings is not None:
+        d['approverSettings'] = {'kind': 'ConfigMap', 'data': settings}
+    if error is not None:
+        d['approverSettingsError'] = error
+    return rec['data'], plain(RR['spec']['filter'], d)['update']
+
+
+def merged(data, patch):
+    return {k: v for k, v in {**data, **patch}.items() if v is not None}
+
+
+def approve_on(data, settings):
+    st = A.state(record=A.CMAP(data) | {'metadata': {'name': 'blueprint-record-' + A.NAME, 'namespace': A.RECORDS}}, settings=settings)
+    return st, A.tpl(A_FORM, st, 'actions.rest[0].payload')['data']
+
+
+NAMES3 = ('gate', 'resource', 'groups')
+rows_of = lambda st: [c['stringValueKey'] for r in A.tpl(GTAB, st, 'dataSource') for c in r if c['valueKey'] == 'diff' and c.get('stringValueKey')]  # noqa: E731
+for label, settings, said in (('a guard with rule 74', NEWGUARD, '[]'), ('an earlier guard', OLDGUARD, None)):
+    before, up = submit_on(settings, [])
+    check(f'{label}, a version without critical actions: chart.gate says so, resource and groups go', (up['state'], [up['submit'].get(k, 'ABSENT') for k in THREE]), ('resolved', [said, None, None]))
+    data = merged(before, up['submit'])
+    st, pay = approve_on(data, settings)
+    check(f'{label}, Approve shows the actions as Removed and does not say the version declares any', (set(rows_of(st)), st['approval']['declaredGate']['declared'], st['approval']['declaredGate']['warn']['removed'] > 0), ({K + 'gate-diff-removed'}, False, True))
+    check(f'{label}, Approve carries what the submission says', [pay.get('approved.' + n, 'ABSENT') for n in NAMES3], [said, None, None])
+    data = merged(data, pay)
+    st, _ = approve_on(merged(data, {'chart.version': '9.9.10', 'chart.digest': 'sha256:' + '7b' * 32}), settings)
+    check(f'{label}, once approved: no row, no warning, no difference', (rows_of(st), st['approval']['gateDiff'], refs_gate(st)), ([], None, []))
+    _, up = submit_on(settings, [], data=dict(data), digest='sha256:' + '8c' * 32, version='9.9.11')
+    check(f'{label}, one more version without: none was approved, so the key is not there', up['submit'].get('chart.gate'), None)
+    _, up = submit_on(settings, same, data=dict(data), digest='sha256:' + '8c' * 32, version='9.9.11')
+    check(f'{label}, a version that declares them again: written as declared', [up['submit'].get(k) for k in THREE], [sev[k] for k in THREE])
+    st, pay = approve_on(merged(data, up['submit']), settings)
+    check(f'{label}, and Approve shows them as New', (set(rows_of(st)), pay['approved.gate']), ({K + 'gate-diff-added'}, sev['chart.gate']))
+FORBID = [{'code': 403, 'message': 'forbidden'}]
+for label, error in (('the settings are refused to the caller', FORBID), ('the settings did not answer', [{'message': 'connection refused'}])):
+    _, up = submit_on(None, [], error=error)
+    f = up['failure'] or {}
+    check(f'{label}: nothing to submit, and the page says why, by key', (up['state'], up['submit'], f.get('summaryKey'), tpl(NVF_, {'update': up}, 'descriptionKey'), tpl(NVF_, {'update': up}, 'details')), ('failed', None, UNREAD_KEY, UNREAD_KEY, ''))
+    _, up = submit_on(None, same, error=error)
+    check(f'{label}, but the version declares its actions: submitted', (up['state'], up['submit']['chart.gate']), ('resolved', sev['chart.gate']))
+    _, up = submit_on(None, [], data={k: v for k, v in A.rec(approved={k: v for k, v in APPROVED.items() if k.split('.')[1] not in NAMES3})['data'].items()}, error=error)
+    check(f'{label}, but no action was approved: submitted, without the key', (up['state'], 'chart.gate' in up['submit']), ('resolved', False))
+    _, up = submit_on(None, [], digest=A.D1, error=error)
+    check(f'{label}, the digest already submitted: still "nothing to submit"', up['state'], 'same')
 bad = copy.deepcopy(same)
 bad[0]['label'] = 'a;b'
 rec, up = new_version(bad)

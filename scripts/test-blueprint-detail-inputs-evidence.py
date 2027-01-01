@@ -253,7 +253,8 @@ def main():
     ev = run()
     check('evidence: all three met is Approved here', (ev['evidence']['level'], ev['evidence']['show'], [r['label'] for r in ev['evidence']['rows']][:4], ev['evidence']['groups']['approved']['head']), ('approved', True, ['Met', 'Met', 'Met', 'Follows contract v2'], {'titleKey': 'app.blueprints.detail.evidence-head-approved', 'params': {'met': 3, 'total': 3}, 'color': 'green'}))
     check('evidence: the contract is shown apart', row(ev, 'evidence-contract')['label'], 'Follows contract v2')
-    check('not certified: the Krateo group says so and draws no criterion (R8: its data is one install test, nothing per criterion)', (ev['evidence']['groups']['krateo']['head']['titleKey'], ev['evidence']['groups']['krateo']['rows']), ('app.blueprints.detail.evidence-head-krateo-not', []))
+    check('not certified: the Krateo group says so and names the one criterion that is missing, the install test, with no evidence (never "Not met")', (ev['evidence']['groups']['krateo']['head']['titleKey'], [(r['titleKey'], r['labelKey'], r['detailKey']) for r in ev['evidence']['groups']['krateo']['rows']]),
+          ('app.blueprints.detail.evidence-head-krateo-not', [('app.blueprints.detail.evidence-install-test', 'app.blueprints.detail.evidence-none', 'app.marketplace.detail.cert-krateo-value-no')]))
     moved = run(rollout={'shop.last-test': 'Passed;x', 'shop.tested-digest': 'sha256:other'})
     check('sandbox at another digest is Not met and the level is Community', (row(moved, 'evidence-sandbox')['label'], moved['evidence']['level']), ('Not met', 'community'))
     self_ = run(record={**REC, 'data': {**REC['data'], 'approved.by': 'ann'}})
@@ -408,9 +409,9 @@ def main():
         check(f'Versions, {label}: unread, never "stored and served"', (un['servedVersions']['unread'], srow['valueKey'], srow['value']), (True, 'app.clusters.register-note.unread-reason', 'The cluster could not be reached.' if 'discoveryError' not in extra else 'You don\'t have access.'))
     check('Versions, read: not unread', with_versions(['v1-3-0'])['servedVersions']['unread'], False)
     infc = docs[('Card', 'card-blueprint-detail-info')]
-    check('Versions card: nothing newer says there is no update action; a newer one the actions; a failed definition neither', ([i['resourceRefId'] for i in jq(expr(infc, 'items'), {'currentVersion': '1.3.0', 'latestVersion': '1.3.0'})], [i['resourceRefId'] for i in jq(expr(infc, 'items'), {'currentVersion': '1.3.0', 'latestVersion': '1.4.0', 'updateAvailable': True})],
+    check('Versions card: nothing newer says there is no update action; a newer one the actions; a failed definition says it too', ([i['resourceRefId'] for i in jq(expr(infc, 'items'), {'currentVersion': '1.3.0', 'latestVersion': '1.3.0'})], [i['resourceRefId'] for i in jq(expr(infc, 'items'), {'currentVersion': '1.3.0', 'latestVersion': '1.4.0', 'updateAvailable': True})],
           [i['resourceRefId'] for i in jq(expr(infc, 'items'), {'currentVersion': '1.3.0', 'latestVersion': '1.3.0', 'definitionAlert': {'title': 'x'}})]),
-          (['descriptions-blueprint-detail-info', 'blueprint-detail-update-none'], ['descriptions-blueprint-detail-info', 'blueprint-detail-update-actions'], ['descriptions-blueprint-detail-info']))
+          (['descriptions-blueprint-detail-info', 'blueprint-detail-update-none'], ['descriptions-blueprint-detail-info', 'blueprint-detail-update-actions'], ['descriptions-blueprint-detail-info', 'blueprint-detail-update-none']))
 
     # --- controller pods (item 1) ---
     gate = next(s for s in docs[('RESTAction', 'blueprint-detail')]['spec']['api'] if s['name'] == 'ctrlDeploy')
@@ -442,6 +443,7 @@ def main():
     # --- Krateo certified (the catalog contract): certified:"true" on the entry; support-until; absent means not certified / unknown ---
     cert_entry = dict(ENTRY, certified='true', annotations=dict(ENTRY['annotations'], **{'krateo.io/support-until': '2027-06-30'}))
     kc = run(entry=cert_entry)
+    check('every criterion names the record it was read from, in the lists too', (all(r.get('source') for r in cur['evidence']['rows']), sum(1 for d in docs.values() if d.get('kind') == 'Listy' and '-evidence-' in d['metadata']['name'] and d['spec']['widgetData']['itemTemplate'].get('trailingText') == '{source}')), (True, 3))
     check('certified: its group leads, with the one criterion the catalog entry proves (the install test; no support window, no test-report row)', ([r['titleKey'].rsplit('.', 1)[1] for r in kc['evidence']['groups']['krateo']['rows']], kc['evidence']['groups']['krateo']['head']['titleKey'], kc['evidence']['level']), (['evidence-install-test'], 'app.blueprints.detail.evidence-head-krateo', 'certified'))
     check('no certified claim: no Krateo row (not certified is not drawn as a failed criterion)', [r['titleKey'] for r in run()['evidence']['rows'] if 'krateo' in r['titleKey'] or 'support' in r['titleKey']], [])
     check('a support-until annotation draws nothing', [r['titleKey'] for r in kc['evidence']['rows'] if 'support' in r['titleKey']], [])
@@ -529,8 +531,8 @@ def main():
     # --- the one update action (item 11) ---
     info = docs[('Card', 'card-blueprint-detail-info')]
     mount = lambda out: [i['resourceRefId'] for i in jq(expr(info, 'items'), out)]
-    check('update actions: only with a newer version and update access', (mount({'updateAvailable': True, 'may': {'update': True}}), mount({'updateAvailable': True}), mount({'updateAvailable': True, 'may': {'update': False}}), mount({'updateAvailable': False, 'may': {'update': True}})),
-          (['descriptions-blueprint-detail-info', 'blueprint-detail-update-actions'], ['descriptions-blueprint-detail-info', 'blueprint-detail-update-actions'], ['descriptions-blueprint-detail-info'], ['descriptions-blueprint-detail-info']))
+    check('update actions: with a newer version, also without the right to update (the button greys itself)', (mount({'updateAvailable': True, 'may': {'update': True}}), mount({'updateAvailable': True}), mount({'updateAvailable': True, 'may': {'update': False}}), mount({'updateAvailable': False, 'may': {'update': True}})),
+          (['descriptions-blueprint-detail-info', 'blueprint-detail-update-actions'], ['descriptions-blueprint-detail-info', 'blueprint-detail-update-actions'], ['descriptions-blueprint-detail-info', 'blueprint-detail-update-actions'], ['descriptions-blueprint-detail-info']))
     upd = docs[('Button', 'blueprint-detail-update-latest')]
     check('Update patches spec.chart.version to the latest, labelled with it', (jq(expr(upd, 'actions.rest[0].payload'), {'latestVersion': '1.4.0'}), upd['spec']['widgetData']['label'], jq(expr(upd, 'labelParams'), {'latestVersion': '1.4.0'})),
           ({'spec': {'chart': {'version': '1.4.0'}}}, 'Update to the latest version', {'version': '1.4.0'}))
@@ -612,7 +614,7 @@ def main():
     for what, change in (('About is shown', {'about': {'show': True}}), ('an input table is shown', {'inputsView': {'count': 2}}), ('what it creates is shown', {'contents': {'state': 'ready'}}),
                          ('Deployed on is shown', {'deployedOn': {'show': True}}), ('a composition runs', {'rollup': {'state': 'list'}}), ('there is no evidence card', {'evidence': {'show': False}})):
         scenarios['quiet + ' + what] = dict(copy.deepcopy(quiet), **change)
-    # A FAILED DEFINITION has no certification evidence and its About card goes to the right column: with no inputs and no compositions the left would
+    # A FAILED DEFINITION whose evidence may not be read has no evidence card and its About card goes to the right column: with no inputs and no compositions the left would
     # hold Compositions + Versions only, the right Conditions + About (about 490 px of empty space on the left). Conditions then joins the left; About stays right.
     failed = copy.deepcopy(quiet)
     failed['evidence'] = {'show': False}

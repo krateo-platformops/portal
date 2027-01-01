@@ -3,7 +3,7 @@
 {{/* is the joined Role's rules summarized server-side; Scope is the grant's */}}
 {{/* namespace. Clicking a row re-scopes the page to that grant's namespace */}}
 {{/* (?ns= → extras, the URL-state house pattern): the capability preview flips to */}}
-{{/* that namespace and the gated Revoke row appears under this table. Each row */}}
+{{/* that namespace. Change and Revoke sit on the row itself. Each row */}}
 {{/* also carries a non-column `pageUser` cell so rowNavigateTo can interpolate the */}}
 {{/* route back to THIS persona page. */}}
 kind: Table
@@ -13,6 +13,8 @@ metadata:
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
+    krateo.io/admin-write-exempt: "delete-grant-binding,delete-grant-role"
+    krateo.io/admin-write-exempt-reason: "a Role and its RoleBinding are deleted by the names in the row; the admins-write role already grants delete on roles and rolebindings"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
   keyExtras: [username, ns]
@@ -46,7 +48,54 @@ spec:
       stackBelow: 640
       title: Granted
       titleKey: app.settings.grants-columns.granted
+    rowActionsDisplay: buttons
+    rowActions:
+    - actionId: change
+      label: Change
+      labelKey: app.settings.access-change.label
+      type: default
+      disabledWhenKey: cannotChange
+      disabledReason: You need permission to change roles in this namespace. Ask an admin for access.
+      disabledReasonKey: app.settings.access-grants.cannot-change
+    - actionId: revoke
+      label: Revoke
+      labelKey: app.settings.access-grants.revoke
+      danger: true
+      disabledWhenKey: cannotRevoke
+      disabledReason: You need permission to delete roles and role bindings in this namespace. Ask an admin for access.
+      disabledReasonKey: app.settings.access-shared.cannot-remove
     dataSource: []
+    actions:
+      navigate:
+      - id: change
+        type: navigate
+        path: /settings/access/${pageUser}/change?ns=${namespace}
+      rest:
+      - id: revoke
+        type: rest
+        resourceRefId: delete-grant-binding
+        headers:
+        - 'Accept: application/json'
+        confirmation:
+          title: Revoke ${pageUser}’s grant in ${namespace}?
+          titleKey: app.settings.access-revoke.confirm-title
+          titleParams:
+            user: ${pageUser}
+            namespace: ${namespace}
+          message: "This removes the grant of ${pageUser} in ${namespace}: ${rights}. They keep what they have through a group or another grant. The change is recorded in the audit trail under your name."
+          messageKey: app.settings.access-grants.revoke-message
+          messageParams:
+            user: ${pageUser}
+            namespace: ${namespace}
+            known: ${rightsKnown}
+            rights: ${rights}
+          okLabel: Revoke grant
+          okLabelKey: app.settings.access-revoke.confirm-ok
+        successMessage: Grant revoked
+        successMessageKey: app.settings.access-revoke.success
+        loading:
+          display: true
+        ops:{{ include "access.deletePairOps" (dict "bindingId" "delete-grant-binding" "roleId" "delete-grant-role" "row" true "words" "app.settings.access-revoke") | nindent 10 }}
   widgetDataTemplate:
   - forPath: dataSource
     expression: >
@@ -58,10 +107,35 @@ spec:
             else {valueKey:"permissions",kind:"jsonSchemaType",type:"string",stringValue:(.rulesSummary // ""),stringValueKey:"app.settings.access-grants.rules",
                   stringValueParams:{count:($r | length), v1:($r[0].verbs // ""), r1:($r[0].resources // ""), v2:(($r[1] // {}).verbs // ""), r2:(($r[1] // {}).resources // ""), v3:(($r[2] // {}).verbs // ""), r3:(($r[2] // {}).resources // ""), rest:(($r | length) - 3)}} end),
           {valueKey:"created",kind:"jsonSchemaType",type:"string",stringValue:(.created // ""),format:"ago"},
-          {valueKey:"pageUser",kind:"jsonSchemaType",type:"string",stringValue:$u}
+          {valueKey:"pageUser",kind:"jsonSchemaType",type:"string",stringValue:$u},
+          {valueKey:"bindingName",kind:"jsonSchemaType",type:"string",stringValue:(.bindingName // "")},
+          {valueKey:"roleName",kind:"jsonSchemaType",type:"string",stringValue:(.roleName // "")},
+          {valueKey:"roleShared",kind:"jsonSchemaType",type:"string",stringValue:((.roleShared // false) | tostring)},
+          {valueKey:"rights",kind:"jsonSchemaType",type:"string",stringValue:(.rulesSummary // "")},
+          {valueKey:"rightsKnown",kind:"jsonSchemaType",type:"string",stringValue:(if ((.rules // []) | length) > 0 then "yes" else "no" end)},
+          {valueKey:"cannotChange",kind:"jsonSchemaType",type:"string",stringValue:((.cannotChange // false) | tostring)},
+          {valueKey:"cannotRevoke",kind:"jsonSchemaType",type:"string",stringValue:((.cannotRevoke // false) | tostring)}
         ] ] }
   apiRef:
     name: access-grants
     namespace: {{ $.Values.namespace }}
+  {{/* The two objects of the row the person clicked: every write names its row's own (deletePairOps, `row`), so one reference in one of the namespaces is enough. */}}
   resourcesRefs:
     items: []
+  resourcesRefsTemplate:
+  - iterator: '${ [ (.grants // [])[] | select(.cannotRevoke != true) | { namespace: .namespace } ] | .[0:1] }'
+    template:
+      id: delete-grant-binding
+      apiVersion: rbac.authorization.k8s.io/v1
+      resource: rolebindings
+      name: select-a-grant
+      namespace: '${ .namespace }'
+      verb: DELETE
+  - iterator: '${ [ (.grants // [])[] | select(.cannotRevoke != true) | { namespace: .namespace } ] | .[0:1] }'
+    template:
+      id: delete-grant-role
+      apiVersion: rbac.authorization.k8s.io/v1
+      resource: roles
+      name: select-a-grant
+      namespace: '${ .namespace }'
+      verb: DELETE

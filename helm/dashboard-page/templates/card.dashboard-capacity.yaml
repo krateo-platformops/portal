@@ -83,7 +83,7 @@ spec:
     items: []
   widgetDataTemplate:
   - forPath: items
-    expression: '${ [ (.capacity.rows // [])[] | { label: .label, labelKey: .labelKey, value: .value, valueKey: .valueKey, valueParams: .valueParams } ] }'
+    expression: '${ (.capacity.namespace // "") as $ns | [ (.capacity.rows // [])[] | { label: .label, labelKey: .labelKey, value: .value, valueKey: .valueKey, valueParams: .valueParams } + (if $ns != "" and (.quota // "") != "" then { href: ("/resources/" + $ns + "/core/v1/resourcequotas/" + .quota) } else {} end) ] }'
   resourcesRefs:
     items: []
 ---

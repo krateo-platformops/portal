@@ -34,7 +34,7 @@ spec:
        the platform could not serve the blueprint, or it is still setting it up). */}}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ if (.presence // "present") != "present" then [ { resourceRefId: "blueprint-detail-ask-agentiko" } ] else [ { resourceRefId: "blueprint-detail-ask-agentiko" } ] + (if (.updateAvailable // false) and (.may.update != false) and ((.definitionAlert // null) == null) then [ { resourceRefId: "blueprint-detail-update-header" } ] else [] end) + [ { resourceRefId: "blueprint-detail-create" } ] + [ { resourceRefId: "blueprint-detail-more" } ] end }'
+      expression: '${ if (.presence // "present") != "present" then [ { resourceRefId: "blueprint-detail-ask-agentiko" } ] else [ { resourceRefId: "blueprint-detail-ask-agentiko" } ] + (if (.updateAvailable // false) and ((.definitionAlert // null) == null) then [ { resourceRefId: "blueprint-detail-update-header" } ] else [] end) + [ { resourceRefId: "blueprint-detail-create" } ] + [ { resourceRefId: "blueprint-detail-more" } ] end }'
   resourcesRefs:
     items:
       - id: blueprint-detail-ask-agentiko

@@ -1,5 +1,5 @@
-{{/* The queue's chips: Active · All · New · Open · Pending · On-hold · Solved · Closed · Need
-     attention · Mine, built
+{{/* The queue's chips in three groups, each its own list so they read as three: the open work (Active · New · Open · Pending ·
+     On-hold · Need attention), what is over (Solved · Closed), and All · Mine. Built
      as incidents-page builds its status chips: one data-driven Listy(chip) whose state is URL state.
      Each chip navigates to /service-desk?state=<key>, which reaches zendesk-requests as an extra.
 
@@ -14,16 +14,18 @@
      A FIXED SET, not one chip per status that occurs: a status with no requests shows 0 rather than
      vanishing, so the row does not change shape as the queue moves. The chips, their counts, routes
      and which is selected all come from zendesk-requests (`.chips`); this widget only draws them. */}}
+{{- range list "work" "done" "whose" }}
+---
 kind: Listy
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
-  name: service-desk-state-chips
+  name: service-desk-chips-{{ . }}
   namespace: {{ $.Values.namespace }}
   annotations:
     "krateo.io/verbose": "true"
 spec:
   {{/* `state` drives the active flag; the identity drives Mine's count. */}}
-  keyExtras: [state, range, view, q]
+  keyExtras: [state, range, view, q, origin]
   identityContext:
     - username
   apiRef:
@@ -38,6 +40,7 @@ spec:
     dataSource: []
   widgetDataTemplate:
     - forPath: dataSource
-      expression: '${ .chips // [] }'
+      expression: '${ [ (.chips // [])[] | select(.group == "{{ . }}") ] }'
   resourcesRefs:
     items: []
+{{- end }}

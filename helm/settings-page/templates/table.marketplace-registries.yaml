@@ -290,7 +290,11 @@ spec:
              else (keyed("listed"; ($r.listed | tostring) + " of " + ($r.total | tostring); "app.settings.registries.listed-of") + { stringValueParams: { listed: $r.listed, total: $r.total } }) end),
             (if $r.generated == "" then (cell("generated"; "—") | faint) else (cell("generated"; $r.generated) + { format: "date" }) end),
             (def when: if $r.lastFetch == "" then {} else { secondaryText: ("{moment:" + $r.lastFetch + "}"), secondaryVariant: "inline" } end;
-             if $r.builtin then (cell("result"; "—") | faint)
+             def since($k; $en; $at): if $at == "" then {} else { secondaryText: ($en + " {date:" + $at + "}"), secondaryTextKey: $k, secondaryTextParams: { at: ("{date:" + $at + "}") }, secondaryVariant: "inline" } end;
+             {{/* The built-in list is written only when it changed, so the date is said to be the change's, never a fetch's. */}}
+             if $r.builtin and $r.result == "" then (cell("result"; "—") | faint)
+             elif $r.builtin and $r.result == "OK" then ({ valueKey: "result", kind: "tag", stringValue: "OK", stringValueKey: "app.settings.registries.result-ok", color: "green" } + since("app.settings.registries.builtin-changed"; "last change"; $r.changedAt))
+             elif $r.builtin then ({ valueKey: "result", kind: "tag", stringValue: "Not refreshed", stringValueKey: "app.settings.registries.builtin-failed", color: "red", tooltip: $r.reason } + since("app.settings.registries.builtin-failed-since"; "since"; $r.failedSince))
              elif ($r.enabled | not) then keyed("result"; "Never fetched (turned off)"; "app.settings.registries.result-off") | faint
              elif $r.result == "" then keyed("result"; "Waiting for the first fetch"; "app.settings.registries.result-waiting") | faint
              elif $r.result == "OK" then ({ valueKey: "result", kind: "tag", stringValue: "OK", stringValueKey: "app.settings.registries.result-ok", color: "green" } + when)

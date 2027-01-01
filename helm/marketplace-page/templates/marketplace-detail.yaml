@@ -343,6 +343,7 @@ spec:
          | ({ conditions: (.status.conditions // []), wh: .status.workloadHealthy } | compositionVerdict.state) as $state
          | { name: (.metadata.name // ""),
              namespace: (.metadata.namespace // ""),
+             place: ([ (.metadata.namespace // ""), ((.status.helmChartVersion // "") | tostring) ] | map(select(. != "")) | join(" · ")),
              created: (.metadata.creationTimestamp // ""),
              navHref: ("/compositions/" + (.metadata.namespace // "") + "/" + (.metadata.name // "")
                        + (if ((.apiVersion // "") != "" and (.kind // "") != "") then "?apiVersion=" + (.apiVersion | @uri) + "&kind=" + (.kind | @uri) else "" end)),
@@ -651,6 +652,8 @@ spec:
                                                           defsVisible: (if .installId != "" and (.state == "missing" or .state == "partial") then "true" else "false" end),
                                                           actionPath: (if .installId != "" then ("marketplace/" + .installId + "/install") else "" end) } ])),
         prerequisitesKey: (if ($vers | length) == 0 then "" elif (($reqs | length) + ($crdNames | length) + ($kindRows | length)) == 0 then "app.marketplace.detail.prereq-none" elif ([ $kindRows[] | select(.state == "notunderstood" or .state == "didyoumean") ] | length) > 0 then "app.marketplace.detail.prereq-summary-notunderstood" elif (([ $kindRows[] | select(.state == "unchecked") ] | length) + ([ $crdGroups[] | select(.state == "unchecked") ] | length)) > 0 then "app.marketplace.detail.prereq-summary-unchecked" else "app.marketplace.detail.prereq-counts" end),
+        {{/* A provider kind that is there with nothing set up, or none Ready: what goes through it is not created until it has credentials that work. */}}
+        providerNotSetUp: any($kindRows[]; (.name | startswith("Provider ")) and .state == "notmet"),
         prerequisitesUnmet: (any($reqs[]; .state == "notmet" or .state == "notfound") or any($kindRows[]; .state == "notmet" or .state == "notfound") or any($crdGroups[]; .state == "missing" or .state == "partial")),
         {{/* ONE ROW PER SOURCE: a count is a row (a component, a namespace, a provider kind, or one group of resource kinds from one source), not a kind. The sentence names only the counts above zero (prereq-counts; cN is the comma after a part that has a later one). */}}
         prerequisitesParams: ((([ $reqs[] | select(.state == "met") ] | length) + ([ $crdGroups[] | select(.state == "found") ] | length) + ([ $kindRows[] | select(.state == "met") ] | length)) as $nMet

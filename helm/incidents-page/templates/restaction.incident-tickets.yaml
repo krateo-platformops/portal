@@ -56,15 +56,19 @@ spec:
         resource: flexes
         namespace: {{ include "incidents.serviceDeskNamespace" . }}
         name: page-request-new
+    {{/* Whether that page exists at all (portal.raisePageStage). */}}
+    {{- include "portal.raisePageStage" (include "incidents.serviceDeskNamespace" .) | nindent 4 }}
   {{/* Literal `|` block: the filter carries `#` comments, which a folded block would join into */}}
   {{/* one line and so comment out the rest of the program. */}}
   filter: |
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "servicedesk.requestDefs" . | nindent 4 }}
+    {{- include "portal.raisePageDefs" . | nindent 4 }}
     (.name // "") as $n
     # "yes", "no" (the review answered no) or "unchecked" (no answer: not a no).
     | ([ (.accessRaise // []) | [ . ] | flatten | .[] | objects | select(.allowed == true) ] | length > 0) as $mayRaise
     | ([ (.accessRaise // []) | [ . ] | flatten | .[] | objects | select(has("allowed")) ] | length > 0) as $raiseAnswered
+    | raisePageGone(.raisePage; .raisePageError; $mayRaise) as $pageGone
     | (.namespace // "{{ $.Release.Namespace }}") as $ns
     | ((.incident // {}) | if type == "object" and ((.metadata.name // "") != "") then . else {} end) as $r
     | (($r | length) > 0) as $exists
@@ -118,9 +122,9 @@ spec:
     # failed gets no proposal, rather than one to raise a duplicate. (The dismiss annotation keeps
     # its name, krateo.io/ticket-proposal, so incidents already dismissed stay dismissed.)
     | ($exists and ($owner | IN("customer", "krateo")) and ($state | IN("Open", "Verifying"))
-       and $ticketsState == "read" and ($tickets | length) == 0 and ($dismissed | not)) as $propose
+       and $ticketsState == "read" and ($tickets | length) == 0 and ($dismissed | not) and ($pageGone | not)) as $propose
     | ($exists and ($owner | IN("customer", "krateo")) and ($state | IN("Open", "Verifying"))
-       and $ticketsState == "read" and ($tickets | length) == 0 and $dismissed) as $restorable
+       and $ticketsState == "read" and ($tickets | length) == 0 and $dismissed and ($pageGone | not)) as $restorable
     | {
         incidentGvr: { apiVersion: "observability.krateo.io/v1alpha1", resource: "incidents", name: $n, namespace: $ns },
         name: $n,
@@ -135,8 +139,10 @@ spec:
         # Undo of Dismiss: a null removes the annotation (merge-patch), and the proposal comes back.
         restorePatch: { metadata: { annotations: { "krateo.io/ticket-proposal": null } } },
         raiseHref: $raiseHref,
+        raisePageGone: $pageGone,
         raiseAccess: (if $mayRaise then "yes" elif $raiseAnswered then "no" else "unchecked" end),
-        ticketRows: $tickets,
+        # A row opens the request's page in the service desk; without that page it is read, not a link (an empty address).
+        ticketRows: ($tickets | map(. + { link: (if $pageGone then "" else "/service-desk/" + (.namespace // "") + "/" + (.name // "") end) })),
         # The requests card's one line, when it has no rows to show: none yet, a refused read, or a
         # read that failed — three different things, never drawn as one.
         ticketsNoteKey: (if $ticketsState == "read" then (if ($tickets | length) == 0 then "app.incidents.requests.none" else "" end)

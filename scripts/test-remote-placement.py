@@ -321,7 +321,7 @@ def check_a_remote_composition_draws_no_figures_derived_from_its_resources(chart
     expect(f, 'that action is the Button to the cluster page: its label key, and its target from the server-built cluster href', (button['widgetData'].get('labelKey'), 'cluster.href' in str(button['widgetDataTemplate'])), ('app.compositions.detail.view-cluster', True))
     expect(f, 'the Resources tab lists no card of its own for it', 'composition-detail-cluster' in str(chart.get('Flex', 'composition-detail-resources')['spec']), False)
     page = chart.get('Flex', 'composition-detail-resources')
-    expect(f, 'the tab can mount what it names', sorted(r['id'] for r in page['spec']['resourcesRefs']['items']), sorted(['composition-detail-remote-resources', 'composition-detail-architecture-row', 'card-composition-detail-resources-graph', 'card-composition-detail-relations']))
+    expect(f, 'the tab can mount what it names', sorted(r['id'] for r in page['spec']['resourcesRefs']['items']), sorted(['composition-detail-remote-resources', 'card-composition-detail-remote-list', 'composition-detail-architecture-row', 'card-composition-detail-resources-graph', 'card-composition-detail-relations']))
     return f
 
 

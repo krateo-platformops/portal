@@ -19,7 +19,7 @@ spec:
     type: secondary
   widgetDataTemplate:
     - forPath: textKey
-      expression: '${ (.rollout.phase // "") as $ph | ((.rollout.stages // []) | map({(.key): (.at // "")}) | add // {}) as $at | (if $ph == "installing" then ($at.installing // "") elif $ph == "converging" then ($at.installed // "") elif ($ph == "ready" and ((.rollout.syncFailed // false) | not)) then ((.composition.readySince // "") | tostring) else "" end) as $ts | if $ph == "installing" then "app.compositions.rollout.time-started" elif $ph == "converging" then "app.compositions.rollout.time-installed" else "app.compositions.rollout.time-running-since" end }'
+      expression: '${ (.rollout.phase // "") as $ph | ((.rollout.stages // []) | map({(.key): (.at // "")}) | add // {}) as $at | (if $ph == "installing" then ($at.installing // "") elif $ph == "converging" then ($at.installed // "") elif ($ph == "ready" and ((.rollout.syncFailed // false) | not)) then ((.composition.readySince // "") | tostring) else "" end) as $ts | if $ph == "installing" then "app.compositions.rollout.time-started-usually" elif $ph == "converging" then "app.compositions.rollout.time-installed-when" else "app.compositions.rollout.time-running-since" end }'
     - forPath: textParams
       expression: '${ (.rollout.phase // "") as $ph | ((.rollout.stages // []) | map({(.key): (.at // "")}) | add // {}) as $at | (if $ph == "installing" then ($at.installing // "") elif $ph == "converging" then ($at.installed // "") elif ($ph == "ready" and ((.rollout.syncFailed // false) | not)) then ((.composition.readySince // "") | tostring) else "" end) as $ts | { when: ("{ago:" + $ts + "}"), since: ("{date:" + $ts + "}") } }'
   resourcesRefs:

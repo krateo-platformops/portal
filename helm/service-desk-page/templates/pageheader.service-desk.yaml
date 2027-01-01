@@ -19,7 +19,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [state, range, view, q]
+  keyExtras: [state, range, view, q, origin]
   widgetData:
     title: Service desk
     titleKey: app.service-desk.header.title

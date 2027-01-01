@@ -314,6 +314,10 @@ def main():
     check('known: card shows the list and the footer', items({'contents': known}),
           ['list-blueprint-detail-contents', 'paragraph-blueprint-detail-contents-foot'])
 
+    check('the images line follows them when images are recorded, and is not there otherwise', (items({'contents': known, 'chartImages': {'count': 2}})[-1], 'collapse-blueprint-detail-images' in items({'contents': known})), ('collapse-blueprint-detail-images', False))
+    img = expr(by[('Collapse', 'blueprint-detail-images')], 'items')
+    fold = jq(img, {'chartImages': {'count': 2, 'refs': [{'ref': 'ghcr.io/o/a:1'}, {'ref': 'ghcr.io/o/b:2'}]}})[0]
+    check('folded behind their number, one row per image', (fold['labelKey'], fold['labelParams'], [r['ref'] for r in fold['dataSource']]), ('app.blueprints.detail.images-fold', {'count': 2}, ['ghcr.io/o/a:1', 'ghcr.io/o/b:2']))
     capped = detail(prog, dict(SAMPLE, omitted=17))['contents']
     check('capped: header counts the omitted kinds', capped['extra'], '28 kinds')
     check('capped: footer says so', capped['foot'], 'At default values · chart 0.0.0-envtest · and 17 more kinds not listed')

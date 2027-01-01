@@ -16,6 +16,9 @@ spec:
     textKey: app.compositions.values.source-schema
     type: secondary
   widgetDataTemplate:
+    {{/* Where the titles come from, and what the dots are when a setting is secret. */}}
+    - forPath: textKey
+      expression: '${ any((.rows // [])[]; .secret == true) as $secret | if $secret and (.configMap // "") == "" then "app.compositions.values.source-secret" elif $secret then "app.compositions.values.source-schema-secret" else "app.compositions.values.source-schema" end }'
     - forPath: textParams
       expression: '${ { configMap: (.configMap // "") } }'
   resourcesRefs:

@@ -33,7 +33,7 @@ spec:
           size: large
   widgetDataTemplate:
     - forPath: disabled
-      expression: '${ (.targetBlocked // false) or (.openUnread // false) }'
+      expression: '${ (.openDenied // false) or (.targetBlocked // false) or (.openUnread // false) }'
     - forPath: disabledReason
       expression: '${ .openReason // "" }'
     - forPath: disabledReasonKey

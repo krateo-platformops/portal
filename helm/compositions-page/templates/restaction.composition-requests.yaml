@@ -55,10 +55,23 @@ spec:
         namespaceFrom: .metadata.namespace
       continueOnError: true
       errorKey: zendeskRequestsError
+    {{/* Whether a row may be a link: the service desk's pages exist (portal.raisePageStage) — an access review and the page root, as the "..." menu's entry asks. */}}
+    - name: mayOpenDesk
+      continueOnError: true
+      errorKey: mayOpenDeskError
+      access:
+        verb: get
+        group: widgets.templates.krateo.io
+        resource: flexes
+        namespace: {{ include "compositions.serviceDeskNamespace" . | quote }}
+        name: page-request-new
+    {{- include "portal.raisePageStage" (include "compositions.serviceDeskNamespace" .) | nindent 4 }}
   {{/* Literal `|` block: the filter carries `#` comments, which a folded block would join into */}}
   {{/* one line and so comment out the rest of the program. */}}
   filter: |
     {{- include "servicedesk.requestDefs" . | nindent 4 }}
+    {{- include "portal.accessAnswerDefs" . | nindent 4 }}
+    {{- include "portal.raisePageDefs" . | nindent 4 }}
     def str: if type == "string" then . else "" end;
     (.name | str) as $n
     | (.namespace | str) as $ns
@@ -101,7 +114,9 @@ spec:
     | {
         name: $n,
         namespace: $ns,
-        ticketRows: $tickets,
+        # A row opens the request's page in the service desk; without that page it is read, not a link (an empty address).
+        ticketRows: (raisePageGone(.raisePage; .raisePageError; accessVerdict(.mayOpenDesk) == true) as $noPage
+          | $tickets | map(. + { link: (if $noPage then "" else "/service-desk/" + (.namespace // "") + "/" + (.name // "") end) })),
         # The card's one line, when it has no rows to show: none yet, a refused read, or a read that failed — three different things, never drawn as one.
         ticketsNote: (if $ticketsState == "read" then (if ($tickets | length) == 0 then "No support requests for this composition yet." else "" end)
                       elif $ticketsState == "denied" then "Your access to service desk requests could not be confirmed."

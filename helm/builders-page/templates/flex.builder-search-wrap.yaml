@@ -33,8 +33,10 @@ spec:
   widgetData:
     name: q
     queryParam: q
-    placeholder: Search by name · press Enter
-    placeholderKey: app.builders.search.placeholder
+    {{/* Filters as you type (Input `commitWhileTyping`: 300 ms after the last key, at once on Enter or clear). */}}
+    commitWhileTyping: true
+    placeholder: Search by name
+    placeholderKey: app.builders.search.placeholder-live
     allowClear: true
     size: middle
   resourcesRefs:

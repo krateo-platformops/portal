@@ -504,6 +504,7 @@
  },
  "helm/blueprint-onboarding-page/templates/_onboard-state.tpl": {
   ", now": 2,
+  ", started {ago:": 2,
   ". Each name can appear once.": 2,
   ". This page updates when the result is written.": 2,
   ": kind must be gauge, capacity or counter.": 2,
@@ -619,7 +620,6 @@
   "did not answer (": 2,
   "errors": 2,
   "failed its sandbox test.": 2,
-  "for {age:": 2,
   "in onboarding, and what does it still need before I can expose it?": 2,
   "is approved. Opting in to contract v2 changes nothing about that. A re-test on the same digest can prove the contract; it needs no new approval.": 2,
   "is set up on this platform could not be read, so it wasn’t checked. The platform checks it when you register.": 2,
@@ -742,19 +742,21 @@
   "Digest pinned and the chart renders.": 1,
   "It was approved at another digest.": 1,
   "It was validated at another digest.": 1,
+  "No install test recorded for this version": 1,
   "No onboarding record.": 1,
   "Not approved yet.": 1,
   "Not sandbox-tested yet.": 1,
   "Not validated yet.": 1,
+  "Real install test passed": 1,
   "Rejected on": 1,
   "Tested in the sandbox": 1,
   "The approval is not by a second person at this digest.": 1,
   "The last sandbox test did not pass at this digest.": 1,
-  "The sandbox install passed at this digest.": 1,
+  "The sandbox install passed at this digest": 1,
   "The sandbox test could not be checked right now: the rollout record could not be read.": 1,
   "The sandbox test was made at another digest.": 1,
   "Visible to platform admins.": 1,
-  "catalog entry: certified": 1
+  "catalog entry: certified": 2
  },
  "helm/blueprints-page/templates/_cd-ready-reasons.tpl": {
   "· Ready:": 2
@@ -1471,6 +1473,7 @@
  "helm/compositions-page/templates/_composition-rollout.tpl": {
   "Accepted, installation has not started": 2,
   "Degraded: ready, but a workload is not healthy": 2,
+  "Fix the error the message names, often in the composition’s values: saving the corrected value is enough. Krateo keeps retrying, and this page updates by itself.": 2,
   "Installation failed": 2,
   "Installed, waiting for its resources to be ready": 2,
   "Not ready": 3,
@@ -1482,6 +1485,9 @@
   "Waiting for Krateo to accept it": 2,
   "Waiting for resources": 2,
   "resources ready": 2
+ },
+ "helm/compositions-page/templates/_condition-rows.tpl": {
+  "what": 1
  },
  "helm/compositions-page/templates/_inferred-inputs.tpl": {
   "1 field accepts any value:": 1,
@@ -1537,7 +1543,6 @@
   "those fields": 1,
   "values they hold. Saving a change to a refused field is refused until its value satisfies the new version; each composition’s Edit form names its fields. The compositions keep running.": 1,
   "values version": 1,
-  "what": 1,
   "’s schema or rules for": 1
  },
  "helm/compositions-page/templates/_placement.tpl": {
@@ -1765,6 +1770,7 @@
  "helm/dashboard-page/templates/_composition-rollout.tpl": {
   "Accepted, installation has not started": 3,
   "Degraded: ready, but a workload is not healthy": 2,
+  "Fix the error the message names, often in the composition’s values: saving the corrected value is enough. Krateo keeps retrying, and this page updates by itself.": 3,
   "Installation failed": 3,
   "Installed, waiting for its resources to be ready": 3,
   "Not ready": 6,
@@ -2244,16 +2250,18 @@
   "Digest pinned and the chart renders.": 1,
   "It was approved at another digest.": 1,
   "It was validated at another digest.": 1,
+  "No install test recorded for this version": 1,
   "No onboarding record.": 1,
   "Not approved yet": 3,
   "Not approved yet.": 1,
   "Not sandbox-tested yet.": 1,
   "Not validated yet.": 1,
+  "Real install test passed": 1,
   "Rejected on": 1,
   "Tested in the sandbox": 1,
   "The approval is not by a second person at this digest.": 1,
   "The last sandbox test did not pass at this digest.": 1,
-  "The sandbox install passed at this digest.": 1,
+  "The sandbox install passed at this digest": 1,
   "The sandbox test could not be checked right now: the rollout record could not be read.": 1,
   "The sandbox test was made at another digest.": 1,
   "Visible to platform admins.": 1
@@ -2281,7 +2289,7 @@
   "the source could not be reached": 2
  },
  "helm/marketplace-page/templates/_required-kinds.tpl": {
-  "Provider": 2,
+  "Provider": 1,
   "can not be checked with your access": 1,
   "found, none Ready": 2,
   "installed, but nothing is set up yet": 2,
@@ -2339,6 +2347,7 @@
   "Not ready": 1,
   "Not set up yet": 1,
   "Older than the operator": 1,
+  "Provider": 1,
   "Tell me about the \"": 1,
   "Test expired on": 2,
   "Tested on": 2,
@@ -2347,7 +2356,7 @@
   "Whether this blueprint is installed on this cluster could not be read, so neither could what it creates.": 1,
   "at v": 1,
   "can not be checked with your access": 1,
-  "catalog entry: certified": 1,
+  "catalog entry: certified": 2,
   "catalog list: krateo.io/maturity": 1,
   "catalog list: krateo.io/tested-until": 1,
   "connected, among them": 1,
@@ -2739,9 +2748,6 @@
   "with status": 1
  },
  "helm/observability-page/templates/table.obs-recon-table.yaml": {
-  "Created": 1,
-  "Kind": 1,
-  "Last reconcile": 1,
   "none in the trace window": 1
  },
  "helm/observability-page/templates/table.obs-reconcile-by-controller.yaml": {
@@ -2750,9 +2756,6 @@
  "helm/observability-page/templates/table.trace-detail-spans.yaml": {
   ", lasts": 1,
   "Error": 2,
-  "Span": 1,
-  "Status": 1,
-  "Timeline": 1,
   "starts at": 1
  },
  "helm/portal-agents/templates/_agents-cost.tpl": {
@@ -2933,6 +2936,7 @@
   "), so nothing could be qualified here. That is a FAILED READ, not an absence of models.": 1,
   "), so there is nothing to select here — that is a failed read, not an agent with no tools.": 1,
   "), so this picker is empty because that READ FAILED — not because you have no namespaces.": 1,
+  "Ask a person before running": 1,
   "Available:": 1,
   "Delegate to": 1,
   "Existing agents this one may hand work to. Fan-out orchestrators are excluded — delegating back to the agent that routes work here would build a cycle.": 1,
@@ -2949,7 +2953,6 @@
   "Nothing could be offered here because": 1,
   "One line the orchestrator reads when deciding whether to hand work to this agent. Write it as a capability (\"reads ClickHouse traces and correlates them with pod restarts\"), not as a name.": 1,
   "Reading this agent failed, so there is nothing safe to edit or save. Try again in a moment.": 1,
-  "Require human approval (HITL)": 1,
   "System message": 1,
   "The Agent list could not be read (": 1,
   "The RemoteMCPServer list could not be read (": 1,
@@ -3222,18 +3225,14 @@
   "no gateway route": 1
  },
  "helm/portal-agents/templates/restaction.agents-servers.yaml": {
-  "! some of them are gated by requireApproval and pause for a human.": 1,
   "), so nothing on this tab counts them.": 1,
-  "? at least one bound name is not in the server's discovered list, which is not automatically a fault - a deliberate compatibility binding looks the same.": 1,
-  "Agent bindings are not readable - the Agent list did not answer, so this matrix is empty rather than sparse.": 1,
   "Agent bindings are not readable — the Agent list did not answer": 1,
   "At least one gateway backend selects its targets by label, which this page cannot resolve.": 1,
   "Counts in this section are incomplete, not zero.": 1,
-  "Each cell is the number of tools that agent binds on that server.": 1,
+  "Every tool server is accepted.": 1,
   "Needs attention": 1,
   "No tool server has an advisory.": 1,
   "No tool server is Accepted.": 1,
-  "No tool server is NotAccepted.": 1,
   "No tool server is healthy.": 1,
   "No tool server needs attention.": 1,
   "Not": 1,
@@ -3335,6 +3334,7 @@
  "helm/portal/templates/_composition-rollout.tpl": {
   "Accepted, installation has not started": 1,
   "Degraded: ready, but a workload is not healthy": 1,
+  "Fix the error the message names, often in the composition’s values: saving the corrected value is enough. Krateo keeps retrying, and this page updates by itself.": 1,
   "Installation failed": 1,
   "Installed, waiting for its resources to be ready": 1,
   "Open": 1,
@@ -3533,10 +3533,11 @@
  },
  "helm/reviews-page/templates/_run-state.tpl": {
   ". The proposals below come from earlier runs.": 2,
-  ". The proposals below come from runs that finished.": 2,
+  ". The proposals below come from runs that finished. This page updates on its own.": 2,
   "A review is running:": 2,
   "Anything it proposed rests on incomplete evidence.": 2,
   "Ask a platform administrator to run it, or wait for the nightly schedule.": 2,
+  "Each night the review reads the last 24 hours of telemetry and agent sessions and proposes changes; nothing is applied until someone approves it. It is an optional component. Ask a platform administrator to install it; its proposals appear here after the first run.": 2,
   "It stopped after": 2,
   "Listing review.krateo.io proposals in this namespace was refused for your account. Ask a platform administrator to grant read access to proposals and reviewruns.": 2,
   "No review has run yet": 2,
@@ -3550,7 +3551,6 @@
   "The nightly review reads the last 24 hours of this platform's telemetry and agent sessions. Its proposals appear here, and nothing is applied.": 2,
   "The review proposals could not be read": 2,
   "The review runs could not be read": 1,
-  "This page lists review.krateo.io proposals and review runs, and this cluster serves no such API. Ask a platform administrator to install the nightly review component; once it has run, its proposals appear here.": 2,
   "Whether a review has run, or is running now, is not known, so Run review now is off. Reload the page to read it again.": 2,
   "Whether the nightly review is installed on this cluster is not known: the read was refused and the platform does not say why. Reload the page; if it stays, ask a platform administrator.": 2,
   "Your role cannot read review proposals": 2,
@@ -3582,12 +3582,6 @@
  },
  "helm/reviews-page/templates/pageheader.review-run.yaml": {
   "Review run": 1
- },
- "helm/reviews-page/templates/paragraph.review-proposal-rationale.yaml": {
-  "No rationale recorded.": 1
- },
- "helm/reviews-page/templates/paragraph.review-run-summary-text.yaml": {
-  "No summary recorded.": 1
  },
  "helm/reviews-page/templates/restaction.platform-reviews.yaml": {
   "(no target repo)": 1,
@@ -3664,7 +3658,6 @@
   "Created as": 1,
   "Evidence, as the model reported it (unverified):": 1,
   "No proposal named": 1,
-  "No rationale recorded.": 1,
   "Proposal not found": 1,
   "Proposed by the Krateo nightly review (": 1,
   "Reading review.krateo.io proposals was refused for your account.": 1,
@@ -3864,12 +3857,12 @@
   "No service desk is connected to this platform. Ask your platform administrator to connect one, or use the support address your organization gave you.": 1,
   "Nothing has reached the service desk yet.": 1,
   "Raised": 1,
-  "Reload in a moment to see its request number": 1,
   "Replies are read in the card below, and you can answer there.": 1,
   "Replies are read in the card below; to answer, use the support team’s own system.": 1,
   "Replies cannot be read or sent from here yet. The support team answers in its own system.": 1,
   "Request": 1,
   "Requests can’t be raised on this platform": 1,
+  "Sending your request to the service desk": 1,
   "Service desk request #": 1,
   "The page says:": 1,
   "The portal last read this request at": 1,
@@ -3887,7 +3880,7 @@
   "You can’t read this request": 1,
   "Your access to service desk requests in": 1,
   "Your organization’s service desk token may have expired. Ask an administrator.": 1,
-  "Your request is saved, and the service desk hasn’t received it yet. When it has, its request number and status appear here.": 1,
+  "Your request is saved, and the service desk hasn’t received it yet. When it has, its request number and status appear here on their own.": 1,
   "could not be confirmed. Ask an administrator.": 1,
   "could not be read (": 1,
   "in": 2
@@ -4051,6 +4044,7 @@
   "Never fetched (turned off)": 1,
   "Not readable": 1,
   "Waiting for the first fetch": 1,
+  "last change": 1,
   "not fetched": 1,
   "of": 1
  },

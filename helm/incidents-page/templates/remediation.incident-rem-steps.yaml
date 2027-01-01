@@ -512,8 +512,11 @@ spec:
                                 errorMessage: (($a.resource // "the target") + " was not changed."),
                                 errorMessageKey: "app.incidents.apply.refused-sentence",
                                 errorMessageParams: { resource: ($a.resource // "the target") },
-                                errorDetails: "You may not be allowed to change it: copy the fix and apply it yourself, or ask someone who can. If you can, reload the incident: it may have changed.",
-                                errorDetailsKey: "app.incidents.apply.refused-help" }
+                                errorDetails: ("It needs the permission to " + (($a.verb // "PATCH") | ascii_downcase | if . == "put" then "update" elif . == "post" then "create" else . end) + " " + ($a.resource // "") + " “" + ($a.name // "") + "”" + (if ($a.namespace // "") != "" then " in " + $a.namespace else "" end) + ". If you don’t have it: copy the fix and ask someone who can to apply it. If you do, reload the incident: it may have changed."),
+                                errorDetailsKey: "app.incidents.apply.refused-help-permission",
+                                {{/* The right the write needs, as Kubernetes names it, and the object it is needed on: what an administrator grants. */}}
+                                errorDetailsParams: { verb: (($a.verb // "PATCH") | ascii_downcase | if . == "put" then "update" elif . == "post" then "create" else . end), resource: ($a.resource // ""), name: ($a.name // ""),
+                                                      scope: (if ($a.namespace // "") != "" then "namespaced" else "cluster" end), namespace: ($a.namespace // "") } }
                               + (if ($a.verb // "") == "DELETE" then {} else { payload: ($a.payload // {}) } end)),
                              { resourceRefId: "apply-mark-incident", payload: { spec: { applied: true } } } ] } ] } }
   resourcesRefs:

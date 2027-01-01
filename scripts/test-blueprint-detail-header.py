@@ -95,9 +95,9 @@ def main():
     check('newer version: Update sits beside Create', mounted(upd), ['blueprint-detail-ask-agentiko', 'blueprint-detail-update-header', 'blueprint-detail-create', 'blueprint-detail-more'])
     check('no newer version: no Update', 'blueprint-detail-update-header' in mounted(plain), False)
     denied = run(versions=('1.3.0', '1.4.0'), mayPatch=[{'allowed': False}])
-    check('a caller who may not patch gets no Update', 'blueprint-detail-update-header' in mounted(denied), False)
+    check('a caller who may not patch still sees Update (greyed out by the button itself)', 'blueprint-detail-update-header' in mounted(denied), True)
     noanswer = [run(versions=('1.3.0', '1.4.0'), mayPatch=v) for v in ([], None)]
-    check('no answer (empty iterator, failed stage) keeps Update: only an explicit allowed:false hides it', ['blueprint-detail-update-header' in mounted(o) for o in noanswer], [True] * 2)
+    check('no answer (empty iterator, failed stage) keeps Update: no answer changes nothing', ['blueprint-detail-update-header' in mounted(o) for o in noanswer], [True] * 2)
     failed = run([c('Ready', 'False', 'ChartUnreadable'), c('Synced', 'True', 'ReconcileSuccess')], versions=('1.3.0', '1.4.0'))
     check('a failed definition: no Update', 'blueprint-detail-update-header' in mounted(failed), False)
 

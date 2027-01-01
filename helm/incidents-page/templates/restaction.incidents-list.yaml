@@ -505,5 +505,6 @@ spec:
         readError: $err,
         readCause: $readCause,
         readCauseSlug: $readCauseSlug,
+        readCauseCode: ($srcErrs0 | readCauseCode),
         askHref: (href($sel; $range; $tableView) as $h | $h + (if ($h | contains("?")) then "&" else "?" end) + "ask=" + ($prompt | @uri))
       }

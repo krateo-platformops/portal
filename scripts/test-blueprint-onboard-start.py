@@ -248,6 +248,8 @@ def main():
     ex = lambda out: jq(expr(card, 'extraKey'), out)
     check('no count when nothing was read', (ex(state(None, [], startInstalledError=[{'code': 403}])), ex(state([inst('a')], []))), ('', 'app.blueprint-onboarding.start.installed-count'))
     lst = docs[('Listy', 'blueprint-start-list')]['spec']['widgetData']
+    since = state([inst('a')], [])['start']['rows'][0]
+    check('a row says since when the blueprint is installed here', (since['detailKey'], since['detailParams'], lst['itemTemplate']['subSecondaryTextParamsField']), ('app.blueprint-onboarding.start.installed-at', {'at': '{date:2026-12-01T00:00:00Z}'}, 'detailParams'))
     check('Onboard opens the page with the chart in the address', (lst['actions']['navigate'][0]['path'], lst['itemTemplate']['rowActions'][0]['visibleWhenKey']),
           ('/blueprints/onboard?name=${name}&url=${url}&version=${version}', 'onboardable'))
     check('the rows show Onboard as a button, not a kebab', lst['itemTemplate'].get('rowActionsDisplay'), 'buttons')

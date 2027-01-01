@@ -182,12 +182,14 @@ def main():
           (['blueprints-refused-reload'], 'app.blueprints.refused.reload', 'read', 'blueprints-list-state', 'GET'))
     empty = docs[('Result', 'blueprints-empty-state')]
     check('empty: admin and others read different sentences', (jq(expr(empty, 'subTitleKey'), state([])), jq(expr(empty, 'subTitleKey'), state([], may=DENY))),
-          ('app.blueprints.empty.subtitle-admin', 'app.blueprints.empty.subtitle-user'))
+          ('app.blueprints.empty.subtitle-admin-outcome', 'app.blueprints.empty.subtitle-user-stages'))
     check('empty: before the state is read, the title is the one for somebody who may not install', (empty['spec']['widgetData']['title'], empty['spec']['widgetData']['titleKey']),
           ('No blueprint is offered to you yet', 'app.blueprints.empty.title-user'))
     refused = docs[('Result', 'blueprints-refused-state')]
     check('refused: the sentence names the class', [jq(expr(refused, 'subTitleKey'), state([], [{'code': c}])) for c in (403, 503, 500)],
-          ['app.blueprints.refused.denied', 'app.blueprints.refused.unreachable', 'app.blueprints.refused.unexpected'])
+          ['app.blueprints.refused.denied-code', 'app.blueprints.refused.unreachable-code', 'app.blueprints.refused.unexpected-code'])
+    check('and the code and what was read, for the administrator; no code when there was none', [jq(expr(refused, 'subTitleParams'), x) for x in (state([], [{'code': 403, 'message': 'secret text'}]), state([], mayList=ans('list', False)))],
+          [{'hasCode': 'yes', 'code': '403', 'resource': 'compositiondefinitions.core.krateo.io'}, {'hasCode': 'no', 'code': '0', 'resource': 'compositiondefinitions.core.krateo.io'}])
     check('refused never prints the backend text', 'message' in json.dumps(jq(ra, {'compdefs': [], 'compdefsError': [{'code': 403, 'message': 'secret text'}]})), False)
 
     banner = docs[('Flex', 'blueprints-onboard-banner')]

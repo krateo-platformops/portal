@@ -238,10 +238,11 @@ spec:
           type: string
           format: password
           writeOnly: true
+          minLength: 12
           title: Password
           titleKey: app.settings.user-fields.password-title
-          description: "Stored securely with the account. Give the person a way to change it; the portal has no self-service password reset."
-          descriptionKey: app.settings.user-fields.password-description
+          description: "At least 12 characters. Stored securely with the account. Give the person a way to change it; the portal has no self-service password reset."
+          descriptionKey: app.settings.user-fields.password-description-length
         avatarURL:
           type: string
           title: Avatar URL

@@ -17,7 +17,7 @@ metadata:
 spec:
   {{/* Declared so the button stays cacheable under the queue's ?state=: a widget served extras it
        does not declare is never cached. It does not read the chip. */}}
-  keyExtras: [state, range, view, q]
+  keyExtras: [state, range, view, q, origin]
   identityContext:
     - username
   {{/* Read to know whether a request can be raised at all: `.showRaise` is false when this cluster serves no

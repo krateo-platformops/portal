@@ -113,7 +113,26 @@ spec:
       continueOnError: true
       errorKey: cronjobError
     {{- include "portal.reviewDiscoverySteps" (dict "source" "proposals") | nindent 4 }}
+    {{/* WHETHER THE CALLER MAY DECIDE: every decision patches the proposal (its spec.decision); opening a change request also creates a BuilderPublish.
+         Two reviews for the whole page, never one per row. An explicit no greys the actions with the reason; no answer leaves them usable. */}}
+    - name: mayDecide
+      continueOnError: true
+      errorKey: mayDecideError
+      access:
+        verb: patch
+        group: review.krateo.io
+        resource: proposals
+        namespace: {{ $.Release.Namespace | quote }}
+    - name: mayPublish
+      continueOnError: true
+      errorKey: mayPublishError
+      access:
+        verb: create
+        group: composition.krateo.io
+        resource: builderpublishes
+        namespace: {{ $.Release.Namespace | quote }}
   filter: |
+    {{- include "portal.accessAnswerDefs" . | nindent 4 }}
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "portal.reviewDefs" . | nindent 4 }}
     {{- include "reviews.runStateDefs" . | nindent 4 }}
@@ -207,6 +226,8 @@ spec:
             evidenceCount: ((.spec.evidence // []) | length),
             {{/* "true" only for a target that is not an owner/name repository: Open change request is then disabled on the card, as on the proposal's page. */}}
             targetBlocked: (if (rv_target | .state) == "invalid" then "true" else "false" end),
+            openReasonKey: (if (accessVerdict($in.mayDecide) == false or accessVerdict($in.mayPublish) == false) then "app.reviews.decide.denied" else "" end),
+            rejectReasonKey: (if accessVerdict($in.mayDecide) == false then "app.reviews.decide.denied" else "" end),
             checkText: (rv_pills($served; $kinds) | map(.type) | join(" · ")),
             body: ([ (if (.metadata.creationTimestamp // "") != "" then "proposed {ago:" + .metadata.creationTimestamp + "}" else empty end),
                      (((.spec.evidence // []) | length) as $n | if $n == 1 then "1 evidence source" else ($n | tostring) + " evidence sources" end),

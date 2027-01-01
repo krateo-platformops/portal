@@ -140,6 +140,19 @@ if len(c_bad) != 3 or not any('"B"' in b for b in c_bad) or not any('"A"' in b o
 if tab_names('/x?y=1&tab=Platform"') != {'platform'} or tab_names('["tab", "tool-servers"]') != {'tool-servers'}:
     raise SystemExit('control failed (tab name extraction)')
 
+# (chart, tab name) -> the chart whose page the address opens. The address must start at that page's route, or it is still reported.
+ROUTED = {('resources-page', 'telemetry'): 'observability-page'}
+
+
+def only_from(outs, name, route):
+    """Every address with ?tab=<name> is written in one expression that starts it at `route` (the text since the last ` then ` or line start)."""
+    uses = [re.split(r' then |\n', out[:m.start()])[-1] for out in outs for rx in TAB for m in rx.finditer(out) if urllib.parse.unquote(m.group(1)).strip().lower() == name]
+    return bool(uses) and all(route in u for u in uses)
+
+
+if not only_from(['x then "/observability?a=" + $b + "&tab=Telemetry"'], 'telemetry', '/observability?') or only_from(['then "/other?a=1&tab=Telemetry"'], 'telemetry', '/observability?'):
+    raise SystemExit('control failed (an address of another page)')
+
 findings, charts, ntabs, nlinks = [], [], 0, 0
 rendered = {}
 for chart in sorted(os.listdir(os.path.join(REPO, 'helm'))):
@@ -164,6 +177,9 @@ for chart, outs in rendered.items():
         if n in allnames[chart]:
             continue
         elsewhere = [c for c, s in allnames.items() if n in s]
+        # An address whose every use of the name starts at another page's own route is judged by that page's tabs.
+        if (chart, n) in ROUTED and ROUTED[(chart, n)] in elsewhere and only_from(outs, n, '/' + ROUTED[(chart, n)].removesuffix('-page') + '?'):
+            continue
         findings.append(f'{chart}: a link opens ?tab={n}, which no tab of this chart has as key, label or resourceRefId' + (f' (a tab of {", ".join(elsewhere)} has it)' if elsewhere else ''))
 if not ntabs:
     findings.append('no Tabs was found in any rendered chart: the walk reads nothing')

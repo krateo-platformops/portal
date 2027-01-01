@@ -22,6 +22,7 @@ spec:
       secondaryTextAsTag: true
       subSecondaryText: '{detail}'
       subSecondaryTextKeyField: detailKey
+      subSecondaryTextParamsField: detailParams
       subSecondaryPlacement: left
       reserveActionSlot: true
       secondaryTextKeyField: stateKey

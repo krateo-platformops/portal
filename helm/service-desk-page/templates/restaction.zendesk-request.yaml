@@ -197,8 +197,8 @@ spec:
     # The alert: one per page at most, and none on a filed request.
     | (if ($found | not) then { show: false }
        elif $state == "filing" then
-         { show: true, kind: "filing", type: "info", title: "Reload in a moment to see its request number",
-           description: "Your request is saved, and the service desk hasn’t received it yet. When it has, its request number and status appear here." }
+         { show: true, kind: "filing", type: "info", title: "Sending your request to the service desk",
+           description: "Your request is saved, and the service desk hasn’t received it yet. When it has, its request number and status appear here on their own." }
        elif $state == "filed" and ($v.zendeskStatus // "") == "pending" then
          {{/* Who the support team waits for: the requester on record is the organisation's support account. */}}
          { show: true, kind: "pending", type: "warning", title: "The support team is waiting for a reply",

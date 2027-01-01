@@ -1,4 +1,4 @@
-{{/* status.summary (0.1.22), redacted by the service like a proposal. */}}
+{{/* The recorded text. Without one the card shows review-run-summary-text-none instead, whose sentence is translated. */}}
 kind: Paragraph
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -12,9 +12,25 @@ spec:
     name: review-run
     namespace: {{ $.Values.namespace }}
   widgetData:
-    text: No summary recorded.
+    text: "—"
   widgetDataTemplate:
     - forPath: text
-      expression: '${ if (.summary // "") == "" then "No summary recorded." else .summary end }'
+      expression: '${ .summary // "" }'
+  resourcesRefs:
+    items: []
+---
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: review-run-summary-text-none
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name]
+  widgetData:
+    type: secondary
+    text: No summary recorded.
+    textKey: app.reviews.run.no-summary
   resourcesRefs:
     items: []

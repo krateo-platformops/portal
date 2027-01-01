@@ -13,7 +13,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [state, range, view, q]
+  keyExtras: [state, range, view, q, origin]
   identityContext:
     - username
   apiRef:
@@ -31,14 +31,14 @@ spec:
         ${ { "invalid": "app.service-desk.empty-invalid.title", "search": "app.service-desk.empty-search.title", "none": "app.service-desk.empty-none.title",
              "active-one": "app.service-desk.empty-active.title", "active-all": "app.service-desk.empty-active.title", "solved": "app.service-desk.empty-solved.title",
              "mine": "app.service-desk.empty-mine.title", "attention": "app.service-desk.empty-attention.title",
-             "status-one": "app.service-desk.empty-status.title", "status-many": "app.service-desk.empty-status.title" }[.emptyKind // ""] // "" }
+             "status-one": "app.service-desk.empty-status.title", "status-many": "app.service-desk.empty-status.title", "unread": "app.service-desk.empty-unread.title", "origin": "app.service-desk.empty-origin.title" }[.emptyKind // ""] // "" }
     - forPath: titleParams
       expression: '${ .emptyParams // {} }'
     - forPath: subTitleKey
       expression: >-
         ${ { "invalid": "app.service-desk.empty-invalid.body", "search": "app.service-desk.empty-search.body", "none": "app.service-desk.empty-none.body",
              "active-one": "app.service-desk.empty-active.body-one", "active-all": "app.service-desk.empty-active.body-all", "solved": "app.service-desk.empty-solved.body",
-             "mine": "app.service-desk.empty-mine.body", "status-one": "app.service-desk.empty-status.body-one", "status-many": "app.service-desk.empty-status.body-many" }[.emptyKind // ""] // "" }
+             "mine": "app.service-desk.empty-mine.body", "status-one": "app.service-desk.empty-status.body-one", "status-many": "app.service-desk.empty-status.body-many", "unread": "app.service-desk.empty-unread.body", "origin": "app.service-desk.empty-origin.body" }[.emptyKind // ""] // "" }
     - forPath: subTitleParams
       expression: '${ .emptyParams // {} }'
   resourcesRefs:
