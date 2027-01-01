@@ -65,7 +65,7 @@ spec:
     subTitleKey: app.dashboard.first-visit.none-text
   widgetDataTemplate:
   - forPath: titleKey
-    expression: '${ if (.readFailed // false) then "app.dashboard.first-visit.failed-title" elif (.noNamespace // false) then "app.dashboard.first-visit.no-namespace-title" else "app.dashboard.first-visit.none-title" end }'
+    expression: '${ if (.readFailed // false) then "app.dashboard.first-visit.failed-title" elif (.noNamespace // false) then "app.dashboard.first-visit.no-namespace-title" elif (.onlyDeleting // false) then "app.compositions.picker.none" else "app.dashboard.first-visit.none-title" end }'
   - forPath: subTitleKey
     expression: '${ if (.readFailed // false) then "app.dashboard.first-visit.failed-text" elif (.noNamespace // false) then "app.dashboard.first-visit.no-namespace-text" else "app.dashboard.first-visit.none-text" end }'
   resourcesRefs:

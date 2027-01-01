@@ -161,7 +161,25 @@ def one_clock(env='TEST_NOW'):
 NO_OUTPUT = object()   # a widgetDataTemplate expression that yields nothing: snowplow >= 1.12.84 makes no assignment
 
 
+# `sha256` is a snowplow jq builtin that the jq binary lacks. The stand-in answers 64 hex digits that depend on the whole text, which is all a test about names, labels
+# and matches needs; the REAL digits are checked with snowplow's own jq (test-access-subject.py).
+SHA256_STAND_IN = ('def sha256: if type == "string" then (explode as $c | [range(8) as $i | reduce $c[] as $x (7 + $i; (. * 31 + $x + $i) % 4294967291)] '
+                   '| map(. as $n | [range(8) as $p | ($n / pow(16; 7 - $p) | floor) % 16 | "0123456789abcdef"[.:. + 1]] | join("")) | join("")) else error("sha256: not a string") end;')
+
+
+def with_sha256(program):
+    """The program with the stand-in, placed after its import/include lines."""
+    if 'sha256' not in program:
+        return program
+    lines = program.split('\n')
+    i = 0
+    while i < len(lines) and (not lines[i].strip() or re.match(r'\s*(import|include)\s', lines[i])):
+        i += 1
+    return '\n'.join(lines[:i] + [SHA256_STAND_IN] + lines[i:])
+
+
 def jq(program, data, empty_ok=False):
+    program = with_sha256(program)
     if CLOCK is not None:
         program = pin_clock(program, CLOCK)
     with tempfile.NamedTemporaryFile('w', suffix='.jq', delete=False) as fh:
@@ -180,7 +198,7 @@ def jq(program, data, empty_ok=False):
     return json.loads(proc.stdout)
 
 
-from _liveparts import LIVE_BASE, live_as_parts, part_of  # noqa: E402,F401  (the fixtures' live index as the parts the fetcher keeps)
+from _liveparts import LIVE_BASE, is_part_step, live_as_parts, part_of, read_part_step  # noqa: E402,F401  (the fixtures' live index as the parts the fetcher keeps)
 
 
 def resolve(chart, name, responses, extras):
@@ -191,6 +209,13 @@ def resolve(chart, name, responses, extras):
     responses = live_as_parts(responses)
     for step in ra['spec'].get('api') or []:  # a RESTAction that only reshapes the request's own extras has no steps
         step_name = step['name']
+        if is_part_step(step):
+            out, error = read_part_step(step, data, responses, jq)
+            if out is not None:
+                data[step_name] = out
+            if error is not None:
+                data[step.get('errorKey', 'error')] = error
+            continue
         if step_name not in responses:
             continue
         raw = responses[step_name]

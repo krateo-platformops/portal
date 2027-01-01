@@ -416,13 +416,14 @@ guarded_probe() {
 #   <base>-charts-0 .. <base>-charts-N-1   key `index.json`: {apiVersion, generated, entries}. A chart is in part catalogPartOf(name)
 #                                          (the jq text in CATALOG_PART_JQ, the SAME text the readers use). The newest version carries
 #                                          every field a reader uses (and the repoBase of a live chart, which a reader gives its older versions), an older one only {version, digest}.
+#   <base>-list                            key `list.json`: what the cards, chips and counts of the Marketplace grid show (build_list below).
 #   <base>-status                          key `status.json` (what happened), key `creates.json` (what each version creates: the one
 #                                          annotation readers need for versions that are no longer the newest).
 # The merge is the one the RESTActions did (portal.catalogLiveDefs): the live index LEADS for a name both carry, the snapshot's versions
 # the live index lacks stay below, a live chart is taken only if a krateo-blueprints repository published it. Written only when the
 # content changed. A run that cannot fetch keeps the last good parts and says so in the status; a part that would not fit one ConfigMap
 # (MAX_PART_BYTES) is never cut: nothing is written and the status names it.
-# Environment: CATALOG_PART_NAMES (space-separated object names, the charts parts first, the status last), CATALOG_PART_JQ,
+# Environment: CATALOG_PART_NAMES (space-separated object names, the charts parts first, the status last), CATALOG_LIST_NAME (empty = no list), CATALOG_PART_JQ,
 # BLUEPRINTS_REPO_BASE (empty = do not fetch: the parts are the snapshot's alone), BUILTIN_CONFIGMAP (the snapshot), MAX_PART_BYTES.
 MAX_PART_BYTES=${MAX_PART_BYTES:-800000}
 
@@ -431,11 +432,11 @@ builtin_status() { # RESULT [REASON]: writes the status objects only when their 
   { kubectl get configmap "$STATUS_CM" -n "$NAMESPACE" -o json 2> /dev/null | jq -c '.data // {}'; } > "$WORK/st-old.json" 2> /dev/null || true
   [ -s "$WORK/st-old.json" ] || echo '{}' > "$WORK/st-old.json"
   jq -c -n --arg res "$res" --arg why "$why" --arg t "$(now)" --arg src "${SOURCE:-snapshot}" --argjson charts "${CHARTS:-0}" --argjson maxb "${MAXB:-0}" \
-    --argjson changed "${CHANGED:-false}" --argjson kept "${KEPT:-false}" --slurpfile old "$WORK/st-old.json" '
+    --arg at "${UPDATED_AT:-}" --argjson changed "${CHANGED:-false}" --argjson kept "${KEPT:-false}" --slurpfile old "$WORK/st-old.json" '
     (($old[0]["status.json"] // "{}") | (fromjson? // {})) as $o
     | { result: $res, source: (if $kept then ($o.source // $src) else $src end), charts: (if $kept then ($o.charts // $charts) else $charts end),
         largestPartBytes: (if $kept then ($o.largestPartBytes // $maxb) else $maxb end),
-        updatedAt: (if $changed or ($o.updatedAt // "") == "" then $t else $o.updatedAt end) }
+        updatedAt: (if $at != "" then $at elif $changed or ($o.updatedAt // "") == "" then $t else $o.updatedAt end) }
     + (if $res == "OK" then {} else { reason: ($why | if test("^[A-Za-z]{1,40}$") then . else "FetchFailed" end), failedSince: (if ($o.result // "OK") != "OK" and ($o.failedSince // "") != "" then $o.failedSince else $t end) } end)' > "$WORK/st-new.json"
   [ -s "$WORK/creates.json" ] || echo '{}' > "$WORK/creates.json"
   jq -n --rawfile s "$WORK/st-new.json" --rawfile c "$WORK/creates.json" '{data: {"status.json": ($s | rtrimstr("\n")), "creates.json": ($c | rtrimstr("\n"))}}' > "$WORK/st-patch.json"
@@ -445,14 +446,67 @@ builtin_status() { # RESULT [REASON]: writes the status objects only when their 
   fi
 }
 
+# THE GRID'S LIST, computed once from the parts and the snapshot this run read, so a request does not merge the whole catalogue again:
+#   { format: "1", updatedAt: the status this list belongs to, snapshot: the resourceVersion of the snapshot it was made from,
+#     blueprints: every merged chart: an OUTCOME with the fields a card shows; any other one only with its name and category (it is counted, never shown),
+#     published: the first version of each chart of the snapshot, as a list of one like in the snapshot, with the fields a card shows (the test levels are read from it, and the card of a version that is no longer the newest), null when that index is missing or not valid,
+#     operators: the operators with the fields a card shows, any other entry by its name alone; null as above }.
+# The page uses it only when updatedAt and snapshot are the ones it reads itself, else the parts: so a list that could not be written is never a wrong page.
+# Of the older versions it keeps the one the snapshot lists (its version and digest) and any with an address of its own (what an installed chart is matched on).
+build_list() {
+  [ -n "${CATALOG_LIST_NAME:-}" ] || return 0
+  jq -c -S -n --arg at "$UPDATED_AT" --slurpfile built "$WORK/built.json" --slurpfile cm "$WORK/snap-cm.json" '
+    def obj: if type == "object" then . else {} end;
+    def ann: ((.annotations // {}) | obj);
+    def kind: (ann["krateo.io/kind"] // "");
+    def read($k): ($cm[0].data[$k]? | if type == "string" then (try fromjson catch null) else null end);
+    def first1: if type == "array" then (map(select(type == "object")) | (.[0] // null)) else null end;
+    def clean: with_entries(select(.value != null and .value != {} and .value != []));
+    def base: ((.repoBase // ((.urls[0]? // "") | tostring | sub("/[^/]+$"; ""))) | tostring | sub("/+$"; ""));
+    def dig: ((.digest // "") | tostring | sub("^sha256:"; ""));
+    def tested: any(ann | keys[]; startswith("krateo.io/tested-"));
+    def cardAnn: with_entries(select(.key as $k | ["krateo.io/kind","krateo.io/category","krateo.io/maturity","krateo.io/display-name","krateo.io/runs-on","krateo.io/manages","krateo.io/provides-component","krateo.io/tested-on","krateo.io/tested-until","krateo.io/deprecated-reason","krateo.io/deprecated-successor"] | index($k) != null));
+    def needs: with_entries(select(.key | startswith("krateo.io/requires-")) | .value = "");
+    def card: ({ name, version, digest, description, keywords, created, repoBase, certified, urls: ([ .urls[0]? | select(. != null) ]),
+                 deprecated: (if .deprecated == true then true else null end), annotations: (ann | cardAnn + needs) } | clean);
+    def oldCard: ({ version, digest, repoBase, urls: ([ .urls[0]? | select(. != null) ]) } | clean);
+    def others($vs; $l): ($vs[0] | base) as $b | reduce ($vs[1:][] | select(type == "object")) as $v ([];
+        ($v | base) as $vb
+        | if ($l != null and $v.version == $l.version and ($v | dig) == ($l | dig)) or ($vb != "" and $vb != $b and (any(.[]; base == $vb) | not)) then . + [ $v | oldCard ] else . end);
+    read("blueprints-index.json") as $bp | read("operators-index.json") as $op
+    | (($bp | obj | .entries // {}) | obj | with_entries(.value |= first1 | select(.value != null))) as $pub
+    | { format: "1", updatedAt: $at, snapshot: ($cm[0].metadata.resourceVersion // ""),
+        published: (if $bp == null then null else ($pub | map_values([ if tested or kind == "outcome" then card else {} end ])) end),
+        blueprints: ([ $built[0].parts[].entries | to_entries[] ] | map(.key as $k | .value as $vs | $pub[$k] as $l
+          | .value = (if ($vs[0] | kind) == "outcome" or ($l != null and ($l | kind) == "outcome") then [ ($vs[0] | card) ] + others($vs; $l)
+                      else ($l != null and ($l | tested)) as $t
+                        | [ ({ name: $vs[0].name, version: (if $t then $vs[0].version else null end), digest: (if $t then $vs[0].digest else null end),
+                               annotations: ($vs[0] | ann | with_entries(select(.key == "krateo.io/category"))) } | clean) ]
+                          + (if $t then [ $vs[1:][] | select(.version == $l.version and dig == ($l | dig)) | oldCard ] else [] end) end)) | from_entries),
+        operators: (if $op == null then null else (($op | obj | .entries // {}) | obj | map_values(if (type == "array") and ((.[0] | type) == "object") and (.[0] | kind) == "operator" then [ (.[0] | card) ] + others(.; null) else [] end)) end) }' > "$WORK/list-new.json" 2> "$WORK/err" \
+    || { echo "built-in channel: the grid list was not computed, the page reads the parts: $(head -c 300 "$WORK/err")" >&2; return 0; }
+  sz=$(wc -c < "$WORK/list-new.json" | tr -d ' ')
+  if [ "$sz" -gt "$MAX_PART_BYTES" ]; then
+    echo "built-in channel: the grid list is $sz bytes, over the $MAX_PART_BYTES one ConfigMap may carry: not written, the page reads the parts" >&2
+    return 0
+  fi
+  { kubectl get configmap "$CATALOG_LIST_NAME" -n "$NAMESPACE" -o json 2> /dev/null | jq -j '.data["list.json"] // ""'; } > "$WORK/list-old.json" 2> /dev/null || : > "$WORK/list-old.json"
+  if ! { printf '%s' "$(cat "$WORK/list-new.json")" | cmp -s - "$WORK/list-old.json"; }; then
+    jq -n --rawfile v "$WORK/list-new.json" '{data: {"list.json": ($v | rtrimstr("\n"))}}' > "$WORK/list-patch.json"
+    kubectl patch configmap "$CATALOG_LIST_NAME" -n "$NAMESPACE" --type merge --patch-file "$WORK/list-patch.json" > /dev/null \
+      || echo "built-in channel: the grid list could not be written, the page reads the parts" >&2
+  fi
+  echo "built-in channel: the grid list is $sz bytes"
+}
+
 do_builtin() {
   [ -n "${CATALOG_PART_NAMES:-}" ] || return 0
   parts="" ; STATUS_CM=""
   for n in $CATALOG_PART_NAMES; do [ -z "$STATUS_CM" ] || parts="$parts $STATUS_CM"; STATUS_CM=$n; done
   SOURCE=snapshot CHARTS=0 MAXB=0 CHANGED=false
   # The snapshot the catalog release rendered: may be missing (first start, air-gapped): then {}.
-  { kubectl get configmap "$BUILTIN_CONFIGMAP" -n "$NAMESPACE" -o json 2> /dev/null \
-    | jq -c '(.data["blueprints-index.json"] // "{}") | (fromjson? // {}) | if type == "object" then . else {} end'; } > "$WORK/snap.json" 2> /dev/null || true
+  kubectl get configmap "$BUILTIN_CONFIGMAP" -n "$NAMESPACE" -o json > "$WORK/snap-cm.json" 2> /dev/null || true
+  jq -c '(.data["blueprints-index.json"] // "{}") | (fromjson? // {}) | if type == "object" then . else {} end' "$WORK/snap-cm.json" > "$WORK/snap.json" 2> /dev/null || true
   [ -s "$WORK/snap.json" ] || echo '{}' > "$WORK/snap.json"
   echo '{}' > "$WORK/raw.json"
   live=false liveFail=""
@@ -528,6 +582,10 @@ do_builtin() {
     fi
     i=$((i + 1))
   done
+  # ONE moment for the status and the list: now when a part changed, else the one the status already carries.
+  UPDATED_AT=$({ kubectl get configmap "$STATUS_CM" -n "$NAMESPACE" -o json 2> /dev/null | jq -r '(.data["status.json"] // "{}") | (fromjson? // {}) | .updatedAt // ""'; } 2> /dev/null || true)
+  if [ "$CHANGED" = true ] || [ -z "$UPDATED_AT" ]; then UPDATED_AT=$(now); fi
+  build_list
   # Wanted live and could not: the snapshot filled the parts, and the status says the fetch failed.
   if [ -n "$liveFail" ]; then builtin_status Failed "$liveFail"; else builtin_status OK; fi
   echo "built-in channel: $CHARTS charts in $count parts ($SOURCE), changed: $CHANGED"

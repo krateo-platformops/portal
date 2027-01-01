@@ -5,7 +5,7 @@ WHY. core-provider reports Ready=Unknown with reason `ZeroEvidence` when none of
 managed children has readiness semantics it can read (unstructured-runtime v1.12.0 condition.go).
 That is permanent and healthy, so compositions-list marks it `assessable: false` and keeps it out of
 the Pending figures (`assessment`, `conditionCoverage`), and its `rail` says "No signal" with the
-reason (`rail.reason`, "Ready=Unknown · ZeroEvidence: <the controller's message>").
+page's sentence for the reason (`rail.reason` with `rail.reasonKey`), never the controller's wording.
 
 `ChildrenForbidden` (core-provider 2.13.82, cdc childhealth.go) is NOT in that bucket: the controller
 was REFUSED reading every child it could not otherwise assess, an RBAC defect. Since portal#719
@@ -181,12 +181,11 @@ check('the demo cluster: the ReconcilePaused composition is paused, not healthy'
 check('the demo cluster: coverage Ready counts the assessable, and says how many it left out',
       coverage(out), ('80/80', 100, '+ 2 not assessable (no readiness signal)'))
 check('the demo cluster: no other coverage row carries a note', sorted(r['type'] for r in out['conditionCoverage'] if r['type'] != 'Ready' and r['note']), [])
-REASONS = {n: f'Ready=Unknown · ZeroEvidence: none of its {k} managed children could be health-evaluated '
-              '(no readiness semantics this controller knows how to read)'
-           for n, k in [('event-health', 5), ('model-configs', 3)]}
+# The page says its own sentence BY THE REASON (the controller's English stays on the composition page), with its catalog key.
+SENTENCE = 'None of its resources could be checked yet. Check that they exist and report their state; it clears once one can be checked.'
 for name in sorted(SILENT):
-    check(f'the demo cluster: {name} rail is No signal, with its reason', rail(out)[name],
-          {'percent': 0, 'state': 'notAssessable', 'label': 'No signal', 'reason': REASONS[name]})
+    check(f'the demo cluster: {name} rail is No signal, with the page\'s sentence for the reason', rail(out)[name],
+          {'percent': 0, 'state': 'notAssessable', 'label': 'No signal', 'reason': SENTENCE, 'reasonKey': 'app.shared.reason-composition.ready-unknown-zero-evidence'})
 check('the demo cluster: only the not assessable rows carry rail.reason', sorted(n for n, r in rail(out).items() if r.get('reason')), sorted(SILENT))
 check('the demo cluster: .state and .railState are unknown for them, as the composition page says',
       sorted({(i['state'], i['railState']) for i in out['list'] if i['name'] in SILENT}), [('unknown', 'unknown')])
@@ -345,14 +344,11 @@ check('ChildrenForbidden on Ready=False is assessable, and failed',
 check('Unknown/Forbidden is not ChildrenForbidden', compositions_list([unknown('forbidden', 'Forbidden')])['list'][0]['assessable'], True)
 bare = copy.deepcopy(only_silent[0])
 bare['status']['conditions'][0]['message'] = ''
-check('ZeroEvidence with no message: the reason is the condition alone',
-      compositions_list([bare])['list'][0]['rail']['reason'], 'Ready=Unknown · ZeroEvidence')
+for label, message in (('empty', ''), ('another', 'no child reports readiness')):
+    bare['status']['conditions'][0]['message'] = message
+    check(f'ZeroEvidence with {label} message: the same sentence, by the reason', compositions_list([bare])['list'][0]['rail']['reason'], SENTENCE)
 bare['status']['conditions'][0].pop('message')
-check('ZeroEvidence with the message absent: the reason is the condition alone',
-      compositions_list([bare])['list'][0]['rail']['reason'], 'Ready=Unknown · ZeroEvidence')
-bare['status']['conditions'][0]['message'] = 'no child reports readiness'
-check('ZeroEvidence with another message: kept whole',
-      compositions_list([bare])['list'][0]['rail']['reason'], 'Ready=Unknown · ZeroEvidence: no child reports readiness')
+check('ZeroEvidence with the message absent: the same sentence', compositions_list([bare])['list'][0]['rail']['reason'], SENTENCE)
 
 # --- 5. no composition-state template still emits `unreadable` (portal#719) -------------------------
 # The state is gone from the rule, so a reader that still names it is dead code that can be revived by a

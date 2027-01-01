@@ -39,7 +39,7 @@ def filters(src):
     out = {}
     for line in src.splitlines():
         m = re.match(r"\s*filter: '(.*)'$", line)
-        if m and 'index.json' in line and 'catalogLive' not in line:   # the part steps' filters (catalogLive<i>) are pinned in test-catalog-parts
+        if m and 'index.json' in line and 'catalogLive' not in line and '["index.json"]' not in line:   # the part steps' filters (catalogLive<i>, catalogPart) are pinned in test-catalog-parts
             f = (m.group(1).replace('{{ "{" }}', '{').replace('{{ "}" }}', '}')
                  .replace('{{ $name }}', 'catalog').replace('{{ $index }}', 'blueprints').replace('{{ $post }}', '.catalog.entries // {}'))
             out['wrapped' if f.startswith('(') and 'indexRead' in f else 'bare'] = f

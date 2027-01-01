@@ -120,7 +120,8 @@ CASES = [
      'NotSynced', 'red'),
     ('a reason this portal does not know, False', [c('Ready', 'False', 'SomethingNew2028')], 'Not ready', 'red'),
     ('CONVERGING creating', [c('Ready', 'False', 'Creating'), c('Synced', 'True', 'ReconcileSuccess')], 'Creating', 'orange'),
-    ('CONVERGING deleting', [c('Ready', 'False', 'Deleting')], 'Deleting', 'orange'),
+    # A deletion is its own state (test-blueprint-being-deleted.py), not a converging one.
+    ('DELETING, by the Ready reason', [c('Ready', 'False', 'Deleting')], 'Being deleted', 'orange'),
     # A converging Ready=False whose pass failed is failed by Synced, and says so (portal#543).
     ('CONVERGING creating, synced false', [c('Ready', 'False', 'Creating'), c('Synced', 'False', 'ReconcileError')], 'NotSynced', 'red'),
     ('ready unknown, no reason', [c('Ready', 'Unknown')], 'Unknown', 'orange'),
@@ -186,7 +187,7 @@ ALERT = 'alert-blueprint-detail-definition-failed'
 HEADER, GRID = 'blueprint-detail-page-header', 'blueprint-detail-grid'
 GENERIC = "This blueprint can’t be offered"
 TITLES = re.compile(r'def cdReadyFailedTitles: \{[^}]*\};')
-PAUSED_GATE = 'if ($conds | cdState | .state) != "paused" then'
+PAUSED_GATE = 'if ($cst | IN("paused", "deleting") | not) then'
 GUARD = ' or ((cdReasonActions.Ready.False[$why] // null) != null and (cdReadyFailedTitles[$why] // null) == null)'
 DERIVED_MESSAGE = ('derived names do not fit: controller Deployment name '
                    '"data-platform-observability-stack-v10-20-30-controller" is 66 characters, over the 63 allowed')
@@ -253,7 +254,7 @@ ALERT_CASES = [
     ('NONE ready', [cm('Ready', 'True', 'Available'), cm('Synced', 'True', 'ReconcileSuccess')], None),
     ('NONE update withheld (Ready=True)', [cm('Ready', 'True', 'UpdateWithheldByPolicy')], None),
     ('NONE CONVERGING creating', [cm('Ready', 'False', 'Creating', 'waiting for the CRD')], None),
-    ('NONE CONVERGING deleting', [cm('Ready', 'False', 'Deleting')], None),
+    ('NONE deleting', [cm('Ready', 'False', 'Deleting')], None),
     ('NONE Ready=False without a reason (absence rule)', [cm('Ready', 'False', '', 'something')], None),
     ('NONE no conditions', [], None),
     ('NONE Ready unknown, Synced failed', [cm('Ready', 'Unknown', 'NotObserved'), cm('Synced', 'False', 'ReconcileError', 'boom')], None),

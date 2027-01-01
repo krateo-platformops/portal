@@ -55,8 +55,8 @@ spec:
     {{/* counts, from the same clickhouse-portal-endpoint the Observability pages read (the release */}}
     {{/* namespace). A static query: no request value reaches the path. continueOnError, so */}}
     {{/* ClickHouse down or unreadable leaves `where` a plain text field, never a broken form. */}}
-    {{/* The time filters are the tables' partition keys (otel_logs TimestampTime, otel_traces */}}
-    {{/* Timestamp), so an hour reads an hour; LIMIT bounds the list. */}}
+    {{/* The time filters are what the tables are partitioned by (otel_traces: Timestamp; otel_logs: TimestampTime or */}}
+    {{/* Timestamp, depending on who created it, so both are named), so an hour reads an hour; LIMIT bounds the list. */}}
     {{/* The telemetry store is read under the platform's credential: only when `namespaces` (the namespaces the caller may create alerts
          in, asked of the authorizer as the caller) is not empty. A caller who may not create gets no suggestions and no call. */}}
     - name: services
@@ -66,7 +66,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: "/?query=SELECT%20ServiceName%20AS%20svc%2C%20sum%28l%29%20AS%20logs%2C%20sum%28t%29%20AS%20spans%20FROM%20%28SELECT%20ServiceName%2C%20count%28%29%20AS%20l%2C%200%20AS%20t%20FROM%20otel_logs%20WHERE%20TimestampTime%20%3E%20now%28%29%20-%20INTERVAL%201%20HOUR%20GROUP%20BY%20ServiceName%20UNION%20ALL%20SELECT%20ServiceName%2C%200%20AS%20l%2C%20count%28%29%20AS%20t%20FROM%20otel_traces%20WHERE%20Timestamp%20%3E%20now%28%29%20-%20INTERVAL%201%20HOUR%20GROUP%20BY%20ServiceName%29%20GROUP%20BY%20svc%20ORDER%20BY%20svc%20LIMIT%20500%20FORMAT%20JSON"
+      path: "/?query=SELECT%20ServiceName%20AS%20svc%2C%20sum%28l%29%20AS%20logs%2C%20sum%28t%29%20AS%20spans%20FROM%20%28SELECT%20ServiceName%2C%20count%28%29%20AS%20l%2C%200%20AS%20t%20FROM%20otel_logs%20WHERE%20TimestampTime%20%3E%20now%28%29%20-%20INTERVAL%201%20HOUR%20AND%20Timestamp%20%3E%3D%20now%28%29%20-%20INTERVAL%201%20HOUR%20GROUP%20BY%20ServiceName%20UNION%20ALL%20SELECT%20ServiceName%2C%200%20AS%20l%2C%20count%28%29%20AS%20t%20FROM%20otel_traces%20WHERE%20Timestamp%20%3E%20now%28%29%20-%20INTERVAL%201%20HOUR%20GROUP%20BY%20ServiceName%29%20GROUP%20BY%20svc%20ORDER%20BY%20svc%20LIMIT%20500%20FORMAT%20JSON"
       verb: GET
       headers:
         - 'Accept: application/json'

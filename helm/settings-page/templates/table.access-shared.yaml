@@ -78,8 +78,8 @@ spec:
         icon: fa-check
         visibleWhenKey: isFinishable
         disabledWhenKey: cannotFinish
-        disabledReason: "A role binding with this name already points elsewhere and cannot be repointed, so remove this share instead. Or you may not create role bindings here."
-        disabledReasonKey: app.settings.access-shared.cannot-finish
+        disabledReason: "This share can’t be finished from here. Either a role binding of its name points elsewhere, or the group’s names can’t be read for certain or aren’t the ones the list of groups has now, or you may not create role bindings in this namespace. Remove it and share again."
+        disabledReasonKey: app.settings.access-shared.cannot-finish-from-here
     dataSource: []
     actions:
       rest:
@@ -148,13 +148,13 @@ spec:
             - name: metadata.labels
               value: '${ {"krateo.io/shared-composition":"true","krateo.io/subject":.json.slug} }'
             - name: metadata.annotations
-              value: '${ {"krateo.io/subject-kind":.json.subjectKind,"krateo.io/subject-name":.json.subjectName,"krateo.io/subject-names":.json.subjectNames} }'
+              value: '${ {{ include "access.subjectDefsLine" $ }} {"krateo.io/subject-kind":.json.subjectKind,"krateo.io/subject-name":.json.subjectName,"krateo.io/subject-names":(accessNamesOf(.json.subjectNames; .json.subjectName) | accessNamesText)} }'
             - name: metadata.ownerReferences
               value: '${ .json as $j | ([ {{ include "share.readItems" (dict "live" true) }}[] | select(.name == $j.composition and .ns == $j.namespace and .kind == $j.kind) ] | first // {}) as $f | [{"apiVersion":$f.apiVersion,"kind":$j.kind,"name":$j.composition,"uid":$f.uid}] }'
             - name: roleRef
               value: '${ {"apiGroup":"rbac.authorization.k8s.io","kind":"Role","name":.json.name} }'
             - name: subjects
-              value: '${ .json.subjectKind as $k | [(.json.subjectNames | split(","))[] | {"apiGroup":"rbac.authorization.k8s.io","kind":$k,"name":.}] }'
+              value: '${ {{ include "access.subjectDefsLine" $ }} .json.subjectKind as $k | [ (accessNamesOf(.json.subjectNames; .json.subjectName) // [])[] | {"apiGroup":"rbac.authorization.k8s.io","kind":$k,"name":.}] }'
           {{/* The composition is read again as the button is pressed: the reference this write carries is the one it has now, and if it is gone or was created again nothing is written (share.readFirst; `live`: the composition itself is read right before the write). */}}
           readFirst:
 {{- include "share.readFirst" (dict "ctx" $ "name" "access-fresh-read" "live" true "picks" "[ [.json.ownerApiVersion, .json.kind, .json.ownerPlural, .json.namespace, .json.composition, .json.ownerUid] | join(\"|\") ]") | nindent 12 }}
@@ -216,17 +216,19 @@ spec:
   - forPath: dataSource
     expression: >
       ${
-        [ (.shared // [])[] | [
+        [ (.shared // [])[] | .otherNames //= "" | .groupNames //= "" | [
           (if (.scope // "composition") == "kind" then {valueKey:"composition",kind:"jsonSchemaType",type:"string",stringValue:("All compositions of " + (.kind // "") + " in " + (.namespace // "")),stringValueKey:"app.settings.access-shared.all-of-kind",stringValueParams:{kind:(.kind // ""),namespace:(.namespace // "")}} else ({valueKey:"composition",kind:"jsonSchemaType",type:"string",stringValue:(.composition // "")} + (if (.kind // "") != "" then {secondaryText: .kind, secondaryVariant: "tag", secondaryColor: "gray"} else {} end)) end),
           {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace // "")},
           (if .rights == "delete" then {valueKey:"rights",kind:"jsonSchemaType",type:"string",stringValue:"Can open, change and delete",stringValueKey:"app.settings.access-share.rights-delete"} elif .rights == "change" then {valueKey:"rights",kind:"jsonSchemaType",type:"string",stringValue:"Can open and change",stringValueKey:"app.settings.access-share.rights-change"} else {valueKey:"rights",kind:"jsonSchemaType",type:"string",stringValue:"Can open",stringValueKey:"app.settings.access-share.rights-open"} end),
-          (if .state == "shared" then {valueKey:"state",kind:"jsonSchemaType",type:"string",stringValue:"Shared",stringValueKey:"app.settings.access-shared.state-shared"} else {valueKey:"state",kind:"tag",stringValue:"Not in effect",stringValueKey:"app.settings.access-shared.state-unfinished",color:"orange"} end),
+          (if .state == "shared" and .otherNames != "" then {valueKey:"state",kind:"tag",stringValue:"Shared",stringValueKey:"app.settings.access-shared.state-shared",color:"orange"} elif .state == "shared" then {valueKey:"state",kind:"jsonSchemaType",type:"string",stringValue:"Shared",stringValueKey:"app.settings.access-shared.state-shared"} else {valueKey:"state",kind:"tag",stringValue:"Not in effect",stringValueKey:"app.settings.access-shared.state-unfinished",color:"orange"} end),
           {valueKey:"level",kind:"jsonSchemaType",type:"string",stringValue:(if .rights == "delete" or .rights == "change" then .rights else "open" end)},
           {valueKey:"levelText",kind:"jsonSchemaType",type:"string",stringValue:(if .rights == "delete" then "can open, change and delete" elif .rights == "change" then "can open and change" else "can open" end)},
           {valueKey:"created",kind:"jsonSchemaType",type:"string",stringValue:(.created // ""),format:"ago"},
-          {valueKey:"subject",kind:"jsonSchemaType",type:"string",stringValue:(.subjectLabel // .subjectName // "")},
+          {valueKey:"subject",kind:"jsonSchemaType",type:"string",stringValue:(if .otherNames != "" then .otherNames else (.subjectLabel // .subjectName // "") end)},
           {{/* The cell says who the share is FOR; `subject` stays the plain name for the confirmations. A share whose binding is gone is for no one now: the cell says so and names who it was for, so it is not read as an existing access. Only rows of a list that was READ get here (an unread list has no rows). */}}
-          (if .state == "shared" then {valueKey:"subjectCell",kind:"jsonSchemaType",type:"string",stringValue:(.subjectLabel // .subjectName // "")} else {valueKey:"subjectCell",kind:"jsonSchemaType",type:"string",stringValue:("No one · was for " + (.subjectLabel // .subjectName // "")),stringValueKey:"app.settings.access-shared.subject-not-in-effect",stringValueParams:{subject:(.subjectLabel // .subjectName // "")}} end),
+          {{/* A group says so under its name: a person and a group can have the same one. A share that is for other names than the list of groups has now is marked and names them, and the
+               confirmations speak of those names: they are who has the access. */}}
+          ((if .state == "shared" then {valueKey:"subjectCell",kind:"jsonSchemaType",type:"string",stringValue:(.subjectLabel // .subjectName // "")} else {valueKey:"subjectCell",kind:"jsonSchemaType",type:"string",stringValue:("No one · was for " + (.subjectLabel // .subjectName // "")),stringValueKey:"app.settings.access-shared.subject-not-in-effect",stringValueParams:{subject:(.subjectLabel // .subjectName // "")}} end) + (if .otherNames != "" then {secondaryText:("Check this share: it is for the group names " + .otherNames + ". The list of groups doesn’t have these names for " + (.subjectLabel // .subjectName // "") + " now."),secondaryTextKey:"app.settings.access-shared.other-names",secondaryTextParams:{names:.otherNames,group:(.subjectLabel // .subjectName // "")},secondaryVariant:"note"} elif .groupNames != "" then {secondaryText:("Group: " + .groupNames),secondaryTextKey:"app.settings.access-shared.group-names",secondaryTextParams:{names:.groupNames},secondaryVariant:"note"} elif .subjectKind == "Group" then {secondaryText:"Group",secondaryTextKey:"app.settings.access-share.subject-kind-group",secondaryVariant:"note"} else {} end)),
           {valueKey:"subjectName",kind:"jsonSchemaType",type:"string",stringValue:(.subjectName // "")},
           {valueKey:"subjectNames",kind:"jsonSchemaType",type:"string",stringValue:(.subjectNames // "")},
           {valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(.name // "")},
@@ -241,7 +243,7 @@ spec:
           {valueKey:"isFinishable",kind:"jsonSchemaType",type:"string",stringValue:(if .state != "shared" and (.scope // "composition") != "kind" then "true" else "false" end)},
           {valueKey:"isUnfinished",kind:"jsonSchemaType",type:"string",stringValue:(if .state == "shared" then "false" else "true" end)},
           {valueKey:"cannotRemove",kind:"jsonSchemaType",type:"string",stringValue:(if (.cannotRemove // false) then "true" else "false" end)},
-          {valueKey:"cannotFinish",kind:"jsonSchemaType",type:"string",stringValue:(if (.cannotCreate // false) or (.bindingElsewhere // false) then "true" else "false" end)}
+          {valueKey:"cannotFinish",kind:"jsonSchemaType",type:"string",stringValue:(if (.cannotCreate // false) or (.bindingElsewhere // false) or (.namesUnsure // false) then "true" else "false" end)}
         ] ] }
   apiRef:
     name: access-share

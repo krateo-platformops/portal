@@ -13,7 +13,7 @@ metadata:
     krateo.io/admin-write-exempt: "patch-role"
     krateo.io/admin-write-exempt-reason: "a named User, password Secret or Role cannot be granted without naming each object (RBAC resourceNames) or granting every Secret and Role cluster-wide, which is far wider than this action needs; cluster administrators hold it, and the apiserver refuses anyone else"
 spec:
-  keyExtras: [username, ns]
+  keyExtras: [username, ns, grant]
   apiRef:
     name: access-grants
     namespace: {{ $.Values.namespace }}
@@ -63,7 +63,7 @@ spec:
           confirmation:
             title: Change this access?
             titleKey: app.settings.access-change.confirm-title
-            message: The person's permissions in this namespace are replaced by the preset you chose. It takes effect within a few seconds. The change is recorded in the audit trail under your name.
+            message: What this access allows in this namespace is replaced by the preset you chose. It takes effect within a few seconds. The change is recorded in the audit trail under your name.
             messageKey: app.settings.access-change.confirm-message
             okLabel: Save change
             okLabelKey: app.settings.access-change.submit
@@ -74,9 +74,15 @@ spec:
           ops:
             - resourceRefId: patch-role
               errorMessageCases:
+                {{/* nobody can give more than they hold: the apiserver answers 403 for that as it does for a missing right on the Role */}}
+                - status: "403"
+                  key: app.settings.access-change.refused
+                  params:
+                    namespace: '${ .json.roleNamespace // "" }'
+                  fallback: "Nothing was changed. You can’t set this access: either you may not change roles in {namespace}, or this access includes more than you have yourself. Choose a lower level, or ask an administrator."
                 - status: "4xx"
                   key: app.settings.access-change.error
-                  fallback: "The access could not be changed. It may have been revoked or changed elsewhere; open the person's page again and retry."
+                  fallback: "The access could not be changed. It may have been revoked or changed elsewhere; open the access page again and retry."
               payload:
                 apiVersion: rbac.authorization.k8s.io/v1
                 kind: Role
@@ -89,17 +95,18 @@ spec:
     {{/* The grant was not read: no starting preset (not "viewer"), no write address (the Role's name and namespace stay empty), Save off, and the reason. */}}
     - forPath: initialValues
       expression: '${ if (.unread != false) then { roleName: "", roleNamespace: "", preset: "" } else { roleName: (.current.roleName // ""), roleNamespace: (.current.namespace // ""), preset: .currentPreset } end }'
+    {{/* A Role another role binding uses, or nobody could say: changing it would change what others may do. Save stays off, with the reason (access-grants, changeBlocked). */}}
     - forPath: submitDisabled
-      expression: '${ (.unread != false) or (.mayChange == false) }'
+      expression: '${ (.unread != false) or (.mayChange == false) or ((.current.changeBlocked // "") != "") }'
     - forPath: disabled
-      expression: '${ (.unread != false) or (.mayChange == false) }'
+      expression: '${ (.unread != false) or (.mayChange == false) or ((.current.changeBlocked // "") != "") }'
     - forPath: notices
-      expression: '${ if (.unread != false) then [ { type: "warning", title: "The current values couldn’t be read, so nothing can be saved. Close this and try again.", titleKey: "app.shared.edit.values-unread" } ] elif .mayChange == false then [ { type: "warning", title: "Giving them access needs a permission you don’t have. Ask an administrator.", titleKey: "app.settings.user-created.next-no-rights" } ] else [] end }'
+      expression: '${ if (.unread != false) then [ { type: "warning", title: "The current values couldn’t be read, so nothing can be saved. Close this and try again.", titleKey: "app.shared.edit.values-unread" } ] elif (.current.changeBlocked // "") == "shared" then [ { type: "warning", title: "Another role binding uses the same role, so a change here would change somebody else’s access too. Ask an administrator.", titleKey: "app.settings.access-grants.role-shared" } ] elif (.current.changeBlocked // "") != "" then [ { type: "warning", title: "It couldn’t be checked whether another role binding uses the same role. If one does, a change here would change somebody else’s access too. Reload the page, or ask an administrator.", titleKey: "app.settings.access-grants.role-use-unread" } ] elif .mayChange == false then [ { type: "warning", title: "Giving them access needs a permission you don’t have. Ask an administrator.", titleKey: "app.settings.user-created.next-no-rights" } ] else [] end }'
   resourcesRefs:
     items: []
-  {{/* The Role read, in its namespace: the right is checked where the write goes. No grant read: no reference (Save is off then). */}}
+  {{/* The Role read, in its namespace: the right is checked where the write goes. No grant read, or a Role that isn't this grant's alone: no reference (Save is off then). */}}
   resourcesRefsTemplate:
-    - iterator: ${ [ .current | objects ] }
+    - iterator: '${ [ .current | objects | select((.changeBlocked // "") == "") ] }'
       template:
         id: patch-role
         apiVersion: rbac.authorization.k8s.io/v1

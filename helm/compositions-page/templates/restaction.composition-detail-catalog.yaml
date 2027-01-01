@@ -34,6 +34,8 @@ spec:
     {{/* `compdefs` is folded in here (cdName/cdNamespace). Per-instance visibility is still gated by the */}}
     {{/* namespace-scoped `found` fetch below, so no cross-tenant leak. */}}
     - name: crds
+      dependsOn:
+        name: cds
       path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
       verb: GET
       headers:
@@ -135,7 +137,9 @@ spec:
          carries no such annotation (none does yet) or a catalog that cannot be read is "not known", never zero. */}}
     {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints") | nindent 4 }}
     {{/* The live index is read from the blueprints endpoint: where that Secret is missing the run ends at this stage, so it waits for the composition reads (found, foundShared) and loses nothing. */}}
-    {{- include "portal.catalogLiveStep" (dict "ctx" $ "after" "foundShared") | nindent 4 }}
+    {{/* Only the ONE part the composition's chart is in, so the step waits for the composition and for the definitions (cds, crds, namedkind, found, foundShared are one chain). */}}
+    {{- include "portal.catalogPartStep" (dict "ctx" $ "after" "foundShared" "parts" (include "compositions.catalogPartOfChart" $)) | nindent 4 }}
+    {{- include "portal.catalogStatusStep" (dict "ctx" $ "after" "catalogPart") | nindent 4 }}
     {{/* Whether THIS caller may open the Marketplace (its pages are read by a group in the marketplace chart's namespace): an `access` stage (snowplow #1730), the caller's
          own RBAC for `list` on the page widgets there, no SelfSubjectAccessReview and no POST (a RESTAction that declares a non-GET stage is never stored or pushed, and
          this one carries the live composition). It answers from RBAC only: no where an authorizer other than RBAC would say yes, never the other way. No answer (the stage

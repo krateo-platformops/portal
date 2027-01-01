@@ -195,12 +195,12 @@ def said(chart, form, op, status, message):
 NO_BINDING = 'rolebindings.rbac.authorization.k8s.io is forbidden: User "sam" cannot create resource "rolebindings"'
 NO_ROLE = 'roles.rbac.authorization.k8s.io is forbidden: User "sam" cannot create resource "roles"'
 expect('group access: a refused binding says the role was created and is not bound', said(GROUPS, 'group-give-access', 'create-rolebinding', 403, NO_BINDING), 'app.groups.group-access.denied-rolebindings')
-expect('group access: a refused role says nothing was changed', said(GROUPS, 'group-give-access', 'create-role', 403, NO_ROLE), 'app.groups.group-access.denied-roles')
+expect('group access: a refused role says nothing was changed', said(GROUPS, 'group-give-access', 'create-role', 403, NO_ROLE), 'app.groups.group-access.refused-role')
 op_words = [bool(o.get('errorMessageCases')) for o in GROUPS.get('Form', 'group-give-access')['spec']['widgetData']['actions']['rest'][0]['ops']]
 expect('group access: every write of the set carries its own sentences (the action\'s are never read for a set)', op_words, [True, True, True, True])
 expect('group access: pressing again finishes, a role already there is accepted', GROUPS.get('Form', 'group-give-access')['spec']['widgetData']['actions']['rest'][0]['ops'][0].get('okStatuses'), ['409'])
 expect('grant access: a refused binding says the role was created and is not bound', said(SETTINGS, 'access-grant', 'create-rolebinding', 403, NO_BINDING), 'app.settings.access-grant.denied-rolebindings')
-expect('CONTROL: the refusal of the role does not say a role was created', said(SETTINGS, 'access-grant', 'create-role', 403, NO_ROLE), 'app.settings.user-created.give-access-denied')
+expect('CONTROL: the refusal of the role does not say a role was created', said(SETTINGS, 'access-grant', 'create-role', 403, NO_ROLE), 'app.settings.access-grant.denied-role')
 
 # ---------------------------------------------------------------- what a press sends and says (the frontend's set: writes in order, stop at the first refusal, the failed write's own words)
 def press(chart, form, answers, answers_of=None, submitted=None):
@@ -230,14 +230,14 @@ expect('group access, binding refused: both were sent and the sentence says the 
 again = press(GROUPS, 'group-give-access', {'create-role': (409, 'already exists')}, GROUP_SET)
 expect('group access, pressed again: the role there is accepted and the binding is written', again, (GROUP_SET, 'success'))
 expect('group access, first write refused: nothing else is sent, and it says nothing was changed',
-       press(GROUPS, 'group-give-access', {'create-role': (403, NO_ROLE)}, GROUP_SET), (['create-role'], 'app.groups.group-access.denied-roles'))
+       press(GROUPS, 'group-give-access', {'create-role': (403, NO_ROLE)}, GROUP_SET), (['create-role'], 'app.groups.group-access.refused-role'))
 expect('grant access, binding refused: the sentence says the role was created and is bound to nobody',
        press(SETTINGS, 'access-grant', {'create-rolebinding': (403, NO_BINDING)}), (CREATE, 'app.settings.access-grant.denied-rolebindings'))
 expect('grant access, first write refused: nothing else is sent', press(SETTINGS, 'access-grant', {'create-role': (403, NO_ROLE)}),
-       (['create-role'], 'app.settings.user-created.give-access-denied'))
+       (['create-role'], 'app.settings.access-grant.denied-role'))
 # pressing Grant access again does NOT finish: a role that is there is never bound (it may carry other rights than the level chosen, and this form does not compare them)
 expect('grant access, pressed again: the role there is refused, the binding is not written, and it does not claim there is access',
-       press(SETTINGS, 'access-grant', {'create-role': (409, 'already exists')}), (['create-role'], 'app.settings.access-grant.role-exists'))
+       press(SETTINGS, 'access-grant', {'create-role': (409, 'already exists')}), (['create-role'], 'app.settings.access-grant.raced'))
 
 for f in fails:
     print('[FAIL]', f)

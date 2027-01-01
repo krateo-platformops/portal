@@ -41,8 +41,8 @@ spec:
       label: Not known
       labelKey: app.audit.outcome.unknown
     - value: Started
-      label: Started, no result recorded
-      labelKey: app.audit.outcome.started
+      label: No result
+      labelKey: app.audit.outcome.started-short
     - value: Other
       label: Other
       labelKey: app.audit.outcome.other
@@ -57,6 +57,6 @@ spec:
   - forPath: colorMap
     expression: '${ ((.byOutcome // []) | map(.outcome)) as $seen | {"Success": "green", "Failure": "red", "Denied": "orange", "Not known": "violet", "Started": "blue", "Other": "gray"} | with_entries(select(.key as $k | $seen | index($k))) }'
   - forPath: legendLabels
-    expression: '${ ((.byOutcome // []) | map(.outcome)) as $seen | [ { value: "Success", label: "Success", labelKey: "app.audit.outcome.success" }, { value: "Failure", label: "Failure", labelKey: "app.audit.outcome.failure" }, { value: "Denied", label: "Denied", labelKey: "app.audit.outcome.denied" }, { value: "Not known", label: "Not known", labelKey: "app.audit.outcome.unknown" }, { value: "Started", label: "Started, no result recorded", labelKey: "app.audit.outcome.started" }, { value: "Other", label: "Other", labelKey: "app.audit.outcome.other" } ] | map(select(.value as $v | $seen | index($v))) }'
+    expression: '${ ((.byOutcome // []) | map(.outcome)) as $seen | [ { value: "Success", label: "Success", labelKey: "app.audit.outcome.success" }, { value: "Failure", label: "Failure", labelKey: "app.audit.outcome.failure" }, { value: "Denied", label: "Denied", labelKey: "app.audit.outcome.denied" }, { value: "Not known", label: "Not known", labelKey: "app.audit.outcome.unknown" }, { value: "Started", label: "No result", labelKey: "app.audit.outcome.started-short" }, { value: "Other", label: "Other", labelKey: "app.audit.outcome.other" } ] | map(select(.value as $v | $seen | index($v))) }'
   resourcesRefs:
     items: []

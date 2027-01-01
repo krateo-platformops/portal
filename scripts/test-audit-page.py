@@ -51,7 +51,9 @@ if __name__ == '__main__':
     import _args
     _args.check(flags=('--floor', '--print-sql', '--clickhouse', '--record'), valued=('--crds',))
 import copy
+import glob
 import importlib.util
+import itertools
 import json
 import os
 import re
@@ -99,7 +101,7 @@ SD_NS = 'krateo-service-desk'
 KEY_EXTRAS = ['projects', 'range', 'auditNamespace', 'auditUser', 'auditOutcome', 'auditKind', 'auditName', 'q', 'view', 'auditSignins']
 # The record drawer's widgets also take the row's own values, which View record passes as request extras.
 REC_EXTRAS = ['recTime', 'recUser', 'recAction', 'recRawAction', 'recResource', 'recResourceBase', 'recResourceServer', 'recMemberGroup', 'recName', 'recNamespace', 'recOutcome', 'recCode', 'recGroup',
-              'recDenial', 'recStatus', 'recMethod', 'recGrant', 'recApprover', 'recIdpClient', 'recIdpCred', 'recIdpFields', 'recIdpBroker', 'recIdpAccount', 'recSubresource', 'recIncomplete', 'recRid', 'recPhase', 'recTraceKept', 'recTraceId']
+              'recDenial', 'recStatus', 'recMethod', 'recGrant', 'recApprover', 'recGrantName', 'recGrantRight', 'recGrantTarget', 'recGrantFrom', 'recGrantTo', 'recGrantFor', 'recIdpClient', 'recIdpCred', 'recIdpFields', 'recIdpBroker', 'recIdpAccount', 'recSubresource', 'recIncomplete', 'recRid', 'recPhase', 'recTraceKept', 'recTraceId', 'recAt', 'recObject']
 
 
 def render(sets=(), values=None, chart=CHART, release='audit-page', extra=()):
@@ -285,32 +287,10 @@ def resolve(ra, extras, responses, caller=ADMIN):
 # ---------------------------------------------------------------------------------------------
 
 NOW_MS = 1794218652000                    # 2026-11-09 10:04:12 UTC
-# On a real server `now()` is the real now, so the records are moved in time ONCE for the whole run (not per case: the same record must read the same time in every case) and
-# the times the checks expect move with them (at()). The stand-in has no shift.
-SHIFT_MS = (int(__import__('time').time()) * 1000 - NOW_MS) if os.environ.get('AUDIT_TEST_CLICKHOUSE') or '--clickhouse' in sys.argv else 0   # whole seconds: the records keep their milliseconds
-REAL = bool(os.environ.get('AUDIT_TEST_CLICKHOUSE') or '--clickhouse' in sys.argv)
-DAY_MS = 86400000
+# THE CLOCK IS FIXED, on a real server too: the records are stored at the times written here, and `now()` in a request is sent as this second (RealClickHouse), so no answer depends on
+# when the test runs. check_the_servers_own_clock sends the requests as the page writes them.
 ANSWERS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'audit-clickhouse-answers.json')
 RECORD = '--record' in sys.argv
-# The plain run reads the answers of the real server. They were given on some real clock: their time columns are moved back by WHOLE DAYS (K), so the buckets of the
-# activity chart keep the alignment they had (5 minutes, 1 hour and 1 day boundaries are the same on every day), and what is left of the recording's shift (R, under half a
-# day) is the clock the plain run reads them on: SHIFT_MS = R, as a run on a real server has SHIFT_MS = its own shift.
-META = {}
-if not REAL and os.path.exists(ANSWERS_FILE):
-    META = json.load(open(ANSWERS_FILE)).get('meta', {})
-    SHIFT_MS = int(META.get('r_ms', 0))
-
-
-def at(text):
-    """A time written for the fixture's NOW_MS ('2026-11-09T10:04:12Z', '2026-11-09 10:04:12'), as it reads once the records are moved by SHIFT_MS."""
-    import datetime
-    for fmt in ('%Y-%m-%dT%H:%M:%SZ', '%Y-%m-%d %H:%M:%S'):
-        try:
-            d = datetime.datetime.strptime(text, fmt).replace(tzinfo=datetime.timezone.utc)
-        except ValueError:
-            continue
-        return (d + datetime.timedelta(milliseconds=SHIFT_MS)).strftime(fmt)
-    raise ValueError(text)
 H = 3600 * 1000
 SNOW = 'github.com/krateo-platformops/snowplow/audit'
 RDC = 'rest-dynamic-controller/audit'
@@ -422,12 +402,16 @@ def _balanced(s, start):
     raise ValueError(f'unbalanced: {s[start:]}')
 
 
+# The setting every query that can filter by user or search ends with (_audit-a4.tpl, audit.sql.settings).
+SQL_SETTINGS = ' SETTINGS query_plan_direct_read_from_text_index = 0'
+
+
 def to_sqlite(sql):
     """The handful of ClickHouse spellings these queries use, in sqlite. Anything else is sent as
     written, so a query this cannot translate fails here rather than passing on a guess. A query
     parameter ({q:String}) becomes a sqlite named parameter, bound — never spliced — by the caller."""
     assert sql.endswith(' FORMAT JSON'), sql
-    s = sql[:-len(' FORMAT JSON')]
+    s = sql[:-len(' FORMAT JSON')].removesuffix(SQL_SETTINGS)      # a setting of the server changes how it reads, not what it answers
     # A namespace's start: `Timestamp >= toDateTime64(<seconds>, 9)`, and the
     # same per namespace as arrayExists over two lists in step. Timestamp is milliseconds here, so a bound in seconds is x 1000, and the lists become a
     # table of (name, second) pairs. Anything of this shape that does not match is sent as written and fails in sqlite.
@@ -477,11 +461,11 @@ def to_sqlite(sql):
     s = s.replace('toUnixTimestamp64Milli(Timestamp)', 'Timestamp')
     # The activity buckets: toStartOfInterval in UTC, in seconds — for these sizes a multiple of the
     # size since the epoch (Timestamp is milliseconds here; sqlite integer division floors).
-    s = re.sub(r"toUnixTimestamp\(toStartOfInterval\(Timestamp, INTERVAL (\d+) (MINUTE|HOUR|DAY), 'UTC'\)\)",
-               lambda m: f'((Timestamp / 1000) / {int(m.group(1)) * BUCKET_UNIT[m.group(2)]} * {int(m.group(1)) * BUCKET_UNIT[m.group(2)]})', s)
+    s = re.sub(r"toUnixTimestamp\(toStartOfInterval\((Timestamp|first_at), INTERVAL (\d+) (MINUTE|HOUR|DAY), 'UTC'\)\)",
+               lambda m: f'(({m.group(1)} / 1000) / {int(m.group(2)) * BUCKET_UNIT[m.group(3)]} * {int(m.group(2)) * BUCKET_UNIT[m.group(3)]})', s)
     s = s.replace('toUnixTimestamp(now())', f'({NOW_MS} / 1000)')
     s = re.sub(r'toUnixTimestamp\((min|max)\(Timestamp\)\)', r'(\1(Timestamp) / 1000)', s)
-    s = re.sub(r'\{(\w+):String\}', r':\1', s)
+    s = re.sub(r'\{(\w+):(?:String|Int64)\}', r':\1', s)
     s = s.replace('toUnixTimestamp64Milli(', '(')
     s = re.sub(r"\bif\(", 'iif(', s)
     s = re.sub(r"LogAttributes\['([^']*)'\]", r"attr(LogAttributes, '\1')", s)
@@ -581,6 +565,18 @@ class FakeClickHouse:
                 return len(self.seen)
         self.db.create_aggregate('uniqExactIf', 2, UniqExactIf)
 
+        class ArgMin:
+            def __init__(self):
+                self.best = None
+
+            def step(self, value, by):
+                if self.best is None or by < self.best[0]:
+                    self.best = (by, value)
+
+            def finalize(self):
+                return self.best and self.best[1]
+        self.db.create_aggregate('argMin', 2, ArgMin)
+
         class ExtremeIf:
             pick = min
 
@@ -596,11 +592,11 @@ class FakeClickHouse:
         self.db.create_function('toUInt64OrZero', 1, lambda v: int(v) if isinstance(v, str) and v.isdigit() else (v if isinstance(v, int) and v >= 0 else 0))
         self.db.create_aggregate('minIf', 2, type('MinIf', (ExtremeIf,), {'pick': staticmethod(min)}))
         self.db.create_aggregate('maxIf', 2, type('MaxIf', (ExtremeIf,), {'pick': staticmethod(max)}))
-        self.db.execute('CREATE TABLE krateo_audit (ScopeName TEXT, Timestamp INTEGER, TraceId TEXT, LogAttributes TEXT, ServiceName TEXT)')
+        self.db.execute('CREATE TABLE krateo_audit (ScopeName TEXT, Timestamp INTEGER, TraceId TEXT, LogAttributes TEXT, ServiceName TEXT, Body TEXT)')
         self.db.execute('CREATE TABLE otel_traces (TraceId TEXT, Timestamp INTEGER)')
         for r in rows:
-            self.db.execute('INSERT INTO krateo_audit VALUES (?, ?, ?, ?, ?)',
-                            (r['ScopeName'], r['Timestamp'], r['TraceId'], json.dumps(r['LogAttributes']), service_of(r)))
+            self.db.execute('INSERT INTO krateo_audit VALUES (?, ?, ?, ?, ?, ?)',
+                            (r['ScopeName'], r['Timestamp'], r['TraceId'], json.dumps(r['LogAttributes']), service_of(r), r.get('Body', '')))
         for t in traces:
             self.db.execute('INSERT INTO otel_traces VALUES (?, ?)', (t, NOW_MS - TRACES_AGE.get(t, H)))
         self.quoted, self.queries, self.params = quoted, [], []
@@ -613,7 +609,7 @@ class FakeClickHouse:
         self.queries.append(sql)
         self.params.append(params)
         bound = {k: ch_param(v) for k, v in params.items()}
-        if set(re.findall(r'\{(\w+):String\}', sql)) != set(bound):
+        if set(re.findall(r'\{(\w+):(?:String|Int64)\}', sql)) != set(bound):
             raise AssertionError(f'{{x:String}} and param_x must come together: {path}')
         cur = self.db.execute(to_sqlite(sql), bound)
         cols = [c[0] for c in cur.description]
@@ -629,83 +625,18 @@ def _digest(obj):
     return hashlib.sha256(json.dumps(obj, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
 
-START_SECONDS = (1797933595, 1797937195, 1797760800, 1797940800)   # the starts check_namespace_since puts into the SQL
-
-
 def answer_key(rows, traces, quoted, path):
     """The identity of one request: the records it was sent over, how 64-bit integers are sent, and the request as the chart wrote it."""
-    # The namespace-start check moves its namespaces' creation times with the records (on a real server `now()` is the real now), so the seconds it puts into the
-    # SQL differ from run to run: the key holds them as written here, unmoved.
-    for second in START_SECONDS:
-        path = path.replace(str(second + SHIFT_MS // 1000), str(second))
     return _digest([_digest(rows), _digest(traces), bool(quoted), path])
 
 
-def _shifted(value, by):
-    return (str(int(value) - by) if isinstance(value, str) else int(value) - by)
-
-
-MS_COLUMNS = ('ts_ms', 'started_ms', 'result_ms')      # the columns of the page's SQL that hold a time in milliseconds
-S_COLUMNS = ('b', 'now_s', 'first', 'last')            # ... and in seconds
-
-
-def normalised(answer, shift_ms):
-    """An answer with the times it holds moved back by `shift_ms` (a zero is "none" and stays one): the records were moved in time to meet the real clock, and this moves them back."""
-    out = copy.deepcopy(answer)
-    if isinstance(out.get('statistics'), dict):
-        out['statistics'].pop('elapsed', None)          # how long the server took this time: never the same twice
-    for row in out.get('data', []):
-        for col in MS_COLUMNS:
-            if col in row and int(row[col]) != 0:
-                row[col] = _shifted(row[col], shift_ms)
-        for col in S_COLUMNS:
-            if col in row and int(row[col]) != 0:
-                row[col] = _shifted(row[col], shift_ms // 1000)
-    return out
-
-
-def _whole_days(shift_ms):
-    """The shift, to whole days: what the recorded answers are moved back by, so that bucket boundaries keep the alignment they had."""
-    return round(shift_ms / DAY_MS) * DAY_MS
-
-
-def _recorded_rest():
-    """What the recorded answers still carry of the recording's shift (R): the clock the plain run reads them on."""
-    return int(META.get('r_ms', 0)) if META else int(json.load(open(ANSWERS_FILE)).get('meta', {}).get('r_ms', 0))
-
-
 def comparable(answer):
-    """What two runs of the same request must agree on. The activity chart's buckets start on the real clock (1 h, 1 day), so where the records fall between two buckets
-    depends on the minute of the day the run happens at; its counts per outcome do not."""
-    data = answer.get('data', [])
-    if data and 'b' in data[0] and 'outcome' in data[0]:
-        totals = {}
-        for row in data:
-            totals[row.get('outcome')] = totals.get(row.get('outcome'), 0) + int(row.get('n', 0))
-        return {'trend_totals': totals, 'meta': answer.get('meta')}
-    if data and 'now_s' in data[0]:                # the server's own clock differs from run to run
-        return {**answer, 'data': [{k: v for k, v in row.items() if k != 'now_s'} for row in data], 'meta': answer.get('meta')}
-    return answer
+    """What two runs of the same request must agree on: everything but how much the server read for it and how long it took. Which records lie together in the table, and with them how
+    many are read, is the server's own matter, and no page reads it."""
+    return {k: v for k, v in answer.items() if k != 'statistics'}
 
 
-SEQUENCE = {}                              # key -> the answers the real server gave to that request, in the order it was asked (the clock moves between two asks)
-ASKED = {}                                 # key -> how many times it was asked in this run
-
-
-def recorded_answer(key):
-    """The recorded answer to the n-th ask of a request. A request asked again gets the answer of its own turn: the same request answers differently as the clock moves.
-    Answers that never differ are stored once."""
-    value = RECORDED[key]
-    n = ASKED[key] = ASKED.get(key, 0) + 1
-    if isinstance(value, dict) and '__sequence__' in value:
-        seq = value['__sequence__']
-        if n > len(seq):
-            raise AssertionError(f'a request was asked {n} times, the real server was asked {len(seq)} times: re-record with --clickhouse --record')
-        return seq[n - 1]
-    return value
-
-
-RECORDED = {}                                  # key -> normalised answer, loaded (plain run, verify) or built (--record)
+RECORDED = {}                                  # key -> answer, loaded (plain run, verify) or built (--record)
 REAL_SEEN, REAL_MISMATCH = set(), []
 
 
@@ -714,11 +645,23 @@ def _load_recorded():
         RECORDED.update(json.load(open(ANSWERS_FILE))['answers'])
 
 
+def at_fixed_now(path):
+    """The request with the clock of these tests in place of the server's: each `now()` is the second of NOW_MS, nothing else changes."""
+    parts = path.split('&')
+    sql = unquote(parts[0].partition('=')[2])
+    assert parts[0].startswith('/?query='), path[:200]
+    left = re.findall(r'\b(?:now64|today|yesterday|current_?timestamp|utc_?timestamp)\b|\bnow\((?!\))', sql, re.I)
+    assert not left, f'the request reads the clock in another way ({left}): {sql[:200]}'
+    return '&'.join(['/?query=' + quote(sql.replace('now()', f'toDateTime({NOW_MS // 1000})'), safe='')] + parts[1:])
+
+
 class RealClickHouse:
     """A real ClickHouse server in the stand-in's place (AUDIT_TEST_CLICKHOUSE=http://host:8123): the request the chart sends is forwarded as it is, the table is
-    emptied and filled for each case, and the records are moved in time so that `now()` of the server is where the fixture's NOW_MS is. Only the identity-provider
-    checks use it (Store), to show the query means on a real server what it means in sqlite."""
+    emptied and filled for each case, and `now()` in the request is the fixture's NOW_MS. Only the identity-provider checks use it (Store), to show the query means on a real
+    server what it means in sqlite."""
     created = False
+    unrecorded = False  # True: a check that runs on a real server only, so its answers are not kept in the recorded file
+    own_clock = False   # True: the records are moved to the server's own time and the request is sent exactly as the page writes it (its answers are never kept)
     owner = None        # the store whose records are in the table now: every store is its own database (as in the stand-in), so a store loads its records when it is asked
 
     def __init__(self, rows=AUDIT, traces=TRACES, quoted=True):
@@ -732,23 +675,26 @@ class RealClickHouse:
             self._load()
         return int(self._run('SELECT count() FROM krateo_audit').strip())
 
-    def _load(self, shift=None):
+    def _load(self):
         import datetime
+        import time
         rows, traces = self.rows, self.traces
         RealClickHouse.owner = self
         if not RealClickHouse.created:
-            self._run('CREATE TABLE IF NOT EXISTS krateo_audit (ScopeName LowCardinality(String), Timestamp DateTime64(9), TraceId String, LogAttributes Map(String, String), ServiceName LowCardinality(String)) '
-                      'ENGINE = MergeTree ORDER BY (ScopeName, Timestamp)')
-            self._run('CREATE TABLE IF NOT EXISTS otel_traces (TraceId String, Timestamp DateTime64(9)) ENGINE = MergeTree ORDER BY Timestamp')
+            # the platform's own tables, never a simplified one: a query that the real table refuses (its maps, its text indexes) has to fail here too
+            ddl = '\n'.join(l for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'audit-clickhouse-tables.sql')).read().split('\n') if not l.startswith('--'))
+            for statement in filter(str.strip, ddl.split(';\n')):
+                self._run(statement.strip())
+            print('ClickHouse', self._run('SELECT version()').strip() + ', the platform\'s tables, the login of the page:', self._ask('/?query=SELECT%20currentUser()').strip())
             RealClickHouse.created = True
         self._run('TRUNCATE TABLE krateo_audit')
         self._run('TRUNCATE TABLE otel_traces')
-        shift = SHIFT_MS if shift is None else shift
+        shift = int(time.time()) * 1000 - NOW_MS if self.own_clock else 0
 
         def stamp(ms):
             d = datetime.datetime.fromtimestamp((ms + shift) / 1000, datetime.timezone.utc)
             return d.strftime('%Y-%m-%d %H:%M:%S.') + f'{d.microsecond // 1000:03d}000000'
-        body = '\n'.join(json.dumps({'ScopeName': r['ScopeName'], 'Timestamp': stamp(r['Timestamp']), 'TraceId': r['TraceId'], 'LogAttributes': r['LogAttributes'], 'ServiceName': service_of(r)}) for r in rows)
+        body = '\n'.join(json.dumps({'ScopeName': r['ScopeName'], 'Timestamp': stamp(r['Timestamp']), 'TraceId': r['TraceId'], 'LogAttributes': r['LogAttributes'], 'ServiceName': service_of(r), 'Body': r.get('Body', '')}) for r in rows)
         if body:
             self._run('INSERT INTO krateo_audit FORMAT JSONEachRow', body, 'date_time_input_format=best_effort')
         tbody = '\n'.join(json.dumps({'TraceId': t, 'Timestamp': stamp(NOW_MS - TRACES_AGE.get(t, H))}) for t in traces)
@@ -758,34 +704,48 @@ class RealClickHouse:
     def _run(self, query, body=None, settings=''):
         import urllib.request
         from urllib.parse import quote as q
-        url = f'{self.base}/?query={q(query)}' + (f'&{settings}' if settings else '')
-        req = urllib.request.Request(url, data=body.encode() if body is not None else (b'' if query.startswith(('CREATE', 'TRUNCATE')) else None))
+        settings = f'&{settings}' if settings else ''
+        # a long statement (the tables) is the body of the request; an INSERT has its records there
+        create = query.startswith('CREATE')
+        url = f'{self.base}/?' + ('' if create else f'query={q(query)}') + settings
+        req = urllib.request.Request(url, data=query.encode() if create else body.encode() if body is not None else (b'' if query.startswith('TRUNCATE') else None))
         try:
             return urllib.request.urlopen(req, timeout=60).read().decode()
         except urllib.error.HTTPError as exc:
             raise RuntimeError(f'ClickHouse refused: {exc.read().decode()[:600]}') from exc
 
-    def __call__(self, path):
+    def _ask(self, path):
+        """A query of the page: as the page's own login, with the limits that login has on the platform."""
         import urllib.request
+        if not self.own_clock:
+            path = at_fixed_now(path)
+        return urllib.request.urlopen(urllib.request.Request(f'{self.base}{path}', headers={'X-ClickHouse-User': 'snowplow_reader'}), timeout=120).read().decode()
+
+    def __call__(self, path):
+        import urllib.error
         self.queries.append(split_request(path)[0])
         if RealClickHouse.owner is not self:
             self._load()
         # 64-bit integers as the server is told to send them: quoted ("42") or bare (42). The page must read both.
         path += f'&output_format_json_quote_64bit_integers={int(bool(self.quoted))}'
         try:
-            answer = json.loads(urllib.request.urlopen(f'{self.base}{path}', timeout=120).read().decode())
+            answer = json.loads(self._ask(path))
         except urllib.error.HTTPError as exc:
             raise RuntimeError(f'ClickHouse refused: {exc.read().decode()[:800]}') from exc
+        if self.unrecorded or self.own_clock:
+            return answer
         key = answer_key(self.rows, self.traces, self.quoted, path[:path.rindex('&output_format_json_quote_64bit_integers')])
+        asked = split_request(path[:path.rindex('&output_format_json_quote_64bit_integers')])[0][:160]
         if RECORD:
-            SEQUENCE.setdefault(key, []).append(normalised(answer, _whole_days(SHIFT_MS)))
+            if comparable(RECORDED.setdefault(key, comparable(answer))) != comparable(answer):
+                REAL_MISMATCH.append(f'the same request over the same records was answered in two ways: {asked}')
         else:
             _load_recorded()
             REAL_SEEN.add(key)
             if key not in RECORDED:
-                REAL_MISMATCH.append(f'no recorded answer for: {split_request(path[:path.rindex("&output_format_json_quote_64bit_integers")])[0][:160]}')
-            elif comparable(normalised(recorded_answer(key), _recorded_rest())) != comparable(normalised(answer, SHIFT_MS)):
-                REAL_MISMATCH.append(f'the real answer differs from the recorded one for: {split_request(path[:path.rindex("&output_format_json_quote_64bit_integers")])[0][:160]}')
+                REAL_MISMATCH.append(f'no recorded answer for: {asked}')
+            elif comparable(RECORDED[key]) != comparable(answer):
+                REAL_MISMATCH.append(f'the real answer differs from the recorded one for: {asked}')
         return answer
 
 
@@ -797,7 +757,7 @@ def Store(rows):
 def _start_clickhouse():
     """--clickhouse: ONE server container, started here and always stopped (also on a failure or Ctrl-C), on the image test-agents-cost.py runs, pinned by digest
     (scripts/_clickhouse_image.py). Every check then reads from it: the stand-in cannot run the one-pass query (arrays, lambdas, sipHash128). Bound to 127.0.0.1
-    on a free port; AUDIT_TEST_CLICKHOUSE=<url> uses a server that is already there instead."""
+    on a free port; AUDIT_TEST_CLICKHOUSE=<url> uses a server that is already there instead (it needs fixtures/audit-clickhouse-users.xml in its users.d)."""
     import atexit
     import socket
     import time
@@ -809,6 +769,7 @@ def _start_clickhouse():
         port = sk.getsockname()[1]
     name = f'audit-test-ch-{os.getpid()}'
     done = subprocess.run(['docker', 'run', '-d', '--rm', '--name', name, '-p', f'127.0.0.1:{port}:8123', '-e', 'CLICKHOUSE_SKIP_USER_SETUP=1',
+                           '-v', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'audit-clickhouse-users.xml') + ':/etc/clickhouse-server/users.d/audit-page.xml:ro',
                            '--ulimit', 'nofile=262144:262144', CLICKHOUSE_IMAGE], capture_output=True, text=True)
     if done.returncode:
         sys.exit(f'--clickhouse: the server did not start: {done.stderr.strip()[:600]}')
@@ -840,12 +801,12 @@ class RecordedClickHouse(FakeClickHouse):
         sql, params = split_request(path)
         self.queries.append(sql)
         self.params.append(params)
-        if set(re.findall(r'\{(\w+):String\}', sql)) != set(params):
+        if set(re.findall(r'\{(\w+):(?:String|Int64)\}', sql)) != set(params):
             raise AssertionError(f'{{x:String}} and param_x must come together: {path}')
         key = answer_key(self.rows, self.traces, self.quoted, path)
         if key not in RECORDED:
             raise AssertionError(f'no recorded answer of the real server for this request (run test-audit-page.py --clickhouse --record and review the diff): {sql[:200]}')
-        return copy.deepcopy(recorded_answer(key))
+        return copy.deepcopy(RECORDED[key])
 
 
 if not (os.environ.get('AUDIT_TEST_CLICKHOUSE') and os.environ.get('AUDIT_TEST_ALL_REAL')):
@@ -948,27 +909,38 @@ def sql_of(path):
     return split_request(path)[0]
 
 
-OUTCOME = ("if(LogAttributes['krateo.audit.record_phase'] = 'intent', 'started', "
+BREAKGLASS = 'github.com/krateo-blueprints/krateo-selfservice-blueprint/break-glass/audit'      # emergency access
+WRITTEN = ("if(LogAttributes['krateo.audit.record_phase'] = 'intent', 'started', "
            "if(LogAttributes['krateo.audit.outcome'] != '', LogAttributes['krateo.audit.outcome'], LogAttributes['outcome']))")
+# A refused request (emergency access, or an account request, DECISION: its own attribute first, the body of an older record else) is written as a success of the refusal: it reads as no outcome.
+DECISION = ("if(LogAttributes['krateo.action'] != 'accessrequest.decision', '', if(LogAttributes['krateo.audit.decision'] != '', LogAttributes['krateo.audit.decision'], "
+            "if(Body = 'access request approved', 'approved', if(Body = 'access request rejected', 'rejected', ''))))")
+OUTCOME = f"if(((ScopeName = '{BREAKGLASS}' AND LogAttributes['krateo.action'] = 'grant.deny') OR (ScopeName = 'github.com/krateo-platformops/identity-lifecycle/audit' AND {DECISION} = 'rejected')) AND {WRITTEN} = 'success', 'none', {WRITTEN})"
+# WHO: the person who took an emergency step is acted_by.name, never the controller that wrote it.
+ACTOR = (f"multiIf(ScopeName != '{BREAKGLASS}', LogAttributes['user.name'], LogAttributes['krateo.audit.acted_by.name'] != '', LogAttributes['krateo.audit.acted_by.name'], "
+         "LogAttributes['krateo.audit.acted_by.program'] = 'true' OR LogAttributes['krateo.action'] = 'grant.expire', 'krateo:platform', 'krateo:unknown')")
 # The SQL this page sends, written out independently of the chart's defines.
 SCOPES = ("(ScopeName IN ('github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', "
           "'github.com/krateo-platformops/rest-dynamic-controller/audit', "
           "'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/action', 'github.com/krateo-platformops/access-review/audit', "
-          "'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/idp') OR "
+          "'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/idp', "
+          "'github.com/krateo-blueprints/krateo-selfservice-blueprint/break-glass/audit') OR "
           "(ScopeName = 'github.com/krateo-platformops/authn/audit' AND LogAttributes['krateo.action'] IN "
           "('authn.login.oidc', 'authn.login.basic', 'authn.login.ldap', 'authn.login.oauth', 'authn.stepup.oidc', 'grant.exchange')))")
-PAIRED = "'github.com/krateo-platformops/identity-lifecycle/audit/action'"  # the scopes that write intent/result pairs (audit.scopes.paired)
+PAIRED = "'github.com/krateo-platformops/identity-lifecycle/audit/action', 'github.com/krateo-platformops/identity-lifecycle/audit'"  # the scopes that write intent/result pairs (audit.scopes.paired)
 RID = "LogAttributes['krateo.audit.request_id']"
+# what names one change: in the controllers' scope the id AND the action (an expiry and the deletion after it share an id), else the id alone (audit.attr.changeId)
+CHANGE = f"if(ScopeName = 'github.com/krateo-platformops/identity-lifecycle/audit', concat({RID}, '|', LogAttributes['krateo.action']), {RID})"
 PHASE = "LogAttributes['krateo.audit.record_phase']"
 AFFECTED_KEY = "if(LogAttributes['krateo.audit.affected_user.uid'] != '', LogAttributes['krateo.audit.affected_user.uid'], LogAttributes['krateo.audit.affected_user.name'])"
 # WHICH RECORDS COUNT (portal#1058), written out here independently of the chart: not an intent, or an intent without an id, or an intent whose id has no
 # result anywhere (a bounded lookup that no chip filter reaches) and that is the group.* one of its id (or whose id has no group.* intent).
 # ONE PASS reads both lookups (the results and group intents of an id, the sign-ins the platform already shows) in one scalar of three arrays, `LINKS`, written out here
 # independently of the chart (audit.sql.links); the two conditions below read a slot of it.
-LINKS_FIELDS = "(SELECT groupArrayArray(res_ids), groupArrayArray(gint_ids), groupArrayArray(hidden) FROM (SELECT hh, cc, groupArrayIf(rid, is_res) AS res_ids, groupArrayIf(rid, is_gint) AS gint_ids, groupArrayIf(tuple(tms, rr, ee), is_idp) AS idps, groupArrayIf(tms, is_authn) AS atimes, arrayMap(i -> sipHash128(i.1, hh, cc, i.2, i.3), arrayFilter(i -> arrayExists(x -> x >= i.1 - 60000 AND x <= i.1 + 600000, atimes), idps)) AS hidden FROM (SELECT tms, hh, cc, rr, ee, rid, "
-LINKS_TAIL = ") GROUP BY hh, cc))"
-COUNTED = (f"(ScopeName NOT IN ({PAIRED}) OR {RID} = '' OR {PHASE} != 'intent' OR ({RID} NOT IN (SELECT arrayJoin(tupleElement({{links}}, 1))) "
-           f"AND (startsWith(LogAttributes['krateo.action'], 'group.') OR {RID} NOT IN (SELECT arrayJoin(tupleElement({{links}}, 2))))))")
+LINKS_FIELDS = "(SELECT arrayConcat(a, arrayMap(x -> concat(x.1, '|', toString(x.2)), arrayFilter((x, i) -> s[i + 1].1 = x.1, s, arrayEnumerate(s)))), g, h FROM (SELECT groupArrayArray(res_ids) AS a, arraySort(arrayDistinct(groupArrayArray(res_at))) AS s, groupArrayArray(gint_ids) AS g, groupArrayArray(hidden) AS h FROM (SELECT hh, cc, groupArrayIf(rid, is_res) AS res_ids, groupArrayIf(tuple(rid, tns), is_res AND sc = 'github.com/krateo-platformops/identity-lifecycle/audit') AS res_at, groupArrayIf(rid, is_gint) AS gint_ids, groupArrayIf(tuple(tms, rr, ee), is_idp) AS idps, groupArrayIf(tms, is_authn) AS atimes, arrayMap(i -> sipHash128(i.1, hh, cc, i.2, i.3), arrayFilter(i -> arrayExists(x -> x >= i.1 - 60000 AND x <= i.1 + 600000, atimes), idps)) AS hidden FROM (SELECT tms, tns, sc, hh, cc, rr, ee, rid, "
+LINKS_TAIL = ") GROUP BY hh, cc)))"
+COUNTED = (f"(ScopeName NOT IN ({PAIRED}) OR {RID} = '' OR {PHASE} NOT IN ('intent', 'result') OR (if({PHASE} = 'intent', {CHANGE}, concat({CHANGE}, '|', toString(toUnixTimestamp64Nano(Timestamp)))) NOT IN (SELECT arrayJoin(tupleElement({{links}}, 1))) "
+           f"AND ({PHASE} = 'result' OR startsWith(LogAttributes['krateo.action'], 'group.') OR {RID} NOT IN (SELECT arrayJoin(tupleElement({{links}}, 2))))))")
 # THE IDENTITY PROVIDER'S SIGN-IN THE PLATFORM'S OWN SIGN-IN ALREADY SHOWS, written out independently of the chart: hidden only when it succeeded and an authn sign-in or
 # step-up that succeeded carries the same non-empty session hash and client id, from one minute before to ten minutes after it.
 IDP = 'github.com/krateo-platformops/identity-lifecycle/audit/idp'
@@ -980,7 +952,7 @@ _ACT = "LogAttributes['krateo.action']"
 _AUTHN_ACTS = "'authn.login.oidc', 'authn.login.basic', 'authn.login.ldap', 'authn.login.oauth', 'authn.stepup.oidc'"
 _AUTHN = 'github.com/krateo-platformops/authn/audit'
 LINKS = (LINKS_FIELDS + f"(sc = '{IDP}' AND act = 'idp.signin' AND oc = 'success') AS is_idp, (sc = '{_AUTHN}' AND act IN ({_AUTHN_ACTS}) AND oc = 'success') AS is_authn, (sc IN ({PAIRED}) AND ph = 'result') AS is_res, "
-         f"(sc IN ({PAIRED}) AND ph = 'intent' AND startsWith(act, 'group.')) AS is_gint FROM (SELECT {_T} AS tms, ScopeName AS sc, {_ACT} AS act, {OUTCOME} AS oc, {IDP_HASH} AS hh, {IDP_CLIENT} AS cc, {IDP_REALM} AS rr, {EVID} AS ee, {RID} AS rid, {PHASE} AS ph "
+         f"(sc IN ({PAIRED}) AND ph = 'intent' AND startsWith(act, 'group.')) AS is_gint FROM (SELECT {_T} AS tms, toUnixTimestamp64Nano(Timestamp) AS tns, ScopeName AS sc, {_ACT} AS act, {OUTCOME} AS oc, {IDP_HASH} AS hh, {IDP_CLIENT} AS cc, {IDP_REALM} AS rr, {EVID} AS ee, {CHANGE} AS rid, {PHASE} AS ph "
          f"FROM krateo_audit WHERE Timestamp > now() - INTERVAL {{window}} - INTERVAL 1 MINUTE AND ((ScopeName IN ('{IDP}', '{_AUTHN}') AND {_ACT} IN ('idp.signin', {_AUTHN_ACTS}) AND {IDP_HASH} != '' AND {IDP_CLIENT} != '') "
          f"OR (ScopeName IN ({PAIRED}) AND {RID} != '' AND Timestamp > now() - INTERVAL {{window}} AND ({PHASE} = 'result' OR ({PHASE} = 'intent' AND startsWith({_ACT}, 'group.'))))))" + LINKS_TAIL)
 COUNTED = COUNTED.replace('{links}', LINKS)
@@ -1004,7 +976,7 @@ OBJ_RESOURCE, OBJ_KIND, OBJ_GROUP, OBJ_NAME = oref('resource', 'resource'), oref
 KEPT = ("(TraceId != '' AND TraceId IN (SELECT TraceId FROM otel_traces WHERE Timestamp > now() - INTERVAL 7 DAY "
         "AND TraceId IN (SELECT TraceId FROM krateo_audit WHERE " + SCOPES +
         " AND Timestamp > now() - INTERVAL 7 DAY AND TraceId != '')))")
-UNREAD = ("((LogAttributes['krateo.audit.incomplete'] != '' AND NOT (" + OUTCOME + " = 'denied' AND LogAttributes['krateo.audit.denial_reason'] IN ('no_mapping', 'ambiguous_mapping', 'not_a_service_account') AND LogAttributes['krateo.audit.incomplete'] = 'actor_class,verb,method')) OR (NOT (ScopeName = 'github.com/krateo-platformops/authn/audit' AND LogAttributes['krateo.action'] IN ('grant.exchange', 'token.exchange') AND LogAttributes['krateo.audit.denial_reason'] IN ('subject_token_invalid', 'subject_token_expired')) AND ((LogAttributes['user.name'] = '' AND ScopeName NOT IN ('rest-dynamic-controller/audit', "
+UNREAD = ("((LogAttributes['krateo.audit.incomplete'] != '' AND NOT (" + OUTCOME + " = 'denied' AND LogAttributes['krateo.audit.denial_reason'] IN ('no_mapping', 'ambiguous_mapping', 'not_a_service_account') AND LogAttributes['krateo.audit.incomplete'] = 'actor_class,verb,method') AND NOT (ScopeName = 'github.com/krateo-platformops/identity-lifecycle/audit/action' AND LogAttributes['krateo.action'] IN ('user.deactivate', 'user.reactivate', 'user.read') AND " + OUTCOME + " = 'denied' AND LogAttributes['krateo.audit.incomplete'] = 'refused_value')) OR (NOT (ScopeName = 'github.com/krateo-platformops/authn/audit' AND LogAttributes['krateo.action'] IN ('grant.exchange', 'token.exchange') AND LogAttributes['krateo.audit.denial_reason'] IN ('subject_token_invalid', 'subject_token_expired')) AND ((LogAttributes['user.name'] = '' AND ScopeName NOT IN ('rest-dynamic-controller/audit', "
           "'github.com/krateo-platformops/rest-dynamic-controller/audit') AND NOT (ScopeName = 'github.com/krateo-platformops/authn/audit' AND " + OUTCOME + " = 'denied' AND ("
           "(LogAttributes['krateo.action'] IN ('authn.login.basic', 'authn.login.ldap') AND LogAttributes['krateo.audit.denial_reason'] IN ('bad_credentials', 'unknown_account')) OR "
           "(LogAttributes['krateo.action'] = 'authn.login.ldap' AND LogAttributes['krateo.audit.denial_reason'] = 'ambiguous_account') OR "
@@ -1012,44 +984,47 @@ UNREAD = ("((LogAttributes['krateo.audit.incomplete'] != '' AND NOT (" + OUTCOME
           "(LogAttributes['krateo.action'] IN ('authn.login.oidc', 'authn.stepup.oidc') AND LogAttributes['krateo.audit.denial_reason'] = 'id_token_rejected') OR "
           "(LogAttributes['krateo.audit.repeated.count'] != '' AND LogAttributes['krateo.action'] IN ('authn.login.basic', 'authn.login.ldap', 'authn.login.oidc', 'authn.login.oauth', 'authn.stepup.oidc', 'grant.exchange', 'token.exchange')))) AND "
           "NOT (ScopeName = 'github.com/krateo-platformops/identity-lifecycle/audit/idp' AND ((LogAttributes['krateo.action'] = 'idp.signin' AND " + OUTCOME + " IN ('failure', 'denied')) OR LogAttributes['krateo.action'] = 'idp.account.reset_requested' OR (LogAttributes['krateo.action'] = 'idp.account.created' AND " + OUTCOME + " IN ('failure', 'denied'))))) OR "
-          "(LogAttributes['k8s.namespace.name'] = '' AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/action', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/idp') AND NOT (LogAttributes['krateo.audit.object_ref.scope'] = 'cluster')) OR "
+          "(LogAttributes['k8s.namespace.name'] = '' AND ScopeName NOT IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/action', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/idp', 'github.com/krateo-blueprints/krateo-selfservice-blueprint/break-glass/audit') AND NOT (LogAttributes['krateo.audit.object_ref.scope'] = 'cluster')) OR "
           "(" + OBJ_RESOURCE + " = '' AND " + OBJ_KIND + " = '' AND "
-          "LogAttributes['server.address'] = '' AND LogAttributes['url.path'] = '' AND LogAttributes['krateo.audit.repeated.count'] = '' AND ScopeName != 'github.com/krateo-platformops/identity-lifecycle/audit/idp') OR " + OUTCOME + " NOT IN ('success', 'failure', 'denied', 'unknown', 'started'))))")
-ROWS_COLS = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, "
+          "LogAttributes['server.address'] = '' AND LogAttributes['url.path'] = '' AND LogAttributes['krateo.audit.repeated.count'] = '' AND ScopeName != 'github.com/krateo-platformops/identity-lifecycle/audit/idp') OR " + OUTCOME + " NOT IN ('none', 'success', 'failure', 'denied', 'unknown', 'started'))))")
+ROWS_COLS = ("SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, " + ACTOR + " AS usr, "
             "LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, LogAttributes['krateo.audit.verb'] AS verb, "
             + OBJ_RESOURCE + " AS res, " + OBJ_KIND + " AS kind, "
             + OBJ_GROUP + " AS grp, " + OBJ_NAME + " AS name, "
             "LogAttributes['k8s.namespace.name'] AS ns, " + OUTCOME + " AS outcome, "
             "LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server, "
             "LogAttributes['krateo.audit.membership.group'] AS mgroup, "
-            "LogAttributes['krateo.audit.affected_user.name'] AS affected, "
+            "LogAttributes['krateo.audit.affected_user.name'] AS affected, LogAttributes['krateo.audit.affected_user.uid'] AS affected_uid, "
             "if(LogAttributes['krateo.audit.denial_reason'] != '', LogAttributes['krateo.audit.denial_reason'], LogAttributes['krateo.audit.identity_provider.error_code']) AS denial, LogAttributes['krateo.audit.status_reason'] AS status_reason, "
             "LogAttributes['krateo.audit.pam.grant_id'] AS grant_id, LogAttributes['krateo.audit.approver.user.name'] AS approver, "
             "LogAttributes['krateo.audit.identity_provider.client_id'] AS idp_client, LogAttributes['krateo.audit.credential.type'] AS idp_cred, "
             "LogAttributes['krateo.audit.changed_fields'] AS idp_fields, LogAttributes['krateo.audit.identity_provider.broker'] AS idp_broker, "
             "LogAttributes['krateo.audit.affected_user.name'] AS idp_account, "
             "LogAttributes['krateo.audit.object_ref.subresource'] AS subres, LogAttributes['krateo.audit.incomplete'] AS incomplete, LogAttributes['url.path'] AS upath, LogAttributes['krateo.audit.repeated.count'] AS rcount, "
-            "LogAttributes['krateo.audit.no_trace_context'] AS no_trace, TraceId AS trace_id, "
+            "LogAttributes['krateo.audit.no_trace_context'] AS no_trace, LogAttributes['krateo.audit.grant.scope_name'] AS g_name, LogAttributes['krateo.audit.grant.scope'] AS g_right, "
+            "LogAttributes['krateo.audit.grant.target_namespace'] AS g_target, LogAttributes['krateo.audit.grant.not_before'] AS g_from, LogAttributes['krateo.audit.grant.expires_at'] AS g_to, "
+            "if(ScopeName = '" + BREAKGLASS + "', LogAttributes['krateo.audit.affected_user.name'], '') AS g_for, TraceId AS trace_id, "
             + RID + " AS rid, " + PHASE + " AS phase, "
-            + KEPT + " AS kept, LogAttributes['krateo.audit.object_ref.scope'] AS scopekind")
+            + KEPT + " AS kept, LogAttributes['krateo.audit.object_ref.scope'] AS scopekind"
+            ", toString(toUnixTimestamp64Nano(Timestamp)) AS ts_ns, LogAttributes['krateo.audit.access.role_kind'] AS a_role_kind, LogAttributes['krateo.audit.access.role_name'] AS a_role_name, LogAttributes['krateo.audit.access.recipients'] AS a_to, LogAttributes['krateo.audit.access.recipients_count'] AS a_to_n, LogAttributes['krateo.audit.access.recipients_before'] AS a_before, LogAttributes['krateo.audit.access.recipients_before_count'] AS a_before_n, LogAttributes['krateo.audit.access.rules_added_count'] AS a_added_n, LogAttributes['krateo.audit.access.rules_removed_count'] AS a_removed_n, LogAttributes['krateo.audit.access.basis'] AS a_basis, LogAttributes['krateo.audit.approval.state'] AS a_approval, LogAttributes['krateo.audit.account.groups'] AS a_groups, LogAttributes['krateo.audit.account.groups_count'] AS a_groups_n, LogAttributes['krateo.audit.account.groups_before'] AS a_groups_before, LogAttributes['krateo.audit.account.groups_before_count'] AS a_groups_before_n, " + DECISION + " AS a_decision")
 # The page FIRST: the ids of the (at most 200) rows that survive the dedupe, found from the columns the filter needs only, then the 25 columns for those rows alone, and the
 # number of matches as an aggregate of its own: no window function holds every matching row with all its columns.
 ROWS_WHERE = POP + " AND Timestamp > now() - INTERVAL {window} AND NOT " + DRY + "{access}{cond}"
 ROWS_SQL = ("SELECT *, (SELECT " + N + " FROM krateo_audit WHERE " + ROWS_WHERE + ") AS matched, toUnixTimestamp(now()) AS now_s FROM (" + ROWS_COLS + " FROM krateo_audit WHERE " + ROWS_WHERE +
             " AND Timestamp >= (SELECT min(Timestamp) FROM (SELECT Timestamp FROM krateo_audit WHERE " + ROWS_WHERE +
-            " ORDER BY Timestamp DESC LIMIT 1 BY " + DK + " LIMIT 200)) ORDER BY Timestamp DESC LIMIT 1 BY " + DK + ") ORDER BY ts_ms DESC LIMIT 200 FORMAT JSON")
+            " ORDER BY Timestamp DESC LIMIT 1 BY " + DK + " LIMIT 200)) ORDER BY Timestamp DESC LIMIT 1 BY " + DK + ") ORDER BY ts_ms DESC LIMIT 200" + SQL_SETTINGS + " FORMAT JSON")
 SUMMARY_SQL = ("SELECT " + N + " AS total, toUnixTimestamp(now()) AS now_s, countIf(" + DRY + ") AS previews, countIf(NOT " + DRY + " AND " + UNREAD +
                ") AS unread, countIf(NOT " + DRY + " AND " + KEPT + ") AS linked, countIf(NOT " + DRY +
                " AND LogAttributes['krateo.audit.no_trace_context'] = 'true') AS untraced FROM krateo_audit WHERE " +
-               POP + " AND Timestamp > now() - INTERVAL {window}{access}{cond} FORMAT JSON")
+               POP + " AND Timestamp > now() - INTERVAL {window}{access}{cond}" + SQL_SETTINGS + " FORMAT JSON")
 
 
 def facets_text(window, access):
     """The chips and the breakdown: ONE scan of the table, grouped three ways at once (GROUPING SETS), the 12 largest values of each dimension."""
-    return (f"WITH LogAttributes['k8s.namespace.name'] AS gns, LogAttributes['user.name'] AS gusr, {OUTCOME} AS goc SELECT "
+    return (f"WITH LogAttributes['k8s.namespace.name'] AS gns, {ACTOR} AS gusr, {OUTCOME} AS goc SELECT "
             "multiIf(grouping(gns) = 0, 'ns', grouping(gusr) = 0, 'user', 'outcome') AS dim, multiIf(grouping(gns) = 0, gns, grouping(gusr) = 0, gusr, goc) AS val, "
             f"{N} AS n, max(toUnixTimestamp(now())) AS now_s FROM krateo_audit WHERE {POP.replace('{window}', window)} AND Timestamp > now() - INTERVAL {window} AND NOT {DRY}{access}"
-            " GROUP BY GROUPING SETS ((gns), (gusr), (goc)) ORDER BY dim, n DESC, val LIMIT 12 BY dim FORMAT JSON")
+            " GROUP BY GROUPING SETS ((gns), (gusr), (goc)) ORDER BY dim, n DESC, val LIMIT 12 BY dim" + SQL_SETTINGS + " FORMAT JSON")
 
 
 def n_if(cond=''):
@@ -1061,28 +1036,30 @@ def facets_sql(window='24 HOUR', access='', ns='', usr='', oc='', rest=''):
     """What the chips ask: ONE scan, three counts at once, each one narrowed by the filters set on the OTHER two chips and by the kind and name filters
     (`ns`, `usr`, `oc` and `rest` are the SQL fragments of those filters, each starting with ' AND '). A value no record has is not asked for (HAVING)."""
     n = ("multiIf(grouping(gns) = 0, " + n_if(usr + oc + rest) + ", grouping(gusr) = 0, " + n_if(ns + oc + rest) + ", " + n_if(ns + usr + rest) + ")")
-    return (f"WITH LogAttributes['k8s.namespace.name'] AS gns, LogAttributes['user.name'] AS gusr, {OUTCOME} AS goc SELECT "
+    return (f"WITH LogAttributes['k8s.namespace.name'] AS gns, {ACTOR} AS gusr, {OUTCOME} AS goc SELECT "
             "multiIf(grouping(gns) = 0, 'ns', grouping(gusr) = 0, 'user', 'outcome') AS dim, multiIf(grouping(gns) = 0, gns, grouping(gusr) = 0, gusr, goc) AS val, "
             f"{n} AS n FROM krateo_audit WHERE {POP.replace('{window}', window)} AND Timestamp > now() - INTERVAL {window} AND NOT {DRY}{access}"
-            " GROUP BY GROUPING SETS ((gns), (gusr), (goc)) HAVING n > 0 ORDER BY dim, n DESC, val LIMIT 12 BY dim FORMAT JSON")
+            " GROUP BY GROUPING SETS ((gns), (gusr), (goc)) HAVING n > 0 ORDER BY dim, n DESC, val LIMIT 12 BY dim" + SQL_SETTINGS + " FORMAT JSON")
 
 
-SEARCHED = ["LogAttributes['user.name']",
+SEARCHED = [ACTOR, "LogAttributes['krateo.audit.grant.scope_name']",
             "CASE WHEN ScopeName = 'github.com/krateo-platformops/authn/audit' AND LogAttributes['krateo.action'] LIKE 'authn.login.%' THEN 'Sign-in' "
             "WHEN ScopeName = 'github.com/krateo-platformops/authn/audit' AND LogAttributes['krateo.action'] = 'authn.stepup.oidc' THEN 'Step-up' "
-            "WHEN ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/action', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/idp') AND LogAttributes['krateo.action'] != '' "
+            "WHEN ScopeName IN ('github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/action', 'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-platformops/authn/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/idp', 'github.com/krateo-blueprints/krateo-selfservice-blueprint/break-glass/audit') AND LogAttributes['krateo.action'] != '' "
             "THEN LogAttributes['krateo.action'] WHEN LogAttributes['krateo.action'] = 'export' THEN 'Export' "
             "WHEN LogAttributes['krateo.audit.verb'] != '' THEN multiIf(LogAttributes['krateo.audit.verb'] IN ('create', 'post'), 'Create', LogAttributes['krateo.audit.verb'] IN ('update', 'put', 'patch'), 'Update', LogAttributes['krateo.audit.verb'] = 'delete', 'Delete', LogAttributes['krateo.audit.verb'] = 'get', 'Read', LogAttributes['krateo.audit.verb'] = 'list', 'List', LogAttributes['krateo.audit.verb'] = 'watch', 'Watch', LogAttributes['krateo.audit.verb'] = 'deletecollection', 'Delete several', LogAttributes['krateo.audit.verb'] = 'head', 'Read headers', LogAttributes['krateo.audit.verb'] = 'options', 'Options', concat(upper(substring(LogAttributes['krateo.audit.verb'], 1, 1)), substring(LogAttributes['krateo.audit.verb'], 2))) WHEN LogAttributes['http.request.method'] = 'POST' "
             "THEN 'Create' WHEN LogAttributes['http.request.method'] IN ('PATCH', 'PUT') THEN 'Update' "
             "WHEN LogAttributes['http.request.method'] = 'DELETE' THEN 'Delete' ELSE '' END",
-            "LogAttributes['krateo.audit.affected_user.name']",
+            "LogAttributes['krateo.audit.affected_user.name']", "LogAttributes['krateo.audit.affected_user.uid']",
             "LogAttributes['krateo.action']", "LogAttributes['http.request.method']", OBJ_RESOURCE,
             OBJ_KIND, OBJ_GROUP, OBJ_NAME,
             "LogAttributes['k8s.namespace.name']", OUTCOME, "LogAttributes['server.address']"]
 SEARCH = ' AND (' + ' OR '.join(f'positionCaseInsensitiveUTF8({f}, {{q:String}}) > 0' for f in SEARCHED) + ')'
-TREND_SQL = ("SELECT toUnixTimestamp(toStartOfInterval(Timestamp, INTERVAL {bucket}, 'UTC')) AS b, " + OUTCOME + " AS outcome, "
-             + N + " AS n, max(toUnixTimestamp(now())) AS now_s FROM krateo_audit WHERE " + POP +
-             " AND Timestamp > now() - INTERVAL {window} AND NOT " + DRY + "{access}{cond} GROUP BY b, outcome ORDER BY b FORMAT JSON")
+ID_KEY = re.search(r"uniqExactIf\((if\(.*, ''\)\)), ", N).group(1)
+TREND_SQL = ("SELECT toUnixTimestamp(toStartOfInterval(first_at, INTERVAL {bucket}, 'UTC')) AS b, outcome, sum(if(change_key = '', copies, 1)) AS n, max(toUnixTimestamp(now())) AS now_s "
+             "FROM (SELECT " + ID_KEY + " AS change_key, min(Timestamp) AS first_at, argMin(" + OUTCOME + ", Timestamp) AS outcome, count() AS copies FROM krateo_audit WHERE " + POP +
+             " AND Timestamp > now() - INTERVAL {window} AND NOT " + DRY + "{access}{cond} GROUP BY change_key, if(change_key != '', 0, toUnixTimestamp(toStartOfInterval(Timestamp, INTERVAL {bucket}, 'UTC'))), "
+             "if(change_key != '', '', " + OUTCOME + ")) GROUP BY b, outcome ORDER BY b" + SQL_SETTINGS + " FORMAT JSON")
 
 
 def breakdown_sql(window='24 HOUR', access='', cond=''):
@@ -1096,7 +1073,7 @@ def acc(*names, since=None):
     q = ', '.join("'" + n + "'" for n in names)
     qt = ','.join("'" + n + "'" for n in names)
     st = ','.join(str(x) for x in secs)
-    return (f" AND LogAttributes['k8s.namespace.name'] IN ({q}) AND Timestamp >= toDateTime64({min(secs)}, 9)"
+    return (f" AND ScopeName != '{BREAKGLASS}' AND LogAttributes['k8s.namespace.name'] IN ({q}) AND Timestamp >= toDateTime64({min(secs)}, 9)"
             f" AND arrayExists((n, s) -> LogAttributes['k8s.namespace.name'] = n AND Timestamp >= toDateTime64(s, 9), [{qt}], [{st}])")
 
 
@@ -1109,11 +1086,10 @@ def check_namespace_since(c):
     they may read carries its own start (the administrators' date for it if one is set in `auditNamespaceSince`, else the namespace's
     creation time minus 5 seconds); a namespace with no readable start is left out; a caller who reads every namespace has no bound."""
     p = []
-    created = at('2026-12-22T10:00:00Z')        # 1797933600, moved with the records
-    later = at('2026-12-22T11:00:00Z')          # an hour after
-    moved = SHIFT_MS // 1000
-    base = 1797933595 + moved
-    T_MS = 1797933600 * 1000            # the creation time, in the fixtures' own time (the records are moved when a real server loads them)
+    created = '2026-12-22T10:00:00Z'        # 1797933600
+    later = '2026-12-22T11:00:00Z'          # an hour after
+    base = 1797933595
+    T_MS = 1797933600 * 1000            # the creation time
 
     def items(pairs):
         return {'items': [{'metadata': dict({'name': n}, **({'creationTimestamp': t} if t is not None else {}))} for n, t in pairs]}
@@ -1163,13 +1139,13 @@ def check_namespace_since(c):
            [(acc_with(['team-a'], [base]) in q, "k8s.namespace.name'] = 'team-a'" in q) for q in sqls], [(True, True)])
     expect(p, 'a chosen namespace: the same records', sorted(shown[0]), sorted(['at-bound', 'four-before', 'same-second', 'hour-after']))
     # A date set by the administrators is read as written (no 5 seconds taken off), and wins over the creation time, earlier or later.
-    configured = render(values={'auditNamespaceSince': {'team-a': at('2026-12-20T10:00:00Z')}})
+    configured = render(values={'auditNamespaceSince': {'team-a': '2026-12-20T10:00:00Z'}})
     sqls, shown, _ = run(configured, TEAM_A, [('team-a', created)], rows=rows)
-    expect(p, 'a configured date: used as written, in place of the creation time', [acc_with(['team-a'], [1797760800 + moved]) in q for q in sqls], [True])
+    expect(p, 'a configured date: used as written, in place of the creation time', [acc_with(['team-a'], [1797760800]) in q for q in sqls], [True])
     expect(p, 'a configured date: records from that date on (it is two days before the creation, so the day before shows)', 'day-before' in shown[0], True)
-    configured = render(values={'auditNamespaceSince': {'team-a': at('2026-12-22T12:00:00Z')}})
+    configured = render(values={'auditNamespaceSince': {'team-a': '2026-12-22T12:00:00Z'}})
     sqls, shown, _ = run(configured, TEAM_A, [('team-a', created)], rows=rows)
-    expect(p, 'a configured date later than the creation: that one holds', [acc_with(['team-a'], [1797940800 + moved]) in q for q in sqls], [True])
+    expect(p, 'a configured date later than the creation: that one holds', [acc_with(['team-a'], [1797940800]) in q for q in sqls], [True])
     other = run(render(values={'auditNamespaceSince': {'team-z': '2026-12-01T00:00:00Z'}}), TEAM_A, [('team-a', created)], rows=rows)[0]
     expect(p, 'a configured date for a namespace the caller may not read changes nothing', other, run(c, TEAM_A, [('team-a', created)], rows=rows)[0])
     # A date that is not `YYYY-MM-DDThh:mm:ssZ` is refused when the chart is installed; where that check is skipped, the namespace is left out.
@@ -1670,7 +1646,8 @@ def check_rows_fields(c):
     text = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'helm', 'audit-page', 'templates', 'restaction.audit-records.yaml')).read()
     a = text.index('| { tsMs:')
     b = text.index('matched: (.matched | num) }', a) + len('matched: (.matched | num) }')
-    named = set(re.findall(r'(?<![\w"])\.([a-z_]+)\b', text[a:b]))
+    rights = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'helm', 'audit-page', 'templates', '_audit-rights.tpl')).read()
+    named = set(re.findall(r'(?<![\w"])\.([a-z_]+)\b', text[a:b])) | set(re.findall(r'\.(a_[a-z_]+)\b', rights))
     cols = re.findall(r' AS ([a-z_]+)', ROWS_COLS) + ['matched']
     used = [k for k in cols if k in named]
     expect(p, 'every selected column is read by the page, none is selected for nothing', sorted(set(cols) - set(used)), [])
@@ -1887,9 +1864,9 @@ def check_failed_reads_are_not_none(c):
         _, _, o = resolve(chart.get('RESTAction', 'audit-record'), ex, responses, ADMIN)
         drawer.last = (o, ex)
         return [f['label'] for f in o['facts'] if f['label'] in ('Result', 'People')]
-    expect(p, 'drawer, everything read: the open change says no result recorded', drawer(c, ()), ['Result', 'People'])
-    expect(p, 'drawer, the moments failed: neither "None recorded" nor a count is said', drawer(c, ('moments',)), [])
-    expect(p, 'drawer, the people failed: no count that the table would contradict', drawer(c, ('people',)), ['Result'])
+    expect(p, 'drawer, everything read: the outcome alone says no result was recorded, no second line does', drawer(c, ()), ['People'])
+    expect(p, 'drawer, the moments failed: no count is said', drawer(c, ('moments',)), [])
+    expect(p, 'drawer, the people failed: no count that the table would contradict', drawer(c, ('people',)), [])
     # the calm line in the drawer when a read behind it failed: without it the record looks complete
     def drawer_items(chart, broken):
         drawer(chart, broken)
@@ -1926,8 +1903,6 @@ def check_failed_reads_are_not_none(c):
     responses['namespaces'] = lambda path: None
     _, _, out = resolve(w.get('RESTAction', 'audit-records'), {}, responses, NOBODY)
     expect(p, 'CONTROL: without the rule the pill says no namespace for a failed read', tbi.resolved_widget(w, 'Tag', 'audit-scope-pill', out, {}, 'pill')['spec']['widgetData']['labelKey'], 'app.audit.scope.none')
-    w = staged('restaction.audit-record.yaml', 'and .momentsError == null and ((.moments | type) == "object") then { label: "Result"', 'then { label: "Result"')
-    expect(p, 'CONTROL: without the rule the drawer says "None recorded" for a failed read', drawer(w, ('moments',)), ['Result'])
     w = staged('restaction.audit-record.yaml', 'and .peopleError == null and .momentsError == null and (($memberKnown', 'and (($memberKnown')
     expect(p, 'CONTROL: without the rule the drawer counts people for a failed read', 'People' in drawer(w, ('people',)), True)
     return p
@@ -2468,7 +2443,7 @@ def check_identity_provider_cards(c):
         shutil.copytree(CHART, staged)
         path = os.path.join(staged, 'templates', 'listy.audit-cards.yaml')
         text = open(path, encoding='utf-8').read()
-        marker = '(if .scope == "{{ include "audit.scope.idp" . }}" then "" elif auditTarget'
+        marker = '(if .scope == "{{ include "audit.scope.idp" . }}" or auditNobody then "" elif auditTarget'
         assert text.count(marker) == 1
         open(path, 'w', encoding='utf-8').write(text.replace(marker, '(if false then "" elif auditTarget'))
         old_titles = render(chart=staged)
@@ -3009,7 +2984,7 @@ def check_scopes_follow_the_library(c):
            (AUTHN in population, sorted(re.findall(r"'([^']+)'", partial.group(1))) if partial else None),
            (False, ['authn.login.basic', 'authn.login.ldap', 'authn.login.oauth', 'authn.login.oidc', 'authn.stepup.oidc', 'grant.exchange']))
     population = population + ([AUTHN] if partial else [])
-    expect(p, 'the page reads no scope the library does not list, but the spelling demo writes and the identity provider\'s scope of a newer library', sorted(set(population) - set(vendored)), sorted([RDC_FULL, IDP]))      # IDP: the provider's writer, in the library from v0.32.0 (the vendored list is v0.25.0)
+    expect(p, 'the page reads no scope the library does not list, but the spelling demo writes and the identity provider\'s scope of a newer library', sorted(set(population) - set(vendored)), sorted([RDC_FULL, IDP, BREAKGLASS]))      # BREAKGLASS: emergency access, newer than the vendored list. IDP: the provider's writer, in the library from v0.32.0 (the vendored list is v0.25.0)
     expect(p, 'every library scope is read or excluded with a reason', undecided_scopes(population, excl, vendored), [])
     expect(p, 'an excluded scope is not also read', sorted(set(population) & set(excl)), [])
     gone = AUTHN
@@ -3074,19 +3049,20 @@ def check_columns_map_to_the_record(c):
     _, out, _ = records(c, {}, ADMIN)
     tbl = c.get('Table', 'audit-records')['spec']['widgetData']
     expect(p, 'columns', [x['title'] for x in tbl['columns']],
-           ['Time', 'User', 'Action', 'Object', 'Resource', 'Name', 'Namespace', 'Outcome', 'Trace'])
+           ['Time', 'User', 'Action', 'Object', 'Resource', 'Name', 'Namespace', 'Outcome', 'Trace', 'Role', 'Recipients', 'Recipients before', 'Permissions added', 'Permissions removed',
+            'Role and permissions as', 'Approval', 'Account request', 'Groups', 'Groups before', 'Access for', 'Emergency access', 'Where', 'From (UTC)', 'Until (UTC)', 'Emergency access level'])
     # What is drawn is the Object column; what an auditor takes away is Resource and Name, each a column of its own, in their old order, without Object.
     expect(p, 'drawn / export-only / not exported', ([x['valueKey'] for x in tbl['columns'] if not x.get('exportOnly')], [x['valueKey'] for x in tbl['columns'] if x.get('exportOnly')], [x['valueKey'] for x in tbl['columns'] if x.get('notExported')]),
-           (['time', 'user', 'action', 'object', 'namespace', 'outcome', 'trace'], ['resource', 'name'], ['object']))
+           (['time', 'user', 'action', 'object', 'namespace', 'outcome', 'trace'], ['resource', 'name', 'role', 'recipients', 'recipientsBefore', 'permissionsAdded', 'permissionsRemoved', 'basis', 'approval', 'decision', 'groups', 'groupsBefore', 'emergencyFor', 'emergencyName', 'emergencyWhere', 'emergencyFrom', 'emergencyUntil', 'emergencyRight'], ['object']))
     expect(p, 'pages of 25', tbl['pagination'], {'pageSize': 25, 'hideOnSinglePage': True})
     rows = table(c, out, {}, 'audit-records (mapping)')
     by = {cells(r)['name']['stringValue'] + '/' + cells(r)['outcome']['stringValue']: cells(r) for r in rows}
     first = cells(rows[0])
-    expect(p, 'newest first, an ISO time the browser writes in the viewer\'s zone', col(rows, 'time')[:2], [at('2026-11-09T10:04:12Z'), at('2026-11-09T09:41:55Z')])
+    expect(p, 'newest first, an ISO time the browser writes in the viewer\'s zone', col(rows, 'time')[:2], ['2026-11-09T10:04:12Z', '2026-11-09T09:41:55Z'])
     expect(p, 'the Time cell is a moment, and its column offers the UTC toggle',
            ({cells(r)['time']['format'] for r in rows}, [(x['title'], x['titleKey'], x.get('timeZoneToggle')) for x in c.get('Table', 'audit-records')['spec']['widgetData']['columns']][:1]),
            ({'moment'}, [('Time', 'app.audit.table.column-time-zoned', True)]))
-    expect(p, 'the UTC text rides in a hidden cell, for the drawer', col(rows, 'timeUtc')[:2], [at('2026-11-09 10:04:12'), at('2026-11-09 09:41:55')])
+    expect(p, 'the UTC text rides in a hidden cell, for the drawer', col(rows, 'timeUtc')[:2], ['2026-11-09 10:04:12', '2026-11-09 09:41:55'])
     expect(p, 'times descend', col(rows, 'time'), sorted(col(rows, 'time'), reverse=True))
     expect(p, 'PATCH is Update; plural and group', (first['user']['stringValue'], first['action']['stringValue'],
                                                     first['resource']['stringValue'], first['name']['stringValue'],
@@ -3386,7 +3362,7 @@ def check_record_drawer(c):
            ('view-record', 'openDrawer', 'audit-record', '${action} ${resourceWord} · ${nameBase}', None))
     cd = c.get('Listy', 'audit-cards')['spec']['widgetData']['actions']['openDrawer'][0]
     expect(p, 'the Summary cards open it with the card\'s own words (its titleKey and titleParams), the title without the name as the fallback',
-           (cd['title'], cd.get('titleKeyField'), cd.get('titleParamsField'), od.get('titleKeyField')), ('${action} ${resourceWord}', 'titleKey', 'titleParams', None))
+           (cd['title'], cd.get('titleKeyField'), cd.get('titleParamsField'), od.get('titleKeyField')), ('${action} ${resourceWord}', 'titleKey', 'titleParams', 'drawerTitleKey'))
     _, out, _ = records(c, {}, ADMIN)
     cell_keys = {x['valueKey'] for x in table(c, out, {}, 'audit-records (drawer)')[0]}
     expect(p, 'the drawer is given the UTC text', od['extras']['recTime'], 'timeUtc')
@@ -3590,7 +3566,7 @@ def check_requests_are_encoded_exactly_once(c):
         ('namespace filter', {'auditNamespace': 'team-a', 'range': '7d'}, ADMIN,
          ROWS_SQL.format(window='7 DAY', access='', cond=" AND LogAttributes['k8s.namespace.name'] = 'team-a'")),
         ('user filter', {'auditUser': oidc}, ADMIN,
-         ROWS_SQL.format(window='24 HOUR', access='', cond=f" AND LogAttributes['user.name'] = '{oidc}'")),
+         ROWS_SQL.format(window='24 HOUR', access='', cond=f" AND {ACTOR} = '{oidc}'")),
         ('outcome filter, 1h', {'auditOutcome': 'failure', 'range': '1h'}, ADMIN,
          ROWS_SQL.format(window='1 HOUR', access='', cond=" AND " + OUTCOME + " = 'failure'")),
         ('non-admin [team-a]', {}, TEAM_A, ROWS_SQL.format(window='24 HOUR', access=acc('team-a'), cond='')),
@@ -3598,7 +3574,7 @@ def check_requests_are_encoded_exactly_once(c):
                                                'auditOutcome': 'denied', 'range': '30d'}, TEAM_A,
          ROWS_SQL.format(window='30 DAY', access=acc('team-a'),
                          cond=" AND LogAttributes['k8s.namespace.name'] = 'team-a' AND "
-                              "LogAttributes['user.name'] = 'system:serviceaccount:krateo-system:x' AND " + OUTCOME + " = 'denied'")),
+                              + ACTOR + " = 'system:serviceaccount:krateo-system:x' AND " + OUTCOME + " = 'denied'")),
     ]
     for label, extras, caller, want in cases:
         reqs, _, _ = records(c, extras, caller)
@@ -3874,7 +3850,7 @@ def check_records_with_no_user(c):
     reqs, out, _ = records(c, {'auditUser': '(none)'}, ADMIN)
     expect(p, '?auditUser=(none): accepted', out['rejected'], [])
     expect(p, '?auditUser=(none): decoded once', sql_of(reqs[0][1]) if reqs else None,
-           ROWS_SQL.format(window='24 HOUR', access='', cond=" AND LogAttributes['user.name'] = ''"))
+           ROWS_SQL.format(window='24 HOUR', access='', cond=" AND " + ACTOR + " = ''"))
     if reqs and (unquote(sql_of(reqs[0][1])) != sql_of(reqs[0][1]) or '%25' in reqs[0][1]):
         p.append('?auditUser=(none): not encoded exactly once')
     rows = table(c, out, {'auditUser': '(none)'}, 'audit-records (no user)')
@@ -3915,7 +3891,7 @@ def check_records_with_no_user(c):
     expect(p, 'the no-user chip is active while it filters', [x['label'] for x in act if x['active']], ['— (no user name)'])
     reqs, out, _ = records(c, {'auditUser': '(none)'}, TEAM_A)
     expect(p, 'a member filtering to no user stays narrowed', sql_of(reqs[0][1]) if reqs else None,
-           ROWS_SQL.format(window='24 HOUR', access=acc('team-a'), cond=" AND LogAttributes['user.name'] = ''"))
+           ROWS_SQL.format(window='24 HOUR', access=acc('team-a'), cond=" AND " + ACTOR + " = ''"))
     return p
 
 
@@ -4305,7 +4281,7 @@ def check_cards(c):
     expect(p, 'a card leaves out what is not there: no dash in any text it draws', [(x['title'], k) for x in ds for k in ('title', 'user', 'when', 'resourceShown') if x[k] == '—' or x[k].startswith('— ') or x[k].endswith(' —') or ' — ' in x[k]], [])
     want0 = {'title': 'Update example-new-alert-check', 'titleKey': 'app.audit.cards.title-update', 'titleParams': {'target': 'example-new-alert-check', 'code': 'update'},
             'outcome': 'success · 200', 'outcomeKey': 'app.audit.table.outcome-success', 'outcomeParams': {'suffix': ' · 200'},
-            'tone': 'success', 'user': 'admin', 'userKey': '', 'userParams': {}, 'when': 'krateo-system · {moment:' + at('2026-11-09T10:04:12Z') + '}',
+            'tone': 'success', 'user': 'admin', 'userKey': '', 'userParams': {}, 'when': 'krateo-system · {moment:' + '2026-11-09T10:04:12Z' + '}',
             'resourceShown': 'alerts · observability.krateo.io', 'resourceKey': '', 'resourceParams': ds[0]['resourceParams'],
             'href': f'/observability/traces/{TRACE_KEPT_SYS}'}
     expect(p, 'the newest: what, outcome, who, where and when (ISO: the browser writes it in the viewer\'s zone), the resource, the kept trace',
@@ -4318,7 +4294,7 @@ def check_cards(c):
            [('Create storefront-web', '', 'Repo · github.krateo.io, on api.github.com')])
     den = by.get(('storefront-web', 'denied'), {})
     expect(p, 'denied is orange; no method, no verb guessed', den.get('tone'), 'denied')
-    expect(p, 'a cluster-scoped record: no namespace and no dash, only the time', [by.get(('Create audit-reader', 'success · 201'), {}).get('when')], ['{moment:' + at('2026-11-09T05:04:12Z') + '}'])
+    expect(p, 'a cluster-scoped record: no namespace and no dash, only the time', [by.get(('Create audit-reader', 'success · 201'), {}).get('when')], ['{moment:' + '2026-11-09T05:04:12Z' + '}'])
     expect(p, 'the rest-dynamic-controller write is worded by message, resource and server as params',
            [(x['resourceKey'], x['resourceParams']) for x in rdc], [('app.audit.table.resource-on-server', {'server': 'api.github.com', 'resource': 'Repo · github.krateo.io'})])
     expect(p, 'a word the page does not know stays as the record has it: no key', by.get(('storefront-web', 'denied'), {}).get('titleKey'), '')
@@ -4424,7 +4400,7 @@ def check_user_identities(c):
     # The control: each place, put back to the plain strip, must make the check fail.
     # The old behaviour: no key, and the text is the prefix stripped. (The text alone is not it: a viewer's catalog message wins over it.)
     swaps = (('def auditUserPam: type == "string" and startswith("krateo:pam:user:");', 'def auditUserPam: false;'),
-             ('def auditUserText: if auditUserPam then auditUserName + " (privileged access)" else . end;', 'def auditUserText: auditUserName;'))
+             ('def auditUserText: if auditUserPam then auditUserName + " (privileged access)" elif . == "krateo:platform" then "The platform" elif . == "krateo:unknown" then "Not known" else . end;', 'def auditUserText: auditUserName;'))
     for label, doc, path in (('chip', c.get('Listy', 'audit-user-chips'), ('widgetDataTemplate', 0, 'expression')),
                              ('Top users', c.get('RESTAction', 'audit-records'), ('filter',)),
                              ('table cell', c.get('Table', 'audit-records'), ('widgetDataTemplate', 0, 'expression')),
@@ -4484,20 +4460,8 @@ def check_view_record_on_cards(c):
 
 
 
-BUCKET_NOW = []                    # the `now` each bucket_starts() call read, in order: recorded with the answers (minus the whole days), read back in the plain run
-_BUCKET_NOW_AT = [0]
-
-
 def bucket_starts(size, n):
-    import time
-    if REAL:
-        now = int(time.time())     # on a real server the current bucket is the server's own
-        if RECORD:
-            BUCKET_NOW.append(now - _whole_days(SHIFT_MS) // 1000)
-    else:
-        seen = META.get('bucket_now', [])
-        now = seen[_BUCKET_NOW_AT[0]] if _BUCKET_NOW_AT[0] < len(seen) else NOW_MS // 1000
-        _BUCKET_NOW_AT[0] += 1
+    now = NOW_MS // 1000
     start = (now // size) * size - (n - 1) * size
     return [start + i * size for i in range(n)]
 
@@ -4653,6 +4617,342 @@ def check_group_records_as_the_service_writes_them(c):
     return p
 
 
+def check_rights_in_the_drawer(c):
+    """A change to rights, from the table row to the drawer: the role, the recipients and the groups before AND after an update, the recipients a deleted binding had,
+    the permissions added and removed, the approval, the decision on an account request; what the record does not hold is "Not recorded", and a list cut by its writer says so."""
+    p = []
+    A = 'krateo.audit.access.'
+
+    def lines(chart, method, group, resource, extra, action='call', scope=SNOW, body=''):
+        r = rec(5 * 60 * 1000, 'team-a', 'admin', method, resource, 'the-object', 'success', 200, group=group, action=action, scope=scope, extra=extra)
+        r['Body'] = body
+        ch = paired_ch(r)
+        _, out, _ = records_all(chart, {}, ADMIN, ch=ch)
+        w = tbi.resolved_widget(chart, 'Table', 'audit-records', out, {}, 'audit-records (rights)')['spec']['widgetData']
+        x = cells(w['dataSource'][0])
+        ex = {k: x.get(v, {}).get('stringValue', '') for k, v in w['actions']['openDrawer'][0]['extras'].items()}
+        responses, _ = served(ch)
+        responses.update({'record': ch, 'moments': ch, 'people': ch})
+        d = resolve(chart.get('RESTAction', 'audit-record'), ex, responses, ADMIN)[2]
+        return [(f['label'], [y['text'] for y in f['lines']] if f.get('lines') else f.get('value'), f.get('note')) for f in d['facts']
+                if f.get('valueStyle') == 'text'], x['object'].get('secondaryText'), d['peopleRead']
+    RB = 'rbac.authorization.k8s.io'
+    role = {A + 'role_kind': 'ClusterRole', A + 'role_name': 'view', A + 'basis': 'result', 'krateo.audit.approval.state': 'no_approval_step',
+            A + 'recipients': '["Group/devs","User/ada"]', A + 'recipients_count': '2'}
+    noStep = ('Approval', 'No approval step on the platform', None)
+    expect(p, 'a grant: the role, all recipients, the approval', lines(c, 'POST', RB, 'rolebindings', role),
+           ([('Role', 'ClusterRole view', None), ('Recipients: 2', ['Group devs', 'User ada'], None), noStep], 'ClusterRole view · 2 recipients', True))
+    before = dict(role, **{A + 'recipients_before': '["User/ada"]', A + 'recipients_before_count': '1'})
+    want = [('Role', 'ClusterRole view', None), ('Recipients: 2', ['Group devs', 'User ada'], None), ('Recipients before', ['User ada'], None), noStep]
+    expect(p, 'an update: the recipients before it as well', lines(c, 'PATCH', RB, 'rolebindings', before)[0], want)
+    expect(p, 'a deletion: whose rights ended', lines(c, 'DELETE', RB, 'rolebindings', role)[0][1][0], 'Recipients before the deletion: 2')
+    expect(p, 'an older record: not recorded, never empty', lines(c, 'POST', RB, 'rolebindings', {})[0], [(k, 'Not recorded', None) for k in ('Role', 'Recipients', 'Approval')])
+    perms = {A + 'rules_added': '["get apps/deployments","list apps/deployments"]', A + 'rules_added_count': '312', A + 'rules_removed': '[]', A + 'rules_removed_count': '0', A + 'basis': 'result'}
+    expect(p, 'a role: permissions added and removed, and how many are not listed', lines(c, 'PATCH', RB, 'roles', perms),
+           ([('Permissions added: 312', ['get, list deployments.apps'], '310 more aren’t listed.'), ('Permissions removed', 'None', None)], 'Permissions: 312 added, 0 removed', True))
+    # the file reads the counts only: it says how many and where the list is, never "Not recorded" for a list the record has
+    def filed(attrs):
+        rows = [rec(5 * 60 * 1000, 'team-a', 'user-one', 'PATCH', 'roles', 'thing', 'success', 200, group=RB, extra=attrs)]
+        out = records_all(c, {}, ADMIN, ch=FakeClickHouse(rows=rows))[1]
+        x = cells(tbi.resolved_widget(c, 'Table', 'audit-records', out, {}, 'audit-records (file)')['spec']['widgetData']['dataSource'][0])
+        return tuple(x[k]['stringValue'] for k in ('permissionsAdded', 'permissionsRemoved', 'recipients'))
+    expect(p, 'the file: how many permissions, and where they are listed', filed(perms), ('312, listed in the opened record', 'None', '—'))
+    expect(p, 'the file, an older record', filed({}), ('Not recorded', 'Not recorded', '—'))
+    G = 'krateo.audit.account.'
+    expect(p, 'the groups of an account, after and before', lines(c, 'PATCH', 'basic.authn.krateo.io', 'users', {G + 'groups': '["devs","ops"]', G + 'groups_count': '2', G + 'groups_before': '["devs"]', G + 'groups_before_count': '1'})[0],
+           [('Groups', ['devs', 'ops'], None), ('Groups before', ['devs'], None)])
+    for word in ('approved', 'rejected'):
+        expect(p, f'an account request {word}', lines(c, 'PUT', 'identity.krateo.io', 'accessrequests', {}, action='accessrequest.decision', scope=IDENT, body=f'access request {word}')[0], [])
+    expect(p, 'a decision the record does not hold is said', lines(c, 'PUT', 'identity.krateo.io', 'accessrequests', {}, action='accessrequest.decision', scope=IDENT)[0], [('Decision', 'Not recorded', None)])
+    wrong = with_file('restaction.audit-record.yaml', 'rxFacts($verb)', 'rxFacts("Create")')
+    expect(p, 'CONTROL: without the verb the list before an update is lost', len(lines(wrong, 'PATCH', RB, 'rolebindings', before)[0]), 3)
+    return p
+
+
+def check_the_opened_record_is_the_row_s_own(c):
+    """Records written at the same instant to objects of one name (a role and its binding; one name in two namespaces): each opened record shows its own details. Where two different
+    records match in everything (two writes to one object at one instant), the drawer says some details couldn't be read and shows those of neither. Delivered twice is one record."""
+    p = []
+    A, RB = 'krateo.audit.access.', 'rbac.authorization.k8s.io'
+    DETAILS = ('Role', 'Recipients', 'Permissions added', 'Permissions removed', 'Recipients before', 'Recipients before the deletion')
+    one = lambda res, extra, ns='team-a', method='POST': rec(5 * 60 * 1000, ns, 'user-one', method, res, 'storefront-edit', 'success', 201, group=RB, extra=extra)
+    role = one('roles', {A + 'basis': 'result', A + 'rules_added': '["get /pods"]', A + 'rules_added_count': '1', A + 'rules_removed': '[]', A + 'rules_removed_count': '0'})
+    to = lambda who: {A + 'basis': 'result', A + 'role_kind': 'Role', A + 'role_name': 'storefront-edit', A + 'recipients': json.dumps([f'User/{who}']), A + 'recipients_count': '1'}
+    binding = one('rolebindings', to('ada'))
+
+    def opened(chart, *rows):
+        """{(resource, namespace): what the drawer opened from that row says}"""
+        ch = paired_ch(*rows)
+        _, out, _ = records_all(chart, {}, ADMIN, ch=ch)
+        w = tbi.resolved_widget(chart, 'Table', 'audit-records', out, {}, 'audit-records (one instant)')['spec']['widgetData']
+        got = []
+        for row in w['dataSource']:
+            x = cells(row)
+            ex = {k: x.get(v, {}).get('stringValue', '') for k, v in w['actions']['openDrawer'][0]['extras'].items()}
+            responses, _ = served(ch)
+            responses.update({'record': ch, 'moments': ch, 'people': ch})
+            d = resolve(chart.get('RESTAction', 'audit-record'), ex, responses, ADMIN)[2]
+            card = tbi.resolved_widget(chart, 'Card', 'audit-record', d, ex, 'record drawer')['spec']['widgetData']['items']
+            facts = {f['label'].split(':')[0]: [y['text'] for y in f['lines']] if f.get('lines') else f.get('value') for f in d['facts']}
+            got.append((ex['recResourceBase'].split(' ')[0], ex['recNamespace'], {k: facts[k] for k in DETAILS if k in facts}, 'audit-record-unread' in [i['resourceRefId'] for i in card]))
+        return sorted(got, key=str)
+    of_role = ('roles', 'team-a', {'Permissions added': ['get pods'], 'Permissions removed': 'None'}, False)
+    of_binding = lambda who='ada', ns='team-a': ('rolebindings', ns, {'Role': 'Role storefront-edit', 'Recipients': [f'User {who}']}, False)
+    pair = sorted([of_role, of_binding()], key=str)
+    # Two such pairs, and both orders of arrival: which of the two a server finds first is not ours to say.
+    for order, rows in (('the role first', (role, binding)), ('the binding first', (binding, role))):
+        expect(p, f'a role and its binding of one name and one instant, {order}: each shows its own details', opened(c, *rows), pair)
+    later = [dict(r, Timestamp=r['Timestamp'] + 60 * 1000) for r in (role, binding)]
+    expect(p, 'two such pairs of the same names', opened(c, role, binding, *later), sorted(pair * 2, key=str))
+    there = one('rolebindings', to('grace'), ns='team-b')
+    two_ns = sorted([of_binding(), of_binding('grace', 'team-b')], key=str)
+    expect(p, 'one name in two namespaces at one instant: each its own recipients', opened(c, binding, there), two_ns)
+    expect(p, 'delivered twice: one record, its details are shown', [g for g in opened(c, binding, copy.deepcopy(binding))][:1], [of_binding()])
+    twin = one('rolebindings', to('grace'))
+    both = opened(c, binding, twin)
+    expect(p, 'two different records that match in everything: the details of neither, and the drawer says so', (len(both) > 0, [g for g in both if g[2] or not g[3]]), (True, []))
+    for what, old, rows, want in (('resource', ' AND {res:String} IN (%s, %s)', (role, binding), pair), ('namespace', " AND LogAttributes['k8s.namespace.name'] = {nsp:String}", (binding, there), two_ns)):
+        text = open(os.path.join(CHART, 'templates', 'restaction.audit-record.yaml'), encoding='utf-8').read()
+        always = {'resource': ' AND ({res:String} IN (%s, %s) OR 1 = 1)', 'namespace': " AND (LogAttributes['k8s.namespace.name'] = {nsp:String} OR 1 = 1)"}[what]
+        assert text.count(old) == 1, what
+        expect(p, f'CONTROL: without the {what} the details are not the row\'s own', opened(staged_text('restaction.audit-record.yaml', old, always), *rows) == want, False)
+    picks = staged_text('restaction.audit-record.yaml', 'if length == 1 then .[0] else null end', '.[0]')
+    expect(p, 'CONTROL: taking the first of several shows details that may be the other record\'s', any(g[2] for g in opened(picks, binding, twin)), True)
+    return p
+
+
+USER_EXAMPLES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'user-access-v0.37.0')
+
+
+def check_user_access_records(c):
+    """Ending and restoring a person's access, and a refused read of people (audit v0.37.0, examples/user-access: the four files as they are, under the action writer's scope;
+    the scope in the files is made up). One change is one row with a word of its own; a refusal says why; a person whose name is missing is shown by id and one the record does
+    not name is "No person named"; what such a refusal leaves out on purpose is not a gap. The controls take each rule away."""
+    p = []
+    NOBODY_NAMED = ('No person named', 'app.audit.table.no-person-named')
+    M = 60 * 1000
+
+    def seen(chart, rows, extras=None):
+        """The one row of `rows` as the page shows it: the table's cells, the card, the drawer opened from the row, and the figures."""
+        _, out, _ = records_all(chart, extras or {}, ADMIN, ch=paired_ch(*rows))
+        if len(out['rows']) != 1:
+            return {'rows': len(out['rows'])}
+        wd_ = tbi.resolved_widget(chart, 'Table', 'audit-records', out, {}, 'audit-records (people)')['spec']['widgetData']
+        x = cells(wd_['dataSource'][0])
+        ex = {k: x.get(v, {}).get('stringValue', '') for k, v in wd_['actions']['openDrawer'][0]['extras'].items()}
+        responses, ch = served(paired_ch(*rows))
+        responses.update({'moments': ch, 'people': ch})
+        d = resolve(chart.get('RESTAction', 'audit-record'), ex, responses, ADMIN)[2]
+        card = tbi.resolved_widget(chart, 'Listy', 'audit-cards', out, {}, 'audit-cards (people)')['spec']['widgetData']['dataSource'][0]
+        word = lambda k, n='stringValue': (x[k].get(n), x[k].get(n + 'Key'))
+        return {'rows': 1, 'total': out['counts']['total'], 'unread': out['counts']['unread'], 'check': out['check'], 'action': word('action'), 'object': word('object'),
+                'second': word('object', 'secondaryText'), 'title': word('nameBase'), 'outcome': word('outcome'), 'drawer': d, 'card': card,
+                'facts': {f['label']: (f.get('value'), f.get('valueKey')) for f in d['facts']}, 'reason': d['reason']['key']}
+    files = {n: otlp_rows(os.path.join(USER_EXAMPLES, n + '.json'), scope=ACTION) for n in ('pair', 'refusal', 'own-access', 'read-refused')}
+    got = {n: seen(c, rows) for n, rows in files.items()}
+    for n, g in got.items():
+        expect(p, f'{n}: one row, counted once, nothing unread, the two counts agree', (g['rows'], g.get('total'), g.get('unread'), g.get('check')), (1, 1, 0, True))
+        expect(p, f'{n}: nothing is called missing in the drawer', g['facts'].get('Missing facts'), None)
+        expect(p, f'{n}: delivered twice is still one row', seen(c, files[n] + [dict(r) for r in files[n]]).get('total'), 1)
+        expect(p, f'{n}: CONTROL, the scope written in the file is not one the page reads', seen(c, otlp_rows(os.path.join(USER_EXAMPLES, n + '.json')))['rows'], 0)
+    g = got['pair']
+    expect(p, 'pair: the word, the outcome of the result, the person alone (no object, no second line)', (g['action'], g['outcome'], g['object'], g['second'][0]),
+           (('User deactivated', 'app.audit.action.deactivate-user'), ('success', 'app.audit.table.outcome-success'), ('example-user', None), None))
+    expect(p, 'pair: the drawer names the person and the object apart, and both moments', (g['facts'].get('Person'), g['facts'].get('Name'), 'Started (UTC)' in g['facts'], 'Result recorded (UTC)' in g['facts']),
+           (('example-user', None), ('example-object', None), True, True))
+    expect(p, 'pair: the card', (g['card']['titleKey'], g['card']['titleParams']['target']), ('app.audit.cards.title-deactivate-user', 'example-user'))
+    expect(p, 'pair: the card has no line for the resource; the file keeps person and object', (g['card']['resourceShown'], g['title']), ('', ('example-user · example-object', None)))
+    g = seen(c, files['pair'][:1])
+    expect(p, 'an intent with no result: one row, "No result" in the table, the whole sentence in the drawer', (g['rows'], g.get('outcome'), g.get('facts', {}).get('Outcome')),
+           (1, ('No result', 'app.audit.table.outcome-started-short'), ('Started, no result recorded', 'app.audit.table.outcome-started')))
+    # a result also carries the uid, the resourceVersion and the generation of the object it wrote (its intent does not): it is still one settled row, and the page leaves them out
+    written = {'krateo.audit.object_ref.uid': 'uid-of-the-object', 'krateo.audit.object_ref.resource_version': 'rv-90210', 'krateo.audit.object_ref.generation': '777'}
+    full = [files['pair'][0], dict(files['pair'][1], LogAttributes=dict(files['pair'][1]['LogAttributes'], **written))]
+    g = seen(c, full)
+    expect(p, 'a result with the uid and the generation of the object: the same row, card and drawer as without', {k: v for k, v in g.items()}, got['pair'])
+    expect(p, '... and none of the three is on the page', [v for v in written.values() if v in json.dumps(g)], [])
+    # a refusal and a read are ONE record: never "started", with no word of a missing result, whether or not the record names its phase or its request
+    for n in ('refusal', 'own-access', 'read-refused'):
+        for label, drop in (('as written', ()), ('with no phase', ('krateo.audit.record_phase',)), ('with no request id', ('krateo.audit.request_id',))):
+            g = seen(c, [dict(r, LogAttributes={k: v for k, v in r['LogAttributes'].items() if k not in drop}) for r in files[n]])
+            expect(p, f'{n}, {label}: one row, denied, not an unfinished change', (g['rows'], g.get('outcome'), 'Result' in g.get('facts', {}), g.get('unread'), 'outcome-started' in g.get('reason', '')),
+                   (1, ('denied', 'app.audit.table.outcome-denied'), False, 0, False))
+    g = got['refusal']
+    expect(p, 'refusal before the lookup: nobody named, in the table, the title, the drawer and the card; why',
+           (g['object'], g['title'], g['facts'].get('Person'), g['card']['resourceKey'], g['card']['titleKey'], g['second'], 'Name' in g['facts'], g['reason']),
+           (NOBODY_NAMED, NOBODY_NAMED, NOBODY_NAMED, NOBODY_NAMED[1], 'app.audit.action.deactivate-user', (None, None), False, 'app.audit.drawer.reason-denial-not-administrator'))
+    expect(p, 'own access: the person and the reason', (got['own-access']['facts'].get('Person'), got['own-access']['reason']), (('example-admin', None), 'app.audit.drawer.reason-denial-own-access'))
+    g = got['read-refused']
+    expect(p, 'a refused read: its own word, nobody named', (g['action'], g['object'], g['card']['titleKey']), (('Read of people', 'app.audit.action.user-read'), NOBODY_NAMED, 'app.audit.action.user-read'))
+
+    def one(action='user.deactivate', outcome='denied', reason='', incomplete='', uid='', name='', obj=True, scope=ACTION):
+        at = {'krateo.audit.record_phase': 'result', 'krateo.audit.request_id': 'q-1', 'krateo.audit.verb': 'patch'}
+        at.update({k: v for k, v in (('krateo.audit.denial_reason', reason), ('krateo.audit.incomplete', incomplete), ('krateo.audit.affected_user.uid', uid), ('krateo.audit.affected_user.name', name)) if v})
+        at.update({'krateo.audit.object_ref.api_group': 'example.org', 'krateo.audit.object_ref.resource': 'examples', 'krateo.audit.object_ref.name': 'example-object'} if obj else {'server.address': 'idp.example.com'})
+        return [rec(5 * M, '', 'example-admin', '', '', '', outcome, 0, scope=scope, action=action, extra=at)]
+    g = seen(c, one('user.reactivate', 'success', uid='u-1', name='example-user'))
+    expect(p, 'restored: its own word, in the table and on the card', (g['action'], g['card']['titleKey']), (('User reactivated', 'app.audit.action.user-reactivate'), 'app.audit.cards.title-user-reactivate'))
+    g = seen(c, one(reason='account_protected', uid='u-1', incomplete='affected_user_name'))
+    expect(p, 'the name could not be found out: the id stands in, and the record says a detail is missing', (g['object'], g['facts'].get('Person'), g['facts'].get('Missing facts', ('',))[-1], g['unread'], g['check']),
+           (('u-1', None), ('u-1', None), 'app.audit.drawer.details-not-recorded', 1, True))
+    expect(p, 'the id shown is found by the search', seen(c, one(reason='account_protected', uid='u-1', incomplete='affected_user_name'), {'q': 'u-1'})['rows'], 1)
+    g = seen(c, one(reason='protection_unknown', incomplete='affected_user_name,affected_user_uid'))
+    expect(p, 'neither name nor id: nobody named, and the object keeps its line', (g['object'], g['facts'].get('Person'), g['facts'].get('Name')), (NOBODY_NAMED, NOBODY_NAMED, ('example-object', None)))
+    g = one(reason='protection_unknown', incomplete='affected_user_name,affected_user_uid')
+    g[0]['LogAttributes']['krateo.audit.object_ref.uid'] = 'uid-of-the-object'
+    expect(p, 'the uid of the object is never taken for the person', seen(c, g)['object'], NOBODY_NAMED)
+    left = one(reason='not_administrator', incomplete='refused_value', obj=False)
+    gap = lambda chart, rows: (lambda g: (g['unread'], 'Missing facts' in g['facts'], g['check']))(seen(chart, rows))
+    expect(p, 'a value left out on purpose is not a gap, in the count and in the drawer', gap(c, left), (0, False, True))
+    expect(p, 'beside another word it is', gap(c, one(reason='state_conflict', incomplete='affected_user_name,refused_value', uid='u-1')), (1, True, True))
+    expect(p, 'on a change that was made it is', gap(c, one(outcome='success', incomplete='refused_value', uid='u-1', name='example-user')), (1, True, True))
+    expect(p, 'on another action it is', gap(c, one('group.delete', reason='not_administrator', incomplete='refused_value')), (1, True, True))
+    SAME = ('not_administrator', 'step_up_required', 'origin_not_allowed', 'subject_not_a_person', 'own_access', 'last_administrator', 'account_protected', 'protection_unknown', 'state_conflict')
+    want = dict({r: r.replace('_', '-') for r in SAME}, human_required='human-required-person', group_names_not_full='group-names-not-full-person')
+    for a in ('user.deactivate', 'user.reactivate', 'user.read'):
+        have = {r: drawer(c, {'recTime': 't', 'recOutcome': 'denied', 'recRawAction': a, 'recDenial': r, 'recName': 'x'})['reason'] for r in want}
+        expect(p, f'{a}: every reason in a sentence of its own', {r: v['key'] for r, v in have.items()}, {r: 'app.audit.drawer.reason-denial-' + k for r, k in want.items()})
+        expect(p, f'{a}: no sentence speaks of changing groups', [r for r, v in have.items() if 'change groups' in v['text'] or 'Groups cannot' in v['text']], [])
+    expect(p, 'a group action keeps the sentence about groups', drawer(c, {'recTime': 't', 'recOutcome': 'denied', 'recRawAction': 'group.delete', 'recDenial': 'human_required'})['reason']['key'], 'app.audit.drawer.reason-denial-human-required')
+    # CONTROLS: without each rule the same record is drawn wrong
+    raw = with_text(('"user.deactivate": "User deactivated", "user.reactivate": "User reactivated", "user.read": "Read of people", ', ''))
+    expect(p, 'CONTROL: without the words the raw names show', [seen(raw, files[n])['action'] for n in ('pair', 'read-refused')], [('user.deactivate', None), ('user.read', None)])
+    strict = with_text((" AND NOT ({{ include \"audit.attr.leftOut\" . }})", ''))
+    expect(p, 'CONTROL: without the rule the left-out value counts as a gap, and the two counts disagree', gap(strict, left)[::2], (1, False))
+    noid = with_file('restaction.audit-records.yaml', 'then (.affected_uid // "") else', 'then "" else')
+    expect(p, 'CONTROL: without the id a person with no name reads as nobody', seen(noid, one(reason='account_protected', uid='u-1', incomplete='affected_user_name'))['object'], NOBODY_NAMED)
+    return p
+
+
+def check_controller_changes(c):
+    """A controller's change is ONE row too: the beginning and the result it writes under one id. Two changes may share an id (an expiry and the deletion after it): each keeps its own
+    result and its own times. One beginning may have several results (a failure per try, the success last): the newest one counts, once, in the list, the figures, the chips and under a filter."""
+    p = []
+    M = 60 * 1000
+
+    def one(ago, action, phase, rid, outcome='', person='', method='DELETE'):
+        return rec(ago, 'team-a', 'system:serviceaccount:krateo-system:identity-lifecycle', method, 'accessrequests', '', outcome, {'success': 200, 'failure': 503}.get(outcome, 0), group='identity.krateo.io', action=action, scope=IDENT,
+                   extra={**({'krateo.audit.record_phase': phase, 'krateo.audit.request_id': rid} if phase else {}), **({'krateo.audit.affected_user.name': person, 'krateo.audit.affected_user.uid': 'u-' + person} if person else {})})
+
+    def seen(rows, extras=None, chart=c):
+        ch = paired_ch(*rows)
+        _, out, _ = records_all(chart, extras or {}, ADMIN, ch=ch)
+        _, fac = facets(chart, extras or {}, ADMIN, ch)
+        chips = {x['label']: x['count'] for x in wd(chart, 'Listy', 'audit-outcome-chips', fac)['dataSource'] if x.get('count')}
+        return sorted((x['action'], x['outcome']) for x in out['rows']), out['counts']['total'], {x['titleKey'].rsplit('.', 1)[1].removeprefix('title-'): x['value'] for x in out['stats'] if x['value'] != '0' and 'records' not in x['titleKey'] and 'untraced' not in x['titleKey']}, chips, out['check']
+
+    def times(rows, action, chart=c):
+        """What the opened record says of the two moments of its change."""
+        ch = paired_ch(*rows)
+        _, out, _ = records_all(chart, {}, ADMIN, ch=ch)
+        w = tbi.resolved_widget(chart, 'Table', 'audit-records', out, {}, 'audit-records (controllers)')['spec']['widgetData']
+        row = next(cells(r) for r in w['dataSource'] if cells(r)['rawAction']['stringValue'] == action)
+        ex = {k: row.get(v, {}).get('stringValue', '') for k, v in w['actions']['openDrawer'][0]['extras'].items()}
+        responses, _ = served(ch)
+        responses.update({'record': ch, 'moments': ch, 'people': ch})
+        facts = {f['label']: f['value'] for f in resolve(chart.get('RESTAction', 'audit-record'), ex, responses, ADMIN)[2]['facts']}
+        return facts.get('Started (UTC)'), facts.get('Result recorded (UTC)'), facts['Time (UTC)']
+    DEL, EXP = 'accessrequest.retention_delete', 'accessrequest.expire'
+    done = [one(20 * M, DEL, 'intent', 'k1'), one(19 * M, DEL, 'result', 'k1', 'success')]
+    expect(p, 'beginning and result: one row, counted once', seen(done), ([(DEL, 'success')], 1, {'success': '1'}, {'Success': 1}, True))
+    expect(p, 'a beginning alone: started, no result recorded', seen(done[:1])[:3], ([(DEL, 'started')], 1, {'started': '1'}))
+    expect(p, 'the filter "started" does not find the finished one', seen(done, {'auditOutcome': 'started'})[0], [])
+    # two changes, one id
+    open_del = [one(20 * M, EXP, 'result', 'k2', 'success', method='PATCH'), one(10 * M, DEL, 'intent', 'k2')]
+    expect(p, 'an expiry and the unfinished deletion after it: the deletion does not get the expiry\'s result', seen(open_del)[:2], ([(EXP, 'success'), (DEL, 'started')], 2))
+    both = open_del + [one(5 * M, DEL, 'result', 'k2', 'failure')]
+    expect(p, 'both finished: each its own outcome', seen(both)[:2], ([(EXP, 'success'), (DEL, 'failure')], 2))
+    began, ended, when = times(both, DEL)
+    expect(p, 'the opened deletion: its own beginning and result', (began is not None, ended, began != ended), (True, when, True))
+    expect(p, 'the opened expiry has no beginning of the deletion and not its result', times(both, EXP)[0::2] + (times(both, EXP)[1] in (None, times(both, EXP)[2]),), (None, times(both, EXP)[2], True))
+    # several results
+    tries = [one(50 * M, 'user.delete', 'intent', 'k3', person='kim'), *(one(a * M, 'user.delete', 'result', 'k3', 'failure', person='kim') for a in (40, 30, 20))]
+    last = one(10 * M, 'user.delete', 'result', 'k3', 'success', person='kim')
+    for order, rows in (('in order', tries + [last]), ('the newest first', [last] + tries[::-1])):
+        expect(p, f'three failed tries and a success, {order}: one change, a success', seen(rows), ([('user.delete', 'success')], 1, {'success': '1'}, {'Success': 1}, True))
+    expect(p, 'the newest delivered twice: still one', seen(tries + [last, copy.deepcopy(last)])[:3], ([('user.delete', 'success')], 1, {'success': '1'}))
+    expect(p, 'the filter "failure" does not bring a try back', (seen(tries + [last], {'auditOutcome': 'failure'})[0], seen(tries + [last], {'auditOutcome': 'success'})[0]), ([], [('user.delete', 'success')]))
+    expect(p, 'failures only so far: one change, a failure', seen(tries), ([('user.delete', 'failure')], 1, {'failure': '1'}, {'Failure': 1}, True))
+    other = [one(45 * M, 'user.delete', 'intent', 'k4', person='ada'), one(44 * M, 'user.delete', 'result', 'k4', 'failure', person='ada')]
+    expect(p, 'another person\'s change beside it keeps its own outcome', seen(tries + [last] + other)[:2], ([('user.delete', 'failure'), ('user.delete', 'success')], 2))
+    began, ended, when = times(tries + [last], 'user.delete')
+    expect(p, 'the opened change: the result\'s time is the newest one\'s', (began is not None, ended), (True, when))
+    # the rules taken out, one at a time
+    unpaired = staged_text('_audit.tpl', """'{{ include "audit.scope.identityAction" . }}', '{{ include "audit.scope.identity" . }}'\n{{- end }}""", """'{{ include "audit.scope.identityAction" . }}'\n{{- end }}""")
+    expect(p, 'CONTROL: without the controllers\' pairs a finished change is two rows, one of them "no result"', seen(done, chart=unpaired)[:2], ([(DEL, 'started'), (DEL, 'success')], 2))
+    by_id = staged_text('_audit.tpl', """concat({{ include "audit.attr.requestId" . }}, '|', LogAttributes['krateo.action']), {{ include""", """{{ include "audit.attr.requestId" . }}, {{ include""")
+    expect(p, 'CONTROL: by the id alone the unfinished deletion is settled by the expiry\'s result', seen(open_del, chart=by_id)[:2], ([(EXP, 'success')], 1))
+    every = staged_text('_audit.tpl', 's[i + 1].1 = x.1', '1 = 2')
+    expect(p, 'CONTROL: without "the newest counts" the filter "failure" finds a change that succeeded', seen(tries + [last], {'auditOutcome': 'failure'}, chart=every)[0], [('user.delete', 'failure')])
+    return p
+
+
+def check_what_two_runs_must_agree_on(c):
+    """The comparison with the recorded answers: how much the server read may differ, a figure, a row or a column may not."""
+    p = []
+    one = {'meta': [{'name': 'n'}], 'data': [{'n': '7'}], 'rows': 1, 'statistics': {'rows_read': 5, 'bytes_read': 366}}
+    for what, change, equal in (('as much read', {}, True), ('more read', {'statistics': {'rows_read': 7, 'bytes_read': 402}}, True), ('another figure', {'data': [{'n': '8'}]}, False),
+                                ('no row', {'data': [], 'rows': 0}, False), ('another number of rows', {'rows': 2}, False), ('another column', {'meta': [{'name': 'm'}]}, False)):
+        expect(p, f'two answers, {what}: equal', comparable(one) == comparable({**one, **change}), equal)
+    reads = [os.path.basename(f) for f in glob.glob(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'helm', '*', 'templates', '*')) if re.search(r'rows_read|bytes_read|\.statistics\b', open(f).read())]
+    expect(p, 'no page reads how much the server read', reads, [])
+    return p
+
+
+def check_bars_count_a_record_once(c):
+    """A record that is delivered twice, a minute before and a minute after the turn of a bar: one record, in the bar of its first delivery, and the bars add up to the total."""
+    p = []
+    M = 60 * 1000
+    turn = {'1h': 300, '24h': 3600, '7d': 86400, '30d': 86400}
+    RA = 'restaction.audit-records.yaml'
+    per_bar = staged_text(RA, "GROUP BY change_key, if(change_key != '', 0, toUnix", "GROUP BY change_key, if(change_key = 'x', 0, toUnix")
+
+    def bars(rows, rng, chart=c):
+        _, out, _ = records_all(chart, {'range': rng, 'auditSignins': 'all'}, ADMIN, ch=paired_ch(*rows))
+        held = {}
+        for x in out['trend']:
+            if x['v']:
+                held[x['t']] = held.get(x['t'], 0) + x['v']
+        return held, out['counts']['total']
+    for rng, size in turn.items():
+        start = NOW_MS // 1000 // size * size          # the newest bar begins here
+        ago = NOW_MS - start * 1000
+        before, after = ago + M, ago - M
+        label = (lambda t: time_label(t)) if rng == '1h' else (lambda t: t)
+        for what, one in (('a change with an id', lambda a: pair_rec(a, 'group.create', 'result', 'b1', 'success')),
+                          ('a record of the identity provider', lambda a: idp_rec(a, 'idp.signin', 'failure', 'r1', ev='ev-b1'))):
+            twice = [one(before), one(after)]
+            other = pair_rec(after, 'group.create', 'result', 'b2', 'success')
+            expect(p, f'{rng}, {what}, a minute before and after the turn: once, in the first bar', bars(twice, rng), ({label(start - size): 1}, 1))
+            expect(p, f'{rng}, {what}, and the newest first', bars(twice[::-1], rng), ({label(start - size): 1}, 1))
+            expect(p, f'{rng}, {what}, beside another record: the bars add up to the total', bars(twice + [other], rng), ({label(start - size): 1, label(start): 1}, 2))
+        plain = rec(before, 'team-a', 'j.doe', 'POST', 'githubrepos', 'a', 'success', 201), rec(after, 'team-a', 'j.doe', 'POST', 'githubrepos', 'a', 'success', 201), rec(after, 'team-a', 'j.doe', 'POST', 'githubrepos', 'a', 'success', 201)
+        expect(p, f'{rng}: records without an id are never one', bars(plain, rng), ({label(start - size): 1, label(start): 2}, 3))
+    begun = [pair_rec(3 * M, 'group.create', 'intent', 'b3'), pair_rec(6 * M, 'group.create', 'intent', 'b3')]
+    ch = paired_ch(*begun)
+    reqs, out, _ = records_all(c, {'range': '24h'}, ADMIN, ch=ch)
+    expect(p, 'a beginning with no result, written twice: once in the answer for the bars (the chart draws results only) and in the total',
+           ([(r['outcome'], int(r['n'])) for r in ch(reqs['trend'])['data']], out['counts']['total']), ([('started', 1)], 1))
+    a, b = idp_rec(6 * M, 'idp.signin', 'failure', 'r1', ev='ev-b1'), idp_rec(3 * M, 'idp.signin', 'failure', 'r1', ev='ev-b1')
+    expect(p, 'CONTROL: counted bar by bar the same record is two, and the total is one', [sum(bars([a, b], '24h', per_bar)[0].values()), bars([a, b], '24h', per_bar)[1]], [2, 1])
+    return p
+
+
+def check_the_servers_own_clock(c):
+    """The requests as the page writes them, `now()` and all, on a real server, with the records at the server's own time: nothing is refused, and each period holds what it holds on the fixed clock."""
+    p = []
+    for rng in ('1h', '24h', '7d', '30d'):
+        seen = []
+        for own in (False, True):
+            ch = FakeClickHouse(rows=AUDIT, traces=[])
+            ch.unrecorded, ch.own_clock = True, own
+            _, out, _ = records_all(c, {'range': rng}, ADMIN, ch=ch)
+            seen.append((len(out['rows']), out['counts']['total'], sum(x['v'] for x in out['trend'])))
+        expect(p, f'{rng}: rows, total and bars, on the server\'s clock and on the fixed one', seen[1], seen[0])
+        expect(p, f'{rng}: there is something to compare', seen[0][0] > 0, True)
+    return p
+
+
 def check_paired_records(c):
     p = []
     M = 60 * 1000
@@ -4673,8 +4973,8 @@ def check_paired_records(c):
     out = seen([pair_rec(20 * M, 'group.create', 'intent', 'r2')])
     expect(p, 'a lone intent: one row, started, counted once', (words(out), out['counts']['total']), ([('group.create', 'intent', 'started')], 1))
     tbl = table(c, out, {}, 'lone intent')
-    expect(p, 'a lone intent reads "Started, no result recorded" in the outcome cell, with its own time', (cells(tbl[0])['outcome']['stringValue'], cells(tbl[0])['time']['stringValue'] != ''),
-           ('Started, no result recorded', True))
+    expect(p, 'a lone intent reads "No result" in the outcome cell, with its own time', (cells(tbl[0])['outcome']['stringValue'], cells(tbl[0])['time']['stringValue'] != ''),
+           ('No result', True))
     expect(p, 'a lone intent is complete, not "incomplete"', out['counts']['unread'], 0)
 
     out = seen([pair_rec(19 * M, 'group.create', 'result', 'r3', 'success')])
@@ -4750,9 +5050,9 @@ def check_paired_records(c):
     expect(p, 'the drawer: both queries are bound to the id and narrowed like the list',
            (len(reqs), all('param_rid=d1' in r[1] for r in reqs if r[0] in ('moments', 'people'))), (len([r for r in reqs if r[0] in ('moments', 'people')]) + len([r for r in reqs if r[0] not in ('moments', 'people')]), True))
     reqs, o = detail(deletion(''), recPhase='intent', recOutcome='started')
-    expect(p, 'the drawer of a change with no result: the start, no result, said so',
-           ([f['value'] for f in o['facts'] if f['label'] in ('Result',)], [f['label'] for f in o['facts'] if f['label'] == 'Result recorded (UTC)'], o['reason']['code']),
-           (['None recorded'], [], 'outcome_started'))
+    expect(p, 'the drawer of a change with no result: the start, no result, said once',
+           ([f['value'] for f in o['facts'] if f['label'] in ('Outcome', 'Result')], [f['label'] for f in o['facts'] if f['label'] == 'Result recorded (UTC)'], o['reason']['code']),
+           (['Started, no result recorded'], [], 'outcome_started'))
     reqs, o = detail(deletion('unknown'), recOutcome='unknown')
     expect(p, 'the drawer of an unknown outcome explains it', (o['reason']['code'], 'check the object' in o['reason']['text']), ('outcome_unknown', True))
     reqs, o = detail(deletion('success'), recRid='bad id; DROP')
@@ -4793,8 +5093,7 @@ def check_trend(c):
         expect(p, f'{rng}: the other chart is empty', other['data'], [])
     _, out, _ = records_all(c, {'range': '24h'}, ADMIN)
     hour = {x['t']: x['v'] for x in out['trend'] if x['series'] == 'Success'}
-    # How many successes the current hour holds depends on the minute of the hour it is run in (the fixture was written for 10:04), so the expectation is read from the
-    # rows of the same read, an independent query: the successes dated at or after the start of the current hour. In the stand-in it is the one the fixture has.
+    # read from the rows of the same read, an independent query: the successes dated at or after the start of the current hour
     start = bucket_starts(3600, 24)[-1]
     expect(p, '24h: the current hour holds the newest success (and the successes of the rows dated in it)', hour[start],
            sum(1 for r in out['rows'] if r['outcome'] == 'success' and int(r['tsMs']) // 1000 >= start))
@@ -4816,7 +5115,7 @@ def check_side_charts(c):
     # the legend lists the outcomes that occur (checked with the outcomes page); here every one occurs, so each one's wording is seen
     expect(p, 'the donut\'s legend is worded by catalog messages, Other included',
            [(x['value'], x['labelKey']) for x in wd(c, 'PieChart', 'audit-outcomes', dict(out, byOutcome=[{'outcome': v, 'count': 1} for v in ('Success', 'Failure', 'Denied', 'Not known', 'Started', 'Other')]))['legendLabels']],
-           [('Success', 'app.audit.outcome.success'), ('Failure', 'app.audit.outcome.failure'), ('Denied', 'app.audit.outcome.denied'), ('Not known', 'app.audit.outcome.unknown'), ('Started', 'app.audit.outcome.started'), ('Other', 'app.audit.outcome.other')])
+           [('Success', 'app.audit.outcome.success'), ('Failure', 'app.audit.outcome.failure'), ('Denied', 'app.audit.outcome.denied'), ('Not known', 'app.audit.outcome.unknown'), ('Started', 'app.audit.outcome.started-short'), ('Other', 'app.audit.outcome.other')])
     expect(p, 'top users: bars against the first, a row filters to the user',
            [(x['label'], x['count'], x['percent'], x['href']) for x in wd(c, 'Listy', 'audit-top-users', out)['dataSource']],
            [('admin', '4', 100, '/audit?range=24h&auditUser=admin'), ('j.doe', '4', 100, '/audit?range=24h&auditUser=j.doe'),
@@ -4846,6 +5145,96 @@ def check_side_charts(c):
 
 
 QUOTE_AND_BACKSLASH = "it's\\a"
+
+
+def check_emergency_access_records(c):
+    """EMERGENCY ACCESS RECORDS. Only a reader of every namespace reads them, even one written in a namespace a team member may read. The person who took the step is named
+    (never the controller); the platform's own step and a step with no person are keyed in the chips AND in the top users panel; and another source's record that names an
+    affected person keeps its "person · object" name."""
+    p = []
+    act = {'kind': 'Grant', 'group': 'breakglass.krateo.io', 'scope': BREAKGLASS}
+    def emergency(n, action, **who):
+        r = rec(n * 60 * 1000, 'team-a', 'system:serviceaccount:krateo-system:break-glass-controller', 'PATCH', 'grants', f'grant-{n}', 'success', 200, action=action, **act)
+        del r['LogAttributes']['http.response.status_code']      # it is not an HTTP request
+        r['LogAttributes'].update({'krateo.audit.affected_user.name': 'anna.rossi', 'krateo.audit.grant.scope_name': 'view-orders', **{f'krateo.audit.{k.replace("__", ".")}': v for k, v in who.items()}})
+        return r
+    mine = [emergency(1, 'grant.approve', acted_by__name='marta.verdi'), emergency(2, 'grant.expire'), emergency(3, 'grant.revoke')]
+    rows = AUDIT + mine
+    _, out, _ = records_all(c, {}, ADMIN, ch=FakeClickHouse(rows=rows))
+    def objects(o, label):
+        drawn = [cells(r) for r in table(c, o, {}, label)]
+        return sorted(x['object']['stringValue'] for x in drawn if x['object']['stringValue'].endswith('view-orders'))
+    expect(p, 'an administrator reads all three, each named by the affected person and the right', objects(out, 'audit-records (emergency)'), ['anna.rossi · view-orders'] * 3)
+    _, member, _ = records_all(c, {}, TEAM_A, ch=FakeClickHouse(rows=rows))
+    expect(p, 'a member of the namespace reads none of them', [r['grantId'] for r in member['rows'] if r['scope'] == BREAKGLASS], [])
+    expect(p, 'CONTROL: the same member does read other records of the namespace', bool(member['rows']), True)
+    keys = {x['label']: x.get('labelKey') for x in out['topUsers']}
+    expect(p, 'top users: the platform and the unknown person are keyed', (keys.get('The platform'), keys.get('Not known'), 'system:serviceaccount:krateo-system:break-glass-controller' in keys),
+           ('app.audit.user.platform', 'app.audit.outcome.unknown', False))
+    # The file: who, which, where, from, until and what it allows, for emergency records only; every other row has no such cell.
+    def filed(row):
+        o = records_all(c, {}, ADMIN, ch=FakeClickHouse(rows=[row]))[1]
+        x = cells(tbi.resolved_widget(c, 'Table', 'audit-records', o, {}, 'audit-records (emergency file)')['spec']['widgetData']['dataSource'][0])
+        return [x.get(k, {}).get('stringValue') for k in ('emergencyFor', 'emergencyName', 'emergencyWhere', 'emergencyFrom', 'emergencyUntil', 'emergencyRight')]
+    period = {'grant__not_before': '2027-01-05T08:10:00Z', 'grant__expires_at': '2027-01-05T10:10:00Z'}
+    expect(p, 'the file, an approval in one namespace', filed(emergency(5, 'grant.approve', grant__scope='change', grant__target_namespace='team-a', **period)),
+           ['anna.rossi', 'view-orders', 'Namespace team-a', '2027-01-05 08:10:00', '2027-01-05 10:10:00', 'Can make changes'])
+    expect(p, 'the file, a refusal: it never had a period', filed(emergency(6, 'grant.deny', grant__scope='view')), ['anna.rossi', 'view-orders', 'The whole cluster', None, None, 'Read only'])
+    expect(p, 'the file, an approval that does not say', filed(emergency(7, 'grant.approve')), ['anna.rossi', 'view-orders'] + ['Not recorded'] * 4)
+    expect(p, 'the file, any other record: empty', filed(AUDIT[0]), [None] * 6)
+    # A refused request is a success of the refusal: a dash, never the word "none", and nothing is called missing. The page as it was says both.
+    def refused(chart):
+        rows = [emergency(4, 'grant.deny', acted_by__name='marta.verdi')]
+        _, o, _ = records_all(chart, {}, ADMIN, ch=FakeClickHouse(rows=rows))
+        wd_ = tbi.resolved_widget(chart, 'Table', 'audit-records', o, {}, 'audit-records (refused)')['spec']['widgetData']
+        x = cells(wd_['dataSource'][0])
+        ex = {k: x.get(v, {}).get('stringValue', '') for k, v in wd_['actions']['openDrawer'][0]['extras'].items()}
+        facts = {f['label']: f.get('value') for f in drawer(chart, ex)['facts']}
+        return x['outcome']['stringValue'], facts.get('Outcome'), 'Missing facts' in facts
+    expect(p, 'a refused request: a dash in the table and in the drawer, nothing missing', refused(c), ('—', '—', False))
+    # BOTH KINDS OF REFUSED REQUEST TOGETHER, beside an approved one: a dash, in the total, under no outcome, never incomplete.
+    def request(n, word, attr=''):
+        r = rec(n * 60 * 1000, 'krateo-system', 'marta.verdi', 'PUT', 'accessrequests', f'req-{n}', 'success', 200, group='identity.krateo.io', action='accessrequest.decision', scope=IDENT)
+        del r['LogAttributes']['http.response.status_code']
+        r['LogAttributes']['krateo.audit.affected_user.name'] = 'anna.rossi'
+        r['Body'] = f'access request {word}'
+        if attr:
+            r['LogAttributes']['krateo.audit.decision'] = attr
+        return r
+    both = [emergency(8, 'grant.deny', acted_by__name='marta.verdi'), request(9, 'rejected'), request(10, 'approved')]
+    ch = FakeClickHouse(rows=both)
+    def told(extras):
+        o = records_all(c, extras, ADMIN, ch=ch)[1]
+        return o, {cells(r)['action']['stringValue']: cells(r)['outcome']['stringValue'] for r in table(c, o, extras, 'audit-records (refusals)')}
+    o, seen = told({})
+    dash, ok = '—', 'success'
+    expect(p, 'both refusals show a dash, the approval its success', seen, {'Emergency access refused': dash, 'Request rejected': dash, 'Request approved': ok})
+    expect(p, 'the tiles: three records in all, one success, no failure, none denied', [x[1] for x in figures(o)][:4], ['3', '1', '0', '0'])
+    expect(p, 'the donut holds the approval alone', [(x['outcome'], str(x['count'])) for x in o['byOutcome']], [('Success', '1')])
+    expect(p, 'nothing is called incomplete', ([r['incomplete'] for r in o['rows']], [r['conforming'] for r in o['rows']], o['noteParams']['caveat']), ([''] * 3, [True] * 3, 'none'))
+    expect(p, 'the filter by success leaves both out', told({'auditOutcome': 'success'})[1], {'Request approved': ok})
+    chips = tbi.widget(c, 'Listy', 'audit-outcome-chips', 'dataSource', facets(c, {}, ADMIN, ch=ch)[1], {})
+    expect(p, 'the chips offer success once and no word for the refusals', [x['label'] for x in chips], ['All', 'Success'])
+    detail_ = {f['label']: f.get('value') for f in drawer(c, {'recTime': '2027-01-05 08:00:00', 'recUser': 'marta.verdi', 'recAction': 'Request rejected', 'recOutcome': 'none'})['facts']}
+    expect(p, 'the opened record: a dash', detail_['Outcome'], dash)
+    # The decision: the record's own attribute first, whatever the text says; the text alone on an older record; with neither the decision is not guessed, the action is
+    # "Request decided", the outcome is the record's own, and nothing fails.
+    def decided(*a):
+        out = records_all(c, {}, ADMIN, ch=FakeClickHouse(rows=[request(11, *a)]))[1]
+        x = cells(table(c, out, {}, 'audit-records (decision)')[0])
+        return (x['action']['stringValue'], x['action'].get('stringValueKey'), x['outcome']['stringValue'], x['decision']['stringValue'], out['noteParams']['caveat'], [t[1] for t in figures(out)][:2])
+    no = ('Request rejected', 'app.audit.action.request-rejected', dash, 'Rejected', 'none', ['1', '0'])
+    yes = ('Request approved', 'app.audit.action.request-approved', ok, 'Approved', 'none', ['1', '1'])
+    expect(p, 'the attribute alone, beside a text not known', (decided('turned down', 'rejected'), decided('let in', 'approved')), (no, yes))
+    expect(p, 'the attribute wins over a text that says otherwise', decided('approved', 'rejected'), no)
+    expect(p, 'the text alone', (decided('rejected'), decided('approved')), (no, yes))
+    expect(p, 'neither: request decided, the outcome as recorded, the decision not recorded, no error', decided('turned down'),
+           ('Request decided', 'app.audit.action.request-decided', ok, 'Not recorded', 'none', ['1', '1']))
+    texts = [n for n in sorted(os.listdir(os.path.join(CHART, 'templates'))) for line in open(os.path.join(CHART, 'templates', n), encoding='utf-8') if 'access request rejected' in line]
+    expect(p, 'the text of a rejection stands in one place', texts, ['_audit.tpl'])
+    expect(p, 'CONTROL: without the word for it the drawer says "none"', refused(with_file('restaction.audit-record.yaml', ', "none": "—"}[', '}['))[1], 'none')
+    expect(p, 'CONTROL: without it in the list of outcomes the drawer says a detail is missing', refused(with_file('restaction.audit-records.yaml', '"started", "none")) then empty', '"started")) then empty'))[2], True)
+    return p
 
 
 def check_search(c):
@@ -4907,7 +5296,7 @@ SEARCH_INJECTIONS = ["x' OR '1'='1", "') OR 1=1 --", "storefront' --", "\\' OR 1
 UNKNOWN_KNOWN = ['github.com/krateo-platformops/snowplow/audit', 'rest-dynamic-controller/audit', 'github.com/krateo-platformops/rest-dynamic-controller/audit',
                  'github.com/krateo-platformops/identity-lifecycle/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/action',
                  'github.com/krateo-platformops/access-review/audit', 'github.com/krateo-agentiko/agentgateway-policies/cert-replay-hop/audit', 'github.com/krateo-platformops/identity-lifecycle/audit/idp',
-                 'github.com/krateo-platformops/authn/audit',
+                 BREAKGLASS, 'github.com/krateo-platformops/authn/audit',
                  'github.com/krateo-platformops/authn/audit/controller', 'github.com/krateo-platformops/observability/gateway-audit',
                  'github.com/krateo-platformops/composition-dynamic-controller/audit', 'github.com/krateo-platformops/audit',
                  'github.com/krateo-platformops/core-provider/audit', 'github.com/krateo-platformops/oasgen-provider/audit', 'request']
@@ -4959,7 +5348,7 @@ def check_unknown_sources(c):
     expect(p, 'the panel: closed, the line is its title, the sources open under it, the closing sentence below',
            (coll['defaultActiveKey'], len(coll['items']), item['labelKey'], item['labelParams']['more'], len(item['dataSource']), item['footerKey'], item['footer']),
            ([], 1, 'app.audit.unknown.many', 2, 7, 'app.audit.unknown.detail-note-who', 'They aren’t in the list or in the totals. Ask a platform administrator to add each source to the Audit page.'))
-    expect(p, 'the opened part: name, number, first and last time', item['dataSource'][0], {'name': 'vendor/a/audit', 'detail': '3 · ' + at('2026-11-09 09:04:12')[:16] + ' – ' + at('2026-11-09 09:04:12')[:16]})
+    expect(p, 'the opened part: name, number, first and last time', item['dataSource'][0], {'name': 'vendor/a/audit', 'detail': '3 · ' + '2026-11-09 09:04:12'[:16] + ' – ' + '2026-11-09 09:04:12'[:16]})
     # 3. the range is followed
     reqs, out = unknown(c, {'range': '7d'}, rows=AUDIT + extra)
     expect(p, '7d: the request reads 7 days and the source of 30 hours ago appears', ([sql_of(pth) for _, pth in reqs], 'vendor/c/audit' in [s['name'] for s in out['sources']]),
@@ -4989,6 +5378,73 @@ def check_unknown_sources(c):
     step['dependsOn']['iterator'] = step['dependsOn']['iterator'].replace('| select(.all) ]', '| select(.all or (.acc | length) > 0) ]')
     reqs, _ = unknown(c, rows=AUDIT + extra, caller=TEAM_A, ra=loose)
     expect(p, 'CONTROL: without the gate a member of one namespace would trigger the read', len(reqs), 1)
+    return p
+
+
+def check_narrowed_on_a_real_server(c):
+    """Every way to narrow the page, on the platform's own table and as the page's login: no query is refused, and the list holds what the stand-in says it should. A real server only."""
+    p = []
+    def refusal(call):
+        try:
+            return '' if call() is not None else 'nothing'
+        except RuntimeError as exc:
+            return (re.findall(r'Code: \d+', str(exc)) or [str(exc)[:200]])[0]
+    who = lambda r: r['LogAttributes'].get('user.name', '')
+    for caller in (ADMIN, TEAM_A):
+        for case in ({'auditUser': 'j.doe'}, {'auditUser': '(none)'}, {'auditUser': 'nobody.here'}, {'auditOutcome': 'failure'}, {'auditUser': 'j.doe', 'auditOutcome': 'failure'},
+                     {'auditNamespace': 'team-a', 'auditUser': 'j.doe', 'auditOutcome': 'success'}, {'q': 'storefront'}, {'q': 'DOE', 'auditUser': 'j.doe'}, {'auditUser': 'j.doe', 'auditSignins': 'all'}):
+            ch = FakeClickHouse(rows=AUDIT, traces=[])
+            ch.unrecorded = True
+            got = {}
+            expect(p, f'{caller.name} {case}: the list, the figures and the charts are answered', refusal(lambda: got.update(out=records_all(c, case, caller, ch=ch)[1]) or got), '')
+            expect(p, f'{caller.name} {case}: the filter buttons are answered', refusal(lambda: facets(c, case, caller, ch=ch)), '')
+            if case == {'auditUser': 'j.doe'} and got:
+                day = [r for r in AUDIT if who(r) == 'j.doe' and r['ScopeName'] in (SNOW, RDC, IDENT) and NOW_MS - r['Timestamp'] < 24 * H and not r['LogAttributes'].get('krateo.action', '').endswith('.dryRun')
+                       and r['LogAttributes'].get('krateo.audit.dry_run') != 'true' and (caller is ADMIN or r['LogAttributes'].get('k8s.namespace.name') == 'team-a')]
+                expect(p, f'{caller.name}: the list by user holds that user\'s records', (len(got['out']['rows']), {r['user'] for r in got['out']['rows']}), (len(day), {'j.doe'}))
+    ch = FakeClickHouse(rows=AUDIT, traces=[])
+    ch.unrecorded = True
+    version = ch._run('SELECT version()').strip()
+    if version.startswith('26.10.3.'):      # the server this setting is for; on one that takes the query without it there is nothing to show
+        bare = copy.deepcopy(c.get('RESTAction', 'audit-records'))
+        for step in bare['spec']['api']:
+            step['path'] = step.get('path', '').replace(quote(SQL_SETTINGS, safe=''), '')
+        responses, _ = served(ch)
+        expect(p, 'CONTROL: without the setting this server refuses the list by user', refusal(lambda: resolve(bare, {'auditUser': 'j.doe'}, responses, ADMIN)), 'Code: 8')
+    return p
+
+
+def check_every_pair_of_filters_on_a_real_server(c):
+    """Every filter of the page and every combination of two, for both readers: a real server answers the list and the filter buttons, and the list of two filters is what the lists of each have in common.
+    The user filter with the page's own two values too: 'krateo:platform' (the platform ended an emergency access) and 'krateo:unknown' (nobody is named). A real server only."""
+    p = []
+    def emergency(minutes, action, attrs):
+        return rec(minutes * 60000, 'krateo-system', 'system:serviceaccount:krateo-system:break-glass', 'PATCH', 'grants', f'grant-{minutes}', 'success', 200, group='breakglass.krateo.io', action=action, scope=BREAKGLASS, extra=attrs)
+    rows = AUDIT + [emergency(7, 'grant.approve', {'krateo.audit.acted_by.name': 'j.doe'}), emergency(8, 'grant.expire', {}), emergency(9, 'grant.revoke', {'krateo.audit.acted_by.program': 'true'}), emergency(10, 'grant.request', {})]
+    filters = [('auditUser', v) for v in ('j.doe', '(none)', 'krateo:platform', 'krateo:unknown', 'nobody.here')] + [('auditOutcome', v) for v in ('success', 'failure', 'denied', 'unknown', 'started')] + [
+        ('auditNamespace', 'team-a'), ('auditNamespace', 'krateo-system'), ('auditKind', 'githubrepos'), ('auditName', 'storefront-web'), ('q', 'storefront'), ('q', 'DOE')]
+    for caller in (ADMIN, TEAM_A):
+        held = {}
+        def ask(case):
+            ch = FakeClickHouse(rows=rows, traces=[])
+            ch.unrecorded = True
+            try:
+                out = records_all(c, case, caller, ch=ch)[1]
+                facets(c, case, caller, ch=ch)
+            except RuntimeError as exc:
+                p.append(f'{caller.name} {case}: refused, {(re.findall(r"Code: [0-9]+", str(exc)) or [str(exc)[:200]])[0]}')
+                return None
+            return {json.dumps({k: v for k, v in r.items() if k != 'matched'}, sort_keys=True) for r in out['rows']}      # `matched` is the length of the whole list, the same on every row
+        for f in filters:
+            held[f] = ask(dict([f]))
+        for a, b in itertools.combinations(filters, 2):
+            if a[0] == b[0]:
+                continue
+            both = ask(dict([a, b]))
+            if None not in (both, held[a], held[b]):
+                expect(p, f'{caller.name} {dict([a, b])}: what both lists hold', len(both ^ (held[a] & held[b])), 0)
+        if caller is ADMIN:
+            expect(p, 'the platform\'s and the unnamed emergency records are found by their own values', [len(held[('auditUser', v)] or ()) for v in ('krateo:platform', 'krateo:unknown')], [2, 1])
     return p
 
 
@@ -5094,7 +5550,7 @@ def check_recent_user_labels(c):
         return [(r['user'], r['userLabel'], r['userLabelKey'], r['userLabelParams']) for r in out['rows']]
     expect(p, 'user is the record\'s own; the label, key and params ride beside it', rows(), want)
     swaps = (('def auditUserPam: type == "string" and startswith("krateo:pam:user:");', 'def auditUserPam: false;'),
-             ('def auditUserText: if auditUserPam then auditUserName + " (privileged access)" else . end;', 'def auditUserText: auditUserName;'))
+             ('def auditUserText: if auditUserPam then auditUserName + " (privileged access)" elif . == "krateo:platform" then "The platform" elif . == "krateo:unknown" then "Not known" else . end;', 'def auditUserText: auditUserName;'))
     text = ra['spec']['filter']
     for was, now in swaps:
         assert was in ra['spec']['filter'], 'the shared define is not in the rendered RESTAction'
@@ -5259,8 +5715,21 @@ def main():
          lambda: check_identity_table_to_drawer(c)),
         ('refusals of the groups service and an unknown one in words (portal#1058)', lambda: check_group_refusal_words(c)),
         ('the group service\'s own example records (audit v0.25.0), under the scope they carry', lambda: check_group_records_as_the_service_writes_them(c)),
+        ('a change to rights in the drawer: role, recipients and groups before and after, permissions, approval, decision; not recorded is said', lambda: check_rights_in_the_drawer(c)),
+        ('records of one instant and one name: the opened record is the row\'s own, and two that cannot be told apart are said', lambda: check_the_opened_record_is_the_row_s_own(c)),
+        ('a person\'s access ended and restored, and a refused read of people (audit v0.37.0\'s own examples): words, one row, who, why, and what is not a gap',
+         lambda: check_user_access_records(c)),
+        ('a controller\'s change: one row, its own result by id and action, the newest of several results, its own times', lambda: check_controller_changes(c)),
+        ('two runs of a request must agree on the answer, not on how much the server read for it', lambda: check_what_two_runs_must_agree_on(c)),
+        ('the bars count a record once: two deliveries on both sides of a full hour are one, in the bar of the first', lambda: check_bars_count_a_record_once(c)),
         ('paired records (portal#1058): one change is one row; intent, result, unknown, a deletion with people', lambda: check_paired_records(c)),
         ('A4 side charts: outcomes, top users, top namespaces, following the chips', lambda: check_side_charts(c)),
+        ('emergency access records: readers of every namespace only; the person, the platform and "not known" keyed; other sources keep "person · object"',
+         lambda: check_emergency_access_records(c)),
+        *([('the page\'s own requests on the server\'s own clock hold what they hold on the clock of these tests', lambda: check_the_servers_own_clock(c)),
+           ('every way to narrow the page is answered by a real server, with the platform\'s table and the page\'s login', lambda: check_narrowed_on_a_real_server(c)),
+           ('every filter and every pair of filters is answered by a real server, and a pair holds what both hold', lambda: check_every_pair_of_filters_on_a_real_server(c))]
+          if os.environ.get('AUDIT_TEST_CLICKHOUSE') and os.environ.get('AUDIT_TEST_ALL_REAL') else []),
         ('A4 search: the whole page follows ?q=, every route keeps it, nothing matching is said', lambda: check_search(c)),
         ('A4 search is a bound parameter: injections find nothing and break nothing', lambda: check_search_injection(c)),
         ('unknown sources: one line for an administrator, the excluded and the read scopes never named, a failed read said, nobody else asks', lambda: check_unknown_sources(c)),
@@ -5285,8 +5754,11 @@ def main():
         failed += bool(problems)
     total = len(checks)
     if RECORD:
-        json.dump({'meta': {'r_ms': SHIFT_MS - _whole_days(SHIFT_MS), 'bucket_now': BUCKET_NOW}, 'answers': {k: (v[0] if all(x == v[0] for x in v) else {'__sequence__': v}) for k, v in sorted(SEQUENCE.items())}}, open(ANSWERS_FILE, 'w'), separators=(',', ':'), sort_keys=True)
-        print(f'recorded the answers to {len(SEQUENCE)} requests of the real server ({sum(len(v) for v in SEQUENCE.values())} asks) in {ANSWERS_FILE}')
+        for prob in dict.fromkeys(REAL_MISMATCH):
+            print(f'        {prob}')
+        failed += bool(REAL_MISMATCH)
+        json.dump({'answers': dict(sorted(RECORDED.items()))}, open(ANSWERS_FILE, 'w'), separators=(',', ':'), sort_keys=True)
+        print(f'recorded the answers to {len(RECORDED)} requests of the real server in {ANSWERS_FILE}')
     elif os.environ.get('AUDIT_TEST_CLICKHOUSE') and os.environ.get('AUDIT_TEST_ALL_REAL'):
         # the recorded answers are what the plain run stands on: they must still be what the real server says, and each must still be asked for
         total += 1

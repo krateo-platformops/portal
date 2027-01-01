@@ -376,7 +376,7 @@ def main():
     floor = tuple(int(x) for x in meta['krateo.io/requires-frontend-crd'].replace('>=', '').strip().split('.'))
     check('the frontend-crd floor is at least 1.8.243 (the Steps item time; the Descriptions item valueKey/valueParams and the Alert descriptionParams); lines, foldAfter and note need only 1.8.184. The Descriptions lines field textKey/textParams: 1.8.243.', floor >= (1, 8, 243), True)
     check('the frontend-crd floor is 1.8.243 for the usage lines written by catalog key (Descriptions lines[].textKey and textParams), with its reason', ('1.8.243' in meta['krateo.io/requires-frontend-crd-reason'], tuple(int(x) for x in meta['krateo.io/requires-frontend'].replace('>=', '').strip().split('.')) >= (1, 8, 243)), (True, True))
-    check('the render-service floor is 0.7.0 (it is the first to return values and annotations)', meta['krateo.io/requires-blueprint-render-service'], '>= 0.7.0')
+    check('the render-service floor is 0.11.0 (0.7.0 is the first to return values and annotations, 0.11.0 the first to return plural and crds)', meta['krateo.io/requires-blueprint-render-service'], '>= 0.11.0')
 
     for f in failures:
         print('FAIL', f)
@@ -405,7 +405,7 @@ MUTATIONS = {
     'Register: a refusal still offers Register': ('templates/_onboard-state.tpl', '       elif $refuse != null then "failed"\n', ''),
     'Register: chart.usage not written to the record': ('templates/form.blueprint-register-form.yaml', '(if (.pin.usage // "") != "" then { "chart.usage": .pin.usage } else {} end)', '{}'),
     'Register: chart.metering not written to the record': ('templates/form.blueprint-register-form.yaml', '(if (.pin.metering // "") != "" then { "chart.metering": .pin.metering } else {} end)', '{}'),
-    'Register: the render-service floor left at 0.6.0': ('Chart.yaml', 'krateo.io/requires-blueprint-render-service: ">= 0.7.0"', 'krateo.io/requires-blueprint-render-service: ">= 0.6.0"'),
+    'Register: the render-service floor left at 0.6.0': ('Chart.yaml', 'krateo.io/requires-blueprint-render-service: ">= 0.11.0"', 'krateo.io/requires-blueprint-render-service: ">= 0.6.0"'),
     'unsorted usage row (the shown meters reversed)': ('templates/_onboard-state.tpl', 'shown: [ $ul[0:5][] | usageLine ]', 'shown: [ ($ul | reverse)[0:5][] | usageLine ]'),
     'unsorted Usage row on the card (the lines reversed)': ('templates/_onboard-state.tpl', 'lines: [ $ul[] | . as $m', 'lines: [ ($ul | reverse)[] | . as $m'),
     'the Usage row loses its fold (foldAfter dropped)': ('templates/descriptions.blueprint-approve-facts.yaml', ', foldAfter: 5 }', ' }'),

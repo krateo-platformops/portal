@@ -83,6 +83,8 @@ def check_defs(snap, verdicts, paused):
             out.append(f'Ready/{reason} has two statuses with verdicts {want[reason]} / {(status, verdict)}: '
                        'cdReadyVerdict is keyed by reason alone and cannot express it')
         want[reason] = (status, verdict)
+    # The reasons recognised ahead of the published list (gen-reason-defs.py CD_READY_AHEAD; the generator refuses one the list has).
+    want.update({r: ('False', v) for r, v in gen.CD_READY_AHEAD.items()})
     have = {r: v for r, v in verdicts.items()}
     if set(have) != set(want):
         out.append(f'cdReadyVerdict keys {sorted(have)} != the table\'s Ready reasons {sorted(want)}')
@@ -169,7 +171,8 @@ def check_cards(program, snap):
     for (c, reason, status), verdict in sorted(snap.items()):
         if c != 'Ready':
             continue
-        want = STATE_OF.get(verdict)
+        # The Ready reason Deleting is a state of its own (test-blueprint-being-deleted.py).
+        want = 'deleting' if reason == 'Deleting' else STATE_OF.get(verdict)
         if reason in PAUSE_REASONS:  # a Ready reason that is the pause reads paused whatever Synced says
             cases.append((f'Ready={status}/{reason}, verdict {verdict}', [cond('Ready', status, reason, 'msg'), SYNCED_OK],
                           'paused', None, 'Paused'))

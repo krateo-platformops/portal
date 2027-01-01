@@ -399,7 +399,7 @@ def check_detail_reads_and_shape(chart):
         {'username': 'bo', 'displayName': '', 'atNextSignIn': 'stays', 'removable': True},
         {'username': 'cy', 'displayName': 'Cy', 'atNextSignIn': 'stays', 'removable': False}], 'next': 'n', 'total': 14},
         all=listing(GROUPS))
-    expect(f, 'three reads of the service, the group first, then the three Roles Give access would find, then the three of Take access away (the role bindings, the right to delete them and Roles in the namespace of the one row)', [d[0] for d in dialled], ['group', 'people', 'all', 'accessRoles', 'accessRoles', 'accessRoles', 'grantBindings', 'mayDeleteBindings', 'mayDeleteRoles'])
+    expect(f, 'three reads of the service, the group first, then the Roles the portal made for grants, then the three of Take access away (the role bindings, the right to delete them and Roles in the namespace of the one row)', [d[0] for d in dialled], ['group', 'people', 'all', 'accessRoles', 'grantBindings', 'mayDeleteBindings', 'mayDeleteRoles'])
     expect(f, 'the group path is its id', dialled[0][1], '/identity/v1/groups/g-orders')
     expect(f, 'the people path', dialled[1][1], '/identity/v1/groups/g-orders/people?limit=100')
     expect(f, 'the name is the real name', out['group']['name'], '/projects/orders-team')
@@ -529,7 +529,7 @@ def check_detail_malformed_id_dials_nothing(chart):
         out, dialled = resolve(chart, 'groups-detail', {'group': full_group()}, {'id': bad})
         expect(f, f'id {bad!r:.20} dials nothing', dialled, [])
     _, ok = resolve(chart, 'groups-detail', {'group': full_group()}, {'id': 'a1B2-c3d4-e'})
-    expect(f, 'control: an id the service accepts (letters, digits, hyphens, at most 64) dials the three reads, the three Role names and the three of Take access away', len(ok), 9)
+    expect(f, 'control: an id the service accepts (letters, digits, hyphens, at most 64) dials the three reads, the one of the Roles and the three of Take access away', len(ok), 7)
     _, none = resolve(chart, 'groups-detail', {}, {})
     expect(f, 'no id at all dials nothing', none, [])
     return f
@@ -626,7 +626,7 @@ def check_give_access_is_for_this_group_only(chart):
     expect(f, 'presets', schema['properties']['preset']['enum'], ['viewer', 'operator', 'editor'])
     ops = form['actions']['rest'][0]['ops']
     name = out['group']['accessName']
-    expect(f, 'names are DNS-safe, at most 63', bool(re.fullmatch(r'krateo-access-[a-z0-9]([a-z0-9-]*[a-z0-9])?', name)) and len(name) <= 63, True)
+    expect(f, 'names are DNS-safe, at most 63', bool(re.fullmatch(r'krateo-grant-group-[a-z0-9-]*[a-z0-9]', name)) and len(name) <= 63, True)
     RN = {'name': 'metadata.name', 'value': '${ "' + name + '-" + .json.preset }'}
     expect(f, 'four writes: the Role three ways (as is, different, unreadable) and the RoleBinding', [o['resourceRefId'] for o in ops], ['create-role', 'create-role-different', 'create-role-unreadable', 'create-rolebinding'])
     expect(f, 'the RoleBinding has the group name; every Role and the roleRef take it with -<preset>, written at submit from the form',
@@ -634,15 +634,16 @@ def check_give_access_is_for_this_group_only(chart):
            ([RN] * 3, name, {'name': 'roleRef.name', 'value': '${ "' + name + '-" + .json.preset }'}))
     expect(f, 'only the Role "as is" counts a 409 as done; the others and the binding never do', [o.get('okStatuses') for o in ops], [['409'], None, None, None])
     expect(f, 'the subject is the group, by its exact real name', ops[3]['payload']['subjects'], [{'apiGroup': 'rbac.authorization.k8s.io', 'kind': 'Group', 'name': '/projects/orders-team'}])
-    expect(f, 'all four objects carry valid labels', [o['payload']['metadata']['labels'] for o in ops], [{'krateo.io/managed-by': 'portal-access', 'krateo.io/subject-kind': 'Group'}] * 4)
+    expect(f, 'all four objects carry valid labels', [o['payload']['metadata']['labels'] for o in ops], [{'krateo.io/managed-by': 'portal-access', 'krateo.io/subject-kind': 'Group', 'krateo.io/subject': out['group']['accessLabels']['krateo.io/subject']}] * 4)
+    expect(f, 'all four say in full whom they are for', [o['payload']['metadata']['annotations'] for o in ops], [{'krateo.io/subject-kind': 'Group', 'krateo.io/subject-name': '/projects/orders-team'}] * 4)
     expect(f, 'only the namespace and the rules come from the form', [[o['name'] for o in op['payloadToOverride']] for op in ops], [['metadata.namespace', 'rules', 'metadata.name']] * 3 + [['metadata.namespace', 'roleRef.name']])
     # names: no collision between names that differ only in punctuation, no leading hyphen
     a, _ = detail(chart, gid='ida111111', group=dict(full_group(), id='ida111111', name='/a/b'))
     b, _ = detail(chart, gid='idb222222', group=dict(full_group(), id='idb222222', name='/a-b'))
     expect(f, 'two groups differing only in punctuation get different names', a['group']['accessName'] != b['group']['accessName'], True)
-    expect(f, 'no leading slash survives into the name', a['group']['accessName'], 'krateo-access-a-b-ida11111')
+    expect(f, 'no leading slash survives into the name', a['group']['accessName'].startswith('krateo-grant-group-a-b-'), True)
     long = detail(chart, gid='idc333333', group=dict(full_group(), id='idc333333', name='/' + '/'.join(['segment-' + str(i) for i in range(12)])))[0]['group']['accessName']
-    expect(f, 'a long name is cut to a valid one', bool(re.fullmatch(r'krateo-access-[a-z0-9-]+', long)) and len(long) <= 63 and not long.endswith('-'), True)
+    expect(f, 'a long name is cut to a valid one', bool(re.fullmatch(r'krateo-grant-group-[a-z0-9-]+', long)) and len(long + '-operator') <= 63 and not long.endswith('-'), True)
     conf = form['actions']['rest'][0]['confirmation']
     expect(f, 'the confirmation names the group and says when it counts', (conf['titleParams'], conf['alert']['messageKey']), ({'name': '/projects/orders-team'}, 'app.groups.group-access.confirm-when'))
     # the refusals: which right is missing
@@ -657,7 +658,7 @@ def check_give_access_is_for_this_group_only(chart):
     rb = 'rolebindings.rbac.authorization.k8s.io is forbidden: User \"u\" cannot create resource \"rolebindings\" in API group \"rbac.authorization.k8s.io\" in the namespace \"orders\"'
     ro = 'roles.rbac.authorization.k8s.io is forbidden: User \"u\" cannot create resource \"roles\" in API group \"rbac.authorization.k8s.io\" in the namespace \"orders\"'
     expect(f, '403 on role bindings says so', pick(403, rb), 'app.groups.group-access.denied-rolebindings')
-    expect(f, '403 on roles says so', pick(403, ro), 'app.groups.group-access.denied-roles')
+    expect(f, '403 on roles says so', pick(403, ro), 'app.groups.group-access.refused-role')
     expect(f, '403 otherwise is general', pick(403, 'forbidden'), 'app.groups.group-access.denied')
     expect(f, '404 is a namespace that does not exist', pick(404, ''), 'app.groups.group-access.no-namespace')
     expect(f, '409 is a repeat', pick(409, ''), 'app.groups.group-access.exists')
@@ -835,7 +836,7 @@ def check_create_and_describe(chart):
 
 
 def check_a_leftover_role_is_compared_before_it_is_reused(chart):
-    """Give access reuses a Role of its name only when the Role holds exactly the level's rules. The page reads the Roles of the exact names the form gives (as the
+    """Give access reuses a Role of its name only when the Role holds exactly the level's rules. The page reads the Roles the portal made for grants (as the
     caller) and the form chooses, by namespace and level, between reusing (409 counts as done), refusing as different and refusing as unreadable. A Role with one verb
     too many must turn this red if the comparison is taken out; the control below is the same Role with the right verbs."""
     f = []
@@ -845,15 +846,15 @@ def check_a_leftover_role_is_compared_before_it_is_reused(chart):
     rules_expr = [o for o in form0['actions']['rest'][0]['ops'][0]['payloadToOverride'] if o['name'] == 'rules'][0]['value'][2:-1]
     rules = {p: tbi.jq(rules_expr, {'json': {'preset': p}}) for p in ('viewer', 'operator', 'editor')}
     expect(f, 'the three levels have three different sets of rules', len({json.dumps(v, sort_keys=True) for v in rules.values()}), 3)
-    expect(f, 'the page dials the three exact names, once each, as the caller', sorted(p for n, p in dialled if n == 'accessRoles'),
-           sorted('/apis/rbac.authorization.k8s.io/v1/roles?fieldSelector=metadata.name%3D' + name + '-' + p for p in ('viewer', 'operator', 'editor')))
+    expect(f, 'the page reads the Roles the portal made for grants, once, as the caller', sorted(p for n, p in dialled if n == 'accessRoles'),
+           ['/apis/rbac.authorization.k8s.io/v1/roles?labelSelector=krateo.io%2Fmanaged-by%3Dportal-access'])
     expect(f, 'no group id, nothing dialled', [p for n, p in resolve(chart, 'groups-detail', {'group': dict(full_group(), id='')}, {'id': 'g-orders'})[1] if n == 'accessRoles'], [])
 
     def role(ns, preset, rl):
         return {'metadata': {'name': name + '-' + preset, 'namespace': ns}, 'rules': rl}
 
     def answer(*existing):
-        return lambda path: {'items': [r for r in existing if path.endswith('%3D' + r['metadata']['name'])]}
+        return lambda path: {'items': list(existing)}
 
     def verdict(out, ns, preset):
         form = tbi.resolved_widget(chart, 'Form', 'group-give-access', out, ID, f'give-access-{ns}-{preset}')['spec']['widgetData']
@@ -998,7 +999,7 @@ def check_give_access_per_row(chart):
     d, _ = detail(chart, group=full_group(change=False))
     expect(f, 'the group page button stays on, whatever can.change says', wd(chart, 'Button', 'group-give-access', d, ID, 'group-give-access-ro').get('disabled', False), False)
     form = chart.get('Form', 'group-give-access')['spec']['widgetData']['actions']['rest'][0]['errorMessageCases']
-    denied = [c for c in form if c['key'].startswith('app.groups.group-access.denied') or c['key'].endswith('no-namespace') or c['key'].endswith('exists') or c['key'].endswith('role-left-over')]
+    denied = [c for c in form if c['key'].startswith('app.groups.group-access.denied') or c['key'].endswith('refused-role') or c['key'].endswith('no-namespace') or c['key'].endswith('exists') or c['key'].endswith('role-left-over')]
     expect(f, 'the refusal sentences are given the namespace, so a 403 names the missing right and the namespace', all(c.get('params', {}).get('namespace') for c in denied) and len(denied) == 5, True)
     return f
 
@@ -1044,7 +1045,7 @@ def check_presets_are_one_definition_with_settings_page(chart):
 
 def check_reads_are_as_the_caller_and_only_the_service(chart):
     """Every read of the groups is the service's, with the person's own token. ONE other read exists, named: the Roles Give access would find (groups-detail/accessRoles),
-    by their exact names, as the caller (no endpoint: the person's own right; no token of the chart's, no Secret). The three stages of Take access away are the other exception and have their own check."""
+    by the portal's label, as the caller (no endpoint: the person's own right; no token of the chart's, no Secret). The three stages of Take access away are the other exception and have their own check."""
     f = []
     OTHER = ('groups-detail', 'accessRoles')
     TAKE_AWAY = {('groups-detail', 'grantBindings'), ('groups-detail', 'mayDeleteBindings'), ('groups-detail', 'mayDeleteRoles')}   # checked by check_take_access_away
@@ -1058,9 +1059,9 @@ def check_reads_are_as_the_caller_and_only_the_service(chart):
             expect(f, f'{name}/{step["name"]} is a read', step.get('verb'), 'GET')
             expect(f, f'{name}/{step["name"]} has no userAccessFilter (the service decides)', 'userAccessFilter' in step, False)
     ar = [st for st in chart.get('RESTAction', 'groups-detail')['spec']['api'] if st['name'] == 'accessRoles'][0]
-    expect(f, 'accessRoles reads Roles, GET only, by an exact name, as the caller (no endpointRef, no exportJwt of the chart\'s)',
-           (ar.get('verb'), 'endpointRef' in ar, ar['path'].startswith('${ "/apis/rbac.authorization.k8s.io/v1/roles?fieldSelector=metadata.name%3D" + .name }'), 'userAccessFilter' in ar), ('GET', False, True, False))
-    text = repr([[st.get('path', '') for st in d['spec']['api'] if (d['metadata']['name'], st['name']) != OTHER and (d['metadata']['name'], st['name']) not in TAKE_AWAY] for d in chart.docs if d.get('kind') == 'RESTAction'])   # what each stage DIALS (a link text in a filter is not a read)
+    expect(f, 'accessRoles reads Roles, GET only, by the portal\'s label, as the caller (no endpointRef, no exportJwt of the chart\'s)',
+           (ar.get('verb'), 'endpointRef' in ar, ar['path'] == '/apis/rbac.authorization.k8s.io/v1/roles?labelSelector=krateo.io%2Fmanaged-by%3Dportal-access', 'userAccessFilter' in ar), ('GET', False, True, False))
+    text = repr([[st.get('path', '') for st in d['spec']['api'] if (d['metadata']['name'], st['name']) != OTHER and (d['metadata']['name'], st['name']) not in TAKE_AWAY] for d in chart.docs if d.get('kind') == 'RESTAction' and d['metadata']['name'] != 'group-grant-held'])   # group-grant-held is read as Give access is pressed (test-access-subject.py); what each stage DIALS (a link text in a filter is not a read)
     for bad in ('rolebindings', 'secrets', '/api/v1', 'rbac.authorization'):
         expect(f, f'no other read of {bad}', bad in text.lower(), False)
     # control: the check does see a read of a role binding when one is there
@@ -1106,9 +1107,24 @@ def check_take_access_away(chart):
     bound = [{'kind': 'RoleBinding', 'name': n, 'namespace': ns} for n, ns in ((own, 'shop'), (own2, 'staging'), (outside, 'billing'), (prod, 'prod'))] + [{'kind': 'ClusterRoleBinding', 'name': 'orders-viewers', 'namespace': ''}]
     items = [rb(own, 'shop', own), rb(own2, 'staging', own2), rb(outside, 'billing', 'orders-reader', managed=False), rb(prod, 'prod', prod)]
     ok = {'shop': True, 'staging': True, 'billing': True, 'prod': False}
+    # the Roles of the grants, each with the rules of a level: the rules tell the level, never the name (`own` is called viewer and holds the editor's rules)
+    form0 = tbi.resolved_widget(chart, 'Form', 'group-give-access', detail(chart, group=full_group())[0], ID, 'take-access-rules')['spec']['widgetData']
+    rules_expr = [o for o in form0['actions']['rest'][0]['ops'][0]['payloadToOverride'] if o['name'] == 'rules'][0]['value'][2:-1]
+    held = lambda name, ns, preset: {'metadata': {'name': name, 'namespace': ns}, 'rules': tbi.jq(rules_expr, {'json': {'preset': preset}})}  # noqa: E731
     r, _ = rows(bound, raw(items), ok, ok)
+    expect(f, 'a Role that was not read has no level: the row says so', [(r[n]['grant'], r[n]['level'], r[n]['titleKey'], r[n]['title']) for n in (own, own2)],
+           [('own', 'unread', 'app.groups.group-bound.own-title-unread', 'Access in ' + ns + ' · level not read') for ns in ('shop', 'staging')])
+    r, _ = rows(bound, raw([rb(own, 'shop', own, groups=[G, '/other'])] + items[1:]), ok, ok)
+    expect(f, 'a role binding for this group and another one is not this group\'s to take away', (r[own]['grant'], r[own]['removeBlocked']), ('outside', 'true'))
+    changed = held(own, 'shop', 'editor')   # as Change on the Access page writes it: without the rule for audit records
+    changed['rules'] = [x for x in changed['rules'] if x['apiGroups'] != ['audit.krateo.io']]
+    more = held(own2, 'staging', 'viewer')
+    more['rules'] = more['rules'] + [{'apiGroups': ['apps'], 'resources': ['deployments'], 'verbs': ['get']}]
+    r, _ = rows(bound, raw(items), ok, ok, accessRoles={'items': [changed, more]})
+    expect(f, 'a level changed on the Access page is told too; a Role that holds something more has no level of these', (len(changed['rules']), r[own]['level'], r[own2]['level']), (1, 'editor', ''))
+    r, _ = rows(bound, raw(items), ok, ok, accessRoles={'items': [held(own, 'shop', 'editor'), held(own2, 'staging', 'operator')]})
     expect(f, 'what the portal made is its own, with the live names and the level', [(r[n]['grant'], r[n]['bindingName'], r[n]['roleName'], r[n]['level'], r[n]['removeBlocked']) for n in (own, own2)],
-           [('own', own, own, 'viewer', 'false'), ('own', own2, own2, 'editor', 'false')])
+           [('own', own, own, 'editor', 'false'), ('own', own2, own2, 'operator', 'false')])
     expect(f, 'a binding the portal did not make is outside, greyed, with its reason', (r[outside]['grant'], r[outside]['removeBlocked'], r[outside]['removeReasonKey'], r[outside]['bindingName']), ('outside', 'true', 'app.groups.group-bound.remove-outside', ''))
     expect(f, 'a cluster role binding is always outside', (r['orders-viewers']['grant'], r['orders-viewers']['removeBlocked']), ('outside', 'true'))
     expect(f, 'no right to delete in the namespace greys it with that reason and the namespace', (r[prod]['grant'], r[prod]['removeBlocked'], r[prod]['removeReasonKey'], r[prod]['removeReasonParams']), ('own', 'true', 'app.groups.group-bound.remove-denied', {'namespace': 'prod'}))

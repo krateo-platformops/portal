@@ -34,30 +34,32 @@ spec:
       hideOnSinglePage: true
     exportable: true
     rowClickActionId: view-record
-    # The bounded columns (time, action, namespace, outcome, trace) are as wide as their widest cell and header in the viewer's language
-    # (`sizeToContent`); the free-text ones (user, resource, name) wrap, so every cell reads whole; each keeps a floor (`minWidth`) so a narrow card or a phone scrolls the table sideways instead of breaking a word letter by letter.
+    # The outcome, a pill, is as wide as its widest one in the viewer's language (`sizeToContent`). Every other column wraps, so a long action name takes a second
+    # line instead of pushing the trace out of view; each keeps a floor (`minWidth`), and together the floors fit the page at 1240.
     columns:
     - valueKey: time
       title: Time
       titleKey: app.audit.table.column-time-zoned
       timeZoneToggle: true
       minWidth: 150
-      sizeToContent: true
+      # On a phone the other columns fold under this one, and a long id among them breaks inside the cell instead of widening it.
+      wrap: true
     - valueKey: user
       title: User
       titleKey: app.audit.table.column-user
-      minWidth: 120
+      minWidth: 110
       wrap: true
       stackBelow: 640
     - valueKey: action
       title: Action
       titleKey: app.audit.table.column-action
-      sizeToContent: true
+      minWidth: 100
+      wrap: true
       stackBelow: 640
     - valueKey: object
       title: Object
       titleKey: app.audit.table.column-object
-      minWidth: 190
+      minWidth: 170
       wrap: true
       # The screen folds the resource under the name; the file an auditor takes away carries each as a column of its own (the two below), in the order it always had.
       notExported: true
@@ -73,7 +75,8 @@ spec:
     - valueKey: namespace
       title: Namespace
       titleKey: app.audit.table.column-namespace
-      sizeToContent: true
+      minWidth: 105
+      wrap: true
       stackBelow: 640
     - valueKey: outcome
       title: Outcome
@@ -83,16 +86,80 @@ spec:
     - valueKey: trace
       title: Trace
       titleKey: app.audit.table.column-trace
-      minWidth: 110
-      sizeToContent: true
+      minWidth: 105
+      wrap: true
       stackBelow: 640
+    - valueKey: role
+      title: Role
+      titleKey: app.audit.table.column-role
+      exportOnly: true
+    - valueKey: recipients
+      title: Recipients
+      titleKey: app.audit.table.column-recipients
+      exportOnly: true
+    - valueKey: recipientsBefore
+      title: Recipients before
+      titleKey: app.audit.table.column-recipients-before
+      exportOnly: true
+    - valueKey: permissionsAdded
+      title: Permissions added
+      titleKey: app.audit.table.column-permissions-added
+      exportOnly: true
+    - valueKey: permissionsRemoved
+      title: Permissions removed
+      titleKey: app.audit.table.column-permissions-removed
+      exportOnly: true
+    - valueKey: basis
+      title: Role and permissions as
+      titleKey: app.audit.table.column-basis
+      exportOnly: true
+    - valueKey: approval
+      title: Approval
+      titleKey: app.audit.table.column-approval
+      exportOnly: true
+    - valueKey: decision
+      title: Account request
+      titleKey: app.audit.table.column-decision
+      exportOnly: true
+    - valueKey: groups
+      title: Groups
+      titleKey: app.audit.table.column-groups
+      exportOnly: true
+    - valueKey: groupsBefore
+      title: Groups before
+      titleKey: app.audit.table.column-groups-before
+      exportOnly: true
+    - valueKey: emergencyFor
+      title: Access for
+      titleKey: app.audit.drawer.field-grant-for
+      exportOnly: true
+    - valueKey: emergencyName
+      title: Emergency access
+      titleKey: app.audit.drawer.field-grant-name
+      exportOnly: true
+    - valueKey: emergencyWhere
+      title: Where
+      titleKey: app.audit.drawer.field-grant-where
+      exportOnly: true
+    - valueKey: emergencyFrom
+      title: From (UTC)
+      titleKey: app.audit.drawer.field-grant-from
+      exportOnly: true
+    - valueKey: emergencyUntil
+      title: Until (UTC)
+      titleKey: app.audit.drawer.field-grant-until
+      exportOnly: true
+    - valueKey: emergencyRight
+      title: Emergency access level
+      titleKey: app.audit.table.column-emergency-level
+      exportOnly: true
     dataSource: []
     actions:
       openDrawer:
       {{- include "audit.record.action.titled" . | nindent 6 }}
   widgetDataTemplate:
   - forPath: dataSource
-    expression: '${ {{ include "audit.user" . }} {{ include "audit.format" . }} [ (.rows // [])[] | auditOutcomeTag as $oc | [ {valueKey:"time",kind:"jsonSchemaType",type:"string",stringValue:(.tsMs | auditIso),format:"moment"}, ({valueKey:"user",kind:"jsonSchemaType",type:"string",stringValue:(.user | auditUserText | dash)} + (.user as $u | if ($u | auditUserPam) then {stringValueKey:($u | auditUserKey),stringValueParams:($u | auditUserParams)} else {} end)), ({valueKey:"action",kind:"jsonSchemaType",type:"string",stringValue:auditAction} + (auditActionKey as $ak | if $ak == "" then {} else {stringValueKey:$ak} end)), ({valueKey:"object",kind:"jsonSchemaType",type:"string"} + (if auditTarget == "" and (.mgroup // "") != "" then ({stringValue:("Group " + .mgroup), stringValueKey:"app.audit.table.name-group-only", stringValueParams:{group:.mgroup}} + (if auditResource == "—" then {} else {secondaryText:auditResource} end) + (auditResKey as $rk | if $rk == "" then {} else {secondaryTextKey:$rk,secondaryTextParams:auditResParams} end)) elif auditTarget != "" then ({stringValue:(auditTarget | dash)} + (if (.mgroup // "") != "" then {stringValue:((auditTarget | dash) + ", group " + .mgroup), stringValueKey:"app.audit.table.name-in-group", stringValueParams:{name:(auditTarget | dash), group:.mgroup}} else {} end) + (if auditResource == "—" then {} else {secondaryText:auditResource} end) + (auditResKey as $rk | if $rk == "" then {} else {secondaryTextKey:$rk,secondaryTextParams:auditResParams} end)) else ({stringValue:auditResource} + (auditResKey as $rk | if $rk == "" then {} else {stringValueKey:$rk,stringValueParams:auditResParams} end)) end)), ({valueKey:"resource",kind:"jsonSchemaType",type:"string",stringValue:auditResource} + (auditResKey as $rk | if $rk == "" then {} else {stringValueKey:$rk,stringValueParams:auditResParams} end)), ({valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(auditTarget | dash)} + (if (.mgroup // "") != "" and auditTarget == "" then {stringValue:("Group " + .mgroup), stringValueKey:"app.audit.table.name-group-only", stringValueParams:{group:.mgroup}} elif (.mgroup // "") != "" then {stringValue:((auditTarget | dash) + ", group " + .mgroup), stringValueKey:"app.audit.table.name-in-group", stringValueParams:{name:(auditTarget | dash), group:.mgroup}} else {} end)), {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace | dash)}, ({valueKey:"outcome",kind:"tag",stringValue:$oc.label,color:$oc.color} + (auditOutcomeKey as $ok | if $ok == "" then {} else {stringValueKey:$ok,stringValueParams:auditOutcomeParams} end)), {valueKey:"trace",kind:"jsonSchemaType",type:"string",stringValue:auditTrace,stringValueKey:auditTraceKey} ] + (auditRecordFields | del(.action, .resource, .namespace) | to_entries | map({valueKey: .key, kind: "jsonSchemaType", type: "string", stringValue: .value})) + ((auditRes.base | split(" · ") | .[0] // "") as $w | if $w == "" then [] else [{valueKey: "resourceWord", kind: "jsonSchemaType", type: "string", stringValue: $w}] end) ] }'
+    expression: '${ {{ include "audit.user" . }} {{ include "audit.format" . }} [ (.rows // [])[] | auditOutcomeTag as $oc | [ {valueKey:"time",kind:"jsonSchemaType",type:"string",stringValue:(.tsMs | auditIso),format:"moment"}, ({valueKey:"user",kind:"jsonSchemaType",type:"string",stringValue:(.user | auditUserText | dash)} + (.user as $u | if ($u | auditUserKey) != "" then {stringValueKey:($u | auditUserKey),stringValueParams:($u | auditUserParams)} else {} end)), ({valueKey:"action",kind:"jsonSchemaType",type:"string",stringValue:auditAction} + (auditActionKey as $ak | if $ak == "" then {} else {stringValueKey:$ak} end)), ({valueKey:"object",kind:"jsonSchemaType",type:"string"} + (if auditTarget == "" and (.mgroup // "") != "" then ({stringValue:("Group " + .mgroup), stringValueKey:"app.audit.table.name-group-only", stringValueParams:{group:.mgroup}} + (if .rightsLine != null then ({secondaryText:.rightsLine.text} + (if .rightsLine.textKey then {secondaryTextKey:.rightsLine.textKey,secondaryTextParams:.rightsLine.textParams} else {} end)) else ((if auditResource == "—" then {} else {secondaryText:auditResource} end) + (auditResKey as $rk | if $rk == "" then {} else {secondaryTextKey:$rk,secondaryTextParams:auditResParams} end)) end)) elif auditTarget != "" then ({stringValue:(auditListName | dash)} + (if auditNobody then {stringValueKey:"app.audit.table.no-person-named"} elif (.mgroup // "") != "" then {stringValue:((auditTarget | dash) + ", group " + .mgroup), stringValueKey:"app.audit.table.name-in-group", stringValueParams:{name:(auditTarget | dash), group:.mgroup}} else {} end) + (if auditPeople then {} elif .rightsLine != null then ({secondaryText:.rightsLine.text} + (if .rightsLine.textKey then {secondaryTextKey:.rightsLine.textKey,secondaryTextParams:.rightsLine.textParams} else {} end)) else ((if auditResource == "—" then {} else {secondaryText:auditResource} end) + (auditResKey as $rk | if $rk == "" then {} else {secondaryTextKey:$rk,secondaryTextParams:auditResParams} end)) end)) else ({stringValue:auditResource} + (auditResKey as $rk | if $rk == "" then {} else {stringValueKey:$rk,stringValueParams:auditResParams} end)) end)), ({valueKey:"resource",kind:"jsonSchemaType",type:"string",stringValue:auditResource} + (auditResKey as $rk | if $rk == "" then {} else {stringValueKey:$rk,stringValueParams:auditResParams} end)), ({valueKey:"name",kind:"jsonSchemaType",type:"string",stringValue:(auditTarget | dash)} + (if auditNobody then {stringValueKey:"app.audit.table.no-person-named"} elif (.mgroup // "") != "" and auditTarget == "" then {stringValue:("Group " + .mgroup), stringValueKey:"app.audit.table.name-group-only", stringValueParams:{group:.mgroup}} elif (.mgroup // "") != "" then {stringValue:((auditTarget | dash) + ", group " + .mgroup), stringValueKey:"app.audit.table.name-in-group", stringValueParams:{name:(auditTarget | dash), group:.mgroup}} else {} end)), {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace | dash)}, (if .outcome == "none" then {valueKey:"outcome",kind:"jsonSchemaType",type:"string",stringValue:"—"} else ({valueKey:"outcome",kind:"tag",stringValue:$oc.label,color:$oc.color} + (auditOutcomeKey as $ok | if $ok == "" then {} else {stringValueKey:$ok,stringValueParams:auditOutcomeParams} end)) end), (auditActionKey as $ak | ({"app.audit.action.emergency-requested": "app.audit.cards.title-emergency-requested", "app.audit.action.emergency-approved": "app.audit.cards.title-emergency-approved", "app.audit.action.emergency-refused": "app.audit.cards.title-emergency-refused", "app.audit.action.emergency-revoked": "app.audit.cards.title-emergency-revoked", "app.audit.action.emergency-expired": "app.audit.cards.title-emergency-expired"}[$ak] // "") as $dt | if $dt != "" and auditTarget != "" then {valueKey:"drawerTitleKey",kind:"jsonSchemaType",type:"string",stringValue:$dt}, {valueKey:"drawerTitleParams",kind:"jsonSchemaType",type:"string",stringValue:({target: auditTarget} | tojson)} else empty end), {valueKey:"trace",kind:"jsonSchemaType",type:"string",stringValue:auditTrace,stringValueKey:auditTraceKey} ] + (auditNobody as $nobody | auditRecordFields | del(.action, .resource, .namespace) | to_entries | map({valueKey: .key, kind: "jsonSchemaType", type: "string", stringValue: .value} + (if $nobody and .key == "nameBase" then {stringValueKey: "app.audit.table.no-person-named"} else {} end))) + ((auditRes.base | split(" · ") | .[0] // "") as $w | if $w == "" or .action == "accessrequest.decision" or auditPeople then [] else [{valueKey: "resourceWord", kind: "jsonSchemaType", type: "string", stringValue: $w}] end) + ((.rightsCells // []) | map({valueKey: .k, kind: "jsonSchemaType", type: "string", stringValue: .t})) ] }'
   resourcesRefs:
     items:
     - id: audit-record

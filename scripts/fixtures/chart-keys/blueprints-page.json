@@ -24,6 +24,7 @@
       "app.blueprints.detail.images-note"
     ],
     "Descriptions/descriptions-blueprint-detail-info items": [
+      "app.blueprints.deleting.reason",
       "app.blueprints.detail.fact-compositions-unread",
       "app.blueprints.detail.inputs-title",
       "app.blueprints.detail.label-values-check",
@@ -76,6 +77,7 @@
       "app.blueprints.cert.approved",
       "app.blueprints.cert.certified",
       "app.blueprints.cert.community",
+      "app.blueprints.deleting.reason",
       "app.blueprints.notready.reason",
       "app.blueprints.notready.reason-chart",
       "app.blueprints.notready.reason-controller",
@@ -91,6 +93,7 @@
       "app.blueprints.pill.not-synced",
       "app.blueprints.pill.unknown",
       "app.blueprints.ready.label",
+      "app.compositions.pill.deleting",
       "app.shared.composition-state.creating",
       "app.shared.composition-state.deleting",
       "app.shared.composition-state.paused",
@@ -99,6 +102,9 @@
     "PageHeader/controller-pool-page-header tags": [
       "app.blueprints.notready.label",
       "app.blueprints.ready.label"
+    ],
+    "Paragraph/blueprint-detail-verdict-instances textLinks": [
+      "app.dashboard.needs.open-compositions"
     ],
     "RESTAction/blueprint-controller": [
       "app.blueprints.controller.built-in",
@@ -166,6 +172,7 @@
       "app.blueprints.controller.not-readable"
     ],
     "RESTAction/blueprint-detail": [
+      "app.blueprints.deleting.reason",
       "app.blueprints.detail.about-appversion",
       "app.blueprints.detail.about-appversion-none",
       "app.blueprints.detail.about-category",
@@ -315,6 +322,7 @@
       "app.blueprints.update.ok",
       "app.blueprints.update.waiting-ok",
       "app.compositions.details.written-by",
+      "app.compositions.pill.deleting",
       "app.marketplace.detail.cert-krateo-value-no",
       "app.marketplace.detail.label-registry",
       "app.marketplace.detail.registry-self-declared",
@@ -574,6 +582,7 @@
       "app.blueprints.create.unread-denied",
       "app.blueprints.create.unread-failed",
       "app.blueprints.create.unread-title",
+      "app.blueprints.deleting.reason",
       "app.portal.namespaces.platform",
       "app.portal.namespaces.tenants-heading"
     ],
@@ -680,6 +689,7 @@
   "emittedPrefixes": [
     "app.clusters.",
     "app.compositions.",
+    "app.dashboard.",
     "app.portal."
   ],
   "fields": {
@@ -732,6 +742,7 @@
     },
     "Button/blueprint-detail-create": {
       "disabledReason": [
+        "app.blueprints.deleting.reason",
         "app.blueprints.detail.create-blocked-controller",
         "app.blueprints.detail.create-blocked-definitions",
         "app.blueprints.detail.create-blocked-failed",
@@ -746,7 +757,10 @@
     },
     "Button/blueprint-detail-fleet": {
       "actions.openDrawer[0].title": "app.blueprints.detail.deploy",
-      "disabledReason": "app.blueprints.detail.deploy-denied",
+      "disabledReason": [
+        "app.blueprints.deleting.reason",
+        "app.blueprints.detail.deploy-denied"
+      ],
       "label": "app.blueprints.detail.deploy"
     },
     "Button/blueprint-detail-marketplace": {
@@ -759,13 +773,19 @@
     "Button/blueprint-detail-update-header": {
       "actions.rest[0].confirmation.okLabel": "app.blueprints.update.ok",
       "actions.rest[0].successMessage": "app.blueprints.update.updated",
-      "disabledReason": "app.blueprints.controller.lock-denied",
+      "disabledReason": [
+        "app.blueprints.controller.lock-denied",
+        "app.blueprints.deleting.reason"
+      ],
       "label": "app.blueprints.update.to-latest"
     },
     "Button/blueprint-detail-update-latest": {
       "actions.rest[0].confirmation.okLabel": "app.blueprints.update.ok",
       "actions.rest[0].successMessage": "app.blueprints.update.updated",
-      "disabledReason": "app.blueprints.controller.lock-denied",
+      "disabledReason": [
+        "app.blueprints.controller.lock-denied",
+        "app.blueprints.deleting.reason"
+      ],
       "label": "app.blueprints.update.to-latest"
     },
     "Button/blueprint-detail-update-preview": {
@@ -951,18 +971,20 @@
       "itemTemplate.rowActions[0].label": "app.blueprints.actions.create",
       "itemTemplate.rowActions[1].disabledReason": "app.blueprints.create.nowhere",
       "itemTemplate.rowActions[1].label": "app.blueprints.actions.create",
-      "itemTemplate.rowActions[2].disabledReason": "app.blueprints.notready.reason-chart",
-      "itemTemplate.rowActions[2].label": "app.blueprints.notready.label",
-      "itemTemplate.rowActions[3].disabledReason": "app.blueprints.notready.reason-controller",
+      "itemTemplate.rowActions[2].disabledReason": "app.blueprints.deleting.reason",
+      "itemTemplate.rowActions[2].label": "app.compositions.pill.deleting",
+      "itemTemplate.rowActions[3].disabledReason": "app.blueprints.notready.reason-chart",
       "itemTemplate.rowActions[3].label": "app.blueprints.notready.label",
-      "itemTemplate.rowActions[4].disabledReason": "app.blueprints.notready.reason-installing",
+      "itemTemplate.rowActions[4].disabledReason": "app.blueprints.notready.reason-controller",
       "itemTemplate.rowActions[4].label": "app.blueprints.notready.label",
-      "itemTemplate.rowActions[5].disabledReason": "app.blueprints.notready.reason-unobserved",
+      "itemTemplate.rowActions[5].disabledReason": "app.blueprints.notready.reason-installing",
       "itemTemplate.rowActions[5].label": "app.blueprints.notready.label",
-      "itemTemplate.rowActions[6].disabledReason": "app.blueprints.notready.reason-paused",
+      "itemTemplate.rowActions[6].disabledReason": "app.blueprints.notready.reason-unobserved",
       "itemTemplate.rowActions[6].label": "app.blueprints.notready.label",
-      "itemTemplate.rowActions[7].disabledReason": "app.blueprints.notready.reason",
-      "itemTemplate.rowActions[7].label": "app.blueprints.notready.label"
+      "itemTemplate.rowActions[7].disabledReason": "app.blueprints.notready.reason-paused",
+      "itemTemplate.rowActions[7].label": "app.blueprints.notready.label",
+      "itemTemplate.rowActions[8].disabledReason": "app.blueprints.notready.reason",
+      "itemTemplate.rowActions[8].label": "app.blueprints.notready.label"
     },
     "PageHeader/blueprint-create-page-header": {
       "subtitle": [
@@ -1074,6 +1096,9 @@
     "Paragraph/blueprint-detail-update-none": {
       "text": "app.blueprints.update.none"
     },
+    "Paragraph/blueprint-detail-verdict-instances": {
+      "text": "app.blueprints.deleting.compositions-left"
+    },
     "Paragraph/blueprint-detail-verdict-meaning": {
       "text": []
     },
@@ -1167,6 +1192,7 @@
   "keyPrefix": "app.blueprints.",
   "sharedPrefixes": [
     "app.clusters.",
+    "app.compositions.",
     "app.marketplace.",
     "app.shared."
   ]

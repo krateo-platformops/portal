@@ -1,0 +1,2 @@
+{{/* What this person or group already has in the composition’s namespace, read as the button is pressed (_access-subject.tpl). */}}
+{{ include "access.heldRead" (dict "ctx" $ "name" "composition-share-held" "of" "share") }}

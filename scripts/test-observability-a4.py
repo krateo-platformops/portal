@@ -727,18 +727,31 @@ DIGEST = [{'service': 'snowplow', 'msg': 'context deadline exceeded', 'occurrenc
           {'service': 'core-provider', 'msg': 'reconcile failed: forbidden', 'occurrences': '40', 'last_ts': '2026-11-10T12:00:00Z'},
           {'service': 'snowplow', 'msg': 'informer resync slow', 'occurrences': '10', 'last_ts': '2026-11-10T11:00:00Z'},
           {'service': '', 'msg': 'unlabeled error', 'occurrences': '5', 'last_ts': '2026-11-10T10:00:00Z'}]
-TOT = ch([{'total': '1495', 'distinct_problems': '15'}])
+TOT = {'total': '1495', 'distinct_problems': '15'}
+
+
+def counted(rows, tot):
+    """The digest's answer: the window's totals on every row. No rows carry no totals."""
+    return ch([dict(r, **tot) for r in rows])
 
 
 def digest(c, extras=None, rows=DIGEST, tot=TOT):
-    resp = {'tot': tot} if tot is not None else {}
-    if rows is not None:
-        resp['digest'] = ch(rows)
+    resp = {} if rows is None else {'digest': counted(rows, tot or {})}
     return gates.resolve(c.get('RESTAction', 'obs-error-log-digest'), extras or {}, resp)[2]
 
 
 def check_telemetry(c, on):
     f = []
+    # ONE READ OF THE LOG. The cards, the total and the number of problems come from one query: a second step that
+    # reads and parses the same window doubles the work.
+    reads = [unquote(s['path']) for s in c.get('RESTAction', 'obs-error-log-digest')['spec']['api'] if 'otel_logs' in s['path']]
+    expect(f, 'the log is read once', len(reads), 1)
+    # Both totals are window functions, which count before LIMIT: over every group, not over the 40 shown.
+    expect(f, 'the totals are counted over all groups, before the limit',
+           [x in reads[0].split(' ORDER BY ')[0] for x in ('sum(count()) OVER () AS total', 'count() OVER () AS distinct_problems')], [True, True])
+    many = digest(c, rows=DIGEST)
+    expect(f, 'the totals are the first row\'s, not the sum of the rows shown', (many['total'], many['distinct']), ('1495', '15'))
+    expect(f, 'no row carries the totals on', [k for r in many['rows'] for k in ('total', 'distinct_problems') if k in r], [])
     expect(f, 'the tab', static_items(on, 'Col', 'obs-tab-telemetry'), ['obs-sec-logs-desc', 'obs-tel-stats', 'obs-tel-main', 'obs-tel-side'])
     row = c.get('Row', 'obs-tel-main')['spec']['widgetData']
     expect(f, 'the list over the full width', [(i['resourceRefId'], i['size'], i['xs']) for i in row['items']],
@@ -753,7 +766,7 @@ def check_telemetry(c, on):
            ({'value': '{color}'}, '{highlight}'))
     expect(f, 'above 0, an error figure wears the error cards\' colour, highlighted; the window is neutral', looks(out),
            [(cmap['ERROR'], True)] * 2)
-    none = digest(c, rows=[], tot=ch([{'total': '0', 'distinct_problems': '0'}]))
+    none = digest(c, rows=[])
     expect(f, 'no error logged: every 0 neutral and plain, never red', [(s['value'],) + l for s, l in zip(none['stats'], looks(none))][:3],
            [('0', '', False)] * 2)
     down = digest(c, rows=None, tot=None)
@@ -784,7 +797,7 @@ def check_telemetry(c, on):
     expect(f, 'errors by service', [(s['name'], s['count'], s['percent']) for s in out['byService']],
            [('snowplow', '130 lines', 100), ('core-provider', '40 lines', 30), ('unknown service', '5 lines', 3)])
     expect(f, 'the side', items(c, 'Row', 'obs-tel-side', out), ['obs-errors-by-service-card', 'obs-tel-usage'])
-    clean = digest(c, rows=[], tot=ch([{'total': '0', 'distinct_problems': '0'}]))
+    clean = digest(c, rows=[])
     expect(f, 'no error: the line, no by-service card', ((clean)['emptyText'], items(c, 'Row', 'obs-tel-side', clean)),
            ('No error was logged in the last 24 hours.', ['obs-tel-usage']))
     # The search.
@@ -830,7 +843,7 @@ def check_telemetry(c, on):
     nodata6 = wd(c, 'Listy', 'obs-health-errors', {}, {'range': '6h'}, 'obs-health-errors (no answer)')['dataSource'][0]
     expect(f, 'the errors tile with no answer is titled the same', (nodata6['title'], nodata6['titleKey']), ('Error lines in the logs · 6 h', 'app.observability.health.error-lines-title'))
     for rng, short, kind in (('1h', '1 h', 'none-1h'), ('6h', '6 h', 'none-6h'), ('24h', '24 h', 'none-24h'), ('7d', '7 d', 'none-7d')):
-        quiet = digest(c, {'range': rng}, rows=[], tot=ch([{'total': '0', 'distinct_problems': '0'}]))
+        quiet = digest(c, {'range': rng}, rows=[])
         expect(f, f'range={rng}: the errors tile and the empty line name the window the chip names', (quiet['health']['titleParams'], quiet['emptyKind']), ({'range': short}, kind))
         expect(f, f'range={rng}: the empty line is the catalog message of that window', wd(c, 'Paragraph', 'obs-tel-empty', quiet)['textKey'], f'app.observability.tel-empty.{kind}')
         nodata = wd(c, 'Listy', 'obs-health-errors', {}, {'range': rng}, f'obs-health-errors range={rng} (no answer)')['dataSource']
@@ -1251,10 +1264,9 @@ def check_health_strip_and_drift(c, on):
     expect(f, 'compositions tile: NotReady of all, opening that state', (r['value'], r['route'], r['color']), ('1', '/observability?status=failed&tab=Reconciliation', 'red'))
     rb = recon_out(on, crds={'__status__': {'kind': 'Status', 'code': 403, 'message': 'forbidden'}}, lists={})[2]['health']
     expect(f, 'unread compositions: orange, no figure', (rb['value'], rb['color']), ('', 'orange'))
-    e = gates.resolve(c.get('RESTAction', 'obs-error-log-digest'), {'range': '1h'}, {'digest': ch([{'service': 'snowplow', 'msg': 'x', 'occurrences': '9', 'last_ts': '2026-11-10T13:00:00Z'}]),
-                                                                                   'tot': ch([{'total': '9', 'distinct_problems': '1'}])})[2]['health']
+    e = gates.resolve(c.get('RESTAction', 'obs-error-log-digest'), {'range': '1h'}, {'digest': ch([{'service': 'snowplow', 'msg': 'x', 'occurrences': '9', 'last_ts': '2026-11-10T13:00:00Z', 'total': '9', 'distinct_problems': '1'}])})[2]['health']
     expect(f, 'errors tile: the count in the window, the top service, red', (e['value'], e['titleParams'], e['detailParams'], e['color']), ('9', {'range': '1 h'}, {'service': 'snowplow'}, 'red'))
-    z = gates.resolve(c.get('RESTAction', 'obs-error-log-digest'), {}, {'digest': ch([]), 'tot': ch([{'total': '0', 'distinct_problems': '0'}])})[2]['health']
+    z = gates.resolve(c.get('RESTAction', 'obs-error-log-digest'), {}, {'digest': ch([])})[2]['health']
     expect(f, 'no errors: neutral', (z['value'], z['color'], z['highlight']), ('0', '', False))
     eb = gates.resolve(c.get('RESTAction', 'obs-error-log-digest'), {}, {})[2]['health']
     expect(f, 'unread errors: orange, never 0', (eb['value'], eb['color']), ('', 'orange'))

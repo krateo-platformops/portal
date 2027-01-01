@@ -54,6 +54,7 @@
  },
  "helm/alerts-page/templates/_signal.tpl": {
   "> now() - INTERVAL 24 HOUR": 2,
+  "AND Timestamp >= now() - INTERVAL 24 HOUR": 2,
   "AS t, count() AS n FROM": 2
  },
  "helm/alerts-page/templates/_tenancy-platform.tpl": {
@@ -225,7 +226,6 @@
   "Sign-in method set": 4,
   "Sign-in to an application": 4,
   "Sign-out from an application": 4,
-  "Started, no result recorded": 3,
   "Trace linked": 4,
   "User deactivated": 4,
   "the last 24 hours": 2,
@@ -329,7 +329,7 @@
   "Recovery codes": 1,
   "Registration is switched off.": 1,
   "Security key": 1,
-  "Started, no result recorded": 2,
+  "Started, no result recorded": 1,
   "Step-up authentication is not enabled.": 1,
   "That email address is already in use.": 1,
   "The break-glass grant has expired.": 1,
@@ -1418,6 +1418,11 @@
   "unknown": 1,
   "yet.": 1
  },
+ "helm/compositions-page/templates/_access-subject.tpl": {
+  "Group": 1,
+  "User": 1,
+  "of": 1
+ },
  "helm/compositions-page/templates/_announcements.tpl": {
   "more": 1
  },
@@ -1430,7 +1435,6 @@
   "Delete several": 1,
   "Email address changed": 1,
   "Email address verified": 1,
-  "Group": 1,
   "Group created": 1,
   "Group deleted": 1,
   "Group described": 1,
@@ -1452,11 +1456,8 @@
   "Sign-in method set": 1,
   "Sign-in to an application": 1,
   "Sign-out from an application": 1,
-  "Started, no result recorded": 1,
   "Trace linked": 1,
-  "User": 1,
   "User deactivated": 1,
-  "of": 1,
   "times": 5
  },
  "helm/compositions-page/templates/_composition-pick.tpl": {
@@ -1585,10 +1586,12 @@
   "This blueprint’s deletion policy is not valid": 4
  },
  "helm/compositions-page/templates/_share-form.tpl": {
-  "You can’t give more than you have. You don’t have the chosen level for this composition. Choose a lower one.": 1
+  "Nothing was changed. Either you may not create roles in this namespace, or you don’t have the level you chose for this composition. Choose a lower one, or ask an administrator.": 1,
+  "Sharing did not finish. Part of it may be written: open the list below, it shows what is left to finish.": 1
  },
  "helm/compositions-page/templates/_share-op-refusals.tpl": {
-  "{subject} already has access to this composition. To change what they can do, stop that share in the list below, then share again.": 1
+  "No access was given: a role could not be created. Roles that were already written have no effect; whoever may see the list below finds them there.": 1,
+  "No new access was given: one of these shares is there already, or was created in the meantime. Reload the page and look at the list below. If you can’t see the list, ask an administrator.": 1
  },
  "helm/compositions-page/templates/_zendesk.tpl": {
   "Feature request": 1
@@ -1751,7 +1754,6 @@
   "Sign-in method set": 1,
   "Sign-in to an application": 1,
   "Sign-out from an application": 1,
-  "Started, no result recorded": 1,
   "Trace linked": 1,
   "User deactivated": 1,
   "of": 1,
@@ -2032,6 +2034,7 @@
   "more than": 1
  },
  "helm/groups-page/templates/form.group-give-access.yaml": {
+  "\" | @base64d)) | setpath([\"namespaces\"]; [$ns]) | \"/call?resource=restactions&apiVersion=templates.krateo.io/v1&name=group-grant-held&namespace=krateo-groups&extras=\" + (tojson | @uri) }": 1,
   "| index($k) != null)) | not }": 1,
   "| index($k) != null)) }": 1
  },
@@ -3946,6 +3949,9 @@
  "helm/settings-page/templates/_access-presets.tpl": {
   "Group": 1
  },
+ "helm/settings-page/templates/_access-subject.tpl": {
+  "User": 1
+ },
  "helm/settings-page/templates/_audit.tpl": {
   ", on": 3,
   "Access revoked": 3,
@@ -3976,9 +3982,7 @@
   "Sign-in method set": 3,
   "Sign-in to an application": 3,
   "Sign-out from an application": 3,
-  "Started, no result recorded": 3,
   "Trace linked": 3,
-  "User": 1,
   "User deactivated": 3
  },
  "helm/settings-page/templates/_read-failure.tpl": {

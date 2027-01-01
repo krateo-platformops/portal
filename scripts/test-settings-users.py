@@ -620,12 +620,12 @@ def check_revoke_names_who_where_and_what():
     out = tbi.resolve(CHART, 'access-grants', grant_responses(role), page)
     table = CHART.get('Table', 'access-grants')['spec']['widgetData']
     expect(f, 'the two actions of a row', [(a['actionId'], a['disabledWhenKey'], bool(a.get('disabledReasonKey'))) for a in table['rowActions']], [('change', 'cannotChange', True), ('revoke', 'cannotRevoke', True)])
-    expect(f, 'Change opens the form of the row\'s namespace', table['actions']['navigate'][0]['path'], '/settings/access/${pageUser}/change?ns=${namespace}')
+    expect(f, 'Change opens the form of the row\'s namespace', table['actions']['navigate'][0]['path'], '/settings/access/${pageUserPath}/change?ns=${namespace}&grant=${bindingPath}')
     action = table['actions']['rest'][0]
     conf = action['confirmation']
     expect(f, 'the dialog is keyed, and takes its words from the row', (conf['titleKey'], conf['messageKey'], conf['okLabelKey'], conf['titleParams'], conf['messageParams']),
-           ('app.settings.access-revoke.confirm-title', 'app.settings.access-grants.revoke-message', 'app.settings.access-revoke.confirm-ok', {'user': '${pageUser}', 'namespace': '${namespace}'},
-            {'user': '${pageUser}', 'namespace': '${namespace}', 'known': '${rightsKnown}', 'rights': '${rights}'}))
+           ('app.settings.access-revoke.confirm-title-subject', 'app.settings.access-revoke.confirm-message-subject', 'app.settings.access-revoke.confirm-ok', {'subjectKind': '${subjectKind}', 'name': '${subjectName}', 'namespace': '${namespace}'},
+            {'subjectKind': '${subjectKind}', 'name': '${subjectName}', 'namespace': '${namespace}', 'known': '${rightsKnown}', 'rights': '${rights}', 'role': '${roleAfter}'}))
     expect(f, 'the audit trail is named', 'recorded in the audit trail' in conf['message'], True)
     expect(f, 'the binding goes first, then the role, each by the name in the row', [(o['resourceRefId'], o['payloadToOverride'][0]['value']) for o in action['ops']],
            [('delete-grant-binding', '${ .json.bindingName }'), ('delete-grant-role', '${ .json.roleName }')])

@@ -926,8 +926,9 @@ def check_page_ask_agentiko_reads_the_digest(c, with_console):
     """L7 — one entry point, in the header; its prompt is the digest's, and a failed read says so."""
     p = []
     errors = {'digest': ch([{'service': 'snowplow', 'msg': 'x' * 150, 'occurrences': '120', 'last_ts': '2026-11-10T13:00:00Z'}]
-                           + digest_rows(9)),
-              'tot': ch([{'total': '1495', 'distinct_problems': '10'}])}
+                           + digest_rows(9))}
+    for row in errors['digest']['data']:
+        row.update(total='1495', distinct_problems='10')
     ex = {'range': '7d', 'tab': 'Telemetry', 'serviceName': 'snowplow', 'projects': 'team-a'}
     _, _, out = resolve(c, 'obs-error-log-digest', ex, errors)
     expect(p, 'errors: not failed', out['failed'], False)
@@ -942,22 +943,20 @@ def check_page_ask_agentiko_reads_the_digest(c, with_console):
            'ordered recovery steps; where a fix is a safe Kubernetes change, propose it so I can confirm it.'), True)
 
     _, _, clean = resolve(c, 'obs-error-log-digest', {'range': '1h', 'tab': 'Telemetry'},
-                          {'digest': ch([]), 'tot': ch([{'total': '0', 'distinct_problems': '0'}])})
+                          {'digest': ch([])})
     expect(p, 'clean: not failed', clean['failed'], False)
     expect(p, 'clean: the prompt', ask_of(clean['askHref']),
            ('/observability?range=1h&tab=Telemetry', 'My platform logged no errors in the last hour. Check reconciliation, performance and '
             'resource usage on this page and tell me whether anything needs attention.'))
     # The digest's SQL reads the 6h chip as 6 hours: the prompt names the window that was READ, and the link keeps the chip.
     _, _, six = resolve(c, 'obs-error-log-digest', {'range': '6h', 'tab': 'Telemetry'},
-                        {'digest': ch([]), 'tot': ch([{'total': '0', 'distinct_problems': '0'}])})
+                        {'digest': ch([])})
     expect(p, '6h: the window read', ask_of(six['askHref'])[1].startswith('My platform logged no errors in the last 6 hours.'), True)
     expect(p, '6h: the chip kept', ask_of(six['askHref'])[0], '/observability?range=6h&tab=Telemetry')
 
-    # A FAILED READ IS NOT A CLEAN ESTATE. Both steps unanswered, then each one alone.
-    for label, responses in (('both steps', {}),
-                             ('digest only', {'tot': ch([{'total': '0', 'distinct_problems': '0'}])}),
-                             ('tot only', {'digest': ch([])}),
-                             ('digest not an object', {'digest': 'Code: 241. DB::Exception: memory limit', 'tot': ch([])})):
+    # A FAILED READ IS NOT A CLEAN ESTATE. The step unanswered, then answered with what is not a result.
+    for label, responses in (('no answer', {}),
+                             ('digest not an object', {'digest': 'Code: 241. DB::Exception: memory limit'})):
         _, _, down = resolve(c, 'obs-error-log-digest', {'tab': 'Telemetry'}, responses)
         expect(p, f'failed ({label}): failed', down['failed'], True)
         href, prompt = ask_of(down['askHref'])
@@ -969,7 +968,7 @@ def check_page_ask_agentiko_reads_the_digest(c, with_console):
                [s_['caption'] for s_ in tbi.widget(c, 'Listy', 'obs-tel-stats', 'dataSource', down, {})][:2], ['could not be read'] * 2)
     # The error's CLASS, never its text (a transport error carries the query URL), is named in the prompt.
     timed_out = tbi.jq(c.get('RESTAction', 'obs-error-log-digest')['spec']['filter'],
-                       {'range': '24h', 'tab': 'Telemetry', 'digestError': 'context deadline exceeded', 'tot': ch([{'total': '0', 'distinct_problems': '0'}])})
+                       {'range': '24h', 'tab': 'Telemetry', 'digestError': 'context deadline exceeded'})
     expect(p, 'failed: the error is named', ask_of(timed_out['askHref']),
            ('/observability?range=24h&tab=Telemetry', 'The telemetry for this page could not be read (the read timed out). '
             'Explain what that means and what to check.'))
@@ -978,7 +977,7 @@ def check_page_ask_agentiko_reads_the_digest(c, with_console):
     for shape, value in (('[string]', ['context deadline exceeded']),
                          ('[Status]', [{'kind': 'Status', 'code': 500, 'message': 'context deadline exceeded'}])):
         listed = tbi.jq(c.get('RESTAction', 'obs-error-log-digest')['spec']['filter'],
-                        {'range': '24h', 'tab': 'Telemetry', 'digestError': value, 'tot': ch([{'total': '0', 'distinct_problems': '0'}])})
+                        {'range': '24h', 'tab': 'Telemetry', 'digestError': value})
         expect(p, f'failed: errorKey {shape} -> the class, not the list', ask_of(listed['askHref']), ask_of(timed_out['askHref']))
     _, _, down = resolve(c, 'obs-error-log-digest', {}, {})
     expect(p, 'figures: the healthy headline', [s_['value'] for s_ in tbi.widget(c, 'Listy', 'obs-tel-stats', 'dataSource', out, ex)][:2], ['10', '10'])
@@ -1026,11 +1025,9 @@ def check_failed_reads_fail_and_are_not_cached(c):
                 expect(p, f'{name}/{step["name"]}: the request waits for the end of the query',
                        step['path'].startswith("${ ") and '/?wait_end_of_query=1&query=' in step['path'], True)
     boom = {'exception': 'Code: 241. DB::Exception: Memory limit (for query) exceeded', 'data': [], 'rows': 0}
-    ok_tot = ch([{'total': '0', 'distinct_problems': '0'}])
-    for label, resp in (('digest', {'digest': boom, 'tot': ok_tot}), ('tot', {'digest': ch([]), 'tot': boom})):
-        _, _, out = resolve(c, 'obs-error-log-digest', {}, resp)
-        expect(p, f'digest, exception in the {label} body: failed', out['failed'], True)
-        expect(p, f'digest, exception in the {label} body: not a clean window', out['emptyKind'].startswith('failed-'), True)
+    _, _, out = resolve(c, 'obs-error-log-digest', {}, {'digest': boom})
+    expect(p, 'digest, exception in the body: failed', out['failed'], True)
+    expect(p, 'digest, exception in the body: not a clean window', out['emptyKind'].startswith('failed-'), True)
     _, _, tr = resolve(c, 'obs-traces', {}, {'spans': boom})
     expect(p, 'traces, exception in the body: failed', tr['failed'], True)
     expect(p, 'traces, exception in the body: the cause class', tr['causeKind'], 'unexpected')

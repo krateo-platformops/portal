@@ -8,12 +8,9 @@
 {{/* action's top-level resourceRefId is dispatch-ignored but must name a valid ref */}}
 {{/* (contract: point it at the first op's). */}}
 {{/* */}}
-{{/* Grant convention (spec Q6): name krateo-access-<subject-slug>-<ns>, labels */}}
-{{/* krateo.io/managed-by=portal-access + krateo.io/subject=<subject-slug>. The */}}
-{{/* slug (lowercase, [a-z0-9-]) keeps RFC1123 names + label values legal for */}}
-{{/* email-style usernames; RoleBinding subjects[] keeps the RAW name (RBAC */}}
-{{/* identity must be exact). metadata.name goes through payloadToOverride */}}
-{{/* (create-form precedence rule: buildPayload merge-then-set order). */}}
+{{/* Grant convention: the name is accessGrantName (_access-subject.tpl), labels krateo.io/managed-by=portal-access + krateo.io/subject. The full name stands in the annotation
+     krateo.io/subject-name and, exact, in the RoleBinding's subjects[] (the RBAC identity), and only those say whom a grant is for. metadata.name goes through payloadToOverride
+     (create-form precedence rule: buildPayload merge-then-set order). */}}
 {{/* */}}
 {{/* v1 scope: NAMESPACED only (Role + RoleBinding). ClusterRole/ClusterRoleBinding */}}
 {{/* creation is structurally impossible via the frozen /call (forced */}}
@@ -22,8 +19,6 @@
 {{/* Presets expand CLIENT-SIDE in the payloadToOverride jq (the existing authored- */}}
 {{/* jq contract — values resolve via snowplow /jq, structured arrays/objects */}}
 {{/* survive). stringSchema (not schema) so fields render in authoring order. */}}
-{{/* Collision policy (spec Q4): a repeat grant in the same namespace 409s — */}}
-{{/* surfaced honestly via errorMessage; edit = revoke + re-grant. */}}
 kind: Form
 apiVersion: widgets.templates.krateo.io/v1beta1
 metadata:
@@ -33,7 +28,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [username, ns]
+  keyExtras: [username, ns, grant]
   apiRef:
     name: access-grants
     namespace: {{ $.Values.namespace }}
@@ -87,8 +82,8 @@ spec:
             - 'Content-Type: application/json'
           successMessage: Access granted. It takes effect within a few seconds.
           successMessageKey: app.settings.access-grant.success
-          errorMessage: Grant failed. If this person already has access in that namespace (409), use Change on their existing grant.
-          errorMessageKey: app.settings.access-grant.error-exists
+          errorMessage: "Giving access did not finish. Reload the page and look at the grants. If this one isn’t there, give access again: the page then names what is left, if anything is."
+          errorMessageKey: app.settings.access-grant.unfinished
           {{/* The one write confirmation says who gets what, where: placeholders the Form fills from its own answers (`confirmation.fields`). The literals stand for a catalog without the keys. */}}
           confirmation:
             title: Give access?
@@ -109,55 +104,105 @@ spec:
             okLabelKey: app.settings.access-grant.submit
           loading:
             display: true
+          {{/* ONE GRANT PER PERSON OR GROUP IN A NAMESPACE, and a refusal says whose the thing in the way is. What stands there is read as the button is pressed (access.heldRead) and compared
+               by the SUBJECTS of the role bindings, never by a name. Without that read nothing is written. Deleting a role is advised only after every role binding of the namespace was read
+               and none points to it. */}}
+          readFirst:
+            reads:
+              - name: held
+                path: '${ "/call?resource=restactions&apiVersion=templates.krateo.io/v1&name=access-grant-held&namespace={{ $.Values.namespace }}&extras=" + ({subjectKind: .json.subjectKind, subjectName: .json.subjectName, namespaces: [.json.namespace]} | tojson | @uri) }'
+            mustHold:
+              - that: '${ .read.held.status.known == true }'
+                message: "Nothing was changed: {name} couldn’t be read just now. Try again in a moment; if it stays like this, tell an administrator."
+                messageKey: app.common.read-first.unread
+                messageParams:
+                  name: '${ .json.subjectName // "" }'
+              - that: '${ (.read.held.status.held // [{}]) | length == 0 }'
+                message: "Nothing was changed. {subjectKind, select, Group {The group {name}} other {{ "{{" }}name}}} already has a grant in {namespace}, through the role binding {binding}. Open the access page of {name} and use Change there. If the page says that its role is missing, use Revoke, then give access again."
+                messageKey: app.settings.access-grant.held
+                messageParams:
+                  subjectKind: '${ .json.subjectKind // "User" }'
+                  name: '${ .json.subjectName // "" }'
+                  namespace: '${ .json.namespace // "" }'
+                  binding: '${ (.read.held.status.held // [{}]) | .[0].name // "" }'
+              - that: '${ (.read.held.status.taken // [{}]) | length == 0 }'
+                message: "Nothing was changed. The role binding {binding} in {namespace} stands where this access would go, and it is for {holder}. Leave it as it is and ask an administrator to check it."
+                messageKey: app.settings.access-grant.taken
+                messageParams:
+                  binding: '${ (.read.held.status.taken // [{}]) | .[0].name // "" }'
+                  namespace: '${ .json.namespace // "" }'
+                  holder: '${ (.read.held.status.taken // [{}]) | (.[0].holder // "") | if . == "" then "-" else . end }'
+              {{/* A Role and its RoleBinding are two writes: a Role without one is left over, or is a grant being given right now. Nothing tells the two apart, so the sentence says both. */}}
+              - that: '${ (.read.held.status.left // [{}]) | length == 0 }'
+                message: "Nothing was changed. The role {role} in {namespace} is there and no role binding points to it, so nobody has access through it. Either an earlier attempt did not finish, or somebody is giving this access right now. Reload the page. If the role is still there and nobody is working on it, delete it, then give access again."
+                messageKey: app.settings.access-grant.left
+                messageParams:
+                  role: '${ (.read.held.status.left // [{}]) | .[0].name // "" }'
+                  namespace: '${ .json.namespace // "" }'
+          {{/* Only a refusal (4xx) has a sentence of this form. With no answer, or a server error, nobody knows whether the write was made: an op with cases and no general sentence lets the frontend say
+               exactly that, and read the page again. */}}
           ops:
             {{/* Role FIRST (dependency order; stop-on-first-error means a Role */}}
             {{/* failure dispatches no binding). */}}
             - resourceRefId: create-role
-              errorMessage: Grant failed. If this person already has access in that namespace (409), use Change on their existing grant.
-              errorMessageKey: app.settings.access-grant.error-exists
               errorMessageCases:
                 - status: "403"
-                  key: app.settings.user-created.give-access-denied
-                  fallback: "Giving access needs permission to create roles and role bindings, which you don’t have."
-                {{/* A 409 on the ROLE does not say there is access: the role may be left over from a try whose binding was refused. It says what is true either way, and nothing is bound:
-                     the role there may carry other rights than the level chosen. */}}
-                - status: "409"
-                  key: app.settings.access-grant.role-exists
+                  key: app.settings.access-grant.denied-role
                   params:
-                    name: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); "krateo-access-" + (.json.subjectName | slug) + "-" + .json.namespace }'
                     namespace: '${ .json.namespace }'
-                  fallback: "A role named {name} already exists in {namespace}, so no access was given now. If this person is in the existing grants, use Change. If not, the role was left over from an earlier attempt: ask an administrator to delete it, then grant again."
+                  fallback: "Nothing was changed. You can’t give this access in {namespace}: either you may not create roles there, or this access includes more than you have yourself. Choose a lower level, or ask an administrator."
+                {{/* The name was free when the button was pressed: somebody wrote the same grant in between. */}}
+                - status: "409"
+                  key: app.settings.access-grant.raced
+                  params:
+                    role: '${ {{ include "access.subjectDefsLine" . }} accessGrantName(.json.subjectKind; .json.subjectName) }'
+                    namespace: '${ .json.namespace }'
+                  fallback: "Nothing was changed. The role {role} was created in {namespace} in the meantime, by somebody else or in another window. Reload the page and look at the existing grants before you try again."
+                - status: "4xx"
+                  key: app.settings.access-grant.role-failed
+                  fallback: "Nothing was changed. The role could not be created. Check the namespace and, if you wrote your own, the rules, then try again."
               payload:
                 apiVersion: rbac.authorization.k8s.io/v1
                 kind: Role
               payloadToOverride:
                 - name: metadata.name
-                  value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); "krateo-access-" + (.json.subjectName | slug) + "-" + .json.namespace }'
+                  value: '${ {{ include "access.subjectDefsLine" . }} accessGrantName(.json.subjectKind; .json.subjectName) }'
                 - name: metadata.namespace
                   value: '${ .json.namespace }'
                 - name: metadata.labels
-                  value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); {"krateo.io/managed-by":"portal-access","krateo.io/subject":(.json.subjectName | slug)} }'
+                  value: '${ {{ include "access.subjectDefsLine" . }} {"krateo.io/managed-by":"portal-access","krateo.io/subject":accessSubject(.json.subjectKind; .json.subjectName)} }'
+                - name: metadata.annotations
+                  value: '${ {"krateo.io/subject-kind":.json.subjectKind,"krateo.io/subject-name":.json.subjectName} }'
                 - name: rules
                   value: '${ {{ include "access.presetRules" . }} }'
             - resourceRefId: create-rolebinding
-              errorMessage: Grant failed. If this person already has access in that namespace (409), use Change on their existing grant.
-              errorMessageKey: app.settings.access-grant.error-exists
               errorMessageCases:
                 - status: "403"
                   key: app.settings.access-grant.denied-rolebindings
                   fallback: "You may not create role bindings in that namespace. The role was created but is bound to nobody: nobody has the access yet. Ask an administrator."
+                - status: "409"
+                  key: app.settings.access-grant.binding-exists
+                  params:
+                    role: '${ {{ include "access.subjectDefsLine" . }} accessGrantName(.json.subjectKind; .json.subjectName) }'
+                    namespace: '${ .json.namespace }'
+                  fallback: "The role {role} was created in {namespace}. The role binding was not: one of that name is already there. Look at whom it is for before you change or delete anything."
+                - status: "4xx"
+                  key: app.settings.access-grant.binding-failed
+                  fallback: "The role was created, the role binding was not, so no access was given. Try again; the page then names the role that is left."
               payload:
                 apiVersion: rbac.authorization.k8s.io/v1
                 kind: RoleBinding
               payloadToOverride:
                 - name: metadata.name
-                  value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); "krateo-access-" + (.json.subjectName | slug) + "-" + .json.namespace }'
+                  value: '${ {{ include "access.subjectDefsLine" . }} accessGrantName(.json.subjectKind; .json.subjectName) }'
                 - name: metadata.namespace
                   value: '${ .json.namespace }'
                 - name: metadata.labels
-                  value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); {"krateo.io/managed-by":"portal-access","krateo.io/subject":(.json.subjectName | slug)} }'
+                  value: '${ {{ include "access.subjectDefsLine" . }} {"krateo.io/managed-by":"portal-access","krateo.io/subject":accessSubject(.json.subjectKind; .json.subjectName)} }'
+                - name: metadata.annotations
+                  value: '${ {"krateo.io/subject-kind":.json.subjectKind,"krateo.io/subject-name":.json.subjectName} }'
                 - name: roleRef
-                  value: '${ def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-"); {"apiGroup":"rbac.authorization.k8s.io","kind":"Role","name":("krateo-access-" + (.json.subjectName | slug) + "-" + .json.namespace)} }'
+                  value: '${ {{ include "access.subjectDefsLine" . }} {"apiGroup":"rbac.authorization.k8s.io","kind":"Role","name":accessGrantName(.json.subjectKind; .json.subjectName)} }'
                 - name: subjects
                   value: '${ [{"apiGroup":"rbac.authorization.k8s.io","kind":.json.subjectKind,"name":.json.subjectName}] }'
   {{/* Prefill from the route: subject = the persona whose page this is, namespace = */}}

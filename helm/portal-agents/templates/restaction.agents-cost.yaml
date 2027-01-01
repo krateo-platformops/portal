@@ -34,7 +34,7 @@
      never crosses users: every resolve dials ClickHouse through an endpointRef, so no resolve of
      this RESTAction is stored (see restaction.audit-records in audit-page for the snowplow refs).
 
-     THE QUERIES, decoded (<window> is Timestamp >= toDateTime(<from>) AND Timestamp < toDateTime(<to>),
+     THE QUERIES, decoded (<window> is Timestamp >= toDateTime(<from>) AND Timestamp < toDateTime(<to>), and the same on TimestampTime,
      epoch seconds from the preset in ?range or the days picked into ?from/?to (agentsCost.window); <bk> the
      chart bucket in seconds; <tier> the catalog's context thresholds over `i`):
        gw: SELECT toUnixTimestamp(toStartOfInterval(ts, INTERVAL <bk> SECOND)) AS t, usr, team,
@@ -119,7 +119,7 @@ spec:
     endpointRef:
       name: clickhouse-portal-endpoint
       namespace: {{ .Release.Namespace }}
-    path: '${ "/?query={{ include "agentsCost.enc" (include "agentsCost.sql.gw1" .) }}" + (.bk | @uri) + "{{ include "agentsCost.enc" (include "agentsCost.sql.gw2" .) }}" + (.tier | @uri) + "{{ include "agentsCost.enc" (include "agentsCost.sql.gw3" .) }}" + (.from | @uri) + "{{ include "agentsCost.enc" (include "agentsCost.sql.until" .) }}" + (.to | @uri) + "{{ include "agentsCost.enc" (include "agentsCost.sql.gw4" .) }}" }'
+    path: '${ "/?query={{ include "agentsCost.enc" (include "agentsCost.sql.gw1" .) }}" + (.bk | @uri) + "{{ include "agentsCost.enc" (include "agentsCost.sql.gw2" .) }}" + (.tier | @uri) + "{{ include "agentsCost.enc" (include "agentsCost.sql.gw3" .) }}" + (.from | @uri) + "{{ include "agentsCost.enc" (include "agentsCost.sql.until" .) }}" + (.to | @uri) + "{{ include "agentsCost.enc" (include "agentsCost.sql.ttSince" .) }}" + (.from | @uri) + "{{ include "agentsCost.enc" (include "agentsCost.sql.ttUntil" .) }}" + (.to | @uri) + "{{ include "agentsCost.enc" (include "agentsCost.sql.gw4" .) }}" }'
     verb: GET
     headers:
     - 'Accept: application/json'

@@ -1,0 +1,25 @@
+{{/* card.blueprint-detail-verdict: how many compositions of a blueprint that is being deleted are still there (status.instances,
+     blueprint-detail .stillExist), with the list of their kind. The card mounts it only when that count is above zero. */}}
+kind: Paragraph
+apiVersion: widgets.templates.krateo.io/v1beta1
+metadata:
+  name: blueprint-detail-verdict-instances
+  namespace: {{ $.Values.namespace }}
+  annotations:
+    "krateo.io/verbose": "true"
+spec:
+  keyExtras: [name, namespace]
+  apiRef:
+    name: blueprint-detail
+    namespace: {{ $.Values.namespace }}
+  widgetData:
+    text: "Compositions of this blueprint still exist. {link}"
+    textKey: app.blueprints.deleting.compositions-left
+    size: small
+  widgetDataTemplate:
+    - forPath: textParams
+      expression: '${ { count: (.stillExist.count // 0), link: (if (.stillExist.href // "") != "" then "{link}" else "" end) } }'
+    - forPath: textLinks
+      expression: '${ if (.stillExist.href // "") != "" then [ { token: "link", label: "Open compositions", labelKey: "app.dashboard.needs.open-compositions", href: .stillExist.href } ] else [] end }'
+  resourcesRefs:
+    items: []

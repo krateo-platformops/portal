@@ -28,15 +28,19 @@ metadata:
 spec:
   api:
     {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints") | nindent 4 }}
-    {{- include "portal.catalogLiveStep" (dict "ctx" $ "after" "catalog") | nindent 4 }}
+    {{/* Only the ONE part this name is in. */}}
+    {{- include "portal.catalogPartStep" (dict "ctx" $ "after" "catalog" "parts" (include "portal.catalogPartOfName" $)) | nindent 4 }}
+    {{- include "portal.catalogStatusStep" (dict "ctx" $ "after" "catalogPart") | nindent 4 }}
     {{/* The registries an admin added in Settings > Marketplace, read as the caller (withLive adds their charts). */}}
-    {{- include "portal.registriesSteps" (dict "ctx" $ "after" (include "portal.catalogBeforeRegistries" $)) | nindent 4 }}
+    {{- include "portal.registriesSteps" (dict "ctx" $ "after" (include "portal.catalogPartRead" $)) | nindent 4 }}
     {{/* The operators index too, as the grid and the install form read it: an operator's tile opens */}}
     {{/* this page, which without it said the operator "is not in the Marketplace catalog". */}}
-    {{- include "portal.catalogStep" (dict "ctx" $ "name" "operators" "index" "operators" "after" (include "portal.catalogSourcesLast" $)) | nindent 4 }}
+    {{- include "portal.catalogStep" (dict "ctx" $ "name" "operators" "index" "operators" "after" (include "portal.catalogPartReadLast" $)) | nindent 4 }}
+    {{/* The other seven parts, only for an operator: its page lists the blueprints that need it, wherever they are. No call for a blueprint. */}}
+    {{- include "portal.catalogPartStep" (dict "ctx" $ "name" "catalogPartMore" "after" "operators" "parts" (include "marketplace.operatorOtherParts" $) "defs" (printf "%s\n%s\n%s" (include "marketplace.catalogDefs" $) (include "portal.marketplaceReqKeyDefs" $) (include "marketplace.operatorDefs" $))) | nindent 4 }}
     - name: compdefs
       dependsOn:
-        name: operators
+        name: {{ if include "portal.catalogLiveEnabled" $ }}catalogPartMore{{ else }}operators{{ end }}
       path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
       verb: GET
       continueOnError: true
@@ -294,6 +298,7 @@ spec:
   {{/* uncategorized, Installed yes" for a platform component that only shares the name (MKT-3). */}}
   filter: |
     {{- include "marketplace.catalogDefs" . | nindent 4 }}
+    {{- include "marketplace.catalogMoreDef" . | nindent 4 }}
     {{- include "portal.catalogUnfetchedDef" . | nindent 4 }}
     {{- include "portal.blueprintContentsDefs" . | nindent 4 }}
     {{- include "portal.marketplaceInstalledDefs" . | nindent 4 }}
@@ -314,7 +319,7 @@ spec:
     {{/* The page's own blueprint is read through withLiveOne (the entries of the route's name only: the registries are merged into
          those alone). The WHOLE catalogue (withLive) is read only where the answer needs other entries: for an operator (the blueprints
          that need it) and for a blueprint that declares a requirement (krateo.io/requires-*: which operator provides it). */}}
-    . as $raw
+    withMore as $raw
     {{/* An index that was not read is null (portal.catalogStep), whatever withLive makes of it: with either one unread, a name that is not found is "can't be shown", not "is not in the catalog". */}}
     | (($raw.catalog == null) or ($raw.operators == null) or ($raw | liveUnfetched)) as $indexUnread
     | ($raw | withLiveOne) as $one

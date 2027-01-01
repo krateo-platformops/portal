@@ -64,7 +64,9 @@ spec:
               helmRepo: ((.spec.chart.repo // "") != ""),
               chart: ((.spec.chart.repo // "") as $r | if $r != "" then $r
                       elif ((.spec.chart.url // "") | startswith("oci://")) then ((.spec.chart.url | sub("@[^/]*$"; "") | sub("/+$"; "") | split("/") | last) | sub(":[^:/]*$"; ""))
-                      else "" end) } ]
+                      else "" end) }
+            {{/* Being deleted: nothing new is created from it, so the filter below never offers it. */}}
+            + (if (.metadata.deletionTimestamp // "") != "" then {deleting: true} else {} end) ]
     {{/* The namespaces where the caller may create ANY of the generated kinds. `// empty` and the select keep a null out
          of resourcesFrom (snowplow#651: an unresolved set is a stage error that is never cached). */}}
     - name: namespaces
@@ -116,7 +118,8 @@ spec:
          with no answer the blueprint has no namespace to create in, and the page used to say "you can create in no namespace" (or "nothing is creatable") over a read that never answered.
          The namespaces list is the same: a failed read leaves no namespace to check. Any entry of the three errorKeys is a failed read here (a missing object is not a case of these stages). */}}
     def failedAny($e): [ [$e] | flatten[] | select(. != null and . != "" and . != []) ] | length > 0;
-    ((.compdefs // []) | arr | sort_by(.name)) as $cds
+    ((.compdefs // []) | arr) as $all
+    | ($all | map(select(.deleting != true)) | sort_by(.name)) as $cds
     | ((.namespaces // []) | arr) as $nss
     | (answers(.clusterAccess) | [ .[] | select(.allowed == true) | .resource ]) as $anywhere
     | (answers(.nsAccess) | [ .[] | select(.allowed == true) ]) as $where
@@ -146,5 +149,7 @@ spec:
         readFailed: ((((.compdefsError // null) != null) and ($cds | length) == 0) or ($accessFailed and ($out | length) == 0)),
         none: (((.compdefsError // null) == null) and ($cds | length) == 0),
         noNamespace: (($ready > 0) and ($out | length) == 0 and ($accessFailed | not)),
-        pending: ([ $cds[] | select(.resource == "") ] | length)
+        pending: ([ $cds[] | select(.resource == "") ] | length),
+        {{/* There are blueprints, and all of them are being deleted: "none are shared with you" would not be true. */}}
+        onlyDeleting: (($cds | length) == 0 and ($all | length) > 0)
       }

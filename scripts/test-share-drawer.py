@@ -122,7 +122,7 @@ def drawer_read(patch=False, delete=False, create=None, bindings='same', **more)
 READ = drawer_read(create=True)            # what the server reads for the page of composition alpha in team-a
 SERVED = drawer_ops(READ)                  # the drawer's ops, as the form's template writes them from that read
 RF = READ.get('readFirst') or {}
-expect('the drawer reads the composition again: the RESTAction names its own chart\'s read, the composition of the page is in the checks', ('name=composition-fresh-read&' in RF['reads'][0]['path'], any('@@C@@' in json.dumps(x) for x in (RF['reads'], RF['mustHold'])), all(VALUE in c['that'] for c in RF['mustHold'][-1:])), (True, False, True))
+expect('the drawer reads the composition again: the RESTAction names its own chart\'s read, the composition of the page is in the checks', ('name=composition-fresh-read&' in RF['reads'][0]['path'], any('@@C@@' in json.dumps(x) for x in (RF['reads'], RF['mustHold'])), all(VALUE in c['that'] for c in RF['mustHold'] if c['messageKey'].endswith('.recreated'))), (True, False, True))
 RAF = COMPS.get('RESTAction', 'composition-fresh-read')
 OWNER = next(o['value'] for op in SERVED if op['resourceRefId'] == 'create-role' for o in op['payloadToOverride'] if o['name'] == 'metadata.ownerReferences')
 C, HERE_ = press.Cluster, {('team-a', 'alpha'): ('uid-a', 'v1')}
@@ -150,7 +150,7 @@ for what, clusters, want in (
     expect('the drawer, ' + what, pressed(*clusters), want)
 expect('the drawer: every reference it writes comes from the composition itself, none from the RESTAction\'s answer', ('.read.live' in OWNER, '.read.fresh' in json.dumps(SERVED)), (True, False))
 for level in ('open', 'change', 'delete'):
-    for person in ({'subjectKind': 'User', 'subjectName': 'grace'}, {'subjectKind': 'Group', 'group': 'ops~ops-a,ops-b~Operators'}):
+    for person in ({'subjectKind': 'User', 'subjectName': 'grace'}, {'subjectKind': 'Group', 'group': json.dumps({'id': 'ops', 'names': ['ops-a', 'ops-b'], 'label': 'Operators'})}):
         page = dict(person, scope='chosen', rights=level, kindRights='open', kind='', compositions=[VALUE])
         drawer = dict(person, rights=level)  # the drawer submits only the person (or group) and the level: no composition, scope, kind or kindRights
         a, d = written(SETTINGS, 'access-share', page), written(COMPS, 'composition-share', drawer, SERVED, [VALUE])
@@ -167,11 +167,11 @@ expect('the served ops never write the blueprint pair', [o['when'] for o in SERV
 # the words of a refusal and of the write are the Access page's own, op by op
 strip = lambda lst: [{k: v for k, v in o.items() if k not in ('payloadToOverride', 'fanOutPath')} for o in lst]  # noqa: E731
 def without403(lst):
-    return [dict(o, errorMessageCases=[c for c in o['errorMessageCases'] if str(c['status']) != '403']) for o in strip(lst)]
+    return [dict(o, errorMessageCases=[c for c in o.get('errorMessageCases') or [] if str(c['status']) != '403']) for o in strip(lst)]
 expect('the drawer\'s ops carry the Access page\'s own words, but for the refusal of a level', without403(SERVED), without403(ops(SETTINGS, 'access-share'))[:2])
 expect('the refusal of a level speaks of this one composition, by a key of its own (the Access page keeps its sentence)',
-       ([[(c['key'], c['fallback']) for c in o['errorMessageCases'] if str(c['status']) == '403'] for o in SERVED], [[c['key'] for c in o['errorMessageCases'] if str(c['status']) == '403'] for o in ops(SETTINGS, 'access-share')[:2]]),
-       ([[('app.compositions.share.refused', 'You can’t give more than you have. You don’t have the chosen level for this composition. Choose a lower one.')]] * 2, [['app.settings.access-share.refused']] * 2))
+       ([[(c['key'], c['fallback']) for c in o.get('errorMessageCases') or [] if str(c['status']) == '403'] for o in SERVED], [[c['key'] for c in o.get('errorMessageCases') or [] if str(c['status']) == '403'] for o in ops(SETTINGS, 'access-share')[:2]]),
+       ([[('app.compositions.share.refused-none', 'Nothing was changed. Either you may not create roles in this namespace, or you don’t have the level you chose for this composition. Choose a lower one, or ask an administrator.')], []], [['app.settings.access-share.refused-none'], []]))
 # the confirmation names the composition
 conf = tbi.jq(COMPS.expression('Form', 'composition-share', 'actions.rest[0].confirmation'), READ)
 conf_set = tbi.jq(COMPS.expression('Form', 'composition-share', 'actions.rest[0].confirmation'), drawer_read(create=True, groupsCm={'data': {'groups': json.dumps([{'id': 'ops', 'label': 'Operators', 'names': ['ops-a']}])}}))

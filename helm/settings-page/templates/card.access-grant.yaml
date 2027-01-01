@@ -12,7 +12,7 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [username, ns]
+  keyExtras: [username, ns, grant]
   apiRef:
     name: access-grants
     namespace: {{ $.Values.namespace }}

@@ -302,6 +302,11 @@ def check_failed_card_says_the_reason_in_words():
         comp('silent', 'Kind', ready='False', reason='Unavailable', msg=''),
         comp('odd', 'Kind', ready='False', reason='AReasonNotInTheTable', msg=''),
         comp('paused', 'Kind', ready='True', reason='ReconcilePaused', msg='')]))
+    unknown = items_by_name(resolve({'status': 'all'}, items=[
+        comp('gone-quiet', 'Kind', ready='Unknown', reason='ObserveFailed', msg='Composition health is unknown: the read failed')]))['gone-quiet']
+    expect(f, 'Ready=Unknown with a reason of the table: the page\'s sentence by the reason, never the controller\'s English',
+           (unknown['descriptionKey'], 'Composition health' in unknown['description']),
+           ('app.shared.reason-composition.ready-unknown-observe-failed', False))
     expect(f, 'a controller message is shown verbatim and carries no catalog key (it is the controller\'s own text)',
            (cards['said']['description'], cards['said']['descriptionKey']), ('Deployment x has no ready replica', ''))
     expect(f, 'no message: the shared next-step sentence for that reason, with its catalog key, never "Ready=False · Unavailable"',
@@ -341,7 +346,8 @@ def check_cards():
            ('app.shared.composition-state.failed', 'app.shared.composition-state.degraded', 'app.shared.composition-state.unknown'))
     expect(f, 'Degraded: the workload condition, no transition to show', (by['web']['description'], by['web']['foot'].split(' · ')[1].startswith('created ')),
            ('Workload=False · Unhealthy', True))
-    expect(f, 'NotReady (ChildrenForbidden): the refused children, reason line kept', by['locked']['description'], 'Composition health is unknown: cannot list pods')
+    expect(f, 'NotReady (ChildrenForbidden): the page\'s sentence by the reason, in the reader\'s language', (by['locked']['description'], by['locked']['descriptionKey']),
+           ("An admin lets the composition's controller read its resources.", 'app.shared.reason-composition.ready-unknown-children-forbidden'))
     expect(f, 'Drift: since its Synced transition', by['cache']['foot'].split(' · ')[1].startswith('Drift since '), True)
     expect(f, 'Ready: nothing to explain, no line at all (not a dash)', (by['pub-00']['description'], by['pub-00']['descriptionKey']), ('', ''))
     expect(f, 'the footer is a key with its values apart, the time a moment token', (by['pub-00']['footKey'], by['pub-00']['footParams']['placement'], by['pub-00']['footParams']['state'], by['pub-00']['footParams']['at'].startswith('{moment:')),

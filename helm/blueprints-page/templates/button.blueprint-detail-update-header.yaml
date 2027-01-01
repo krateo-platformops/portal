@@ -42,7 +42,9 @@ spec:
   widgetDataTemplate:
     {{/* An explicit no from the access review greys the button with its reason; no answer leaves it usable. */}}
     - forPath: disabled
-      expression: '${ .may.update == false }'
+      expression: '${ .may.update == false or (.deleting // false) }'
+    - forPath: disabledReasonKey
+      expression: '${ if (.deleting // false) then "app.blueprints.deleting.reason" else "app.blueprints.controller.lock-denied" end }'
     - forPath: labelParams
       expression: '${ { version: (.latestVersion // "") } }'
     - forPath: actions.rest[0].payload

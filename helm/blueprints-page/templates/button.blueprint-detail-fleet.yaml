@@ -36,7 +36,9 @@ spec:
   widgetDataTemplate:
     {{/* An explicit no from the access review greys the button with its reason; no answer leaves it usable. */}}
     - forPath: disabled
-      expression: '${ .may.fleet == false }'
+      expression: '${ .may.fleet == false or (.deleting // false) }'
+    - forPath: disabledReasonKey
+      expression: '${ if (.deleting // false) then "app.blueprints.deleting.reason" else "app.blueprints.detail.deploy-denied" end }'
   resourcesRefs:
     items:
       - id: fleet-rollout-form

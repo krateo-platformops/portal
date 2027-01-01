@@ -5,6 +5,616 @@
   "reason": "the same word in Italian, as the frontend catalog keeps it"
  },
  {
+  "where": "audit-page Listy/audit-cards forPath dataSource -",
+  "text": "No person named",
+  "reason": "shown through app.audit.table.no-person-named, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Listy/audit-cards forPath dataSource -",
+  "text": "No result",
+  "reason": "shown through app.audit.table.outcome-started-short, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Listy/audit-cards forPath dataSource -",
+  "text": "Request decided",
+  "reason": "shown through app.audit.action.request-decided, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Listy/audit-cards forPath dataSource -",
+  "text": "The platform",
+  "reason": "shown through app.audit.user.platform, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Listy/audit-cards forPath dataSource approved",
+  "text": "Request approved",
+  "reason": "shown through app.audit.action.request-approved, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Listy/audit-cards forPath dataSource grant.approve",
+  "text": "Emergency access approved",
+  "reason": "shown through app.audit.action.emergency-approved, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Listy/audit-cards forPath dataSource grant.deny",
+  "text": "Emergency access refused",
+  "reason": "shown through app.audit.action.emergency-refused, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Listy/audit-cards forPath dataSource grant.expire",
+  "text": "Emergency access expired",
+  "reason": "shown through app.audit.action.emergency-expired, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Listy/audit-cards forPath dataSource grant.request",
+  "text": "Emergency access requested",
+  "reason": "shown through app.audit.action.emergency-requested, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Listy/audit-cards forPath dataSource grant.revoke",
+  "text": "Emergency access taken back",
+  "reason": "shown through app.audit.action.emergency-revoked, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Listy/audit-cards forPath dataSource rejected",
+  "text": "Request rejected",
+  "reason": "shown through app.audit.action.request-rejected, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Listy/audit-cards forPath dataSource resourceShown",
+  "text": "No person named",
+  "reason": "shown through app.audit.table.no-person-named, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Listy/audit-cards forPath dataSource user.deactivate",
+  "text": "User deactivated",
+  "reason": "shown through app.audit.action.deactivate-user, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Listy/audit-cards forPath dataSource user.reactivate",
+  "text": "User reactivated",
+  "reason": "shown through app.audit.action.user-reactivate, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Listy/audit-cards forPath dataSource user.read",
+  "text": "Read of people",
+  "reason": "shown through app.audit.action.user-read, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Listy/audit-user-chips forPath dataSource -",
+  "text": "Not known",
+  "reason": "shown through app.audit.outcome.unknown, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Listy/audit-user-chips forPath dataSource -",
+  "text": "The platform",
+  "reason": "shown through app.audit.user.platform, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-recent-by-resource filter -",
+  "text": "No person named",
+  "reason": "shown through app.audit.table.no-person-named, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-recent-by-resource filter -",
+  "text": "No result",
+  "reason": "shown through app.audit.table.outcome-started-short, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-recent-by-resource filter -",
+  "text": "Request decided",
+  "reason": "shown through app.audit.action.request-decided, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-recent-by-resource filter -",
+  "text": "The platform",
+  "reason": "shown through app.audit.user.platform, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-recent-by-resource filter approved",
+  "text": "Request approved",
+  "reason": "shown through app.audit.action.request-approved, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-recent-by-resource filter grant.approve",
+  "text": "Emergency access approved",
+  "reason": "shown through app.audit.action.emergency-approved, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-recent-by-resource filter grant.deny",
+  "text": "Emergency access refused",
+  "reason": "shown through app.audit.action.emergency-refused, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-recent-by-resource filter grant.expire",
+  "text": "Emergency access expired",
+  "reason": "shown through app.audit.action.emergency-expired, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-recent-by-resource filter grant.request",
+  "text": "Emergency access requested",
+  "reason": "shown through app.audit.action.emergency-requested, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-recent-by-resource filter grant.revoke",
+  "text": "Emergency access taken back",
+  "reason": "shown through app.audit.action.emergency-revoked, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-recent-by-resource filter rejected",
+  "text": "Request rejected",
+  "reason": "shown through app.audit.action.request-rejected, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-recent-by-resource filter user.deactivate",
+  "text": "User deactivated",
+  "reason": "shown through app.audit.action.deactivate-user, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-recent-by-resource filter user.reactivate",
+  "text": "User reactivated",
+  "reason": "shown through app.audit.action.user-reactivate, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-recent-by-resource filter user.read",
+  "text": "Read of people",
+  "reason": "shown through app.audit.action.user-read, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter -",
+  "text": ", listed in the opened record",
+  "reason": "a cell of the downloaded file only, whose words stay in English in every language"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter -",
+  "text": "; and",
+  "reason": "a cell of the downloaded file only, whose words stay in English in every language"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter -",
+  "text": "Group",
+  "reason": "the Kubernetes kind of a recipient, shown as Kubernetes writes it in every language"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter -",
+  "text": "Groups asked for",
+  "reason": "shown through app.audit.drawer.field-groups-asked, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter -",
+  "text": "Groups before",
+  "reason": "shown through app.audit.drawer.field-groups-before, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter -",
+  "text": "Named objects",
+  "reason": "shown through app.audit.drawer.field-named, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter -",
+  "text": "No person named",
+  "reason": "shown through app.audit.table.no-person-named, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter -",
+  "text": "No result",
+  "reason": "shown through app.audit.table.outcome-started-short, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter -",
+  "text": "Not recorded",
+  "reason": "shown through app.audit.drawer.not-recorded, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter -",
+  "text": "Permissions added",
+  "reason": "shown through app.audit.drawer.field-permissions-added, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter -",
+  "text": "Permissions asked to be added",
+  "reason": "shown through app.audit.drawer.field-permissions-added-asked, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter -",
+  "text": "Permissions asked to be removed",
+  "reason": "shown through app.audit.drawer.field-permissions-removed-asked, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter -",
+  "text": "Permissions removed",
+  "reason": "shown through app.audit.drawer.field-permissions-removed, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter -",
+  "text": "Recipients asked for",
+  "reason": "shown through app.audit.drawer.field-recipients-asked, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter -",
+  "text": "Recipients before",
+  "reason": "shown through app.audit.drawer.field-recipients-before, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter -",
+  "text": "Recipients before the deletion",
+  "reason": "shown through app.audit.drawer.field-recipients-deleted, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter -",
+  "text": "Request decided",
+  "reason": "shown through app.audit.action.request-decided, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter -",
+  "text": "Role asked for",
+  "reason": "shown through app.audit.drawer.field-role-asked, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter -",
+  "text": "The platform",
+  "reason": "shown through app.audit.user.platform, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter -",
+  "text": "User",
+  "reason": "the Kubernetes kind of a recipient, shown as Kubernetes writes it in every language"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter -",
+  "text": "more, not listed in the record",
+  "reason": "a cell of the downloaded file only, whose words stay in English in every language"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter -",
+  "text": "named)",
+  "reason": "a cell of the downloaded file only, whose words stay in English in every language"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter account_protected",
+  "text": "The account is protected.",
+  "reason": "shown through app.audit.drawer.reason-denial-account-protected, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter approved",
+  "text": "Request approved",
+  "reason": "shown through app.audit.action.request-approved, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter cached",
+  "text": "Before the change",
+  "reason": "a cell of the downloaded file only, whose words stay in English in every language"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter change",
+  "text": "Can make changes",
+  "reason": "a cell of the downloaded file only, whose words stay in English in every language"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter grant.approve",
+  "text": "Emergency access approved",
+  "reason": "shown through app.audit.action.emergency-approved, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter grant.deny",
+  "text": "Emergency access refused",
+  "reason": "shown through app.audit.action.emergency-refused, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter grant.expire",
+  "text": "Emergency access expired",
+  "reason": "shown through app.audit.action.emergency-expired, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter grant.request",
+  "text": "Emergency access requested",
+  "reason": "shown through app.audit.action.emergency-requested, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter grant.revoke",
+  "text": "Emergency access taken back",
+  "reason": "shown through app.audit.action.emergency-revoked, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter group_names_not_full_person",
+  "text": "This can’t be done here yet: this installation’s sign-in sends short group names.",
+  "reason": "shown through app.audit.drawer.reason-denial-group-names-not-full-person, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter human_required_person",
+  "text": "Only a person who has signed in themselves may do this; a service or an agent asked.",
+  "reason": "shown through app.audit.drawer.reason-denial-human-required-person, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter last_administrator",
+  "text": "Nobody would be left who can administer the platform.",
+  "reason": "shown through app.audit.drawer.reason-denial-last-administrator, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter no_approval_step",
+  "text": "No approval step on the platform",
+  "reason": "shown through app.audit.drawer.approval-no-step, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter not_approved",
+  "text": "Not approved",
+  "reason": "shown through app.audit.drawer.approval-not-approved, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter own_access",
+  "text": "People can’t change their own access.",
+  "reason": "shown through app.audit.drawer.reason-denial-own-access, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter protection_unknown",
+  "text": "Couldn’t find out whether the account is protected.",
+  "reason": "shown through app.audit.drawer.reason-denial-protection-unknown, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter rejected",
+  "text": "Request rejected",
+  "reason": "shown through app.audit.action.request-rejected, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter requested",
+  "text": "Asked for",
+  "reason": "a cell of the downloaded file only, whose words stay in English in every language"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter state_conflict",
+  "text": "The person’s record or its state doesn’t allow this now.",
+  "reason": "shown through app.audit.drawer.reason-denial-state-conflict, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter t",
+  "text": "Namespace",
+  "reason": "a cell of the downloaded file only, whose words stay in English in every language"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter t",
+  "text": "Not recorded",
+  "reason": "shown through app.audit.drawer.not-recorded, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter t",
+  "text": "The whole cluster",
+  "reason": "shown through app.audit.drawer.grant-cluster, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter user.deactivate",
+  "text": "User deactivated",
+  "reason": "shown through app.audit.action.deactivate-user, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter user.reactivate",
+  "text": "User reactivated",
+  "reason": "shown through app.audit.action.user-reactivate, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter user.read",
+  "text": "Read of people",
+  "reason": "shown through app.audit.action.user-read, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-record filter view",
+  "text": "Read only",
+  "reason": "a cell of the downloaded file only, whose words stay in English in every language"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter -",
+  "text": ", listed in the opened record",
+  "reason": "a cell of the downloaded file only, whose words stay in English in every language"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter -",
+  "text": "; and",
+  "reason": "a cell of the downloaded file only, whose words stay in English in every language"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter -",
+  "text": "Group",
+  "reason": "the Kubernetes kind of a recipient, shown as Kubernetes writes it in every language"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter -",
+  "text": "Groups asked for",
+  "reason": "shown through app.audit.drawer.field-groups-asked, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter -",
+  "text": "Groups before",
+  "reason": "shown through app.audit.drawer.field-groups-before, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter -",
+  "text": "Named objects",
+  "reason": "shown through app.audit.drawer.field-named, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter -",
+  "text": "Not known",
+  "reason": "shown through app.audit.outcome.unknown, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter -",
+  "text": "Not recorded",
+  "reason": "shown through app.audit.drawer.not-recorded, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter -",
+  "text": "Permissions added",
+  "reason": "shown through app.audit.drawer.field-permissions-added, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter -",
+  "text": "Permissions asked to be added",
+  "reason": "shown through app.audit.drawer.field-permissions-added-asked, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter -",
+  "text": "Permissions asked to be removed",
+  "reason": "shown through app.audit.drawer.field-permissions-removed-asked, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter -",
+  "text": "Permissions removed",
+  "reason": "shown through app.audit.drawer.field-permissions-removed, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter -",
+  "text": "Recipients asked for",
+  "reason": "shown through app.audit.drawer.field-recipients-asked, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter -",
+  "text": "Recipients before",
+  "reason": "shown through app.audit.drawer.field-recipients-before, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter -",
+  "text": "Recipients before the deletion",
+  "reason": "shown through app.audit.drawer.field-recipients-deleted, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter -",
+  "text": "Role asked for",
+  "reason": "shown through app.audit.drawer.field-role-asked, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter -",
+  "text": "The platform",
+  "reason": "shown through app.audit.user.platform, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter -",
+  "text": "User",
+  "reason": "the Kubernetes kind of a recipient, shown as Kubernetes writes it in every language"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter -",
+  "text": "more, not listed in the record",
+  "reason": "a cell of the downloaded file only, whose words stay in English in every language"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter -",
+  "text": "named)",
+  "reason": "a cell of the downloaded file only, whose words stay in English in every language"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter cached",
+  "text": "Before the change",
+  "reason": "a cell of the downloaded file only, whose words stay in English in every language"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter change",
+  "text": "Can make changes",
+  "reason": "a cell of the downloaded file only, whose words stay in English in every language"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter no_approval_step",
+  "text": "No approval step on the platform",
+  "reason": "shown through app.audit.drawer.approval-no-step, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter not_approved",
+  "text": "Not approved",
+  "reason": "shown through app.audit.drawer.approval-not-approved, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter requested",
+  "text": "Asked for",
+  "reason": "a cell of the downloaded file only, whose words stay in English in every language"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter t",
+  "text": "Namespace",
+  "reason": "a cell of the downloaded file only, whose words stay in English in every language"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter t",
+  "text": "Not recorded",
+  "reason": "shown through app.audit.drawer.not-recorded, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter t",
+  "text": "The whole cluster",
+  "reason": "a cell of the downloaded file only, whose words stay in English in every language"
+ },
+ {
+  "where": "audit-page RESTAction/audit-records filter view",
+  "text": "Read only",
+  "reason": "a cell of the downloaded file only, whose words stay in English in every language"
+ },
+ {
+  "where": "audit-page Table/audit-records forPath dataSource -",
+  "text": "No person named",
+  "reason": "shown through app.audit.table.no-person-named, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Table/audit-records forPath dataSource -",
+  "text": "No result",
+  "reason": "shown through app.audit.table.outcome-started-short, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Table/audit-records forPath dataSource -",
+  "text": "Request decided",
+  "reason": "shown through app.audit.action.request-decided, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Table/audit-records forPath dataSource -",
+  "text": "The platform",
+  "reason": "shown through app.audit.user.platform, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Table/audit-records forPath dataSource approved",
+  "text": "Request approved",
+  "reason": "shown through app.audit.action.request-approved, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Table/audit-records forPath dataSource grant.approve",
+  "text": "Emergency access approved",
+  "reason": "shown through app.audit.action.emergency-approved, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Table/audit-records forPath dataSource grant.deny",
+  "text": "Emergency access refused",
+  "reason": "shown through app.audit.action.emergency-refused, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Table/audit-records forPath dataSource grant.expire",
+  "text": "Emergency access expired",
+  "reason": "shown through app.audit.action.emergency-expired, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Table/audit-records forPath dataSource grant.request",
+  "text": "Emergency access requested",
+  "reason": "shown through app.audit.action.emergency-requested, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Table/audit-records forPath dataSource grant.revoke",
+  "text": "Emergency access taken back",
+  "reason": "shown through app.audit.action.emergency-revoked, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Table/audit-records forPath dataSource rejected",
+  "text": "Request rejected",
+  "reason": "shown through app.audit.action.request-rejected, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Table/audit-records forPath dataSource user.deactivate",
+  "text": "User deactivated",
+  "reason": "shown through app.audit.action.deactivate-user, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Table/audit-records forPath dataSource user.reactivate",
+  "text": "User reactivated",
+  "reason": "shown through app.audit.action.user-reactivate, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "audit-page Table/audit-records forPath dataSource user.read",
+  "text": "Read of people",
+  "reason": "shown through app.audit.action.user-read, which the same filter gives beside it; this text is the fallback"
+ },
+ {
   "where": "blueprint-onboarding-page RESTAction/blueprint-onboard-render filter name",
   "text": "Namespace",
   "reason": "the same word in Italian, as the frontend catalog keeps it"
@@ -25,9 +635,139 @@
   "reason": "the same word in Italian, as the frontend catalog keeps it"
  },
  {
+  "where": "compositions-page RESTAction/composition-audit filter -",
+  "text": "No person named",
+  "reason": "shown through app.audit.table.no-person-named, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "compositions-page RESTAction/composition-audit filter -",
+  "text": "No result",
+  "reason": "shown through app.audit.table.outcome-started-short, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "compositions-page RESTAction/composition-audit filter -",
+  "text": "Request decided",
+  "reason": "shown through app.audit.action.request-decided, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "compositions-page RESTAction/composition-audit filter approved",
+  "text": "Request approved",
+  "reason": "shown through app.audit.action.request-approved, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "compositions-page RESTAction/composition-audit filter grant.approve",
+  "text": "Emergency access approved",
+  "reason": "shown through app.audit.action.emergency-approved, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "compositions-page RESTAction/composition-audit filter grant.deny",
+  "text": "Emergency access refused",
+  "reason": "shown through app.audit.action.emergency-refused, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "compositions-page RESTAction/composition-audit filter grant.expire",
+  "text": "Emergency access expired",
+  "reason": "shown through app.audit.action.emergency-expired, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "compositions-page RESTAction/composition-audit filter grant.request",
+  "text": "Emergency access requested",
+  "reason": "shown through app.audit.action.emergency-requested, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "compositions-page RESTAction/composition-audit filter grant.revoke",
+  "text": "Emergency access taken back",
+  "reason": "shown through app.audit.action.emergency-revoked, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "compositions-page RESTAction/composition-audit filter rejected",
+  "text": "Request rejected",
+  "reason": "shown through app.audit.action.request-rejected, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "compositions-page RESTAction/composition-audit filter user.deactivate",
+  "text": "User deactivated",
+  "reason": "shown through app.audit.action.deactivate-user, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "compositions-page RESTAction/composition-audit filter user.reactivate",
+  "text": "User reactivated",
+  "reason": "shown through app.audit.action.user-reactivate, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "compositions-page RESTAction/composition-audit filter user.read",
+  "text": "Read of people",
+  "reason": "shown through app.audit.action.user-read, which the same filter gives beside it; this text is the fallback"
+ },
+ {
   "where": "dashboard-page RESTAction/dashboard-guide filter checkedFrom",
   "text": "Namespace",
   "reason": "the same word in Italian, as the frontend catalog keeps it"
+ },
+ {
+  "where": "dashboard-page RESTAction/dashboard-recent-changes filter -",
+  "text": "No person named",
+  "reason": "shown through app.audit.table.no-person-named, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "dashboard-page RESTAction/dashboard-recent-changes filter -",
+  "text": "No result",
+  "reason": "shown through app.audit.table.outcome-started-short, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "dashboard-page RESTAction/dashboard-recent-changes filter -",
+  "text": "Request decided",
+  "reason": "shown through app.audit.action.request-decided, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "dashboard-page RESTAction/dashboard-recent-changes filter approved",
+  "text": "Request approved",
+  "reason": "shown through app.audit.action.request-approved, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "dashboard-page RESTAction/dashboard-recent-changes filter grant.approve",
+  "text": "Emergency access approved",
+  "reason": "shown through app.audit.action.emergency-approved, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "dashboard-page RESTAction/dashboard-recent-changes filter grant.deny",
+  "text": "Emergency access refused",
+  "reason": "shown through app.audit.action.emergency-refused, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "dashboard-page RESTAction/dashboard-recent-changes filter grant.expire",
+  "text": "Emergency access expired",
+  "reason": "shown through app.audit.action.emergency-expired, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "dashboard-page RESTAction/dashboard-recent-changes filter grant.request",
+  "text": "Emergency access requested",
+  "reason": "shown through app.audit.action.emergency-requested, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "dashboard-page RESTAction/dashboard-recent-changes filter grant.revoke",
+  "text": "Emergency access taken back",
+  "reason": "shown through app.audit.action.emergency-revoked, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "dashboard-page RESTAction/dashboard-recent-changes filter rejected",
+  "text": "Request rejected",
+  "reason": "shown through app.audit.action.request-rejected, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "dashboard-page RESTAction/dashboard-recent-changes filter user.deactivate",
+  "text": "User deactivated",
+  "reason": "shown through app.audit.action.deactivate-user, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "dashboard-page RESTAction/dashboard-recent-changes filter user.reactivate",
+  "text": "User reactivated",
+  "reason": "shown through app.audit.action.user-reactivate, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "dashboard-page RESTAction/dashboard-recent-changes filter user.read",
+  "text": "Read of people",
+  "reason": "shown through app.audit.action.user-read, which the same filter gives beside it; this text is the fallback"
  },
  {
   "where": "incidents-page RESTAction/incident-detail filter text",
@@ -40,12 +780,12 @@
   "reason": "the same word in Italian, as the frontend catalog keeps it"
  },
  {
-  "where": "marketplace-page RESTAction/marketplace-detail filter name",
+  "where": "marketplace-page RESTAction/blueprint-install-formdef filter name",
   "text": "Namespace",
   "reason": "the same word in Italian, as the frontend catalog keeps it"
  },
  {
-  "where": "marketplace-page RESTAction/blueprint-install-formdef filter name",
+  "where": "marketplace-page RESTAction/marketplace-detail filter name",
   "text": "Namespace",
   "reason": "the same word in Italian, as the frontend catalog keeps it"
  },
@@ -120,6 +860,201 @@
   "reason": "the same word in Italian, as the frontend catalog keeps it"
  },
  {
+  "where": "settings-page RESTAction/settings-brand-audit filter -",
+  "text": "No person named",
+  "reason": "shown through app.audit.table.no-person-named, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-brand-audit filter -",
+  "text": "No result",
+  "reason": "shown through app.audit.table.outcome-started-short, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-brand-audit filter -",
+  "text": "Request decided",
+  "reason": "shown through app.audit.action.request-decided, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-brand-audit filter approved",
+  "text": "Request approved",
+  "reason": "shown through app.audit.action.request-approved, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-brand-audit filter grant.approve",
+  "text": "Emergency access approved",
+  "reason": "shown through app.audit.action.emergency-approved, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-brand-audit filter grant.deny",
+  "text": "Emergency access refused",
+  "reason": "shown through app.audit.action.emergency-refused, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-brand-audit filter grant.expire",
+  "text": "Emergency access expired",
+  "reason": "shown through app.audit.action.emergency-expired, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-brand-audit filter grant.request",
+  "text": "Emergency access requested",
+  "reason": "shown through app.audit.action.emergency-requested, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-brand-audit filter grant.revoke",
+  "text": "Emergency access taken back",
+  "reason": "shown through app.audit.action.emergency-revoked, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-brand-audit filter rejected",
+  "text": "Request rejected",
+  "reason": "shown through app.audit.action.request-rejected, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-brand-audit filter user.deactivate",
+  "text": "User deactivated",
+  "reason": "shown through app.audit.action.deactivate-user, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-brand-audit filter user.reactivate",
+  "text": "User reactivated",
+  "reason": "shown through app.audit.action.user-reactivate, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-brand-audit filter user.read",
+  "text": "Read of people",
+  "reason": "shown through app.audit.action.user-read, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-language-audit filter -",
+  "text": "No person named",
+  "reason": "shown through app.audit.table.no-person-named, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-language-audit filter -",
+  "text": "No result",
+  "reason": "shown through app.audit.table.outcome-started-short, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-language-audit filter -",
+  "text": "Request decided",
+  "reason": "shown through app.audit.action.request-decided, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-language-audit filter approved",
+  "text": "Request approved",
+  "reason": "shown through app.audit.action.request-approved, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-language-audit filter grant.approve",
+  "text": "Emergency access approved",
+  "reason": "shown through app.audit.action.emergency-approved, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-language-audit filter grant.deny",
+  "text": "Emergency access refused",
+  "reason": "shown through app.audit.action.emergency-refused, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-language-audit filter grant.expire",
+  "text": "Emergency access expired",
+  "reason": "shown through app.audit.action.emergency-expired, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-language-audit filter grant.request",
+  "text": "Emergency access requested",
+  "reason": "shown through app.audit.action.emergency-requested, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-language-audit filter grant.revoke",
+  "text": "Emergency access taken back",
+  "reason": "shown through app.audit.action.emergency-revoked, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-language-audit filter rejected",
+  "text": "Request rejected",
+  "reason": "shown through app.audit.action.request-rejected, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-language-audit filter user.deactivate",
+  "text": "User deactivated",
+  "reason": "shown through app.audit.action.deactivate-user, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-language-audit filter user.reactivate",
+  "text": "User reactivated",
+  "reason": "shown through app.audit.action.user-reactivate, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-language-audit filter user.read",
+  "text": "Read of people",
+  "reason": "shown through app.audit.action.user-read, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-theme-audit filter -",
+  "text": "No person named",
+  "reason": "shown through app.audit.table.no-person-named, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-theme-audit filter -",
+  "text": "No result",
+  "reason": "shown through app.audit.table.outcome-started-short, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-theme-audit filter -",
+  "text": "Request decided",
+  "reason": "shown through app.audit.action.request-decided, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-theme-audit filter approved",
+  "text": "Request approved",
+  "reason": "shown through app.audit.action.request-approved, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-theme-audit filter grant.approve",
+  "text": "Emergency access approved",
+  "reason": "shown through app.audit.action.emergency-approved, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-theme-audit filter grant.deny",
+  "text": "Emergency access refused",
+  "reason": "shown through app.audit.action.emergency-refused, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-theme-audit filter grant.expire",
+  "text": "Emergency access expired",
+  "reason": "shown through app.audit.action.emergency-expired, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-theme-audit filter grant.request",
+  "text": "Emergency access requested",
+  "reason": "shown through app.audit.action.emergency-requested, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-theme-audit filter grant.revoke",
+  "text": "Emergency access taken back",
+  "reason": "shown through app.audit.action.emergency-revoked, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-theme-audit filter rejected",
+  "text": "Request rejected",
+  "reason": "shown through app.audit.action.request-rejected, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-theme-audit filter user.deactivate",
+  "text": "User deactivated",
+  "reason": "shown through app.audit.action.deactivate-user, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-theme-audit filter user.reactivate",
+  "text": "User reactivated",
+  "reason": "shown through app.audit.action.user-reactivate, which the same filter gives beside it; this text is the fallback"
+ },
+ {
+  "where": "settings-page RESTAction/settings-theme-audit filter user.read",
+  "text": "Read of people",
+  "reason": "shown through app.audit.action.user-read, which the same filter gives beside it; this text is the fallback"
+ },
+ {
   "where": "settings-page Select/settings-language-default options.0.label",
   "text": "English",
   "reason": "a language is named in its own language"
@@ -128,5 +1063,6 @@
   "where": "settings-page Select/settings-language-default options.1.label",
   "text": "Italiano",
   "reason": "a language is named in its own language"
- }
+ },
+  {"where": "portal RESTAction/blueprints-cards filter -", "text": "being deleted", "reason": "part of the prompt sent to the assistant, as the other counts of that sentence are; not shown on the page"}
 ]

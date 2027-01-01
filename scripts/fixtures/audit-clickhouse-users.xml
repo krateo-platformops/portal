@@ -1,0 +1,34 @@
+<!-- The login the portal's audit page reads with, as the platform creates it: snowplow_reader and its profile portal_reader_snowplow, from observability's
+     chart (charts/krateo-observability/values.yaml, extraUsersConfig, chart version 0.1.140). Only the password is not the platform's: this server lives for one test run,
+     on 127.0.0.1, and holds made-up records, so the login has none. test-audit-page.py (clickhouse mode) asks every query of the page as this login. -->
+<clickhouse>
+  <profiles>
+    <portal_reader_snowplow>
+      <readonly>2</readonly>
+      <cancel_http_readonly_queries_on_client_close>1</cancel_http_readonly_queries_on_client_close>
+      <http_wait_end_of_query>1</http_wait_end_of_query>
+      <http_response_buffer_size>4194304</http_response_buffer_size>
+      <http_write_exception_in_output_format>0</http_write_exception_in_output_format>
+      <timeout_overflow_mode>throw</timeout_overflow_mode>
+      <max_execution_time>9</max_execution_time>
+      <max_threads>4</max_threads>
+      <max_concurrent_queries_for_user>16</max_concurrent_queries_for_user>
+      <constraints>
+        <max_execution_time><max>9</max></max_execution_time>
+        <max_threads><max>4</max></max_threads>
+        <max_concurrent_queries_for_user><const/></max_concurrent_queries_for_user>
+      </constraints>
+    </portal_reader_snowplow>
+  </profiles>
+  <users>
+    <snowplow_reader>
+      <password></password>
+      <networks><ip>::/0</ip></networks>
+      <profile>portal_reader_snowplow</profile>
+      <quota>default</quota>
+      <grants>
+        <query>GRANT SELECT ON default.krateo_audit, SELECT ON default.otel_traces</query>
+      </grants>
+    </snowplow_reader>
+  </users>
+</clickhouse>

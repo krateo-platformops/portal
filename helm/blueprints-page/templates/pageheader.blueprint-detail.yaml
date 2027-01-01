@@ -32,8 +32,9 @@
 {{/*   failed      NotReady      red     a Ready reason whose verdict is failed (Ready=False) */}}
 {{/*               NotSynced     red     otherwise Synced=False: the pass failed (e.g. NotObserved + error) */}}
 {{/*   drift       NotSynced     violet  Ready=True, Synced=False: still serving, the last pass failed */}}
-{{/*   installing  <Ready reason> orange Creating / Deleting; Pending while there is no Ready condition yet */}}
+{{/*   installing  <Ready reason> orange Creating; Pending while there is no Ready condition yet */}}
 {{/*   unobserved  <Ready reason> orange NotObserved (Unknown when the condition carries no reason) */}}
+{{/*   deleting    Being deleted  orange metadata.deletionTimestamp, or Ready reason Deleting */}}
 {{/*   paused      Paused        gray    Synced=False/ReconcilePaused */}}
 {{/*   no conditions  Unknown    gray */}}
 {{/* */}}
@@ -47,7 +48,7 @@
 {{/* */}}
 {{/* THE STATE IS cdState (_cd-ready-reasons.tpl), the same one the blueprint cards read: the Ready */}}
 {{/* reason classified by the verdict core-provider declares for it (docs/cd-ready-reasons.md, */}}
-{{/* CI-checked). So a CONVERGING Ready=False (Creating, Deleting) reads its reason in orange, not */}}
+{{/* CI-checked). So a CONVERGING Ready=False (Creating) reads its reason in orange, not */}}
 {{/* NotReady; a failed one (Unavailable, RemoteChartUnreachable, SchemaDefaultContradiction) reads */}}
 {{/* NotReady; Synced=False/ReconcilePaused reads Paused (gray), as a paused composition's header does. */}}
 {{/* */}}
@@ -92,7 +93,7 @@ spec:
       expression: '${ { description: (.blurb // ""), namespace: (.namespace // "?") } }'
     {{/* Was the Tag's TWO templates, fused into one branch so label and colour cannot disagree. A blueprint that is not there (presence gone, refused or not known) wears no pill and no level: nothing is known to state. */}}
     - forPath: tags
-      expression: '${ {{ include "portal.cdReadyDefs" . }} if (.presence // "present") != "present" then [] else (.detail.status.conditions // []) as $c | ([ $c[]? | select(.type == "Ready") ][0] // {}) as $r | (($r.reason // "") | tostring) as $why | [ ( if ($c | length) == 0 then {label:"Unknown", color:"gray"} else ($c | cdState | .state) as $st | if $st == "ready" then {label:"Ready", color:"green"} elif $st == "drift" then {label:"NotSynced", color:"violet"} elif $st == "failed" then (if ((cdReadyVerdict[$why] // (if $r.status == "False" then "failed" else "" end)) == "failed") then {label:"Not ready", color:"red"} else {label:"NotSynced", color:"red"} end) elif $st == "installing" then {label:(if $why != "" then $why else "Pending" end), color:"orange"} elif $st == "unobserved" then {label:(if $why != "" then $why else "Unknown" end), color:"orange"} elif $st == "paused" then {label:"Paused", color:"gray"} else {label:"Unknown", color:"gray"} end end ) ] + (if (.badge // null) != null then [ .badge ] else [] end) | to_entries | map(.value + { placement: (if .key == 0 then "belowTitle" else "belowSubtitle" end) } + (({"Ready": "app.blueprints.ready.label", "Not ready": "app.blueprints.notready.label", "NotSynced": "app.blueprints.pill.not-synced", "Paused": "app.shared.composition-state.paused", "Unknown": "app.blueprints.pill.unknown", "Pending": "app.shared.composition-state.pending", "Creating": "app.shared.composition-state.creating", "Deleting": "app.shared.composition-state.deleting"}[.value.label] // null) as $k | if $k == null or .key != 0 then {} else { labelKey: $k } end)) end }'
+      expression: '${ {{ include "portal.cdReadyDefs" . }} if (.presence // "present") != "present" then [] else (.detail.status.conditions // []) as $c | ([ $c[]? | select(.type == "Ready") ][0] // {}) as $r | (($r.reason // "") | tostring) as $why | ((.detail.metadata.deletionTimestamp // "") != "") as $dt | [ ( if ($c | length) == 0 and ($dt | not) then {label:"Unknown", color:"gray"} else ($c | cdState($dt) | .state) as $st | if $st == "deleting" then {label:"Being deleted", color:"orange", labelKey:"app.compositions.pill.deleting"} elif $st == "ready" then {label:"Ready", color:"green"} elif $st == "drift" then {label:"NotSynced", color:"violet"} elif $st == "failed" then (if ((cdReadyVerdict[$why] // (if $r.status == "False" then "failed" else "" end)) == "failed") then {label:"Not ready", color:"red"} else {label:"NotSynced", color:"red"} end) elif $st == "installing" then {label:(if $why != "" then $why else "Pending" end), color:"orange"} elif $st == "unobserved" then {label:(if $why != "" then $why else "Unknown" end), color:"orange"} elif $st == "paused" then {label:"Paused", color:"gray"} else {label:"Unknown", color:"gray"} end end ) ] + (if (.badge // null) != null then [ .badge ] else [] end) | to_entries | map(.value + { placement: (if .key == 0 then "belowTitle" else "belowSubtitle" end) } + (({"Ready": "app.blueprints.ready.label", "Not ready": "app.blueprints.notready.label", "NotSynced": "app.blueprints.pill.not-synced", "Paused": "app.shared.composition-state.paused", "Unknown": "app.blueprints.pill.unknown", "Pending": "app.shared.composition-state.pending", "Creating": "app.shared.composition-state.creating", "Deleting": "app.shared.composition-state.deleting", "Being deleted": "app.compositions.pill.deleting"}[.value.label] // null) as $k | if $k == null or .key != 0 then {} else { labelKey: $k } end)) end }'
     {{/* THE STATE IS ABOUT AN OLDER SPEC (approved mockup "Older Spec Note", 2026-11-25): core-provider */}}
     {{/* >= 2.13.130 says which version its status describes (status.observedGeneration). While that is */}}
     {{/* below metadata.generation, a change was applied and not processed yet: the pill stays (still */}}

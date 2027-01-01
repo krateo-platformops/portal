@@ -20,7 +20,7 @@
 {{/* `continueOnError` everywhere: a missing index or a UAF-denied compdef list degrades to an */}}
 {{/* empty/partial catalog, not a broken page. */}}
 {{/* */}}
-{{/* The catalogLive step (marketplace.liveIndex) reads the live blueprints index too, and withLive */}}
+{{/* The parts the fetcher keeps (marketplace.liveIndex) carry the live blueprints index too, and withLive */}}
 {{/* adds the charts a blueprint repository released there since the ConfigMap was rendered */}}
 {{/* (portal.catalogLiveDefs, _catalog.tpl): a blueprint merged from the Blueprint Builder gets its */}}
 {{/* card on the next read, not on the next catalog release. Such a card installs from the channel's */}}
@@ -34,13 +34,63 @@ metadata:
     "krateo.io/verbose": "true"
 spec:
   api:
-    {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints") | nindent 4 }}
-    {{/* The sources are chained (name-only dependsOn: catalog, catalogLive, registryIndex, operators) because the approval reads below are one per OUTCOME the catalog lists
+    {{- $live := include "portal.catalogLiveEnabled" $ }}
+    {{- $notGood := printf "%s\nlistGood | not" (include "marketplace.catalogListGood" $) }}
+    {{- if $live }}
+    {{/* THE CATALOG IS COMPUTED ONCE AND SHARED: the fetcher keeps ONE list with what the cards, the chips and the counts show (catalogList). What depends on the person
+         (installed, registries, approval records) is read below as the person, as always. The list is used only when it says what the parts and the catalog ConfigMap say now
+         (listGood, _catalog-registries.tpl); otherwise `catalog`, `catalogPart` (all eight parts) and `operators` are read, and only then.
+         MAY THE CALLER READ THE LIST? Asked of the caller's own RBAC first (an access stage, nothing is sent): with a portal that has no list yet, the page makes no refused read. */}}
+    {{- include "portal.catalogStatusStep" (dict "ctx" $) | nindent 4 }}
+    - name: mayReadList
+      dependsOn:
+        name: catalogStatus
+      access:
+        verb: get
+        group: ""
+        resource: configmaps
+        name: {{ include "portal.catalogListName" $ }}
+        namespace: {{ $.Release.Namespace }}
+      continueOnError: true
+      errorKey: mayReadListError
+    {{/* Which catalog ConfigMap is there now: its resourceVersion only, compared with the one the list was made from. */}}
+    - name: catalogSnapshot
+      dependsOn:
+        name: mayReadList
+      path: /api/v1/namespaces/{{ $.Release.Namespace }}/configmaps/{{ (.Values.marketplace | default dict).configMapName | default "blueprints-catalog-index" }}
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: catalogSnapshotError
+      filter: '(.catalogSnapshot.metadata.resourceVersion // "")'
+    - name: catalogList
+      dependsOn:
+        name: catalogSnapshot
+        iterator: '(.mayReadList | (if type == "array" then . else [ . ] end) | flatten | map(objects) | (.[0] // {}) | .allowed) as $ok | if $ok == true and ((.catalogSnapshot // "") != "") then [ {} ] else [] end'
+      path: /api/v1/namespaces/{{ $.Release.Namespace }}/configmaps/{{ include "portal.catalogListName" $ }}
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: catalogListError
+      filter: '(.catalogList.data["list.json"]? | if type == "string" then (try fromjson catch null) else null end)'
+    {{- end }}
+    {{/* The sources are chained (name-only dependsOn: the list, then catalog, catalogPart, registryIndex, operators) because the approval reads below are one per OUTCOME the catalog lists
          (withLive, registries included): the order is stated, not left to the queue (_catalog.tpl). */}}
-    {{- include "portal.catalogLiveStep" (dict "ctx" $ "after" "catalog") | nindent 4 }}
+    {{- if $live }}
+    {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints" "after" "catalogList" "when" $notGood) | nindent 4 }}
+    {{- include "portal.catalogPartStep" (dict "ctx" $ "after" "catalog" "parts" (printf "if listGood then empty else range(0; %s) end" (include "portal.catalogPartCount" $)) "defs" (include "marketplace.catalogListGood" $)) | nindent 4 }}
+    {{- else }}
+    {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints") | nindent 4 }}
+    {{- end }}
     {{/* The registries an admin added in Settings > Marketplace, read as the caller (withLive adds their charts). */}}
-    {{- include "portal.registriesSteps" (dict "ctx" $ "after" (include "portal.catalogBeforeRegistries" $)) | nindent 4 }}
-    {{- include "portal.catalogStep" (dict "ctx" $ "name" "operators" "index" "operators" "after" (include "portal.catalogSourcesLast" $)) | nindent 4 }}
+    {{- include "portal.registriesSteps" (dict "ctx" $ "after" (ternary "catalogPart" "catalog" (ne $live ""))) | nindent 4 }}
+    {{- if $live }}
+    {{- include "portal.catalogStep" (dict "ctx" $ "name" "operators" "index" "operators" "after" (ternary "registryIndex" "catalogPart" (ne (include "portal.registriesEnabled" $) "")) "when" $notGood) | nindent 4 }}
+    {{- else }}
+    {{- include "portal.catalogStep" (dict "ctx" $ "name" "operators" "index" "operators" "after" "catalog") | nindent 4 }}
+    {{- end }}
     {{/* MAY THE CALLER ADD A REGISTRY? "Add new registry" creates a MarketplaceRegistry: asked of the caller's own RBAC (an access stage, read-only), so the link is greyed with a reason
          for someone who may not, and left usable when the answer is missing (a failed stage). 
          NAMESPACE: the Add-registry form (settings-page, step `save`) creates in ITS release namespace; this asks in THIS chart's. They are the same only when both charts are installed
@@ -83,12 +133,14 @@ spec:
         name: mayGetRecords
         iterator: >-
           {{ include "portal.catalogLiveOfDef" . }}
+          {{- include "marketplace.catalogListDefs" . | nindent 10 }}
           def accessAnswer($v): (($v // []) | if type == "array" then . else [.] end | flatten | map(objects) | first | (if type == "object" and has("allowed") then .allowed else null end));
           def outcomeNames: objects | (.entries // {}) | objects | to_entries[] | (.value | if type == "array" then (map(select(type == "object")) | first // {}) else {} end) | select((((.annotations // {})["krateo.io/kind"] // "") == "outcome")) | (.name // "") | tostring | select(test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"));
-          accessAnswer(.mayListRecords) as $l | accessAnswer(.mayGetRecords) as $g
+          withList
+          | accessAnswer(.mayListRecords) as $l | accessAnswer(.mayGetRecords) as $g
           | if $l == true then [ { list: true } ]
             elif $g == false then []
-            else [ ((.catalog // {}) | outcomeNames), (liveOf | outcomeNames),
+            else [ (if listGood then ({ entries: .catalogList.published } | outcomeNames) else empty end), ((.catalog // {}) | outcomeNames), (liveOf | outcomeNames),
                    ((.registryIndex // {}) | objects | to_entries[] | select((.key | endswith(".json")) and .key != "_registries.json" and ((.value | type) == "string")) | (.value | try fromjson catch null) | outcomeNames) ] | unique | map({ name: . }) end
       path: ${ "/api/v1/namespaces/{{ $.Values.onboarding.recordsNamespace }}/configmaps" + (if .list == true then "" else "/blueprint-record-" + .name end) }
       verb: GET
@@ -154,6 +206,7 @@ spec:
     {{- include "portal.marketplaceReqKeyDefs" . | nindent 4 }}
     {{- include "marketplace.operatorDefs" . | nindent 4 }}
     {{- include "marketplace.levelDefs" . | nindent 4 }}
+    {{- include "marketplace.catalogListDefs" . | nindent 4 }}
     # A /marketplace link with these params, each value @uri-encoded, the empty ones left out.
     def qstr($p): ([ $p | to_entries[] | select(.value != null and .value != "") | (.key + "=" + (.value | tostring | @uri)) ] | join("&")) as $s
       | (if $s == "" then "/marketplace" else "/marketplace?" + $s end);
@@ -177,13 +230,16 @@ spec:
     # withLive first: the live index's newly published blueprints join the catalog (_catalog.tpl).
     # THE PUBLISHED LIST BEFORE THE MERGE (levelDefs, _levels.tpl): the tested versions, and whether it is the new list (any entry carries a maturity) or the old one.
     # Read BEFORE withLive, which turns an absent index into an empty object: a null index is an unread one.
-    (.catalog == null) as $catNull
+    # THE LIST THE FETCHER KEEPS, where it can be used, stands in for the catalog ConfigMap and the parts (withList); the published list is in it too.
+    (if listGood then { entries: (.catalogList.published // {}) } else (.catalog // {}) end) as $pub
+    | withList
+    | (.catalog == null) as $catNull
     # A LATER REFRESH FAILED and the good list is kept: the moment of the list shown, for one line under the count.
     | ((.catalogStatus | if type == "object" then . else {} end) | if .result == "Failed" then (.updatedAt // "") else "" end) as $staleSince
     # THE LIST NOT YET READ FROM THE LIVE INDEX (liveUnfetched): what the snapshot holds is shown, and nothing is called absent.
     | liveUnfetched as $unfetched
     | (.operators == null) as $opsNull
-    | levelList(.) as $lst
+    | levelList({ catalog: $pub }) as $lst
     | levelsLive($lst) as $live
     | withLive
     | ((((.catalog // {}).entries) // {}) + (((.operators // {}).entries) // {})) as $allE
@@ -203,7 +259,7 @@ spec:
     | ((.spotlight) // "") as $spot
     # ?sort= reorders the grid. Only two orders the helm index actually supports:
     #   "name"   -> chart name A->Z (the default; every entry has a name)
-    #   "recent" -> most-recently-published first (index `created` RFC3339, desc)
+    #   "recent" -> most-recently-published first (index `created` RFC3339, desc); the same moment: by id, so the order never depends on the order of the source
     # The index carries NO downloads/popularity/rating field, so no "trending"/"popular"
     # sort is offered (would be fabricated). Unknown ?sort= values fall back to name.
     | (((.sort) // "name") | if . == "recent" then "recent" else "name" end) as $sort
@@ -223,7 +279,8 @@ spec:
     # The same chart name in two registries is two tiles (portal.registriesDefs: `<chart>~<registry>`): each is labelled with its
     # registry, and its route carries the id, so Details and Install open THAT registry's entry, never the other one's.
     | ([ $raw[] | .name ] | group_by(.) | map({ key: .[0], value: length }) | from_entries) as $nameCount
-    | ( [ $raw[]
+    # A CARD IS WORKED OUT ONLY FOR WHAT CAN BE SHOWN: an outcome or an operator. Every other entry only counts ($raw), and an old ?category= link may name its category.
+    | ( [ $raw[] | select(.source == "operator" or (((.annotations // {})["krateo.io/kind"] // "") == "outcome"))
           # helm-repo base URL for THIS card (its own tarball URL with the filename stripped; for a
           # card withLive added, the channel's base it carries as repoBase): the install form's repo.
           | (.repoBase // ((.urls[0] // "") | sub("/[^/]+$"; ""))) as $repoBase
@@ -351,7 +408,7 @@ spec:
     | ((.community // "") == "1") as $community
     | ((.category // "") | tostring) as $catRaw
     | ($catRaw | ascii_downcase) as $catLow
-    | (if $catLow != "" and $catLow != "all" and (any($cards[]; .need == $catLow) | not) then $catRaw else "" end) as $oldKeyword
+    | (if $catLow != "" and $catLow != "all" and (any($raw[]; (((.annotations // {})["krateo.io/category"] // "") | tostring | ascii_downcase) == $catLow) | not) then $catRaw else "" end) as $oldKeyword
     | (if $oldKeyword != "" then "" else $catLow end) as $needSel
     | (if $qIn == "" then $oldKeyword else $qIn end) as $q
     | ($q | ascii_downcase) as $ql
@@ -382,7 +439,7 @@ spec:
     | ([ $pairs[].cloud ] | unique) as $coveredClouds
     | (if $section != "operators" and $unfetched then [] else [ $coveredNeeds[] | . as $n | $coveredClouds[] | . as $k | select(any($pairs[]; .need == $n and .cloud == $k) | not) | { need: $n, cloud: $k, needLabel: ([ $withNeed[] | select(.need == $n) ] | first | .needLabel), needKey: ([ $withNeed[] | select(.need == $n) ] | first | .needKey) } ] | sort_by([.needLabel, managesTable[.cloud]]) end) as $gaps
     | ([ $cards[] | select(.operator) ]) as $operators
-    | (($cards | length) - ($outcomes | length) - ($operators | length)) as $otherEntries
+    | (($raw | length) - ($outcomes | length) - ($operators | length)) as $otherEntries
     | ([ $outcomes[] | select(.cert == "community") ] | length) as $communityTotal
     | (if $community then 0 else ([ $faceted[] | select(passBut("cert")) | select(.outcome and .cert == "community") ] | length) end) as $communityHidden
     | ([ (if (.catalogError | failed) then "the blueprints index could not be read (" + (.catalogError | errCause) + ")" elif $catNull then "the blueprints index could not be read (the index is missing from the catalog or not valid)" else empty end),
@@ -412,7 +469,7 @@ spec:
          + " Which should I install, and why?"
        elif $unfetched then
          "The Marketplace catalog could not be read: " + (if ($indexErrors | length) > 0 then ($indexErrors | join("; ")) else "the blueprints index could not be read" end) + ". Explain what that means and what to check."
-       elif ($cards | length) == 0 and ($indexErrors | length) > 0 then
+       elif ($raw | length) == 0 and ($indexErrors | length) > 0 then
          "The Marketplace catalog could not be read: " + ($indexErrors | join("; ")) + ". Explain what that means and what to check."
        else
          "Help me choose from the Marketplace: it shows " + ($shown | length | tostring) + " outcome blueprints"
@@ -476,7 +533,7 @@ spec:
                      + [ $clouds[] | . as $c | { key: $c.key, label: $c.label, labelKey: managesKeys[$c.key], count: ([ $base[] | select(any(.cloudIds[]?; . == $c.key)) ] | length), active: ($cloudIn == $c.key), route: linkWith($params; "cloud"; $c.key) } | select(.count > 0 or .active) ] end ) ),
         showMore: (if $section == "operators" and ($shown | length) > $limit then [ { key: "more", label: ("Show " + ([ 12, (($shown | length) - $limit) ] | min | tostring) + " more"), labelKey: "app.marketplace.operators.show-more", labelParams: { count: ([ 12, (($shown | length) - $limit) ] | min) }, route: linkWith($params; "show"; (($showN + 1) | tostring)) } ] else [] end),
         selectedSort: $sort,
-        total: ($cards | length),
+        total: ($raw | length),
         count: ($shown | length),
         outcomeTotal: ($outcomes | length),
         otherEntries: $otherEntries,
@@ -503,7 +560,7 @@ spec:
                            route: linkWith($params; "community"; (if $community then "" else "1" end)) } ] end),
         sorts: [ {value: "name", label: "Name (A–Z)"}, {value: "recent", label: "Recently updated"} ],
         cards: (
-          ( if $sort == "recent" then ($shown | sort_by(.created) | reverse)
+          ( if $sort == "recent" then ($shown | sort_by([ .created, .id ]) | reverse)
             elif $section == "operators" then ($shown | sort_by([ -.neededByCount, (.title | ascii_downcase), .name ]))
             else ($shown | sort_by([ (if .levelState == "expired" then 1 else 0 end), (.title | ascii_downcase), .name ])) end )
           | (if $spot == "" then .

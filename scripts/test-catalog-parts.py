@@ -7,7 +7,8 @@ WHAT IT GUARDS. A request used to fetch the live blueprints index (5 MB of YAML)
 RESTAction. Now the fetcher merges once and keeps eight `-charts-N` objects and a `-status` object people read by exact name. Run for
 real, with `kubectl` replaced by a stub that KEEPS the ConfigMaps between runs, against a local HTTP server that plays the live channel:
   1. ONE list of names: the objects helm renders, the names the read Role grants, the names the fetcher Role may patch, the CATALOG_PART_NAMES
-     of the CronJob and of the first-start Job, and the object the dashboard reads `creates.json` from are the same nine names.
+     of the CronJob and of the first-start Job, and the object the dashboard reads `creates.json` from are the same nine names; beside them ONE more
+     object, the grid's list (`-list`, what is in it and when a page may use it: test-catalog-once.py), named in the same two Roles.
   2. The merge is the RESTActions' (live leads, the snapshot's other versions below, only a krateo-blueprints chart is taken, a snapshot-only
      chart stays) and every chart is in exactly the part the rule names; newest version in full without the annotations no reader uses, an
      older one as {version, digest, repoBase}; `creates` of EVERY version in creates.json.
@@ -162,16 +163,17 @@ def main():
     docs = tbi.render(os.path.join(REPO, 'helm', 'portal'))
     want = ['blueprints-catalog-index-charts-%d' % i for i in range(N)] + ['blueprints-catalog-index-status']
     rendered = sorted(d['metadata']['name'] for d in docs if d['kind'] == 'ConfigMap' and d['metadata']['name'].startswith('blueprints-catalog-index-'))
-    expect(rendered == sorted(want), f'helm renders exactly the eight parts and the status {rendered}')
+    ten = want + ['blueprints-catalog-index-list']
+    expect(rendered == sorted(ten), f'helm renders exactly the eight parts, the status and the list {rendered}')
     role = lambda n, ds=docs: next(d for d in ds if d['kind'] == 'Role' and d['metadata']['name'] == n)
     read = [r for r in role('authenticated-get-catalog-index')['rules']]
-    expect(len(read) == 1 and read[0]['verbs'] == ['get'] and read[0]['resourceNames'] == ['blueprints-catalog-index'] + want,
-           'the read Role: get only, the catalog ConfigMap and the eight parts and the status, by exact name, nothing else')
+    expect(len(read) == 1 and read[0]['verbs'] == ['get'] and read[0]['resourceNames'] == ['blueprints-catalog-index'] + ten,
+           'the read Role: get only, the catalog ConfigMap, the eight parts, the status and the list, by exact name, nothing else')
     pr = role('marketplace-catalog-parts-fetcher')['rules']
     expect(pr == [{'apiGroups': [''], 'resources': ['configmaps'], 'resourceNames': ['blueprints-catalog-index'], 'verbs': ['get']},
-                  {'apiGroups': [''], 'resources': ['configmaps'], 'resourceNames': want, 'verbs': ['get', 'patch']}],
-           'the built-in fetcher Role is exactly: get the catalog ConfigMap, get+patch the eight parts and the status, each by exact name (no create, no list, nothing else)')
-    expect(not [r for r in role('marketplace-registry-fetcher')['rules'] if set(r.get('resourceNames', [])) & set(want)], "the registries' fetcher Role does not touch the parts")
+                  {'apiGroups': [''], 'resources': ['configmaps'], 'resourceNames': ten, 'verbs': ['get', 'patch']}],
+           'the built-in fetcher Role is exactly: get the catalog ConfigMap, get+patch the eight parts, the status and the list, each by exact name (no create, no list, nothing else)')
+    expect(not [r for r in role('marketplace-registry-fetcher')['rules'] if set(r.get('resourceNames', [])) & set(ten)], "the registries' fetcher Role does not touch the parts")
     envs = []
     for d in docs:
         if d['kind'] == 'CronJob' and d['metadata']['name'] == 'marketplace-catalog-parts':
@@ -180,6 +182,7 @@ def main():
             envs.append(d['spec']['template']['spec']['containers'][0]['env'])
     expect(len(envs) == 2 and all(next(e['value'] for e in ev if e['name'] == 'CATALOG_PART_NAMES').split() == want for ev in envs),
            'the built-in CronJob and the first-fill Job get the same nine names')
+    expect(all([e['value'] for e in ev if e['name'] == 'CATALOG_LIST_NAME'] == ['blueprints-catalog-index-list'] for ev in envs), 'both get the name of the list too')
     expect(all(not any(e['name'] == 'MODE' and e['value'] != 'builtin' for e in ev) for ev in envs) and
            not any(d['kind'] == 'Job' and (d['metadata'].get('annotations') or {}).get('helm.sh/hook') for d in docs) and
            not any('ttlSecondsAfterFinished' in d['spec'] for d in docs if d['kind'] == 'Job' and d['metadata']['name'].startswith('marketplace-catalog-parts-')),
@@ -201,7 +204,7 @@ def main():
     npol2 = next(d for d in nolive if d['kind'] == 'NetworkPolicy' and d['metadata']['name'] == 'marketplace-catalog-parts')
     expect([[p['port'] for p in e['ports']] for e in npol2['spec']['egress'][1:]] == [[443, 6443]], 'air-gapped: DNS and the API server\'s ports only (443, 6443), the same blocked ranges, no list port of its own')
     expect(all(next(e['value'] for e in ev if e['name'] == 'CATALOG_PART_JQ') == PART_JQ for ev in envs), 'the fetcher gets the part rule the helper defines')
-    # PINNED: exactly what was approved (9 objects: get+patch on the eight parts and the status, get on the snapshot; every 30 minutes; DNS, API server, the list's address)
+    # PINNED: exactly what was approved (10 objects: get+patch on the eight parts, the status and the list, get on the snapshot; every 30 minutes; DNS, API server, the list's address)
     rb = lambda n, ds=docs: next(d for d in ds if d['kind'] == 'RoleBinding' and d['metadata']['name'] == n)
     ns = next(d for d in docs if d['kind'] == 'ServiceAccount' and d['metadata']['name'] == 'marketplace-catalog-parts')['metadata'].get('namespace')
     expect(rb('marketplace-catalog-parts-fetcher')['subjects'] == [{'kind': 'ServiceAccount', 'name': 'marketplace-catalog-parts', 'namespace': ns}] and
@@ -210,7 +213,7 @@ def main():
     expect([s['name'] for s in rb('authenticated-get-catalog-index')['subjects']] == ['system:authenticated'], 'the read Role is bound to every signed-in person (system:authenticated) and to nobody else')
     cj = next(d for d in docs if d['kind'] == 'CronJob' and d['metadata']['name'] == 'marketplace-catalog-parts')
     expect(cj['spec']['schedule'] == '*/30 * * * *', f'the fetcher runs every 30 minutes {cj["spec"]["schedule"]}')
-    expect(sum(len(r['resourceNames']) for r in pr if 'patch' in r['verbs']) == 9 and len(want) == 9, 'exactly nine objects can be patched')
+    expect(sum(len(r['resourceNames']) for r in pr if 'patch' in r['verbs']) == 10 and len(ten) == 10, 'exactly ten objects can be patched')
     np0 = next(d for d in docs if d['kind'] == 'NetworkPolicy' and d['metadata']['name'] == 'marketplace-catalog-parts')
     eg = np0['spec']['egress']
     outside = eg[-1]
@@ -389,19 +392,19 @@ def main():
     # {name: ..} leaves `.name.name`, and the parts are never read: proved on kind with a probe RESTAction).
     steps = {s['name']: s for s in next(d for d in dash if d['kind'] == 'RESTAction' and d['metadata']['name'] == 'blueprints-catalog')['spec']['api']}
     idx = {'apiVersion': 'v1', 'entries': {'a': [{'version': '1'}]}}
-    got = [tbi.jq(steps['catalogLive%d' % i]['filter'], {'catalogLive%d' % i: {'data': {'index.json': json.dumps(idx)}}}) for i in range(N)]
-    expect(got == [idx] * N, 'every part step gives the bare index')
-    bad = [tbi.jq(steps['catalogLive3']['filter'], {'catalogLive3': r}) for r in ({'data': {}}, {'data': {'index.json': 'not json'}}, {}, None)]
-    expect(bad == [None] * 4, 'a part with no index.json (never fetched), text that is not JSON, or no data is null, never a failed step')
-    expect([steps['catalogLive%d' % i].get('dependsOn', {}).get('name') for i in range(1, N)] == ['catalogLive%d' % i for i in range(N - 1)], 'the parts are chained, so a later step that reads them waits for the last')
-    expect(all(steps['catalogLive%d' % i]['path'].endswith('/' + want[i]) and 'endpointRef' not in steps['catalogLive%d' % i] for i in range(N)), 'each part step reads its own object by exact name, through no endpoint')
+    pstep = steps['catalogPart']
+    expect(tbi.jq(pstep['filter'], {'catalogPart': {'data': {'index.json': json.dumps(idx)}}}) == [idx], 'the part step gives a list of bare indexes')
+    bad = [tbi.jq(pstep['filter'], {'catalogPart': r}) for r in ({'data': {}}, {'data': {'index.json': 'not json'}}, {}, None)]
+    expect(bad == [[None]] * 4, 'a part with no index.json (never fetched), text that is not JSON, or no data is null, never a failed step')
+    expect(tbi.jq(pstep['dependsOn']['iterator'], {}) == [{'part': n} for n in want[:N]] and pstep['path'].endswith('/configmaps/" + .part }') and 'endpointRef' not in pstep,
+           'the grid without a usable list reads all eight parts, each by its exact name, through no endpoint')
     # the readers' side of the parts: liveOf joins the eight and gives an older version the repoBase of its chart's newest
     import re as _re
     ra_bc = next(d for d in dash if d['kind'] == 'RESTAction' and d['metadata']['name'] == 'blueprints-catalog')['spec']
     m = _re.search(r'def liveOf: [^\n]*\};', ra_bc['filter'])
     expect(m is not None, 'the readers carry the liveOf def')
     if m:
-        data = {'catalogLive0': {'entries': {'a': [{'version': '2', 'repoBase': 'https://r'}, {'version': '1'}]}}, 'catalogLive7': {'entries': {'b': [{'version': '1'}]}}, 'catalogLive3': None}
+        data = {'catalogPart': [{'entries': {'a': [{'version': '2', 'repoBase': 'https://r'}, {'version': '1'}]}}, None, {'entries': {'b': [{'version': '1'}]}}]}
         r = subprocess.run(['jq', '-c', m.group(0) + ' liveOf'], input=json.dumps(data), capture_output=True, text=True)
         expect(json.loads(r.stdout or 'null') == {'entries': {'a': [{'version': '2', 'repoBase': 'https://r'}, {'version': '1', 'repoBase': 'https://r'}], 'b': [{'version': '1'}]}},
                f'liveOf joins the parts (an unread one adds nothing) and gives older versions their chart\'s repoBase: {r.stdout.strip()} {r.stderr.strip()[:120]}')

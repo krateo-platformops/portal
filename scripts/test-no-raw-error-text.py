@@ -179,7 +179,7 @@ def check_the_named_reads(chart):
     unreachable = 'the source could not be reached'
     want('obs-components emptyText', run('obs-components', {'deploymentsError': [RAW]})['emptyText'],
          f'The Deployments could not be read ({unreachable}), so nothing on this tab counts them.')
-    want('obs-error-log-digest emptyText', run('obs-error-log-digest', {'digestError': [RAW], 'totError': [RAW]})['emptyText'],
+    want('obs-error-log-digest emptyText', run('obs-error-log-digest', {'digestError': [RAW]})['emptyText'],
          f'The telemetry could not be read ({unreachable}), so nothing on this tab counts errors.')
     want('obs-reconciliation emptyText', run('obs-reconciliation', {'crdsError': [RAW], 'compsError': [RAW]})['emptyText'],
          f'The compositions could not be read ({unreachable}), so nothing on this tab counts them.')
@@ -190,7 +190,7 @@ def check_the_named_reads(chart):
     # The translated line: the widget maps the kind to a catalog key, so the kind is the class.
     want('obs-components emptyKind', run('obs-components', {'deploymentsError': [RAW]})['emptyKind'], 'failed-unreachable')
     want('obs-components emptyKind, denied', run('obs-components', {'deploymentsError': [status(403, 'Forbidden')]})['emptyKind'], 'failed-denied')
-    want('obs-error-log-digest emptyKind', run('obs-error-log-digest', {'digestError': [status(500)], 'totError': [status(500)]})['emptyKind'], 'failed-unexpected')
+    want('obs-error-log-digest emptyKind', run('obs-error-log-digest', {'digestError': [status(500)]})['emptyKind'], 'failed-unexpected')
     want('obs-reconcile-by-controller kinds', [run('obs-reconcile-by-controller', {'bykError': [RAW]})[k] for k in ('titleKind', 'messageKind')], ['unavailable', 'failed-unreachable'])
     want('agents-token-timeseries emptyKind', run('agents-token-timeseries', {'seriesError': [RAW]})['emptyKind'], 'failed-unreachable')
     return problems

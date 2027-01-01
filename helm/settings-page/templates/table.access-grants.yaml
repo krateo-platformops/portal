@@ -17,7 +17,7 @@ metadata:
     krateo.io/admin-write-exempt-reason: "a Role and its RoleBinding are deleted by the names in the row; the admins-write role already grants delete on roles and rolebindings"
 spec:
   {{/* F6 (snowplow#130): extras keys that partition this widget's cache cell. */}}
-  keyExtras: [username, ns]
+  keyExtras: [username, ns, grant]
   widgetData:
     {{/* fitContent: shrink columns to the container instead of the default horizontal scrollbar. */}}
     {{/* A wide cell ellipsis-truncates and carries its full value on hover (P19), which reads far */}}
@@ -57,6 +57,7 @@ spec:
       disabledWhenKey: cannotChange
       disabledReason: You need permission to change roles in this namespace. Ask an admin for access.
       disabledReasonKey: app.settings.access-grants.cannot-change
+      disabledReasonKeyField: changeReason
     - actionId: revoke
       label: Revoke
       labelKey: app.settings.access-grants.revoke
@@ -64,12 +65,13 @@ spec:
       disabledWhenKey: cannotRevoke
       disabledReason: You need permission to delete roles and role bindings in this namespace. Ask an admin for access.
       disabledReasonKey: app.settings.access-shared.cannot-remove
+      disabledReasonKeyField: severalReason
     dataSource: []
     actions:
       navigate:
       - id: change
         type: navigate
-        path: /settings/access/${pageUser}/change?ns=${namespace}
+        path: /settings/access/${pageUserPath}/change?ns=${namespace}&grant=${bindingPath}
       rest:
       - id: revoke
         type: rest
@@ -77,18 +79,22 @@ spec:
         headers:
         - 'Accept: application/json'
         confirmation:
-          title: Revoke ${pageUser}’s grant in ${namespace}?
-          titleKey: app.settings.access-revoke.confirm-title
+          {{/* Whose grant goes: the kind and the name of the ROW (its RoleBinding's subject), never the page's name alone. The page of a user lists the grants of a group of that name too. */}}
+          title: Revoke the grant of ${subject} in ${namespace}?
+          titleKey: app.settings.access-revoke.confirm-title-subject
           titleParams:
-            user: ${pageUser}
+            subjectKind: ${subjectKind}
+            name: ${subjectName}
             namespace: ${namespace}
-          message: "This removes the grant of ${pageUser} in ${namespace}: ${rights}. They keep what they have through a group or another grant. The change is recorded in the audit trail under your name."
-          messageKey: app.settings.access-grants.revoke-message
+          message: "This removes the grant of ${subject} in ${namespace}: ${rights}. What they have through another grant stays. The change is recorded in the audit trail under your name."
+          messageKey: app.settings.access-revoke.confirm-message-subject
           messageParams:
-            user: ${pageUser}
+            subjectKind: ${subjectKind}
+            name: ${subjectName}
             namespace: ${namespace}
             known: ${rightsKnown}
             rights: ${rights}
+            role: ${roleAfter}
           okLabel: Revoke grant
           okLabelKey: app.settings.access-revoke.confirm-ok
         successMessage: Grant revoked
@@ -102,15 +108,26 @@ spec:
       ${ (.username // "") as $u
         | [ (.grants // [])[] | [
           {valueKey:"namespace",kind:"jsonSchemaType",type:"string",stringValue:(.namespace // "")},
-          {valueKey:"subject",kind:"jsonSchemaType",type:"string",stringValue:((.subjectKind // "User") + " " + (.subjectName // ""))},
+          {valueKey:"subject",kind:"jsonSchemaType",type:"string",stringValue:(if ((.subjects // []) | length) > 1 then ([ .subjects[] | .kind + " " + .name ] | join(", ")) else ((.subjectKind // "User") + " " + (.subjectName // "")) end)},
+          {valueKey:"subjectKind",kind:"jsonSchemaType",type:"string",stringValue:(.subjectKind // "")},
+          {valueKey:"subjectName",kind:"jsonSchemaType",type:"string",stringValue:(.subjectName // "")},
+          {{/* a role binding for several is nobody's own: changing or revoking it would touch the others too */}}
+          {valueKey:"severalReason",kind:"jsonSchemaType",type:"string",stringValue:(if ((.subjects // []) | length) > 1 then "app.settings.access-grants.several-subjects" else "" end)},
+          {{/* the rules stand in the Role: changing a Role that another role binding uses would change what others may do */}}
+          {valueKey:"changeReason",kind:"jsonSchemaType",type:"string",stringValue:(if ((.subjects // []) | length) > 1 then "app.settings.access-grants.several-subjects" elif .changeBlocked == "shared" then "app.settings.access-grants.role-shared" elif .changeBlocked == "unread" then "app.settings.access-grants.role-use-unread" else "" end)},
           ((.rules // []) as $r | if ($r | length) == 0 then {valueKey:"permissions",kind:"jsonSchemaType",type:"string",stringValue:"Role missing or empty",stringValueKey:"app.settings.access-grants.role-missing"}
             else {valueKey:"permissions",kind:"jsonSchemaType",type:"string",stringValue:(.rulesSummary // ""),stringValueKey:"app.settings.access-grants.rules",
                   stringValueParams:{count:($r | length), v1:($r[0].verbs // ""), r1:($r[0].resources // ""), v2:(($r[1] // {}).verbs // ""), r2:(($r[1] // {}).resources // ""), v3:(($r[2] // {}).verbs // ""), r3:(($r[2] // {}).resources // ""), rest:(($r | length) - 3)}} end),
           {valueKey:"created",kind:"jsonSchemaType",type:"string",stringValue:(.created // ""),format:"ago"},
           {valueKey:"pageUser",kind:"jsonSchemaType",type:"string",stringValue:$u},
+          {{/* the same as parts of an address: a group's full name carries "/" */}}
+          {valueKey:"pageUserPath",kind:"jsonSchemaType",type:"string",stringValue:($u | @uri)},
+          {valueKey:"bindingPath",kind:"jsonSchemaType",type:"string",stringValue:((.bindingName // "") | @uri)},
           {valueKey:"bindingName",kind:"jsonSchemaType",type:"string",stringValue:(.bindingName // "")},
           {valueKey:"roleName",kind:"jsonSchemaType",type:"string",stringValue:(.roleName // "")},
           {valueKey:"roleShared",kind:"jsonSchemaType",type:"string",stringValue:((.roleShared // false) | tostring)},
+          {{/* what the question before Revoke says of the Role: it stays when another role binding uses it, or nobody could say */}}
+          {valueKey:"roleAfter",kind:"jsonSchemaType",type:"string",stringValue:(if .roleShared == true then "kept" else "removed" end)},
           {valueKey:"rights",kind:"jsonSchemaType",type:"string",stringValue:(.rulesSummary // "")},
           {valueKey:"rightsKnown",kind:"jsonSchemaType",type:"string",stringValue:(if ((.rules // []) | length) > 0 then "yes" else "no" end)},
           {valueKey:"cannotChange",kind:"jsonSchemaType",type:"string",stringValue:((.cannotChange // false) | tostring)},

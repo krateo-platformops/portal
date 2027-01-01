@@ -621,12 +621,14 @@ def main():
     # and the live index through an endpointRef) is read by composition-detail-catalog, and only the widgets that show catalog-derived data read that one.
     check('split: composition-detail has no external stage (an endpointRef) and no non-GET stage (an access stage, answered from RBAC, is allowed)', ([s['name'] for s in ra['api'] if s.get('endpointRef')], [(s['name'], s.get('verb')) for s in ra['api'] if 'access' not in s and (s.get('verb') or 'GET').upper() != 'GET']), ([], []))
     _by = lambda r: {s['name']: s for s in r['api']}  # noqa: E731
+    _drift = lambda s: None if s is None else {k: v for k, v in s.items() if not (k == 'dependsOn' and s['name'] == 'crds')}  # noqa: E731  (crds waits for cds only where the catalog part is read by the chart both name)
     _shared = ('crds', 'targets', 'cds', 'namedkind', 'found', 'mayMarketplace')
-    check('split: the discovery steps composition-detail-catalog copies are identical to composition-detail\'s (they cannot drift)', [n for n in _shared if _by(ra).get(n) is None or _by(ra).get(n) != _by(cra['spec']).get(n)], [])
-    check('split: composition-detail has no endpointRef step and no catalog step', [s['name'] for s in ra['api'] if s.get('endpointRef') or s['name'] in ('catalog', 'catalogLive0') or 'catalog' in (s.get('path') or '')], [])
+    check('split: the discovery steps composition-detail-catalog copies are identical to composition-detail\'s (they cannot drift)', [n for n in _shared if _by(ra).get(n) is None or _drift(_by(ra).get(n)) != _drift(_by(cra['spec']).get(n))], [])
+    check('split: the one difference is the wait: crds after cds, in composition-detail-catalog only', (_by(ra)['crds'].get('dependsOn'), _by(cra['spec'])['crds'].get('dependsOn')), (None, {'name': 'cds'}))
+    check('split: composition-detail has no endpointRef step and no catalog step', [s['name'] for s in ra['api'] if s.get('endpointRef') or s['name'] in ('catalog', 'catalogLive0', 'catalogPart') or 'catalog' in (s.get('path') or '')], [])
     check('split: every composition-detail step is an apiserver path or an access stage', [s['name'] for s in ra['api'] if 'access' not in s and not (s.get('path') or '').startswith(('/api/', '/apis/', '${ "/api'))], [])
     check('split: composition-detail\'s filter names no catalog output (withLive, catalogLive, .catalog, entry description/certified, creates)', [w for w in ('withLive', 'catalogLive0', '.catalog', '$entry', 'krateo.io/creates', 'certified') if w in program], [])
-    check('split: composition-detail-catalog keeps the catalog steps', ([s['name'] for s in cra['spec']['api'] if s['name'] == 'catalog' or s['name'].startswith('catalogLive')], any(s.get('endpointRef') for s in cra['spec']['api'])), (['catalog'] + ['catalogLive%d' % i for i in range(8)], False))
+    check('split: composition-detail-catalog keeps the catalog steps', ([s['name'] for s in cra['spec']['api'] if s['name'] == 'catalog' or s['name'].startswith(('catalogLive', 'catalogPart'))], any(s.get('endpointRef') for s in cra['spec']['api'])), (['catalog', 'catalogPart'], False))
     check('split: composition-detail-catalog reads the composition as the caller (found under a userAccessFilter, no service-account read)', ('found' in {s['name'] for s in cra['spec']['api']}, [s['name'] for s in cra['spec']['api'] if s['name'] == 'found' and not s.get('userAccessFilter')]), (True, []))
     _readers = {}
     for _d in docs:

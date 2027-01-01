@@ -192,6 +192,11 @@ jobs:
       - name: catalog parts
         run: python3 scripts/test-catalog-parts.py
 
+      # The grid's list the fetcher computes once: the grid says the same from it as from the parts, for three people and twenty searches; when it may not
+      # be used the parts answer; a page about one blueprint reads one part and says the same as with all eight.
+      - name: catalog computed once
+        run: python3 scripts/test-catalog-once.py
+
       # No RESTAction that reads the catalog asks the outside world while a person waits (the old catalogLive stage).
       - name: no outside stage in the catalog readers
         run: python3 scripts/lint-no-outside-stage.py
@@ -353,7 +358,7 @@ jobs:
   # scripts/test-admins-read.py checks the render (aggregated role without rules, the deny selector, the static role, the
   # policy's trigger/synchronize/template, Kyverno's grants, the binding to the group `admins` only), simulates the cluster over the
   # render (a denied group, also one with a name longer than a label value, and secrets are never readable; a new group is; a removed
-  # APIService's role is gone) and then proves its own checks fail on 47 mutations. The WRITE role stays least-privilege and
+  # APIService's role is gone) and then proves its own checks fail on every mutation in its list. The WRITE role stays least-privilege and
   # generated (scripts/test-admins-write.py).
   admins-read:
     runs-on: ubuntu-latest
@@ -2016,6 +2021,7 @@ jobs:
           python3 scripts/test-blueprint-detail-verdict.py
           python3 scripts/test-blueprint-detail-header.py
           python3 scripts/test-blueprint-cd-display.py
+          python3 scripts/test-blueprint-being-deleted.py
 
 
       # The /blueprints list says what is true when there is nothing to list (BP-1): a real empty state (the Marketplace only for
@@ -2480,6 +2486,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-share-fresh-read.py
 
+      # The name and the label of a grant are valid for every user and group name, no two names share one, a grant is found by its own subject whatever name it was
+      # given with, and nobody gets a second one of the same thing. Snowplow's own jq (the real sha256), with controls.
+      - name: The name and label of a grant are valid for every group name
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-access-subject.py
+
       # The share forms ask their fields in the promised order, in the text of the schema (a schema built as an object comes out alphabetical: tojson sorts the keys).
       - name: The share forms ask their fields in order
         run: |
@@ -2768,6 +2782,11 @@ jobs:
           set -euo pipefail
           python3 scripts/test-observability-a4.py
 
+      # otel_logs is partitioned by TimestampTime or by Timestamp, depending on who created it: a query that
+      # names one of the two reads more than its period asks for on the other. Every read with a period names both.
+      - name: Reads of otel_logs bound both time columns
+        run: python3 scripts/lint-otel-logs-time.py
+
       # A failed read says its class, never the backend's own text (audit #29, #50): every RESTAction that
       # names an errorKey is run against a failing read carrying sentinel text, and none may print it.
       - name: Failed reads say their class, never the backend text
@@ -3011,6 +3030,12 @@ jobs:
           set -euo pipefail
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/test-server-dry-run.py
+
+      # The expressions of the ValidatingAdmissionPolicy <release>-admins-read-roles, run by an apiserver: writes it accepts, writes it refuses.
+      - name: The roles the admins policy writes are checked by the API server
+        run: |
+          set -euo pipefail
+          python3 scripts/test-admins-read-cluster.py
 
   lint-result:
     if: always()

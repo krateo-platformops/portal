@@ -55,10 +55,10 @@ spec:
         namespaces: ($all | map(.ns) | unique),
         rows: [ $sorted[0:5][] | { name: .name, ns: .ns, kind: .kind, route: .route, ts: .ts, status: tag(.),
             {{/* Why a composition is not ready, on the row itself: the cause a condition names (by key), else the platform's own words, verbatim. */}}
-            why: (if .rank != 0 then "" elif (.ro.stopCause // "") != "" then "" else ([ (.failure.message // ""), (.failure.lastError // ""), (if .wh == false then .whMsg else "" end) ] | map(select(. != "")) | first // "") | gsub("\\s+"; " ") end),
+            why: (if .rank != 0 then "" elif (.ro.stopCause // "") != "" then "" else ([ (if .failure.condition.status == "Unknown" and (.failure.sentence // "") != "" then "" else (.failure.message // "") end), (.failure.lastError // ""), (if .wh == false then .whMsg else "" end) ] | map(select(. != "")) | first // "") | gsub("\\s+"; " ") end),
             cause: (if .rank == 0 then (.ro.stopCause // "") else "" end), upgrade: (.ro.upgrade // false) } ],
         attention: (if $bad == null then null else
-            ([ ($bad.failure.message // ""), ($bad.failure.lastError // "") ] | map(select(. != "")) | join(" · ")) as $said
+            ([ (if $bad.failure.condition.status == "Unknown" and ($bad.failure.sentence // "") != "" then "" else ($bad.failure.message // "") end), ($bad.failure.lastError // "") ] | map(select(. != "")) | join(" · ")) as $said
             | (if $said != "" then $said elif ($bad.wh == false) then $bad.whMsg else "" end) as $text
             | { name: $bad.name, ns: $bad.ns, route: $bad.route, since: $bad.notReadySince, text: $text, sentence: ($bad.failure.sentence // ""), sentenceKey: ($bad.failure.sentenceKey // ""),
                 ask: ("Why is the composition " + $bad.name + " in the namespace " + $bad.ns + " not ready? Explain what is wrong from its conditions and managed resources, and what to fix first.") } end) }

@@ -3,25 +3,27 @@
 {{/* JSONExtractString(Body,'level'|'msg'). Only ERROR is surfaced — WARN is ~200x noisier */}}
 {{/* (snowplow per-request warns) and drowns the signal. Step `digest` GROUPs the selected window by */}}
 {{/* service+msg → the DISTINCT problems with an occurrence count + last-seen (collapses the */}}
-{{/* same error repeating every reconcile into one row, ordered most-frequent-first). Step */}}
-{{/* `tot` is the headline totals. External-fetch endpointRef, ClickHouse FORMAT JSON. */}}
+{{/* same error repeating every reconcile into one row, ordered most-frequent-first). The same */}}
+{{/* step carries the headline totals (`total`, `distinct_problems`) on every row: window */}}
+{{/* functions count before LIMIT 40, so over ALL groups. ONE READ OF THE LOG: a second step */}}
+{{/* for the totals would read and parse the same window again, doubling the work. */}}
+{{/* External-fetch endpointRef, ClickHouse FORMAT JSON. */}}
 {{/* */}}
 {{/* COUNT-VS-ROWS (Vincenzo R): the grouping message is COALESCEd */}}
 {{/* msg-from-Body-JSON → raw Body → 'unlabeled error' (truncated to 160), and `digest` NO LONGER */}}
 {{/* filters `msg!=''`. Previously an error line whose Body wasn't the {level,msg} JSON shape */}}
 {{/* extracted an empty msg, and the digest-only `AND msg!=''` guard dropped EVERY grouped row → */}}
-{{/* digest.data=[] → the list rendered "No data" while the header (from `tot`, which had no such */}}
-{{/* guard) still counted e.g. "130185 errors · 97 distinct". `tot`'s distinct_problems now uses the */}}
-{{/* SAME coalesced expression so the headline reconciles with the rendered groups. */}}
+{{/* digest.data=[] → the list rendered "No data" while the header (from a totals query that had no such */}}
+{{/* guard) still counted e.g. "130185 errors · 97 distinct". The totals now count the very */}}
+{{/* groups the list shows, so the headline reconciles with it. */}}
 {{/* */}}
-{{/* PARTITION PRUNING (2026-09-14): the time filter is on TimestampTime, NOT Timestamp — the same */}}
-{{/* rule already documented in restaction.obs-log-stream.yaml. otel_logs is PARTITION BY */}}
-{{/* toDate(TimestampTime) with sorting key (ServiceName, TimestampTime, Timestamp), so a predicate */}}
-{{/* on the DateTime64 `Timestamp` prunes NOTHING and reads the whole table. Measured live on */}}
-{{/* The demo cluster: `Timestamp >` read 51,278,220 rows / 604 MB in 3.56 s; `TimestampTime >` read */}}
-{{/* 7,686,876 rows / 193 MB in 2.57 s for an identical 24h result — 6.7x less I/O. Both steps were */}}
-{{/* timing out (`context deadline exceeded`) under concurrent load. Keep max(Timestamp) in the */}}
-{{/* SELECT: display stays on the precise DateTime64; only the WHERE moves to the partition key. */}}
+{{/* PARTITION PRUNING: the time filter names BOTH `TimestampTime` and `Timestamp`, for the same period. An */}}
+{{/* otel_logs created by an earlier collector is PARTITION BY toDate(TimestampTime) with TimestampTime in its */}}
+{{/* sorting key; one created by krateo-observability today is PARTITION BY toDate(Timestamp) and sorted by */}}
+{{/* toStartOfFiveMinutes(Timestamp) first. Each finds a period best by its own column: with one of the two, */}}
+{{/* the other table reads more than asked, for "1 hour" the day so far. The condition on Timestamp takes */}}
+{{/* no row away: TimestampTime is Timestamp cut to the second. An UPPER bound would not be that simple: */}}
+{{/* `TimestampTime <= T` holds the whole second T, so on Timestamp it must be `< T + 1 second`. */}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
 metadata:
@@ -35,33 +37,24 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ (.range // "24h") as $r | (if $r=="1h" then "1%20HOUR" elif $r=="6h" then "6%20HOUR" elif $r=="24h" then "24%20HOUR" elif $r=="7d" then "7%20DAY" else "24%20HOUR" end) as $iv | "/?wait_end_of_query=1&query=SELECT%20ServiceName%20AS%20service%2C%20substring%28coalesce%28nullIf%28JSONExtractString%28Body%2C%27msg%27%29%2C%27%27%29%2C%20nullIf%28Body%2C%27%27%29%2C%20%27unlabeled%20error%27%29%2C1%2C160%29%20AS%20msg%2C%20count%28%29%20AS%20occurrences%2C%20formatDateTime%28max%28Timestamp%29%2C%20%27%25Y-%25m-%25dT%25H%3A%25i%3A%25SZ%27%29%20AS%20last_ts%20FROM%20otel_logs%20WHERE%20lower%28JSONExtractString%28Body%2C%27level%27%29%29%3D%27error%27%20AND%20TimestampTime%20%3E%20now%28%29%20-%20INTERVAL%20" + $iv + "%20GROUP%20BY%20service%2C%20msg%20ORDER%20BY%20occurrences%20DESC%20LIMIT%2040%20FORMAT%20JSON" }'
+      path: '${ (.range // "24h") as $r | (if $r=="1h" then "1%20HOUR" elif $r=="6h" then "6%20HOUR" elif $r=="24h" then "24%20HOUR" elif $r=="7d" then "7%20DAY" else "24%20HOUR" end) as $iv | "/?wait_end_of_query=1&query=SELECT%20ServiceName%20AS%20service%2C%20substring%28coalesce%28nullIf%28JSONExtractString%28Body%2C%27msg%27%29%2C%27%27%29%2C%20nullIf%28Body%2C%27%27%29%2C%20%27unlabeled%20error%27%29%2C1%2C160%29%20AS%20msg%2C%20count%28%29%20AS%20occurrences%2C%20formatDateTime%28max%28Timestamp%29%2C%20%27%25Y-%25m-%25dT%25H%3A%25i%3A%25SZ%27%29%20AS%20last_ts%2C%20sum%28count%28%29%29%20OVER%20%28%29%20AS%20total%2C%20count%28%29%20OVER%20%28%29%20AS%20distinct_problems%20FROM%20otel_logs%20WHERE%20lower%28JSONExtractString%28Body%2C%27level%27%29%29%3D%27error%27%20AND%20TimestampTime%20%3E%20now%28%29%20-%20INTERVAL%20" + $iv + "%20AND%20Timestamp%20%3E%3D%20now%28%29%20-%20INTERVAL%20" + $iv + "%20GROUP%20BY%20service%2C%20msg%20ORDER%20BY%20occurrences%20DESC%20LIMIT%2040%20FORMAT%20JSON" }'
       verb: GET
       headers:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: digestError
-    - name: tot
-      endpointRef:
-        name: clickhouse-portal-endpoint
-        namespace: {{ .Release.Namespace }}
-      path: '${ (.range // "24h") as $r | (if $r=="1h" then "1%20HOUR" elif $r=="6h" then "6%20HOUR" elif $r=="24h" then "24%20HOUR" elif $r=="7d" then "7%20DAY" else "24%20HOUR" end) as $iv | "/?wait_end_of_query=1&query=SELECT%20count%28%29%20AS%20total%2C%20uniqExact%28%28ServiceName%2C%20substring%28coalesce%28nullIf%28JSONExtractString%28Body%2C%27msg%27%29%2C%27%27%29%2C%20nullIf%28Body%2C%27%27%29%2C%20%27unlabeled%20error%27%29%2C1%2C160%29%29%29%20AS%20distinct_problems%20FROM%20otel_logs%20WHERE%20lower%28JSONExtractString%28Body%2C%27level%27%29%29%3D%27error%27%20AND%20TimestampTime%20%3E%20now%28%29%20-%20INTERVAL%20" + $iv + "%20FORMAT%20JSON" }'
-      verb: GET
-      headers:
-        - 'Accept: application/json'
-      continueOnError: true
-      errorKey: totError
-  {{/* digest => {data:[{service,msg,occurrences,last_ts}]}; tot => {data:[{total,distinct_problems}]}. */}}
+  {{/* digest => {data:[{service,msg,occurrences,last_ts,total,distinct_problems}]}; the two totals are the same on */}}
+  {{/* every row (taken from the first and dropped from the rows), and no rows is 0 and 0. */}}
   {{/* Each row gains a server-baked `route` into the log stream scoped to its component */}}
   {{/* (/observability?serviceName= — the same hand-off the component-detail logs CTA uses); a row */}}
   {{/* with no ServiceName carries route:"" and stays INERT in the list. */}}
   {{/* */}}
-  {{/* `failed`: A FAILED READ IS NOT A CLEAN ESTATE. Both steps run under continueOnError, and the */}}
+  {{/* `failed`: A FAILED READ IS NOT A CLEAN ESTATE. The step runs under continueOnError, and the */}}
   {{/* `// []` and `// 0` guards below turned a ClickHouse error (a timeout, an auth failure, the */}}
   {{/* endpoint missing) into rows:[] and total:0 — exactly what a platform with no errors returns, */}}
-  {{/* so the page, and a prompt built from it, would have said "no errors". A step counts as read */}}
+  {{/* so the page, and a prompt built from it, would have said "no errors". The step counts as read */}}
   {{/* only when it carries no error AND its result is an object (the obs-composition-staleness rule). */}}
-  {{/* `readError` is the first step's error text, for the prompt. */}}
+  {{/* `readError` is the step's error text, for the prompt. */}}
   {{/* */}}
   {{/* askHref: "Ask Agentiko →" in the page header (button.observability-ask-agentiko). THIS page */}}
   {{/* with the filters the person has on it (range, tab, the log and trace filters, projects) and an */}}
@@ -77,7 +70,7 @@ spec:
        (the full list is the chronological stream, obs-log-stream).
        THE SEARCH (?q=, case-insensitive, trimmed) keeps the grouped errors whose service or message
        contains it, and the figures follow: with a search they count the matching groups among the
-       40 most frequent, and say so, since the totals step counts the whole window. `emptyText` is
+       40 most frequent, and say so, since the totals count the whole window. `emptyText` is
        the line in place of the cards.
        Every route built here keeps every other page param (obs.href). */}}
   {{/* Literal `|` block (NOT folded `>`). */}}
@@ -91,23 +84,25 @@ spec:
     def stepRead($k; $e): ((.[$k] | type) == "object") and (.[$k].exception == null) and (.[$e] == null);
     ((.range // "24h") | tostring) as $r
     | (if $r == "1h" then "hour" elif $r == "6h" then "6 hours" elif $r == "7d" then "7 days" else "24 hours" end) as $window
-    | (stepRead("digest"; "digestError") and stepRead("tot"; "totError") | not) as $failed
+    | (stepRead("digest"; "digestError") | not) as $failed
     # THE ERROR IS A LIST: snowplow appends every failure of a step to its errorKey (resolve.go
     # accumulateErrorKey), each item a message string or a Status-shaped object. The prompt quotes
     # the first message, never the list or the JSON around it; a bare string is still accepted.
-    | ([ .digestError, .totError ] | readCause) as $cause
+    | ([ .digestError ] | readCause) as $cause
     | $cause as $err
     | . as $x
     | qRaw as $qRaw
     | ($qRaw | ascii_downcase) as $q
     | ((($x.view // "") | tostring) == "table") as $tableView
     # A row opens the full list (the chronological stream) scoped to its service.
+    # The totals ride on every row; no rows is 0 and 0.
+    | (((.digest | objects | .data) // [])[0] // {}) as $first
     | (((.digest | objects | .data) // [])
-       | map((.service // "") as $s | . + { route: (if $s == "" then "" else ($x | obsHref({ serviceName: $s, q: $qRaw, view: "table" }; "Telemetry")) end) })) as $allRows
+       | map(del(.total, .distinct_problems) | (.service // "") as $s | . + { route: (if $s == "" then "" else ($x | obsHref({ serviceName: $s, q: $qRaw, view: "table" }; "Telemetry")) end) })) as $allRows
     | ($allRows | map(select([ (.service // ""), (.msg // "") ] | hits($q)))) as $rows
     | ([ $rows[] | (.occurrences // 0) | tonumber? // 0 ] | add // 0) as $matchedLines
-    | (if $q != "" then $matchedLines else (((.tot | objects | .data) // [])[0].total // 0) end) as $total
-    | (if $q != "" then ($rows | length) else (((.tot | objects | .data) // [])[0].distinct_problems // 0) end) as $distinct
+    | (if $q != "" then $matchedLines else ($first.total // 0) end) as $total
+    | (if $q != "" then ($rows | length) else ($first.distinct_problems // 0) end) as $distinct
     | ([ $rows[0:8] | to_entries[] | (((.key) + 1) | tostring) + ". " + (if (.value.service // "") != "" then .value.service else "unknown" end) + " — \"" + ((.value.msg // "") | cap(110)) + "\" (x" + ((.value.occurrences // 0) | tostring) + ")" ] | join(" ")) as $top
     | (if $failed then
          "The telemetry for this page could not be read (" + ($err | cap(300)) + "). Explain what that means and what to check."
@@ -142,8 +137,8 @@ spec:
        | map(. as $k | (($x[$k] // "") | tostring) as $v | select($v != "") | $k + "=" + ($v | @uri) + "&") | join("")) as $keep
     | (if $r == "1h" then "1 h" elif $r == "6h" then "6 h" elif $r == "7d" then "7 d" else "24 h" end) as $windowShort
     # The figures count the platform, not the search: a search narrows the cards and the list, never the tiles or the health strip.
-    | (((.tot | objects | .data) // [])[0].total // 0) as $totalAll
-    | (((.tot | objects | .data) // [])[0].distinct_problems // 0) as $distinctAll
+    | ($first.total // 0) as $totalAll
+    | ($first.distinct_problems // 0) as $distinctAll
     | ([ $allRows[] | .service // "" | select(. != "") ] | unique | length) as $services
     | ($allRows | group_by(.service // "") | map({ name: (.[0].service // ""), n: ([ .[] | (.occurrences // 0) | tonumber? // 0 ] | add // 0) })
        | map(select(.name != "")) | sort_by(-.n, .name) | (.[0].name // "")) as $topService
@@ -180,7 +175,7 @@ spec:
         emptyText: (if $failed then "The telemetry could not be read (" + $cause + "), so nothing on this tab counts errors."
                     elif $qRaw != "" and ($allRows | length) > 0 then "No error matches \"" + $qRaw + "\"."
                     else "No error was logged in the last " + $window + "." end),
-        emptyKind: (if $failed then "failed-" + ([ .digestError, .totError ] | readCauseSlug)
+        emptyKind: (if $failed then "failed-" + ([ .digestError ] | readCauseSlug)
                     elif $qRaw != "" and ($allRows | length) > 0 then "no-match"
                     else "none-" + (if $r == "1h" or $r == "6h" or $r == "7d" then $r else "24h" end) end),
         emptyParams: { q: $qRaw },

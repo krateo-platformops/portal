@@ -48,6 +48,8 @@ jqtime = scale.jqtime
 
 FAILED = 0
 FRESH = {'settings-page': 'access-fresh-read', 'compositions-page': 'composition-fresh-read'}
+# what a person or group already has, read as the button is pressed (access.heldRead)
+HELD = ('access-grant-held', 'access-share-held', 'composition-share-held')
 
 
 def expect(label, got, want):
@@ -108,16 +110,16 @@ def main():
     for chart, ds in docs.items():
         for d in ds:
             for node in walk(d):
-                if isinstance(node, str):
-                    for m in re.finditer(r'resource=restactions&apiVersion=templates\.krateo\.io/v1&name=([a-z0-9-]+)&namespace=', node):
+                if isinstance(node, str):  # (a readFirst that a RESTAction writes stands there as JSON, with & as \u0026)
+                    for m in re.finditer(r'resource=restactions&apiVersion=templates\.krateo\.io/v1&name=([a-z0-9-]+)&namespace=', node.replace('\\u0026', '&')):
                         named.setdefault(m.group(1), set()).add(chart)
-    expect('the RESTActions a readFirst names are the two fresh reads (one per chart)', sorted(named), sorted(FRESH.values()))
+    expect('the RESTActions a readFirst names are the two fresh reads (one per chart) and the reads of what somebody already has', sorted(named), sorted([*FRESH.values(), *HELD]))
     ras = {}
     for chart, ds in docs.items():
         for d in ds:
             if d.get('kind') == 'RESTAction' and (d.get('metadata') or {}).get('name') in named:
                 ras[d['metadata']['name']] = d
-    expect('each of them is rendered by the chart that names it', sorted(ras), sorted(FRESH.values()))
+    expect('each of them is rendered by the chart that names it', sorted(ras), sorted([*FRESH.values(), *HELD]))
     for name, d in sorted(ras.items()):
         expect(f'{name} is a plain read (no step with a verb other than GET, a payload or a body)', non_reads(d), [])
     control = copy.deepcopy(ras['access-fresh-read'])
@@ -158,8 +160,8 @@ def main():
     form = next(d for d in read_once(os.path.join(root, 'helm', 'settings-page')) if d.get('kind') == 'Form' and d['metadata']['name'] == 'access-share')
     action = form['spec']['widgetData']['actions']['rest'][0]
     rf = action['readFirst']
-    expect('the form reads once, through the settings chart\'s RESTAction', [r['name'] for r in rf['reads']], ['fresh'])
-    expect('four checks, in order, each with its own key (the unread sentence twice: no answer, a pick that could not be read)', [c['messageKey'] for c in rf['mustHold']], ['app.common.read-first.unread', 'app.common.read-first.unread', 'app.common.read-first.gone', 'app.common.read-first.recreated'])
+    expect('the form reads once, through the settings chart\'s RESTAction', [r['name'] for r in rf['reads']], ['fresh', 'held'])
+    expect('eight checks, in order: the compositions (no answer, one not read, one gone, one created again), then what is shared already (not read, in effect, never finished, somebody else\'s in the way)', [c['messageKey'] for c in rf['mustHold']], ['app.common.read-first.unread', 'app.common.read-first.unread', 'app.common.read-first.gone', 'app.common.read-first.recreated', 'app.common.read-first.unread', 'app.settings.access-share.held', 'app.settings.access-share.held-unfinished', 'app.settings.access-share.taken'])
     token = lambda name, uid, av='composition.krateo.io/v1-1-0': f'{av}|Orders|orders|ns1|{name}|{uid}'
     item = lambda name, uid, av='composition.krateo.io/v1-1-0': {'name': name, 'ns': 'ns1', 'kind': 'Orders', 'uid': uid, 'apiVersion': av}
     ref = lambda n: {'name': n, 'ns': 'ns1', 'plural': 'orders'}
@@ -310,7 +312,7 @@ def main():
     def many(at_fresh, at_live=None, submitted=two):
         r = sp.press(ev, ras['access-fresh-read'], on['readFirst'], submitted, at_fresh, at_live)
         return r['stopped'] or [[(x['uid'], x['apiVersion'].split('/')[1]) for x in ev(strip(on_owner), {'json': dict(submitted, compositions=c, subjectKind='User', subjectName='alice'), 'read': r['read']})] for c in submitted['compositions']]
-    expect('the Access page\'s form: two reads, the second once per pick', [(r['name'], r.get('each')) for r in on['readFirst']['reads']], [('fresh', None), ('live', 'compositions')])
+    expect('the Access page\'s form: two reads, the second once per pick', [(r['name'], r.get('each')) for r in on['readFirst']['reads']], [('fresh', None), ('live', 'compositions'), ('held', None)])
     expect('the Access page\'s form, two picks as they were: each reference is its own', many(C([V1], both)), [[('u1', V1)], [('u2', V1)]])
     expect('the Access page\'s form, one of two created again since the first read: nothing for both', many(C([V1], both), C([V1], {**both, ('ns1', 'b'): ('u9', V1)})), 'recreated')
     expect('control: a form that reads once writes in that case', sp.press(ev, ras['access-fresh-read'], rf, two, C([V1], both), C([V1], {**both, ('ns1', 'b'): ('u9', V1)}))['stopped'], '')
@@ -324,7 +326,7 @@ def main():
     expect('the Access page\'s form, the version moved since the page was loaded: each reference has the version of now', many(C([V1, V2], moved, ending=[V1])), [[('u1', V2)], [('u2', V2)]])
     # a whole blueprint: the picker is not drawn, so the submitted values have no `compositions`
     whole = sp.press(ev, ras['access-fresh-read'], on['readFirst'], {'scope': 'kind', 'kind': 'x', 'subjectKind': 'User', 'subjectName': 'alice'}, C([V1], both))
-    expect('the Access page\'s form, a whole blueprint: no composition is read and nothing stops it', (whole['stopped'], whole['read'].get('live'), len(whole['asked'])), ('', [], 1))
+    expect('the Access page\'s form, a whole blueprint: no composition is read and nothing stops it', (whole['stopped'], whole['read'].get('live'), len(whole['asked'])), ('', [], 2))
     wrong = sp.press(ev, ras['access-fresh-read'], on['readFirst'], {'compositions': 'not a list'}, C([V1], both))
     expect('the Access page\'s form, a picker that is no list: refused', wrong['stopped'], 'bad-setup')
     lost = {'fresh': sp.fresh_answer(ev, ras['access-fresh-read'], [pv('a'), pv('b')], C([V1], both)), 'live': []}

@@ -450,7 +450,7 @@ BASE = 1700000000
 # CI pulls exactly this (scripts/_clickhouse_image.py, shared with test-audit-page.py); CLICKHOUSE_IMAGE overrides it locally.
 from _clickhouse_image import CLICKHOUSE_IMAGE  # noqa: E402
 TABLES = (
-    "CREATE TABLE otel_logs (Timestamp DateTime64(9), TraceId String, SpanId String, ScopeName String, ServiceName String, "
+    "CREATE TABLE otel_logs (Timestamp DateTime64(9), TimestampTime DateTime MATERIALIZED toDateTime(Timestamp), TraceId String, SpanId String, ScopeName String, ServiceName String, "
     "LogAttributes Map(String, String)) ENGINE = Memory;\n"
     "CREATE TABLE otel_traces (Timestamp DateTime64(9), TraceId String, SpanId String, ParentSpanId String, ServiceName String, SpanName String, "
     "Duration Int64, SpanAttributes Map(String, String)) ENGINE = Memory;\n")
