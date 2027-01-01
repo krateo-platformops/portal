@@ -1,0 +1,5 @@
+# The published chart scripts/test-admins-read-cluster.py takes the shapes of a custom role from. This is the one place its version is set.
+# The daily run of .github/workflows/ready-reasons.yaml says when the latest installer release pins another version.
+repo: oci://ghcr.io/krateo-platformops/krateo-saas
+chart: krateo-capability-roles
+version: 0.13.0

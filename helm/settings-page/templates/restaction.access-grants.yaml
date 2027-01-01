@@ -1,14 +1,15 @@
 {{/* Access persona managed grants (W3-2) — the Roles + RoleBindings the Access page */}}
 {{/* itself created, label-selected on krateo.io/managed-by=portal-access and */}}
-{{/* filtered server-side to this persona (krateo.io/subject label == the slugified */}}
-{{/* route username; the slug — lowercase, [a-z0-9-] — is the grant convention, see */}}
-{{/* form.access-grant). ADMIN read, per-user dispatch (no UAF): non-admins 403 → */}}
+{{/* filtered server-side to this persona by the RoleBinding's own subject, the exact */}}
+{{/* name (accessGrantOf, _access-subject.tpl): whatever name and label a grant */}}
+{{/* was given with, it is listed, changed and revoked here. ADMIN read, per-user dispatch (no UAF): non-admins 403 → */}}
 {{/* continueOnError → empty grants, honest for a page only admins can act on. */}}
 {{/* */}}
 {{/* Emits: */}}
 {{/* .grants     — table rows: one per RoleBinding, its Role's rules joined by */}}
 {{/* (namespace, roleRef.name) and summarized as a human string */}}
-{{/* .current    — the managed pair in the ACTIVE ?ns scope (or null): the revoke */}}
+{{/* .current    — the managed pair in the ACTIVE ?ns scope (or null; ?grant= names the */}}
+{{/* RoleBinding when a row was clicked, and no other grant stands in for it): the revoke */}}
 {{/* button's resourcesRefsTemplate resolves its two DELETE targets */}}
 {{/* from these LIVE object names (never re-derived client-side) */}}
 {{/* .hasGrantInNs — drives the conditional revoke row (inert when absent) */}}
@@ -34,6 +35,7 @@ spec:
           | { bindingName: (.metadata.name // ""),
               namespace: (.metadata.namespace // ""),
               subject: (((.metadata.labels // {})["krateo.io/subject"]) // ""),
+              subjects: [ (.subjects // [])[] | { kind: (.kind // ""), name: (.name // "") } ],
               subjectKind: (((.subjects // [])[0].kind) // "User"),
               subjectName: (((.subjects // [])[0].name) // ""),
               roleKind: (.roleRef.kind // "Role"),
@@ -51,15 +53,28 @@ spec:
           | { name: (.metadata.name // ""),
               namespace: (.metadata.namespace // ""),
               rules: (.rules // []) } ]
+    {{/* EVERY RoleBinding of the namespaces this person's or group's grants are in, not only the portal's: a Role that any other one points to stays when the grant goes. */}}
+    - name: others
+      dependsOn:
+        name: bindings
+        iterator: >-
+          {{ include "access.subjectDefsLine" . }} [ (.username // "") as $u | (.bindings // [])[] | select(accessGrantOf(null; $u)) | { namespace: .namespace } | select(.namespace != "") ] | unique
+      path: ${ "/apis/rbac.authorization.k8s.io/v1/namespaces/" + (.namespace | @uri) + "/rolebindings" }
+      verb: GET
+      headers:
+        - 'Accept: application/json'
+      continueOnError: true
+      errorKey: othersError
+      filter: '[ .others.items[]? | select(.roleRef.kind == "Role") | { namespace: .metadata.namespace, bindingName: .metadata.name, roleName: .roleRef.name } ]'
     {{/* MAY THE CALLER CHANGE THE GRANT SHOWN? patch on THAT Role in ITS namespace (an `access` stage: the caller's own RBAC, nothing is written). Asked over the whole cluster it
          was a no for everybody but a cluster administrator. No answer is not a no: the form stays usable and the apiserver decides. */}}
     - name: mayChange
       dependsOn:
         name: bindings
         iterator: >-
-          [ ((.username // "") | ascii_downcase | gsub("[^a-z0-9-]"; "-")) as $s
+          {{ include "access.subjectDefsLine" . }} [ (.username // "") as $u | (.grant // "") as $grant
           | (if (.ns // "") != "" then .ns else {{ .Release.Namespace | quote }} end) as $ns
-          | ([ (.bindings // [])[] | select(.subject == $s and .namespace == $ns) ] | first) // empty
+          | ([ (.bindings // [])[] | select(.namespace == $ns and (if $grant == "" then accessGrantOf("User"; $u) else accessGrantOf(null; $u) and .bindingName == $grant end)) ] | if length == 1 then first else empty end)
           | { namespace: .namespace, name: .roleName } | select(.namespace != "" and .name != "") ]
       continueOnError: true
       errorKey: mayChangeError
@@ -74,8 +89,8 @@ spec:
       dependsOn:
         name: bindings
         iterator: >-
-          [ ((.username // "") | ascii_downcase | gsub("[^a-z0-9-]"; "-")) as $s
-          | (.bindings // [])[] | select(.subject == $s) | { namespace: .namespace, name: .roleName } | select(.namespace != "" and (.name // "") != "") ]
+          {{ include "access.subjectDefsLine" . }} [ (.username // "") as $u
+          | (.bindings // [])[] | select(accessGrantOf(null; $u)) | { namespace: .namespace, name: .roleName } | select(.namespace != "" and (.name // "") != "") ]
       continueOnError: true
       errorKey: rowPatchRoleError
       access:
@@ -88,8 +103,8 @@ spec:
       dependsOn:
         name: bindings
         iterator: >-
-          [ ((.username // "") | ascii_downcase | gsub("[^a-z0-9-]"; "-")) as $s
-          | (.bindings // [])[] | select(.subject == $s) | { namespace: .namespace, name: .bindingName } | select(.namespace != "" and (.name // "") != "") ]
+          {{ include "access.subjectDefsLine" . }} [ (.username // "") as $u
+          | (.bindings // [])[] | select(accessGrantOf(null; $u)) | { namespace: .namespace, name: .bindingName } | select(.namespace != "" and (.name // "") != "") ]
       continueOnError: true
       errorKey: rowDeleteBindingError
       access:
@@ -102,8 +117,8 @@ spec:
       dependsOn:
         name: bindings
         iterator: >-
-          [ ((.username // "") | ascii_downcase | gsub("[^a-z0-9-]"; "-")) as $s
-          | (.bindings // [])[] | select(.subject == $s) | { namespace: .namespace, name: .roleName } | select(.namespace != "" and (.name // "") != "") ]
+          {{ include "access.subjectDefsLine" . }} [ (.username // "") as $u
+          | (.bindings // [])[] | select(accessGrantOf(null; $u)) | { namespace: .namespace, name: .roleName } | select(.namespace != "" and (.name // "") != "") ]
       continueOnError: true
       errorKey: rowDeleteRoleError
       access:
@@ -141,25 +156,28 @@ spec:
   filter: >
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     {{- include "portal.accessAnswerDefs" . | nindent 4 }}
-    def slug: ascii_downcase | gsub("[^a-z0-9-]"; "-");
+    {{- include "access.subjectDefs" . | nindent 4 }}
     {{/* A read that failed is not "no grants". A 404 on a list is not a failure (the kind is not served: nothing to list), */}}
     {{/* anything else, a 403 first, is: the rows below would be empty for a reason the page cannot tell. */}}
     ([ .bindingsError, .rolesError ] | map(select(. != null and . != [] and . != ""))) as $errs
     | (($errs | length) > 0 and (notServed($errs | flatten) | not)) as $unread
-    | ((.username // "") | slug) as $subject
+    | (.username // "") as $u
+    | (.grant // "") as $grant
     | (if (.ns // "") != "" then .ns else {{ .Release.Namespace | quote }} end) as $ns
     | (.roles // []) as $roles
-    | (.bindings // []) as $allBindings
+    | ([ (.bindings // [])[], ((.others // []) | [ . ] | flatten | .[] | objects) ] | unique_by([.namespace, .bindingName])) as $allBindings
+    | ((.othersError // null) as $e | $e != null and $e != [] and $e != "") as $othersUnread
     | . as $answers
     | def refused($stage; $n; $name): ([ ($answers[$stage] | if type == "array" then .[] elif type == "object" then . else empty end) | objects | select(.namespace == $n and .name == $name and .allowed == false) ] | length) > 0;
     .
     | ([ (.bindings // [])[]
-        | select(.subject == $subject)
+        | select(accessGrantOf(null; $u))
         | . as $b
         | ((([ $roles[] | select(.namespace == $b.namespace and .name == $b.roleName) ] | first) | .rules) // []) as $rules
         | $b + {
-            {{/* the Role goes with the grant unless another binding still uses it */}}
-            roleShared: (($b.roleKind // "Role") != "Role" or ([ $allBindings[] | select(.namespace == $b.namespace and .roleName == $b.roleName) ] | length) > 1),
+            {{/* WHO ELSE USES THE ROLE. "shared": another role binding of the namespace points to it; "unread": nobody could say whether one does; "": it is this grant's alone. Changing its rules would change
+                 what the others may do, so Change is open only for "" ; the Role goes with the grant only for "". */}}
+            changeBlocked: (if ([ $allBindings[] | select(.namespace == $b.namespace and .roleName == $b.roleName) ] | length) > 1 then "shared" elif $othersUnread or ($b.roleKind // "Role") != "Role" then "unread" else "" end),
             cannotChange: refused("rowPatchRole"; $b.namespace; $b.roleName),
             cannotRevoke: (refused("rowDeleteBinding"; $b.namespace; $b.bindingName) or refused("rowDeleteRole"; $b.namespace; $b.roleName)),
             rulesSummary: (if ($rules | length) > 0 then
@@ -170,10 +188,13 @@ spec:
             {{/* The same rules as DATA, for the Permissions cell: the verbs, the resources with their API group, never a sentence, so the cell's own message (app.settings.access-grants.rules) says "on" in the person's language. rulesSummary stays: the revoke confirmation reads it. */}}
             rules: [ $rules[] | { verbs: ((.verbs // []) | join("/")), resources: (((.resources // []) | join(",")) + (if ((.apiGroups // []) | map(select(. != "")) | length) > 0 then " (" + ((.apiGroups // []) | map(select(. != "")) | join(",")) + ")" else "" end)) } ]
           }
+        | . + { roleShared: (.changeBlocked != "") }
       ] | sort_by(.namespace)) as $grants
+    {{/* THE GRANT THIS PAGE CHANGES: the clicked one, by its name. A page opened without one takes the grant of the USER of that name, never a group's, and only when it is the only one; never a role binding for several. */}}
+    | ([ $grants[] | select(.namespace == $ns and ((.subjects // []) | length) <= 1 and (if $grant == "" then accessGrantOf("User"; $u) else .bindingName == $grant end)) ] | if length == 1 then first else null end) as $opened
     {{/* THE GRANT TO CHANGE WAS NOT READ: a failed read of the bindings or the roles, no grant in this namespace, or its Role is not among the Roles read. The Change form then has nothing to edit: a preset
          chosen from no rules would read as "viewer" and the patch replaces the whole `rules`. */}}
-    | (([ $grants[] | select(.namespace == $ns) ] | first) as $cur
+    | ($opened as $cur
        | (((.bindingsError | errCause) != "") or ((.rolesError | errCause) != "") or ($cur == null)
           or (([ $roles[] | select(.namespace == $ns and .name == ($cur.roleName // "")) ] | length) == 0))) as $grantUnread
     | {
@@ -183,11 +204,11 @@ spec:
       username: (.username // ""),
       ns: $ns,
       grants: $grants,
-      current: ([ $grants[] | select(.namespace == $ns) ] | first),
+      current: $opened,
       hasGrantInNs: ((($unread | not) and ([ $grants[] | select(.namespace == $ns) ] | length) > 0)),
       readState: (if $unread then ($errs | readCauseSlug) else "" end),
       currentPreset: (
-        (([ $grants[] | select(.namespace == $ns) ] | first) | .roleName) as $rn
+        ($opened | .roleName) as $rn
         | (([ $roles[] | select(.namespace == $ns and .name == $rn) ] | first | .rules) // []) as $r
         | ([ $r[] | (.verbs // [])[] ] | unique) as $v
         | if $grantUnread then ""

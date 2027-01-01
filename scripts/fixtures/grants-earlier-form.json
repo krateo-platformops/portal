@@ -1,0 +1,174 @@
+{
+  "_comment": "The writes of a grant, of a share and the name of a grant made on the page of a group, in their earlier form, as published. scripts/test-access-subject.py puts objects of this form beside new ones.",
+  "grant": [
+    {
+      "resourceRefId": "create-role",
+      "payloadToOverride": [
+        {
+          "name": "metadata.name",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); \"krateo-access-\" + (.json.subjectName | slug) + \"-\" + .json.namespace }"
+        },
+        {
+          "name": "metadata.namespace",
+          "value": "${ .json.namespace }"
+        },
+        {
+          "name": "metadata.labels",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); {\"krateo.io/managed-by\":\"portal-access\",\"krateo.io/subject\":(.json.subjectName | slug)} }"
+        },
+        {
+          "name": "rules",
+          "value": "${ if .json.preset == \"viewer\" then [{\"apiGroups\":[\"composition.krateo.io\",\"core.krateo.io\"],\"resources\":[\"*\"],\"verbs\":[\"get\",\"list\",\"watch\"]}] elif .json.preset == \"operator\" then [{\"apiGroups\":[\"composition.krateo.io\"],\"resources\":[\"*\"],\"verbs\":[\"get\",\"list\",\"watch\",\"create\",\"update\",\"patch\"]},{\"apiGroups\":[\"core.krateo.io\"],\"resources\":[\"*\"],\"verbs\":[\"get\",\"list\",\"watch\"]},{\"apiGroups\":[\"audit.krateo.io\"],\"resources\":[\"auditrecords\"],\"verbs\":[\"get\",\"list\"]}] elif .json.preset == \"editor\" then [{\"apiGroups\":[\"composition.krateo.io\",\"core.krateo.io\"],\"resources\":[\"*\"],\"verbs\":[\"*\"]},{\"apiGroups\":[\"audit.krateo.io\"],\"resources\":[\"auditrecords\"],\"verbs\":[\"get\",\"list\"]}] else [{\"apiGroups\":(.json.apiGroups // []),\"resources\":(.json.resources // []),\"verbs\":(.json.verbs // [])}] end }"
+        }
+      ]
+    },
+    {
+      "resourceRefId": "create-rolebinding",
+      "payloadToOverride": [
+        {
+          "name": "metadata.name",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); \"krateo-access-\" + (.json.subjectName | slug) + \"-\" + .json.namespace }"
+        },
+        {
+          "name": "metadata.namespace",
+          "value": "${ .json.namespace }"
+        },
+        {
+          "name": "metadata.labels",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); {\"krateo.io/managed-by\":\"portal-access\",\"krateo.io/subject\":(.json.subjectName | slug)} }"
+        },
+        {
+          "name": "roleRef",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); {\"apiGroup\":\"rbac.authorization.k8s.io\",\"kind\":\"Role\",\"name\":(\"krateo-access-\" + (.json.subjectName | slug) + \"-\" + .json.namespace)} }"
+        },
+        {
+          "name": "subjects",
+          "value": "${ [{\"apiGroup\":\"rbac.authorization.k8s.io\",\"kind\":.json.subjectKind,\"name\":.json.subjectName}] }"
+        }
+      ]
+    }
+  ],
+  "share": [
+    {
+      "resourceRefId": "create-role",
+      "when": "${ .json.scope != \"kind\" }",
+      "payloadToOverride": [
+        {
+          "name": "metadata.name",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); (.json.compositions | split(\"|\")) as $p | ((.json.group // \"\") | split(\"~\")) as $g | (if .json.subjectKind == \"Group\" and ($g | length) >= 3 then {kind: \"Group\", display: $g[0], names: ($g[1] | split(\",\")), slug: (\"group-\" + ($g[0] | slug))} elif .json.subjectKind == \"Group\" then {kind: \"Group\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: (\"group-\" + ((.json.subjectName // \"\") | slug))} else {kind: \"User\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: ((.json.subjectName // \"\") | slug)} end) as $s | (\"krateo-share-\" + $p[2] + \"-\" + $p[4] + \"-\" + $s.slug) as $n | $n }"
+        },
+        {
+          "name": "metadata.namespace",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); (.json.compositions | split(\"|\")) as $p | ((.json.group // \"\") | split(\"~\")) as $g | (if .json.subjectKind == \"Group\" and ($g | length) >= 3 then {kind: \"Group\", display: $g[0], names: ($g[1] | split(\",\")), slug: (\"group-\" + ($g[0] | slug))} elif .json.subjectKind == \"Group\" then {kind: \"Group\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: (\"group-\" + ((.json.subjectName // \"\") | slug))} else {kind: \"User\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: ((.json.subjectName // \"\") | slug)} end) as $s | (\"krateo-share-\" + $p[2] + \"-\" + $p[4] + \"-\" + $s.slug) as $n | $p[3] }"
+        },
+        {
+          "name": "metadata.labels",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); (.json.compositions | split(\"|\")) as $p | ((.json.group // \"\") | split(\"~\")) as $g | (if .json.subjectKind == \"Group\" and ($g | length) >= 3 then {kind: \"Group\", display: $g[0], names: ($g[1] | split(\",\")), slug: (\"group-\" + ($g[0] | slug))} elif .json.subjectKind == \"Group\" then {kind: \"Group\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: (\"group-\" + ((.json.subjectName // \"\") | slug))} else {kind: \"User\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: ((.json.subjectName // \"\") | slug)} end) as $s | (\"krateo-share-\" + $p[2] + \"-\" + $p[4] + \"-\" + $s.slug) as $n | {\"krateo.io/shared-composition\":\"true\",\"krateo.io/subject\":$s.slug} }"
+        },
+        {
+          "name": "metadata.annotations",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); (.json.compositions | split(\"|\")) as $p | ((.json.group // \"\") | split(\"~\")) as $g | (if .json.subjectKind == \"Group\" and ($g | length) >= 3 then {kind: \"Group\", display: $g[0], names: ($g[1] | split(\",\")), slug: (\"group-\" + ($g[0] | slug))} elif .json.subjectKind == \"Group\" then {kind: \"Group\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: (\"group-\" + ((.json.subjectName // \"\") | slug))} else {kind: \"User\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: ((.json.subjectName // \"\") | slug)} end) as $s | (\"krateo-share-\" + $p[2] + \"-\" + $p[4] + \"-\" + $s.slug) as $n | {\"krateo.io/subject-kind\":$s.kind,\"krateo.io/subject-name\":$s.display,\"krateo.io/subject-names\":($s.names | join(\",\"))} }"
+        },
+        {
+          "name": "metadata.ownerReferences",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); (.json.compositions | split(\"|\")) as $p | ((.json.group // \"\") | split(\"~\")) as $g | (if .json.subjectKind == \"Group\" and ($g | length) >= 3 then {kind: \"Group\", display: $g[0], names: ($g[1] | split(\",\")), slug: (\"group-\" + ($g[0] | slug))} elif .json.subjectKind == \"Group\" then {kind: \"Group\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: (\"group-\" + ((.json.subjectName // \"\") | slug))} else {kind: \"User\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: ((.json.subjectName // \"\") | slug)} end) as $s | (\"krateo-share-\" + $p[2] + \"-\" + $p[4] + \"-\" + $s.slug) as $n | ([ ([.read.live] | flatten | map(select(type == \"object\" and .metadata.uid != null) | {name: .metadata.name, ns: .metadata.namespace, uid: .metadata.uid, apiVersion: .apiVersion, kind: .kind}))[] | select(.name == $p[4] and .ns == $p[3] and .kind == $p[1]) ] | first // {}) as $f | [{\"apiVersion\":$f.apiVersion,\"kind\":$p[1],\"name\":$p[4],\"uid\":$f.uid}] }"
+        },
+        {
+          "name": "rules",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); (.json.compositions | split(\"|\")) as $p | ((.json.group // \"\") | split(\"~\")) as $g | (if .json.subjectKind == \"Group\" and ($g | length) >= 3 then {kind: \"Group\", display: $g[0], names: ($g[1] | split(\",\")), slug: (\"group-\" + ($g[0] | slug))} elif .json.subjectKind == \"Group\" then {kind: \"Group\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: (\"group-\" + ((.json.subjectName // \"\") | slug))} else {kind: \"User\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: ((.json.subjectName // \"\") | slug)} end) as $s | (\"krateo-share-\" + $p[2] + \"-\" + $p[4] + \"-\" + $s.slug) as $n | [{\"apiGroups\":[\"composition.krateo.io\"],\"resources\":[$p[2]],\"resourceNames\":[$p[4]],\"verbs\":(if .json.rights == \"delete\" then [\"get\",\"patch\",\"delete\"] elif .json.rights == \"change\" then [\"get\",\"patch\"] else [\"get\"] end)}] }"
+        }
+      ]
+    },
+    {
+      "resourceRefId": "create-rolebinding",
+      "when": "${ .json.scope != \"kind\" }",
+      "payloadToOverride": [
+        {
+          "name": "metadata.name",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); (.json.compositions | split(\"|\")) as $p | ((.json.group // \"\") | split(\"~\")) as $g | (if .json.subjectKind == \"Group\" and ($g | length) >= 3 then {kind: \"Group\", display: $g[0], names: ($g[1] | split(\",\")), slug: (\"group-\" + ($g[0] | slug))} elif .json.subjectKind == \"Group\" then {kind: \"Group\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: (\"group-\" + ((.json.subjectName // \"\") | slug))} else {kind: \"User\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: ((.json.subjectName // \"\") | slug)} end) as $s | (\"krateo-share-\" + $p[2] + \"-\" + $p[4] + \"-\" + $s.slug) as $n | $n }"
+        },
+        {
+          "name": "metadata.namespace",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); (.json.compositions | split(\"|\")) as $p | ((.json.group // \"\") | split(\"~\")) as $g | (if .json.subjectKind == \"Group\" and ($g | length) >= 3 then {kind: \"Group\", display: $g[0], names: ($g[1] | split(\",\")), slug: (\"group-\" + ($g[0] | slug))} elif .json.subjectKind == \"Group\" then {kind: \"Group\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: (\"group-\" + ((.json.subjectName // \"\") | slug))} else {kind: \"User\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: ((.json.subjectName // \"\") | slug)} end) as $s | (\"krateo-share-\" + $p[2] + \"-\" + $p[4] + \"-\" + $s.slug) as $n | $p[3] }"
+        },
+        {
+          "name": "metadata.labels",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); (.json.compositions | split(\"|\")) as $p | ((.json.group // \"\") | split(\"~\")) as $g | (if .json.subjectKind == \"Group\" and ($g | length) >= 3 then {kind: \"Group\", display: $g[0], names: ($g[1] | split(\",\")), slug: (\"group-\" + ($g[0] | slug))} elif .json.subjectKind == \"Group\" then {kind: \"Group\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: (\"group-\" + ((.json.subjectName // \"\") | slug))} else {kind: \"User\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: ((.json.subjectName // \"\") | slug)} end) as $s | (\"krateo-share-\" + $p[2] + \"-\" + $p[4] + \"-\" + $s.slug) as $n | {\"krateo.io/shared-composition\":\"true\",\"krateo.io/subject\":$s.slug} }"
+        },
+        {
+          "name": "metadata.annotations",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); (.json.compositions | split(\"|\")) as $p | ((.json.group // \"\") | split(\"~\")) as $g | (if .json.subjectKind == \"Group\" and ($g | length) >= 3 then {kind: \"Group\", display: $g[0], names: ($g[1] | split(\",\")), slug: (\"group-\" + ($g[0] | slug))} elif .json.subjectKind == \"Group\" then {kind: \"Group\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: (\"group-\" + ((.json.subjectName // \"\") | slug))} else {kind: \"User\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: ((.json.subjectName // \"\") | slug)} end) as $s | (\"krateo-share-\" + $p[2] + \"-\" + $p[4] + \"-\" + $s.slug) as $n | {\"krateo.io/subject-kind\":$s.kind,\"krateo.io/subject-name\":$s.display,\"krateo.io/subject-names\":($s.names | join(\",\"))} }"
+        },
+        {
+          "name": "metadata.ownerReferences",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); (.json.compositions | split(\"|\")) as $p | ((.json.group // \"\") | split(\"~\")) as $g | (if .json.subjectKind == \"Group\" and ($g | length) >= 3 then {kind: \"Group\", display: $g[0], names: ($g[1] | split(\",\")), slug: (\"group-\" + ($g[0] | slug))} elif .json.subjectKind == \"Group\" then {kind: \"Group\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: (\"group-\" + ((.json.subjectName // \"\") | slug))} else {kind: \"User\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: ((.json.subjectName // \"\") | slug)} end) as $s | (\"krateo-share-\" + $p[2] + \"-\" + $p[4] + \"-\" + $s.slug) as $n | ([ ([.read.live] | flatten | map(select(type == \"object\" and .metadata.uid != null) | {name: .metadata.name, ns: .metadata.namespace, uid: .metadata.uid, apiVersion: .apiVersion, kind: .kind}))[] | select(.name == $p[4] and .ns == $p[3] and .kind == $p[1]) ] | first // {}) as $f | [{\"apiVersion\":$f.apiVersion,\"kind\":$p[1],\"name\":$p[4],\"uid\":$f.uid}] }"
+        },
+        {
+          "name": "roleRef",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); (.json.compositions | split(\"|\")) as $p | ((.json.group // \"\") | split(\"~\")) as $g | (if .json.subjectKind == \"Group\" and ($g | length) >= 3 then {kind: \"Group\", display: $g[0], names: ($g[1] | split(\",\")), slug: (\"group-\" + ($g[0] | slug))} elif .json.subjectKind == \"Group\" then {kind: \"Group\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: (\"group-\" + ((.json.subjectName // \"\") | slug))} else {kind: \"User\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: ((.json.subjectName // \"\") | slug)} end) as $s | (\"krateo-share-\" + $p[2] + \"-\" + $p[4] + \"-\" + $s.slug) as $n | {\"apiGroup\":\"rbac.authorization.k8s.io\",\"kind\":\"Role\",\"name\":$n} }"
+        },
+        {
+          "name": "subjects",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); (.json.compositions | split(\"|\")) as $p | ((.json.group // \"\") | split(\"~\")) as $g | (if .json.subjectKind == \"Group\" and ($g | length) >= 3 then {kind: \"Group\", display: $g[0], names: ($g[1] | split(\",\")), slug: (\"group-\" + ($g[0] | slug))} elif .json.subjectKind == \"Group\" then {kind: \"Group\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: (\"group-\" + ((.json.subjectName // \"\") | slug))} else {kind: \"User\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: ((.json.subjectName // \"\") | slug)} end) as $s | (\"krateo-share-\" + $p[2] + \"-\" + $p[4] + \"-\" + $s.slug) as $n | [$s.names[] | {\"apiGroup\":\"rbac.authorization.k8s.io\",\"kind\":$s.kind,\"name\":.}] }"
+        }
+      ]
+    },
+    {
+      "resourceRefId": "create-role",
+      "when": "${ .json.scope == \"kind\" }",
+      "payloadToOverride": [
+        {
+          "name": "metadata.name",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); (.json.kind | split(\"|\")) as $p | ((.json.group // \"\") | split(\"~\")) as $g | (if .json.subjectKind == \"Group\" and ($g | length) >= 3 then {kind: \"Group\", display: $g[0], names: ($g[1] | split(\",\")), slug: (\"group-\" + ($g[0] | slug))} elif .json.subjectKind == \"Group\" then {kind: \"Group\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: (\"group-\" + ((.json.subjectName // \"\") | slug))} else {kind: \"User\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: ((.json.subjectName // \"\") | slug)} end) as $s | (\"krateo-share-kind-\" + $p[2] + \"-\" + $s.slug) as $n | $n }"
+        },
+        {
+          "name": "metadata.namespace",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); (.json.kind | split(\"|\")) as $p | ((.json.group // \"\") | split(\"~\")) as $g | (if .json.subjectKind == \"Group\" and ($g | length) >= 3 then {kind: \"Group\", display: $g[0], names: ($g[1] | split(\",\")), slug: (\"group-\" + ($g[0] | slug))} elif .json.subjectKind == \"Group\" then {kind: \"Group\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: (\"group-\" + ((.json.subjectName // \"\") | slug))} else {kind: \"User\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: ((.json.subjectName // \"\") | slug)} end) as $s | (\"krateo-share-kind-\" + $p[2] + \"-\" + $s.slug) as $n | $p[3] }"
+        },
+        {
+          "name": "metadata.labels",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); (.json.kind | split(\"|\")) as $p | ((.json.group // \"\") | split(\"~\")) as $g | (if .json.subjectKind == \"Group\" and ($g | length) >= 3 then {kind: \"Group\", display: $g[0], names: ($g[1] | split(\",\")), slug: (\"group-\" + ($g[0] | slug))} elif .json.subjectKind == \"Group\" then {kind: \"Group\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: (\"group-\" + ((.json.subjectName // \"\") | slug))} else {kind: \"User\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: ((.json.subjectName // \"\") | slug)} end) as $s | (\"krateo-share-kind-\" + $p[2] + \"-\" + $s.slug) as $n | {\"krateo.io/shared-composition\":\"true\",\"krateo.io/subject\":$s.slug} }"
+        },
+        {
+          "name": "metadata.annotations",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); (.json.kind | split(\"|\")) as $p | ((.json.group // \"\") | split(\"~\")) as $g | (if .json.subjectKind == \"Group\" and ($g | length) >= 3 then {kind: \"Group\", display: $g[0], names: ($g[1] | split(\",\")), slug: (\"group-\" + ($g[0] | slug))} elif .json.subjectKind == \"Group\" then {kind: \"Group\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: (\"group-\" + ((.json.subjectName // \"\") | slug))} else {kind: \"User\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: ((.json.subjectName // \"\") | slug)} end) as $s | (\"krateo-share-kind-\" + $p[2] + \"-\" + $s.slug) as $n | {\"krateo.io/subject-kind\":$s.kind,\"krateo.io/subject-name\":$s.display,\"krateo.io/subject-names\":($s.names | join(\",\")),\"krateo.io/shared-scope\":\"kind\",\"krateo.io/shared-kind\":$p[1]} }"
+        },
+        {
+          "name": "rules",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); (.json.kind | split(\"|\")) as $p | ((.json.group // \"\") | split(\"~\")) as $g | (if .json.subjectKind == \"Group\" and ($g | length) >= 3 then {kind: \"Group\", display: $g[0], names: ($g[1] | split(\",\")), slug: (\"group-\" + ($g[0] | slug))} elif .json.subjectKind == \"Group\" then {kind: \"Group\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: (\"group-\" + ((.json.subjectName // \"\") | slug))} else {kind: \"User\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: ((.json.subjectName // \"\") | slug)} end) as $s | (\"krateo-share-kind-\" + $p[2] + \"-\" + $s.slug) as $n | [{\"apiGroups\":[\"composition.krateo.io\"],\"resources\":[$p[2]],\"verbs\":([\"get\",\"list\",\"watch\"] + (if .json.kindRights == \"delete\" then [\"patch\",\"delete\"] elif .json.kindRights == \"change\" then [\"patch\"] else [] end))}] }"
+        }
+      ]
+    },
+    {
+      "resourceRefId": "create-rolebinding",
+      "when": "${ .json.scope == \"kind\" }",
+      "payloadToOverride": [
+        {
+          "name": "metadata.name",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); (.json.kind | split(\"|\")) as $p | ((.json.group // \"\") | split(\"~\")) as $g | (if .json.subjectKind == \"Group\" and ($g | length) >= 3 then {kind: \"Group\", display: $g[0], names: ($g[1] | split(\",\")), slug: (\"group-\" + ($g[0] | slug))} elif .json.subjectKind == \"Group\" then {kind: \"Group\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: (\"group-\" + ((.json.subjectName // \"\") | slug))} else {kind: \"User\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: ((.json.subjectName // \"\") | slug)} end) as $s | (\"krateo-share-kind-\" + $p[2] + \"-\" + $s.slug) as $n | $n }"
+        },
+        {
+          "name": "metadata.namespace",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); (.json.kind | split(\"|\")) as $p | ((.json.group // \"\") | split(\"~\")) as $g | (if .json.subjectKind == \"Group\" and ($g | length) >= 3 then {kind: \"Group\", display: $g[0], names: ($g[1] | split(\",\")), slug: (\"group-\" + ($g[0] | slug))} elif .json.subjectKind == \"Group\" then {kind: \"Group\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: (\"group-\" + ((.json.subjectName // \"\") | slug))} else {kind: \"User\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: ((.json.subjectName // \"\") | slug)} end) as $s | (\"krateo-share-kind-\" + $p[2] + \"-\" + $s.slug) as $n | $p[3] }"
+        },
+        {
+          "name": "metadata.labels",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); (.json.kind | split(\"|\")) as $p | ((.json.group // \"\") | split(\"~\")) as $g | (if .json.subjectKind == \"Group\" and ($g | length) >= 3 then {kind: \"Group\", display: $g[0], names: ($g[1] | split(\",\")), slug: (\"group-\" + ($g[0] | slug))} elif .json.subjectKind == \"Group\" then {kind: \"Group\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: (\"group-\" + ((.json.subjectName // \"\") | slug))} else {kind: \"User\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: ((.json.subjectName // \"\") | slug)} end) as $s | (\"krateo-share-kind-\" + $p[2] + \"-\" + $s.slug) as $n | {\"krateo.io/shared-composition\":\"true\",\"krateo.io/subject\":$s.slug} }"
+        },
+        {
+          "name": "metadata.annotations",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); (.json.kind | split(\"|\")) as $p | ((.json.group // \"\") | split(\"~\")) as $g | (if .json.subjectKind == \"Group\" and ($g | length) >= 3 then {kind: \"Group\", display: $g[0], names: ($g[1] | split(\",\")), slug: (\"group-\" + ($g[0] | slug))} elif .json.subjectKind == \"Group\" then {kind: \"Group\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: (\"group-\" + ((.json.subjectName // \"\") | slug))} else {kind: \"User\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: ((.json.subjectName // \"\") | slug)} end) as $s | (\"krateo-share-kind-\" + $p[2] + \"-\" + $s.slug) as $n | {\"krateo.io/subject-kind\":$s.kind,\"krateo.io/subject-name\":$s.display,\"krateo.io/subject-names\":($s.names | join(\",\")),\"krateo.io/shared-scope\":\"kind\",\"krateo.io/shared-kind\":$p[1]} }"
+        },
+        {
+          "name": "roleRef",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); (.json.kind | split(\"|\")) as $p | ((.json.group // \"\") | split(\"~\")) as $g | (if .json.subjectKind == \"Group\" and ($g | length) >= 3 then {kind: \"Group\", display: $g[0], names: ($g[1] | split(\",\")), slug: (\"group-\" + ($g[0] | slug))} elif .json.subjectKind == \"Group\" then {kind: \"Group\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: (\"group-\" + ((.json.subjectName // \"\") | slug))} else {kind: \"User\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: ((.json.subjectName // \"\") | slug)} end) as $s | (\"krateo-share-kind-\" + $p[2] + \"-\" + $s.slug) as $n | {\"apiGroup\":\"rbac.authorization.k8s.io\",\"kind\":\"Role\",\"name\":$n} }"
+        },
+        {
+          "name": "subjects",
+          "value": "${ def slug: ascii_downcase | gsub(\"[^a-z0-9-]\"; \"-\"); (.json.kind | split(\"|\")) as $p | ((.json.group // \"\") | split(\"~\")) as $g | (if .json.subjectKind == \"Group\" and ($g | length) >= 3 then {kind: \"Group\", display: $g[0], names: ($g[1] | split(\",\")), slug: (\"group-\" + ($g[0] | slug))} elif .json.subjectKind == \"Group\" then {kind: \"Group\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: (\"group-\" + ((.json.subjectName // \"\") | slug))} else {kind: \"User\", display: (.json.subjectName // \"\"), names: [(.json.subjectName // \"\")], slug: ((.json.subjectName // \"\") | slug)} end) as $s | (\"krateo-share-kind-\" + $p[2] + \"-\" + $s.slug) as $n | [$s.names[] | {\"apiGroup\":\"rbac.authorization.k8s.io\",\"kind\":$s.kind,\"name\":.}] }"
+        }
+      ]
+    }
+  ],
+  "groupName": "def slug: ascii_downcase | gsub(\"[^a-z0-9]+\"; \"-\") | gsub(\"^-+|-+$\"; \"\") | .[0:40] | gsub(\"-+$\"; \"\"); def accessName($g): (($g.id // \"\") | ascii_downcase | gsub(\"[^a-z0-9]\"; \"\") | .[0:8]) as $i | if $i == \"\" then \"\" else (\"krateo-access-\" + (($g.name // \"\") | slug) + \"-\" + $i) end; accessName(.)"
+}

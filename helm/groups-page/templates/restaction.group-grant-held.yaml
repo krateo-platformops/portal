@@ -1,0 +1,2 @@
+{{/* What the group has already in the chosen namespace, and what stands where the grant would go, read as "Give access" is pressed (access.heldRead, _access-subject.tpl). */}}
+{{ include "access.heldRead" (dict "ctx" $ "name" "group-grant-held" "of" "grant") }}

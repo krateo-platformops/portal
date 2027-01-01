@@ -111,12 +111,14 @@
                   countIf(NOT <dryRun> AND LogAttributes['krateo.audit.no_trace_context'] = 'true') AS untraced
                 FROM krateo_audit WHERE <population> AND Timestamp > now() - INTERVAL <window><access><filters>
                 FORMAT JSON
-       trend:   SELECT toUnixTimestamp(toStartOfInterval(Timestamp, INTERVAL <bucket>, 'UTC')) AS b,
-                  LogAttributes['outcome'] AS outcome, count() AS n, max(toUnixTimestamp(now())) AS now_s
-                FROM krateo_audit WHERE <population> AND Timestamp > now() - INTERVAL <window>
-                  AND NOT <dryRun><access><filters> GROUP BY b, outcome ORDER BY b FORMAT JSON
+       trend:   SELECT toUnixTimestamp(toStartOfInterval(first_at, INTERVAL <bucket>, 'UTC')) AS b, outcome,
+                  <records, each id once> AS n, max(toUnixTimestamp(now())) AS now_s
+                FROM (SELECT <idKey> AS change_key, min(Timestamp) AS first_at, <outcome of the first>, count() AS copies
+                  FROM krateo_audit WHERE <population> AND Timestamp > now() - INTERVAL <window>
+                  AND NOT <dryRun><access><filters> GROUP BY <the id, or the bar and outcome of records without one>)
+                GROUP BY b, outcome ORDER BY b FORMAT JSON
                 (<bucket>: 5 MINUTE | 1 HOUR | 1 DAY, audit.bucket; now_s is the server's clock, so
-                the buckets end where the window does)
+                the buckets end where the window does. The bars add up to the total)
        breakdown: the audit-facets query (one read, grouped by namespace, user and outcome, 12 each) WITH <filters>, so
                 the figures and the side charts count what the cards and the table show.
      <population>, <dryRun>, <kept> and <unread> are the defines in _audit.tpl.
@@ -139,15 +141,24 @@
 {{- /* The identity provider's own records name no object (a sign-in is to an application, not to a Kubernetes object), and a refused sign-in with an unknown name or through an outside provider, and a password reset anybody may ask for, name no person (the account is the affected one): both are complete as written (audit.sql.unread is the same rule). */ -}}
 {{- $noPerson := printf "(.scope == \"%s\" and ((.action == \"idp.signin\" and (.outcome | IN(\"failure\", \"denied\"))) or .action == \"idp.account.reset_requested\" or (.action == \"idp.account.created\" and (.outcome | IN(\"failure\", \"denied\")))))" (include "audit.scope.idp" .) -}}
 {{- $noTarget := printf "(.scope == \"%s\")" (include "audit.scope.idp" .) -}}
-{{- $rowsSelect := printf "SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, LogAttributes['krateo.audit.verb'] AS verb, %s AS res, %s AS kind, %s AS grp, %s AS name, LogAttributes['k8s.namespace.name'] AS ns, %s AS outcome, LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server, LogAttributes['krateo.audit.membership.group'] AS mgroup, LogAttributes['krateo.audit.affected_user.name'] AS affected, if(LogAttributes['krateo.audit.denial_reason'] != '', LogAttributes['krateo.audit.denial_reason'], LogAttributes['krateo.audit.identity_provider.error_code']) AS denial, LogAttributes['krateo.audit.status_reason'] AS status_reason, LogAttributes['krateo.audit.pam.grant_id'] AS grant_id, LogAttributes['krateo.audit.approver.user.name'] AS approver, LogAttributes['krateo.audit.identity_provider.client_id'] AS idp_client, LogAttributes['krateo.audit.credential.type'] AS idp_cred, LogAttributes['krateo.audit.changed_fields'] AS idp_fields, LogAttributes['krateo.audit.identity_provider.broker'] AS idp_broker, LogAttributes['krateo.audit.affected_user.name'] AS idp_account, LogAttributes['krateo.audit.object_ref.subresource'] AS subres, LogAttributes['krateo.audit.incomplete'] AS incomplete, LogAttributes['url.path'] AS upath, LogAttributes['krateo.audit.repeated.count'] AS rcount, LogAttributes['krateo.audit.no_trace_context'] AS no_trace, TraceId AS trace_id, %s AS rid, %s AS phase, %s AS kept, %s AS scopekind" (include "audit.attr.resource" .) (include "audit.attr.kind" .) (include "audit.attr.group" .) (include "audit.attr.name" .) (include "audit.attr.outcome" .) (include "audit.attr.requestId" .) (include "audit.attr.phase" .) $kept (include "audit.attr.scopeKind" .) -}}
+{{- /* The two permission lists of a role (up to 200 entries each) are not read for 200 rows: the page and the file say how many there are, and the opened record reads the lists. */ -}}
+{{- $rowsSelect := printf "SELECT toUnixTimestamp64Milli(Timestamp) AS ts_ms, ScopeName AS scope, LogAttributes['user.name'] AS usr, LogAttributes['krateo.action'] AS act, LogAttributes['http.request.method'] AS method, LogAttributes['krateo.audit.verb'] AS verb, %s AS res, %s AS kind, %s AS grp, %s AS name, LogAttributes['k8s.namespace.name'] AS ns, %s AS outcome, LogAttributes['http.response.status_code'] AS code, LogAttributes['server.address'] AS server, LogAttributes['krateo.audit.membership.group'] AS mgroup, LogAttributes['krateo.audit.affected_user.name'] AS affected, LogAttributes['krateo.audit.affected_user.uid'] AS affected_uid, if(LogAttributes['krateo.audit.denial_reason'] != '', LogAttributes['krateo.audit.denial_reason'], LogAttributes['krateo.audit.identity_provider.error_code']) AS denial, LogAttributes['krateo.audit.status_reason'] AS status_reason, LogAttributes['krateo.audit.pam.grant_id'] AS grant_id, LogAttributes['krateo.audit.approver.user.name'] AS approver, LogAttributes['krateo.audit.identity_provider.client_id'] AS idp_client, LogAttributes['krateo.audit.credential.type'] AS idp_cred, LogAttributes['krateo.audit.changed_fields'] AS idp_fields, LogAttributes['krateo.audit.identity_provider.broker'] AS idp_broker, LogAttributes['krateo.audit.affected_user.name'] AS idp_account, LogAttributes['krateo.audit.object_ref.subresource'] AS subres, LogAttributes['krateo.audit.incomplete'] AS incomplete, LogAttributes['url.path'] AS upath, LogAttributes['krateo.audit.repeated.count'] AS rcount, LogAttributes['krateo.audit.no_trace_context'] AS no_trace, LogAttributes['krateo.audit.grant.scope_name'] AS g_name, LogAttributes['krateo.audit.grant.scope'] AS g_right, LogAttributes['krateo.audit.grant.target_namespace'] AS g_target, LogAttributes['krateo.audit.grant.not_before'] AS g_from, LogAttributes['krateo.audit.grant.expires_at'] AS g_to, LogAttributes['krateo.audit.affected_user.name'] AS g_for, TraceId AS trace_id, %s AS rid, %s AS phase, %s AS kept, %s AS scopekind, toString(toUnixTimestamp64Nano(Timestamp)) AS ts_ns, LogAttributes['krateo.audit.access.role_kind'] AS a_role_kind, LogAttributes['krateo.audit.access.role_name'] AS a_role_name, LogAttributes['krateo.audit.access.recipients'] AS a_to, LogAttributes['krateo.audit.access.recipients_count'] AS a_to_n, LogAttributes['krateo.audit.access.recipients_before'] AS a_before, LogAttributes['krateo.audit.access.recipients_before_count'] AS a_before_n, LogAttributes['krateo.audit.access.rules_added_count'] AS a_added_n, LogAttributes['krateo.audit.access.rules_removed_count'] AS a_removed_n, LogAttributes['krateo.audit.access.basis'] AS a_basis, LogAttributes['krateo.audit.approval.state'] AS a_approval, LogAttributes['krateo.audit.account.groups'] AS a_groups, LogAttributes['krateo.audit.account.groups_count'] AS a_groups_n, LogAttributes['krateo.audit.account.groups_before'] AS a_groups_before, LogAttributes['krateo.audit.account.groups_before_count'] AS a_groups_before_n, %s AS a_decision" (include "audit.attr.resource" .) (include "audit.attr.kind" .) (include "audit.attr.group" .) (include "audit.attr.name" .) (include "audit.attr.outcome" .) (include "audit.attr.requestId" .) (include "audit.attr.phase" .) $kept (include "audit.attr.scopeKind" .) (include "audit.attr.decision" .) -}}
+{{- $rowsSelect = replace "LogAttributes['user.name'] AS usr" (printf "%s AS usr" (include "audit.attr.actor" .)) $rowsSelect -}}
+{{- /* The affected person names the object for emergency records only: on the others it is part of the object's own name ("person · binding"). */}}
+{{- $rowsSelect = replace "LogAttributes['krateo.audit.affected_user.name'] AS g_for" (printf "if(ScopeName = '%s', LogAttributes['krateo.audit.affected_user.name'], '') AS g_for" (include "audit.scope.breakglass" .)) $rowsSelect -}}
 {{- $summarySelect := printf "SELECT %s AS total, toUnixTimestamp(now()) AS now_s, countIf(%s) AS previews, countIf(NOT %s AND %s) AS unread, countIf(NOT %s AND %s) AS linked, countIf(NOT %s AND LogAttributes['krateo.audit.no_trace_context'] = 'true') AS untraced FROM krateo_audit WHERE " (include "audit.sql.n" .) $dry $dry $unread $dry $kept $dry -}}
 {{- $iterator := include "audit.iteratorQ" . -}}
 {{- $search := include "audit.sql.search" . -}}
 {{- $bucket := include "audit.bucket" . -}}
-{{- $trendSelect := "SELECT toUnixTimestamp(toStartOfInterval(Timestamp, INTERVAL " -}}
-{{- $trendFrom := printf ", 'UTC')) AS b, %s AS outcome, %s AS n, max(toUnixTimestamp(now())) AS now_s FROM krateo_audit WHERE " (include "audit.attr.outcome" .) (include "audit.sql.n" .) -}}
+{{/* One record counts once in the bars: a record with an id that was delivered more than once counts in the bar of its first delivery (change_key, its id; first_at). Records without an id are
+     counted per bar, so that the inner read keeps one line per bar and outcome for them and not one per record. */}}
+{{- $trendOutcome := include "audit.attr.outcome" . -}}
+{{- $trendSelect := "SELECT toUnixTimestamp(toStartOfInterval(first_at, INTERVAL " -}}
+{{- $trendInner := printf ", 'UTC')) AS b, outcome, sum(if(change_key = '', copies, 1)) AS n, max(toUnixTimestamp(now())) AS now_s FROM (SELECT %s AS change_key, min(Timestamp) AS first_at, argMin(%s, Timestamp) AS outcome, count() AS copies FROM krateo_audit WHERE " (include "audit.sql.idKey" .) $trendOutcome -}}
+{{- $trendGroup := " GROUP BY change_key, if(change_key != '', 0, toUnixTimestamp(toStartOfInterval(Timestamp, INTERVAL " -}}
+{{- $trendEnd := printf ", 'UTC'))), if(change_key != '', '', %s)) GROUP BY b, outcome ORDER BY b%s FORMAT JSON" $trendOutcome (include "audit.sql.settings" .) -}}
 {{- $parts := list -}}
-{{- $head := printf "WITH %s AS gns, %s AS gusr, %s AS goc SELECT multiIf(grouping(gns) = 0, 'ns', grouping(gusr) = 0, 'user', 'outcome') AS dim, multiIf(grouping(gns) = 0, gns, grouping(gusr) = 0, gusr, goc) AS val, %s AS n, max(toUnixTimestamp(now())) AS now_s FROM krateo_audit WHERE " "LogAttributes['k8s.namespace.name']" "LogAttributes['user.name']" (include "audit.attr.outcome" .) (include "audit.sql.n" .) -}}
+{{- $head := printf "WITH %s AS gns, %s AS gusr, %s AS goc SELECT multiIf(grouping(gns) = 0, 'ns', grouping(gusr) = 0, 'user', 'outcome') AS dim, multiIf(grouping(gns) = 0, gns, grouping(gusr) = 0, gusr, goc) AS val, %s AS n, max(toUnixTimestamp(now())) AS now_s FROM krateo_audit WHERE " "LogAttributes['k8s.namespace.name']" (include "audit.attr.actor" .) (include "audit.attr.outcome" .) (include "audit.sql.n" .) -}}
 {{- $parts = append $parts (printf "\"%s%s\" + $iv + \"%s\" + $acc + $nsC + $usrC + $ocC + $kdC + $nmC + $qC + \"%s\"" (include "audit.enc" $head) $pop (include "audit.enc" (printf " AND NOT %s" $dry)) (include "audit.enc" " GROUP BY GROUPING SETS ((gns), (gusr), (goc)) ORDER BY dim, n DESC, val LIMIT 12 BY dim")) -}}
 apiVersion: templates.krateo.io/v1
 kind: RESTAction
@@ -185,7 +196,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ {{ $window }} | {{ $filters }} | {{ $search }} | ("{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $nsC + $usrC + $ocC + $kdC + $nmC + $qC) as $w | "/?query={{ include "audit.enc" (printf "SELECT *, (SELECT %s FROM krateo_audit WHERE " (include "audit.sql.n" .)) }}" + $w + "{{ include "audit.enc" (printf ") AS matched, toUnixTimestamp(now()) AS now_s FROM (%s FROM krateo_audit WHERE " $rowsSelect) }}" + $w + "{{ include "audit.enc" " AND Timestamp >= (SELECT min(Timestamp) FROM (SELECT Timestamp FROM krateo_audit WHERE " }}" + $w + "{{ include "audit.enc" (printf " ORDER BY Timestamp DESC LIMIT 1 BY %s LIMIT 200)) ORDER BY Timestamp DESC LIMIT 1 BY %s) ORDER BY ts_ms DESC LIMIT 200 FORMAT JSON" (include "audit.sql.dedupeKey" .) (include "audit.sql.dedupeKey" .)) }}" + $qP }'
+      path: '${ {{ $window }} | {{ $filters }} | {{ $search }} | ("{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $nsC + $usrC + $ocC + $kdC + $nmC + $qC) as $w | "/?query={{ include "audit.enc" (printf "SELECT *, (SELECT %s FROM krateo_audit WHERE " (include "audit.sql.n" .)) }}" + $w + "{{ include "audit.enc" (printf ") AS matched, toUnixTimestamp(now()) AS now_s FROM (%s FROM krateo_audit WHERE " $rowsSelect) }}" + $w + "{{ include "audit.enc" " AND Timestamp >= (SELECT min(Timestamp) FROM (SELECT Timestamp FROM krateo_audit WHERE " }}" + $w + "{{ include "audit.enc" (printf " ORDER BY Timestamp DESC LIMIT 1 BY %s LIMIT 200)) ORDER BY Timestamp DESC LIMIT 1 BY %s) ORDER BY ts_ms DESC LIMIT 200%s FORMAT JSON" (include "audit.sql.dedupeKey" .) (include "audit.sql.dedupeKey" .) (include "audit.sql.settings" .)) }}" + $qP }'
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -198,7 +209,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ {{ $window }} | {{ $filters }} | {{ $search }} | "/?query={{ include "audit.enc" $summarySelect }}{{ $pop }}" + $iv + $acc + $nsC + $usrC + $ocC + $kdC + $nmC + $qC + "{{ include "audit.enc" " FORMAT JSON" }}" + $qP }'
+      path: '${ {{ $window }} | {{ $filters }} | {{ $search }} | "/?query={{ include "audit.enc" $summarySelect }}{{ $pop }}" + $iv + $acc + $nsC + $usrC + $ocC + $kdC + $nmC + $qC + "{{ include "audit.enc" (printf "%s FORMAT JSON" (include "audit.sql.settings" .)) }}" + $qP }'
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -212,7 +223,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ {{ $window }} | {{ $bucket }} | {{ $filters }} | {{ $search }} | "/?query={{ include "audit.enc" $trendSelect }}" + $bk + "{{ include "audit.enc" $trendFrom }}{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $nsC + $usrC + $ocC + $kdC + $nmC + $qC + "{{ include "audit.enc" " GROUP BY b, outcome ORDER BY b FORMAT JSON" }}" + $qP }'
+      path: '${ {{ $window }} | {{ $bucket }} | {{ $filters }} | {{ $search }} | "/?query={{ include "audit.enc" $trendSelect }}" + $bk + "{{ include "audit.enc" $trendInner }}{{ $pop }}" + $iv + "{{ include "audit.enc" (printf " AND NOT %s" $dry) }}" + $acc + $nsC + $usrC + $ocC + $kdC + $nmC + $qC + "{{ include "audit.enc" $trendGroup }}" + $bk + "{{ include "audit.enc" $trendEnd }}" + $qP }'
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -226,7 +237,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ {{ $window }} | {{ $filters }} | {{ $search }} | "/?query=" + {{ join " + " $parts }} + "{{ include "audit.enc" " FORMAT JSON" }}" + $qP }'
+      path: '${ {{ $window }} | {{ $filters }} | {{ $search }} | "/?query=" + {{ join " + " $parts }} + "{{ include "audit.enc" (printf "%s FORMAT JSON" (include "audit.sql.settings" .)) }}" + $qP }'
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -253,6 +264,7 @@ spec:
        and only the figures and charts it feeds say "could not be read" (or are left out). */}}
   filter: >
     {{ include "portal.tileDefs" . }} {{ include "audit.valid" . }} {{ include "audit.user" . }} {{ include "audit.rangeLabel" . }} {{ include "audit.q.valid" . }} {{ include "audit.href" . }} {{ include "audit.buckets" . }}
+    {{- include "audit.rights" . | nindent 4 }}
     {{- include "portal.readFailureDefs" . | nindent 4 }}
     . as $x
     | ((.range // "24h") | tostring) as $range
@@ -272,13 +284,18 @@ spec:
         | { tsMs: (.ts_ms | num), scope: (.scope // ""), user: (.usr // ""), action: (.act // ""), method: (.method // ""), verb: (.verb // ""),
             resource: ((.res // "") + (if (.res // "") != "" and (.subres // "") != "" then "/" + .subres else "" end)), kind: (.kind // ""), group: (.grp // ""), name: (.name // ""),
             namespace: (.ns // ""), outcome: (.outcome // ""), rid: (.rid // ""), phase: (.phase // ""), code: ((.code // "") | tostring),
-            server: (.server // ""), mgroup: (.mgroup // ""), affected: (.affected // ""), denial: (if $hide then (if ((.denial // "") != "" or (.status_reason // "") != "") then "withheld" else "" end) else (.denial // "") end), statusReason: (if $hide then "" else (.status_reason // "") end), grantId: ((.grant_id // "") as $g | if $hide then "" elif $g != "" then $g elif ((.res // "") == "grants" and (.grp // "") == "breakglass.krateo.io") then (.name // "") else "" end), approver: (if $hide then "" else (.approver // "") end), idpClient: ((.idp_client // "") | .[0:200]), idpCred: ((.idp_cred // "") | .[0:60]), idpBroker: ((.idp_broker // "") | .[0:100]),
+            server: (.server // ""), mgroup: (.mgroup // ""), affected: (if (.affected // "") == "" and ((.act // "") | IN("user.deactivate", "user.reactivate", "user.read")) and (.scope // "") == "{{ include "audit.scope.identityAction" . }}" then (.affected_uid // "") else (.affected // "") end), denial: (if $hide then (if ((.denial // "") != "" or (.status_reason // "") != "") then "withheld" else "" end) else (.denial // "") end), statusReason: (if $hide then "" else (.status_reason // "") end), grantId: ((.grant_id // "") as $g | if $hide then "" elif $g != "" then $g elif ((.res // "") == "grants" and (.grp // "") == "breakglass.krateo.io") then (.name // "") else "" end), approver: (if $hide then "" else (.approver // "") end), idpClient: ((.idp_client // "") | .[0:200]), idpCred: ((.idp_cred // "") | .[0:60]), idpBroker: ((.idp_broker // "") | .[0:100]),
             idpFields: (((.idp_fields // "") | if . == "" then "" else ((try fromjson catch .) | if type == "array" then map(select(type == "string") | .[0:60]) | .[0:12] | join(", ") elif type == "string" then .[0:200] else "" end) end)),
-            idpAccount: (if .scope == "{{ include "audit.scope.idp" . }}" then ((.idp_account // "") | .[0:200]) else "" end), subresource: (.subres // ""), incomplete: (.incomplete // ""), upath: (.upath // ""), rcount: ((.rcount // "") | tostring), dnl: (.denial // ""), traceId: (.trace_id // ""),
+            idpAccount: (if .scope == "{{ include "audit.scope.idp" . }}" then ((.idp_account // "") | .[0:200]) else "" end), subresource: (.subres // ""), grantName: (.g_name // ""), grantRight: (.g_right // ""), grantTarget: (.g_target // ""), grantFrom: (.g_from // ""), grantTo: (.g_to // ""), grantFor: (.g_for // ""), incomplete: (.incomplete // ""), upath: (.upath // ""), rcount: ((.rcount // "") | tostring), dnl: (.denial // ""), traceId: (.trace_id // ""),
             kept: (((.kept // 0) | tostring) == "1" or .kept == true), scopekind: (.scopekind // ""), cluster: ((.scopekind // "") == "cluster"), untraced: ((.no_trace // "") == "true"),
+            at: ((.ts_ns // "") | tostring), rights: (rxKind((.grp // ""); (.res // ""); (.act // "")) as $k | rxRights($k)),
             matched: (.matched | num) }
+        | . as $row | (.scope == "{{ include "audit.scope.breakglass" . }}") as $emergency
+        | . + { rightsLine: (.rights | rxLine), rightsCells: (((((.verb | ascii_downcase) | IN("update", "patch", "put")) or (.verb == "" and (.method | IN("PATCH", "PUT")))) as $changed | .rights | rxCells | map(if (.k | endswith("Before")) and ($changed | not) then .t = "—" else . end)) + (if $emergency then ($row | rxEmergencyCells) else [] end)) }
+        {{- /* A refusal of a change to a person's access may say that a value was left out on purpose (audit.attr.leftOut): not a gap, so the row does not carry the word. */}}
+        | (if .incomplete == "refused_value" and .outcome == "denied" and (.action | IN("user.deactivate", "user.reactivate", "user.read")) and .scope == "{{ include "audit.scope.identityAction" . }}" then .incomplete = "" else . end)
         | . + { conforming: ((.incomplete == "" or (.outcome == "denied" and (.dnl | IN("no_mapping", "ambiguous_mapping", "not_a_service_account")) and .incomplete == "actor_class,verb,method")) and (.user != "" or .scope == "rest-dynamic-controller/audit" or .scope == "github.com/krateo-platformops/rest-dynamic-controller/audit" or {{ $noSubject }} or {{ $noPerson }} or {{ $authnNoPerson }}) and (.namespace != "" or .cluster or (.scope | IN({{ include "audit.scopes.namespaceOptional" . }}[]))) and (.resource != "" or .kind != "" or .server != "" or .upath != "" or .rcount != "" or {{ $noSubject }} or {{ $noTarget }})
-                             and (.outcome == "success" or .outcome == "failure" or .outcome == "denied" or .outcome == "unknown" or .outcome == "started")),
+                             and (.outcome == "success" or .outcome == "failure" or .outcome == "denied" or .outcome == "unknown" or .outcome == "started" or .outcome == "none")),
                 link: (if .kept and $canOpen and (.traceId | okTraceId) then .traceId else "" end) }
         {{- /* WHAT THE PAGE COULD NOT READ, named in the drawer ("Missing facts"): the same four rules as `conforming`, one word each, after the fields the writer itself
              declared incomplete (krateo.audit.incomplete). The note under the table says some records are incomplete; the drawer of that record says which. */}}
@@ -286,7 +303,7 @@ spec:
                                (if (.user != "" or .scope == "rest-dynamic-controller/audit" or .scope == "github.com/krateo-platformops/rest-dynamic-controller/audit" or {{ $noSubject }} or {{ $noPerson }} or {{ $authnNoPerson }}) then empty else "user" end),
                                (if (.namespace != "" or .cluster or (.scope | IN({{ include "audit.scopes.namespaceOptional" . }}[]))) then empty elif .scopekind == "" then "namespace not known" else "namespace" end),
                                (if (.resource != "" or .kind != "" or .server != "" or .upath != "" or .rcount != "" or {{ $noSubject }} or {{ $noTarget }}) then empty else "target" end),
-                               (if (.outcome | IN("success", "failure", "denied", "unknown", "started")) then empty else "outcome" end) ] | join(", ")) }
+                               (if (.outcome | IN("success", "failure", "denied", "unknown", "started", "none")) then empty else "outcome" end) ] | join(", ")) }
         {{- /* The raw reason (dnl) is read by the rules above only: a reader who may not see the reason (the privileged-access hop) must not get it in the row. */}}
         | del(.dnl, .upath, .rcount) ] as $rows
     | ((.summary | objects | .data | arrays) // [])[0] as $s
@@ -381,7 +398,7 @@ spec:
         denied: ([ $bdOc[] | select(.name == "denied") | .count ] | add // 0),
         unknown: ([ $bdOc[] | select(.name == "unknown") | .count ] | add // 0),
         started: ([ $bdOc[] | select(.name == "started") | .count ] | add // 0),
-        other: ([ $bdOc[] | select(.name != "success" and .name != "failure" and .name != "denied" and .name != "unknown" and .name != "started") | .count ] | add // 0) } as $oc
+        other: ([ $bdOc[] | select(.name != "success" and .name != "failure" and .name != "denied" and .name != "unknown" and .name != "started" and .name != "none") | .count ] | add // 0) } as $oc
     | def rangeDetailKey: if . == "1h" then "app.audit.stats.detail-range-1h" elif . == "7d" then "app.audit.stats.detail-range-7d" elif . == "30d" then "app.audit.stats.detail-range-30d" else "app.audit.stats.detail-range-24h" end;
       def shareDetail($n): if $shown > 0 and $n >= 0 then (($n * 100 / $shown) as $p | { detail: ((if $n > 0 and $p < 1 then "under 1%" else ($p | round | tostring) + "%" end) + " of records"), detailKey: (if $n > 0 and $p < 1 then "app.audit.stats.detail-share-under-one" else "app.audit.stats.detail-share" end), detailParams: (if $n > 0 and $p < 1 then {} else { percent: ($p | round) } end) }) else { detail: "" } end;
       ([ { title: "Records", titleKey: "app.audit.records.title", value: $shown, detail: ("in " + ($range | rangeLabel)), detailKey: ($range | rangeDetailKey), tone: "records", src: "summary" },
@@ -421,7 +438,7 @@ spec:
          | ({ label: (if $u == "(none)" then "— (no user name)" else ($u | auditUserText) end), count: (.count | tostring),
              percent: (if $tuMax > 0 then ((.count * 100 / $tuMax) | round) else 0 end),
              href: (if ($u | okUser) then ($x | auditHref({auditUser: $u})) else "" end) }
-            + (if $u == "(none)" then { labelKey: "app.audit.top.no-user" } elif ($u | auditUserPam) then { labelKey: ($u | auditUserKey), labelParams: ($u | auditUserParams) } else {} end)) ]) as $topUsers
+            + (if $u == "(none)" then { labelKey: "app.audit.top.no-user" } elif (($u | auditUserKey) != "") then { labelKey: ($u | auditUserKey), labelParams: ($u | auditUserParams) } else {} end)) ]) as $topUsers
     | ([ $bd[] | select(.dim == "ns") ] | .[0:6]) as $tn
     | (([ $tn[] | .count ] | max) // 0) as $tnMax
     | ([ $tn[] | .name as $n

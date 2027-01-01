@@ -15,7 +15,7 @@ if __name__ == '__main__':
     import _args
     _args.check()
 import _jqprog
-from _liveparts import live_as_parts
+from _liveparts import as_lists, live_as_parts
 import copy, importlib.util, json, os, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 HELM = os.path.join(HERE, '..', 'helm')
@@ -29,7 +29,7 @@ def epoch(day, hms='12:00:00'):
 
 def jq(prog, data, day='2026-12-25', hms='12:00:00'):
     with tempfile.NamedTemporaryFile('w', suffix='.json') as f:
-        json.dump(data, f); f.flush()
+        json.dump(as_lists(data), f); f.flush()
         p = subprocess.run(_jqprog.argv('jq', 'def now: %d; %s' % (epoch(day, hms), prog)) + [f.name], capture_output=True, text=True)
     if p.returncode != 0:
         raise RuntimeError(p.stderr.strip()[:400])
@@ -96,7 +96,7 @@ def main():
     # A newer version is out and the list still names the tested one: the fetched catalog keeps {version, digest} of it and no more, so its name, day and words are the list's
     _t = bp['entries']['aws-postgresql'][0]
     _old = {'community': '1', 'catalog': copy.deepcopy(bp), 'operators': copy.deepcopy(ops), 'compdefs': {'items': []}, 'catalogStatus': {'result': 'OK', 'source': 'live'},
-            'catalogLive0': {'entries': {'aws-postgresql': live_entry('aws-postgresql', '9.0.0', 'f' * 64) + [{'version': _t['version'], 'digest': _t['digest']}]}}}
+            'catalogPart': [{'entries': {'aws-postgresql': live_entry('aws-postgresql', '9.0.0', 'f' * 64) + [{'version': _t['version'], 'digest': _t['digest']}]}}]}
     _c = {x['id']: x for x in jq(g, _old)['cards']}
     expect('a tested version that is no longer the newest: its card, and every other one, is there', (sorted(_c), _c['aws-postgresql']['name'], _c['aws-postgresql']['version']), (['aws-postgresql', 'team-environment', 'web-app'], 'aws-postgresql', _t['version']))
     expect('and a search finds it by its name', [x['id'] for x in jq(g, dict(_old, q='postgres'))['cards']], ['aws-postgresql'])

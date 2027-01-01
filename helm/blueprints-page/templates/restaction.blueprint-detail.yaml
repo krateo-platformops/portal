@@ -142,7 +142,9 @@ spec:
     {{/* the Marketplace merges it (_catalog.tpl): the version a krateo-blueprints repository released */}}
     {{/* after the catalog ConfigMap was rendered. Without it this page said "Latest version 0.1.0, Up */}}
     {{/* to date" while /marketplace/<chart> said 0.1.1 (UX audit BP-2). */}}
-    {{- include "portal.catalogLiveStep" $ | nindent 4 }}
+    {{/* Only the ONE part this definition's chart is in: the repo name of a helm install, else the last segment of its address (tag and digest dropped). */}}
+    {{- include "portal.catalogPartStep" (dict "ctx" $ "after" "compdef" "parts" (include "blueprints.catalogPartOfChart" $)) | nindent 4 }}
+    {{- include "portal.catalogStatusStep" (dict "ctx" $ "after" "catalogPart") | nindent 4 }}
     {{/* IA correlation (blueprint → running instances): the compositions CREATED FROM this */}}
     {{/* blueprint are the instances of the CD's GENERATED kind — its status.apiVersion + */}}
     {{/* status.resource (e.g. composition.krateo.io/v0-1-0 + keystonedemoes). Listed */}}
@@ -228,6 +230,7 @@ spec:
                 ns: (.metadata.namespace // ""),
                 target: (.spec.deploy.targetRef.name // ""),
                 conds: (.status.conditions // []),
+                deleting: ((.metadata.deletionTimestamp // "") != ""),
                 plural: (.status.resource // ""),
                 version: (((.status.apiVersion // "") | split("/"))[1] // "") } ]
     {{/* The targets those definitions name, as the CALLER may list them (a namespaced Role on kubernetestargets in
@@ -567,11 +570,11 @@ spec:
     | ({{ include "portal.twinMerge" (dict "base" "(.peerComps | if type == \"array\" then flatten else [] end)" "shared" "(.peerCompsShared | if type == \"array\" then flatten else [] end)" "key" ".uid") }} | map(.cdNs + "/" + .cd) | group_by(.) | map({ key: .[0], value: length }) | from_entries) as $cmCount
     | (((.peersError // null) | . != null and . != [] and . != "") or ((.peerCompsError // null) | . != null and . != [] and . != "") or ((.peerCompsSharedError // null) | . != null and . != [] and . != "")) as $depReadFailed
     | (((.peerCompsError // null) | . != null and . != [] and . != "") or ((.peerCompsSharedError // null) | . != null and . != [] and . != "")) as $cmReadFailed
-    | ({ name: $bpName, ns: $bpNs, target: ($d.spec.deploy.targetRef.name // ""), conds: ($d.status.conditions // []), plural: "", version: "" }) as $originRow
+    | ({ name: $bpName, ns: $bpNs, target: ($d.spec.deploy.targetRef.name // ""), conds: ($d.status.conditions // []), deleting: (($d.metadata.deletionTimestamp // "") != ""), plural: "", version: "" }) as $originRow
     | (if ($found | not) then [] elif any($peerRows[]; .name == $bpName and .ns == $bpNs) then $peerRows else [ $originRow ] + $peerRows end) as $defRows
     | ([ $defRows[]
          | . as $r
-         | ($r.conds | cdState) as $st
+         | ($r.conds | cdState($r.deleting // false)) as $st
          | (if $r.target == "" then null else ([ $tgRows[] | select(.name == $r.target and .namespace == $r.ns) ] | first // null) end) as $t
          | (if $r.target == "" then "" elif $t == null then "unknown" else $t.class end) as $cls
          | (if $r.target == "" then "" elif $t == null then ($r.target + " could not be read, so its health is not known") else ($t | targetWhy) end) as $why
@@ -587,7 +590,7 @@ spec:
              healthLabel: ({ "ok": "Healthy", "down": "Down", "below": "Below 1.36", "notready": "Not ready", "unknown": "Unknown" }[$cls] // ""),
              compositions: $n,
              definitionState: $st.state,
-             color: (if $cls == "down" or $st.state == "failed" then "red" elif ($cls | IN("below", "notready")) or ($st.state | IN("drift", "installing", "unobserved")) then "orange" elif $cls == "unknown" then "gray" else "green" end),
+             color: (if $cls == "down" or $st.state == "failed" then "red" elif ($cls | IN("below", "notready")) or ($st.state | IN("drift", "installing", "unobserved", "deleting")) then "orange" elif $cls == "unknown" then "gray" else "green" end),
              detail: (($r.name + " · " + (if $n == null then "compositions not read" elif $n == 1 then "1 composition" else (($n | tostring) + " compositions") end))
                       + (if $r.ns != $bpNs then " · " + $r.ns else "" end)
                       + (if $st.state == "failed" then " · not ready: " + (($st.reason // "") | .[0:140]) else "" end)
@@ -606,10 +609,19 @@ spec:
     | ([ $cl[] | select(.type == "Ready") ] | first // {}) as $rdy
     | (($ca != null) and ($ca.status == "True") and ($rdy.status == "False") and (($rdy.reason // "") | IN("ControllerNotRunning", "ControllerRolloutFailed", "Unavailable"))) as $ctrlLost
     | (($ca != null) and ($ca.status == "True") and ($rdy.status == "False") and (($rdy.reason // "") == "Creating")) as $ctrlStarting
-    | ($cl | cdState | .state) as $cst
+    {{/* BEING DELETED (cdState): $gone blocks everything that would create from it or change it, $cst says which state the page words.
+         The count is status.instances, absent when core-provider could not count: then nothing is said, never 0. */}}
+    | ((($d.metadata.deletionTimestamp // "") != "")) as $dt
+    | ($dt or (($rdy.reason // "") == "Deleting")) as $gone
+    | ($cl | cdState($dt) | .state) as $cst
+    | ($d.status.instances // null) as $inst
+    | (if $gone and ($inst | type) == "array" then ([ $inst[] | objects | .count | numbers ] | add // 0) else 0 end) as $left
+    | (($d.status.kind // "") | tostring) as $leftKind
     {{/* A definition whose chart could not be fetched shows its notice only: the certification evidence compares the recorded digest with the one served, which the platform cannot confirm then. */}}
-    | (if $cst != "paused" then ($cl | cdReadyFailedAlert) else null end) as $defAlert
-    | (if ($found | not) then "unknown" elif $ctrlDown then "blocked" elif $cst == "ready" then "ready" else $cst end) as $vstate
+    | (if ($cst | IN("paused", "deleting") | not) then ($cl | cdReadyFailedAlert) else null end) as $defAlert
+    | ({ title: "Being deleted", titleKey: "app.compositions.pill.deleting",
+         description: "This blueprint is being removed. Nothing new can be created from it.", descriptionKey: "app.blueprints.deleting.reason" }) as $goneWords
+    | (if ($found | not) then "unknown" elif $cst == "deleting" then "deleting" elif $ctrlDown then "blocked" elif $cst == "ready" then "ready" else $cst end) as $vstate
     | ({ ready: "Ready. You can create compositions from it now.",
          blocked: "Not ready. New compositions will not be created until the controller runs.",
          failed: "Not ready. The platform could not serve this blueprint.",
@@ -617,6 +629,7 @@ spec:
          installing: "Getting ready.",
          unobserved: "Waiting for the platform to assess it.",
          paused: "Paused.",
+         deleting: $goneWords.title,
          unknown: "This blueprint could not be read." }[$vstate]) as $vtitle
     | ({ ready: "",
          blocked: "Existing compositions keep their resources but cannot be changed.",
@@ -625,6 +638,7 @@ spec:
          installing: "It will report Ready when the platform has finished setting it up.",
          unobserved: "The platform has not assessed it since the last change.",
          paused: "Nothing changes on this blueprint until it is resumed.",
+         deleting: $goneWords.description,
          unknown: "Check that it still exists and that you may read it." }[$vstate]) as $vmeaning
     | ([ $cl[] | select(condIsProblem) | condRow(if condLevel == "warning" then "warning" elif (.status | tostring) == "False" and (cdReadyVerdict[.reason // ""] == "converging") then "converging" elif (.status | tostring) == "False" then "failed" else "unknown" end) ]) as $attention
     | ([ $cl[] | select(condIsHint) | condRow("info") ]) as $hints
@@ -760,9 +774,9 @@ spec:
         presence: $presence,
         askHref: $askHref,
         definitions: $defs,
-        verdict: { state: $vstate, createBlocked: ((($vstate | IN("blocked", "failed", "installing")) and (($vstate == "installing" and $d.status != null and ($d | cdWaking)) | not)) or $defs.lock), controllerDown: ($ctrlDown or $ctrlLost),
-                   titleKey: (if ($vstate == "ready" and $defs.lock) then "app.blueprints.detail.verdict-definitions" elif ($vstate == "ready" and $defs.state == "unchecked") then "app.blueprints.detail.verdict-definitions-unchecked" else { ready: "app.blueprints.detail.verdict-ready", blocked: "app.blueprints.detail.verdict-blocked", failed: "app.blueprints.detail.verdict-failed", drift: "app.blueprints.detail.verdict-drift", installing: "app.blueprints.detail.verdict-installing", unobserved: "app.blueprints.detail.verdict-unobserved", paused: "app.blueprints.detail.verdict-paused", unknown: "app.blueprints.detail.verdict-unknown" }[$vstate] end), title: (if ($vstate == "ready" and $defs.lock) then "Ready. Creating from it waits for its definitions." elif ($vstate == "ready" and $defs.state == "unchecked") then "Ready. Whether its definitions are installed could not be checked from your account." else $vtitle end),
-                   descriptionKey: ({ ready: "", blocked: "app.blueprints.detail.verdict-meaning-blocked", failed: "app.blueprints.detail.verdict-meaning-failed", drift: "app.blueprints.detail.verdict-meaning-drift", installing: "app.blueprints.detail.verdict-meaning-installing", unobserved: "app.blueprints.detail.verdict-meaning-unobserved", paused: "app.blueprints.detail.verdict-meaning-paused", unknown: "app.blueprints.detail.verdict-meaning-unknown" }[$vstate]), description: $vmeaning,
+        verdict: { state: $vstate, createBlocked: ($gone or (($vstate | IN("blocked", "failed", "installing")) and (($vstate == "installing" and $d.status != null and ($d | cdWaking)) | not)) or $defs.lock), beingDeleted: ($gone and $cst != "failed"), controllerDown: ($ctrlDown or $ctrlLost),
+                   titleKey: (if ($vstate == "ready" and $defs.lock) then "app.blueprints.detail.verdict-definitions" elif ($vstate == "ready" and $defs.state == "unchecked") then "app.blueprints.detail.verdict-definitions-unchecked" else { ready: "app.blueprints.detail.verdict-ready", blocked: "app.blueprints.detail.verdict-blocked", failed: "app.blueprints.detail.verdict-failed", drift: "app.blueprints.detail.verdict-drift", installing: "app.blueprints.detail.verdict-installing", unobserved: "app.blueprints.detail.verdict-unobserved", paused: "app.blueprints.detail.verdict-paused", deleting: "app.compositions.pill.deleting", unknown: "app.blueprints.detail.verdict-unknown" }[$vstate] end), title: (if ($vstate == "ready" and $defs.lock) then "Ready. Creating from it waits for its definitions." elif ($vstate == "ready" and $defs.state == "unchecked") then "Ready. Whether its definitions are installed could not be checked from your account." else $vtitle end),
+                   descriptionKey: ({ ready: "", blocked: "app.blueprints.detail.verdict-meaning-blocked", failed: "app.blueprints.detail.verdict-meaning-failed", drift: "app.blueprints.detail.verdict-meaning-drift", installing: "app.blueprints.detail.verdict-meaning-installing", unobserved: "app.blueprints.detail.verdict-meaning-unobserved", paused: "app.blueprints.detail.verdict-meaning-paused", deleting: "app.blueprints.deleting.reason", unknown: "app.blueprints.detail.verdict-meaning-unknown" }[$vstate]), description: $vmeaning,
                    type: (if $vstate == "ready" and $defs.lock then "warning" elif $vstate == "ready" and $defs.state == "unchecked" then "info" elif $vstate == "ready" then "success" elif $vstate | IN("blocked", "failed", "unknown") then "danger" else "warning" end) },
         facts: ([
           ({ title: "Conditions", titleKey: "app.blueprints.detail.fact-conditions" }
@@ -872,7 +886,7 @@ spec:
         approvedRecord: (if $recState == "found" and (($rd["approved.by"] // "") | tostring) != "" then (($rd["approved.version"] // "") | tostring) else "" end),
         submitLatest: { show: ($recState == "found" and (($rd["approved.by"] // "") | tostring) != "" and $latest != "" and $cur != "" and (($latest | withLiveVer) > ($cur | withLiveVer))
                                and $latest != (($rd["approved.version"] // "") | tostring) and $latest != (($rd["chart.version"] // "") | tostring) and shown(.mayDecide)),
-                        version: $latest, href: ("/blueprints/onboard?name=" + ($bpName | @uri) + "&version=" + ($latest | @uri)) },
+                        version: $latest, href: (if $gone then "" else ("/blueprints/onboard?name=" + ($bpName | @uri) + "&version=" + ($latest | @uri)) end), deleting: $gone },
         # The health roll-up over the compositions (BPD-1): one bar, the share that is Ready, before the list.
         rollup: { show: ($compsError == "" and $nComps > 0), state: (if $compsError != "" then (if (([ (.compsError // null), (.compsSharedError // null) ]) | readCauseKind) == "denied" then "denied" else "unread" end) elif $nComps == 0 then "none" else "list" end), percent: (if $nComps == 0 then 0 else (($nReady * 100 / $nComps) | floor) end),
                   color: (if $nBad > 0 then "red" elif $nReady < $nComps then "orange" else "green" end),
@@ -935,8 +949,13 @@ spec:
         # (cdReadyFailedAlert, _reason-actions.tpl), which is null for Ready absent, not False, without
         # a reason or converging, so the page mounts nothing. Not while paused: the header reads Paused
         # (cdState), and the Ready a pause left is not this pass's.
-        definitionAlert: (($d.status.conditions // []) as $conds
-          | if ($conds | cdState | .state) != "paused" then ($conds | cdReadyFailedAlert) else null end),
+        definitionAlert: $defAlert,
+        deleting: $gone,
+        # "N compositions still exist." under the verdict of a blueprint being deleted, with the list of this kind; null when there is none or they were not counted.
+        stillExist: (if $left > 0 then
+          { count: $left,
+            href: (if $leftKind != "" then "/compositions?kind=" + ($leftKind | @uri) + "&status=all&scope=all" else "" end) }
+          else null end),
         # The warning Alert under the header when the admission policy for the schema's number|string fields
         # fails its type check (core-provider 2.13.157, NumberOrStringPolicyChecked=False/TypeCheckFailed): as
         # {title, description, reason, message}: the title is core-provider's wording, the description its generated

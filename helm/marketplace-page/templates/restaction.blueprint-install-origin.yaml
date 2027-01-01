@@ -35,12 +35,16 @@ spec:
     {{/* The helm indexes: whether the name is an index chart (builderChart), and the header's */}}
     {{/* maturity and version. */}}
     {{- include "portal.catalogStep" (dict "ctx" $ "name" "catalog" "index" "blueprints") | nindent 4 }}
-    {{- include "portal.catalogStep" (dict "ctx" $ "name" "operators" "index" "operators") | nindent 4 }}
     {{/* The live blueprints index (marketplace.liveIndex), for the header only: the version the */}}
     {{/* formdef pre-fills from it (withLive, _catalog.tpl) is the one the header names. */}}
-    {{- include "portal.catalogLiveStep" $ | nindent 4 }}
+    {{/* Only the ONE part this name is in (and, for the definitions of an operator, the part of the operator beside them: the same name without -crds). */}}
+    {{- include "portal.catalogPartStep" (dict "ctx" $ "after" "catalog" "parts" (printf "(%s), (((.name // \"\") | tostring | split(\"~\")[0]) // \"\" | sub(\"-crds$\"; \"\") | catalogPartOf(.; %s))" (include "portal.catalogPartOfName" $) (include "portal.catalogPartCount" $))) | nindent 4 }}
+    {{- include "portal.catalogStatusStep" (dict "ctx" $ "after" "catalogPart") | nindent 4 }}
     {{/* The registries an admin added in Settings > Marketplace, read as the caller (withLive adds their charts). */}}
-    {{- include "portal.registriesSteps" $ | nindent 4 }}
+    {{- include "portal.registriesSteps" (dict "ctx" $ "after" (include "portal.catalogPartRead" $)) | nindent 4 }}
+    {{- include "portal.catalogStep" (dict "ctx" $ "name" "operators" "index" "operators" "after" (include "portal.catalogPartReadLast" $)) | nindent 4 }}
+    {{/* Only for a deprecated entry that names a successor: the part that chart is in. */}}
+    {{- include "portal.catalogPartStep" (dict "ctx" $ "name" "catalogPartMore" "after" "operators" "parts" (include "marketplace.successorPart" $) "defs" (include "marketplace.catalogDefs" $)) | nindent 4 }}
     {{/* The definitions the caller may list: whether an operator of this chart is already installed (the page then shows that, not a form). */}}
     - name: compdefs
       path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
@@ -88,11 +92,13 @@ spec:
     {{- include "portal.builderRegistrationDefs" . | nindent 4 }}
     {{- include "portal.builderPrEnding" . | nindent 4 }}
     {{- include "marketplace.catalogDefs" . | nindent 4 }}
+    {{- include "marketplace.catalogMoreDef" . | nindent 4 }}
     {{- include "portal.marketplaceInstalledDefs" . | nindent 4 }}
     {{- include "portal.marketplaceReqKeyDefs" . | nindent 4 }}
     {{- include "marketplace.operatorDefs" . | nindent 4 }}
     {{- include "marketplace.deprecatedDefs" . | nindent 4 }}
-    (.name // "") as $id
+    withMore
+    | (.name // "") as $id
     | (($id | split("~")[0]) // "") as $bp
     | builderChart($bp) as $b
     | (($b.url // "") != "") as $fromBuilder

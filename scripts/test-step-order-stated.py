@@ -205,7 +205,7 @@ def main():
         api = shapes.get(name)
         if not api:
             continue
-        sources = [n for n in ('catalog', 'catalogLive0', 'catalogLive1', 'catalogLive2', 'catalogLive3', 'catalogLive4', 'registryIndex', 'operators') if any(x['name'] == n for x in api)]
+        sources = [n for n in ('catalog', 'catalogPart', 'catalogStatus', 'registryIndex', 'operators', 'catalogPartMore') if any(x['name'] == n for x in api)]
         by = {x['name']: x for x in api}
         for n in sources:
             if not by[n].get('continueOnError') or not by[n].get('errorKey'):

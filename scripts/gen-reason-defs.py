@@ -352,6 +352,11 @@ def ready_false_converging(doc):
     return {r: PILL_LABELS[r] for r in want}
 
 
+# Ready reasons recognised ahead of core-provider's published list, each with its verdict, so a page reads it right on a cluster
+# that is newer than the list CORE_PROVIDER_REF pins. An entry is REFUSED as soon as that list has the reason: drop it here then.
+CD_READY_AHEAD = {'WaitingForCompositions': 'converging'}
+
+
 def cd_ready_verdict(doc):
     """cdReadyVerdict, in the table's order: {Ready reason: verdict}. Keyed by reason alone."""
     out = {}
@@ -360,7 +365,10 @@ def cd_ready_verdict(doc):
             raise ValueError(f'Ready/{e["reason"]} carries two verdicts ({out[e["reason"]]}, {e["verdict"]}) for two '
                              'statuses: cdReadyVerdict is keyed by reason alone and cannot express it')
         out[e['reason']] = e['verdict']
-    return out
+    listed = sorted(set(out) & set(CD_READY_AHEAD))
+    if listed:
+        raise ValueError(f'CD_READY_AHEAD names {", ".join(listed)}, which core-provider now lists: drop it from CD_READY_AHEAD')
+    return {**out, **CD_READY_AHEAD}
 
 
 DISPLAYS = ('none', 'info', 'warning', 'error')

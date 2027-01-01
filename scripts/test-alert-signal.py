@@ -122,7 +122,9 @@ def main():
     for spec, table, col, b, where in good:
         q = plan_query(spec)
         want_where = f' AND ({where})' if where else ''
-        want = (f'SELECT intDiv(toUnixTimestamp({col}), {b}) * {b} AS t, count() AS n FROM {table} WHERE {col} > now() - INTERVAL 24 HOUR{want_where}'
+        # otel_logs can be partitioned by either time column, so its query bounds both; otel_traces has one.
+        also = ' AND Timestamp >= now() - INTERVAL 24 HOUR' if table == 'otel_logs' else ''
+        want = (f'SELECT intDiv(toUnixTimestamp({col}), {b}) * {b} AS t, count() AS n FROM {table} WHERE {col} > now() - INTERVAL 24 HOUR{also}{want_where}'
                 ' GROUP BY t ORDER BY t FORMAT JSON')
         if q != want:
             f.append(f'query for {spec}: {q!r}')

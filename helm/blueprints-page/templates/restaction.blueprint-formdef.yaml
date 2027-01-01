@@ -500,7 +500,8 @@ spec:
         # portal.inferredInputsDefs, _inferred-inputs.tpl. Approved mockup:
         # https://claude.ai/artifact/TqxGgtmyM8smwiE83BMEjD.
         {{/* No schema ConfigMap: the form is built from the CRD, and the note saying so is one of the notices (by catalog key), above the fields as the plain `notice` was. */}}
-        notices: ((if $stringSchema == "" then [ { type: "info", title: "This form is built from the blueprint’s CRD because its schema ConfigMap was not found: fields are in alphabetical order, and options a field loads at runtime are not available.", titleKey: "app.blueprints.create.notice-crd-fallback" } ] else [] end)
+        notices: ((if (.compdef.metadata.deletionTimestamp // "") != "" then [ { type: "warning", title: "This blueprint is being removed. Nothing new can be created from it.", titleKey: "app.blueprints.deleting.reason" } ] else [] end)
+                  + (if $stringSchema == "" then [ { type: "info", title: "This form is built from the blueprint’s CRD because its schema ConfigMap was not found: fields are in alphabetical order, and options a field loads at runtime are not available.", titleKey: "app.blueprints.create.notice-crd-fallback" } ] else [] end)
                   + (if $fixedNs != "" and ($noNs | not)
                     then [ { title: ("This operator is always installed in " + $fixedNs + "."), titleKey: "app.blueprints.create.ns-fixed", titleParams: { namespace: $fixedNs }, type: "info" } ]
                     else [] end)
@@ -510,7 +511,8 @@ spec:
                     else $nsNotices end)
                   + ($raw | inferredInputsNotices($valuesSchemaCond; $hidden; "create"))),
         # True when the caller may create in no namespace: the Form then disables its submit (form.blueprint-create).
-        noNamespace: $noNs,
+        # Also true for a blueprint that is being deleted (the notice above says so): nothing new is created from it.
+        noNamespace: ($noNs or (.compdef.metadata.deletionTimestamp // "") != ""),
         definitions: $defs,
         missing: false,
         notice: "",

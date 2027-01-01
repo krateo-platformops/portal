@@ -10,6 +10,7 @@
 {{- range .resources }}{{ if or (eq . "*") (contains "/" .) }}{{ fail (printf "adminReadAggregatedApis: %q must be an explicit top-level resource (no `*`, no subresource): a GET on a service-backed API's subresource can be an action" .) }}{{ end }}{{ end }}
 {{- end }}
 {{- $role := printf "%s-admins-read" .Release.Name }}
+{{- if gt (len $role) 63 }}{{ fail (printf "adminGroupReadAccess needs a release name of at most 51 characters: %q is a label value, which holds 63" $role) }}{{ end }}
 {{- $aggLabel := "portal.krateo.io/aggregate-to-admins-read" }}
 {{- $groupLabel := "portal.krateo.io/admins-read-group" }}
 {{- /* The API group core-provider serves every blueprint's compositions in. */}}
@@ -56,13 +57,13 @@
      Kyverno's controllers need, in the ClusterRoles below (aggregated into theirs): read APIServices (the trigger); the
      background controller also get, list, watch, create, update, delete and `escalate` (`update` heals a role that drifted; without it Kyverno logs a forbidden error; `patch` is not used) on clusterroles: creating a
      role that grants a read requires holding that read or `escalate`, and the groups are not known in advance, so
-     resourceNames cannot narrow it. A Kyverno that can write ClusterRoles can already be steered by whoever writes its policies.
+     resourceNames cannot narrow it.
      CORE-PROVIDER: a platform that sets core-provider's cdcRBACPolicy to Deny must list `ClusterRole//<release>-kyverno-background-role-writer/<release>` (named `<release>-admins-read-kyverno` until portal 1.8.313: a platform that listed the old name lists the new one)
      in its `exceptions` (it carries `escalate`, which that policy refuses).
      WHY `escalate`, unscoped: Kubernetes refuses to create a role that grants a permission its creator does not hold, unless the
      creator holds `escalate` on clusterroles. The group of every APIService is not known when the chart renders, so neither the
      roles' names (resourceNames) nor the permissions to hold can be listed; holding every read itself would be wider (secrets of
-     every group). The roles it creates are read-only by the policy's template, which scripts/test-admins-read.py checks.
+     every group). The roles it creates are read-only: the API server checks them (the ValidatingAdmissionPolicy at the end).
      LIMITS: a credential written INLINE into the spec or status of any CR stays readable (only "never inline credentials"
      fixes that). `enableAdminUser` binds `admins` to cluster-admin together with the basic `admin` user. A platform whose
      admins sign in through an identity provider runs with it off, and then the group holds only the page-namespace reads of
@@ -152,7 +153,7 @@ kind: ClusterRole
 metadata:
   name: {{ .Release.Name }}-kyverno-background-role-writer
   annotations:
-    krateo.io/purpose: "Lets Kyverno's background controller write the per-group read roles of the admins group; bound to nobody, only aggregated into the controller's own role; it carries escalate because Kubernetes refuses a role that grants what its creator does not hold, and the groups are not known in advance."
+    krateo.io/purpose: "Lets Kyverno's background controller write the per-group read roles of the admins group; bound to nobody, only aggregated into the controller's own role; it carries escalate because Kubernetes refuses a role that grants what its creator does not hold, and the groups are not known in advance. The roles it writes are checked by the API server. An account that holds every right on everything is not checked."
   labels:
     rbac.kyverno.io/aggregate-to-background-controller: "true"
 rules:
@@ -162,6 +163,11 @@ rules:
   - apiGroups: [rbac.authorization.k8s.io]
     resources: [clusterroles]
     verbs: [get, list, watch, create, update, delete, escalate]
+  # marks the writer whose roles are checked
+  - apiGroups: [roles.portal.krateo.io]
+    resources: [adminsreadroles]
+    resourceNames: [{{ $role }}]
+    verbs: [write]
 ---
 # The admission and reports controllers only READ the trigger kind (the policy is not Ready without it).
 apiVersion: rbac.authorization.k8s.io/v1
@@ -207,6 +213,9 @@ spec:
     # A service-backed APIService (an aggregated API) is listed by hand in adminReadAggregatedApis, never generated.
     - name: local-only
       expression: '!has(object.spec.service)'
+    # A group of adminReadAggregatedApis has its resources in the static role, also where this cluster serves it itself.
+    - name: not-listed
+      expression: '!(object.spec.group in [{{ range $i, $a := $aggApis }}{{ if $i }}, {{ end }}{{ $a.group | quote }}{{ end }}])'
   variables:
     - name: groupHash
       expression: hash.sha256(object.spec.group).substring(0, 32)
@@ -227,4 +236,125 @@ spec:
             - apiGroups: [((object.spec.group))]
               resources: ["*"]
               verbs: [get, list, watch]
+---
+{{- /* The roles the admins policy writes are checked by the API server (ValidatingAdmissionPolicy, Kubernetes 1.30+): what the policy's template above writes, field by field.
+       ClusterRole {{ .Release.Name }}-kyverno-background-role-writer marks the writer whose roles are checked. An account that holds every right on everything is not checked.
+       Two `authorizer` checks are the most one expression can hold (each costs 350000 of the 1000000 an expression may cost).
+       Three kinds of role, one check each: `read` (the template above), and the two krateo-capability-roles writes for a custom role: `custom` (the role) and `bind` (its companion
+       `<role>-bind`). Custom roles and the admins' read roles work together. scripts/test-admins-read-cluster.py takes the shapes of the two from the published chart.
+       Both carry the prefix adminReadCustomRolePrefix, the customRoles.namePrefix of that chart.
+       Labels: each kind's own, and those Kyverno puts on every object a GeneratingPolicy generates (its own prefix, so a later Kyverno may add one).
+       A role is named `{{ $role }}-api-<version>.<group>`, after its APIService: its rule is on that group. A denied group carries its own hash, the one the selector above leaves out. */}}
+{{- if semverCompare "<1.30.0-0" .Capabilities.KubeVersion.Version }}{{ fail (printf "adminGroupReadAccess needs Kubernetes 1.30 or later (ValidatingAdmissionPolicy), this cluster is %s" .Capabilities.KubeVersion.Version) }}{{ end }}
+{{- $prefix := printf "%s-api-" $role }}
+{{- $kyvernoLabel := `k == "app.kubernetes.io/managed-by" || k.startsWith("generate.kyverno.io/")` }}
+{{- $customPrefix := .Values.adminReadCustomRolePrefix | default "krateo-custom-role-" }}
+{{- if not (regexMatch "^[a-z0-9][-a-z0-9]*-$" $customPrefix) }}{{ fail (printf "adminReadCustomRolePrefix %q must be lowercase letters, digits and dashes and end with a dash" $customPrefix) }}{{ end }}
+{{- /* the built-in roles: krateo-capability-roles' two prefixes, and this chart's */}}
+{{- range $own := list "krateo-capability-" "krateo-role-" "marketplace-registries-" (printf "%s-admins-" .Release.Name) (printf "%s-groups-" .Release.Name) (printf "%s-kyverno-" .Release.Name) }}
+{{- if or (hasPrefix $own $customPrefix) (hasPrefix $customPrefix $own) }}{{ fail (printf "adminReadCustomRolePrefix %q overlaps %q, the prefix of a built-in role" $customPrefix $own) }}{{ end }}
+{{- end }}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ $role }}-roles
+  annotations:
+    krateo.io/purpose: "The roles the admins policy writes are checked by the API server."
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [rbac.authorization.k8s.io]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE, DELETE]
+        resources: [clusterroles]
+  matchConditions:
+    - name: marked-writer
+      expression: >-
+        authorizer.group("roles.portal.krateo.io").resource("adminsreadroles").name("{{ $role }}").check("write").allowed()
+          && !authorizer.group("*").resource("*").check("*").allowed()
+  variables:
+    # "v1.apps" -> "apps"; empty when the name is not <prefix><version>.<group>
+    - name: group
+      expression: >-
+        object != null && object.metadata.name.startsWith({{ $prefix | quote }}) && object.metadata.name.substring({{ len $prefix }}).contains(".")
+          ? object.metadata.name.substring({{ len $prefix }}).split(".", 2)[1] : ""
+    - name: labels
+      expression: 'object != null && has(object.metadata.labels) ? object.metadata.labels : {}'
+    - name: oldLabels
+      expression: 'oldObject != null && has(oldObject.metadata.labels) ? oldObject.metadata.labels : {}'
+    # which of the three kinds the new and the old object are, by name and label; empty for any other role
+    - name: kind
+      expression: >-
+        object == null ? "" : object.metadata.name.startsWith({{ $prefix | quote }}) ? "read"
+          : object.metadata.name.matches("^{{ $customPrefix }}[a-z0-9]([-a-z0-9]*[a-z0-9])?-[0-9a-f]{8}$") && "krateo.io/custom-role" in variables.labels && variables.labels["krateo.io/custom-role"] == "true" ? "custom"
+          : object.metadata.name.matches("^{{ $customPrefix }}[a-z0-9]([-a-z0-9]*[a-z0-9])?-[0-9a-f]{8}-bind$") && "krateo.io/custom-role-bind" in variables.labels && variables.labels["krateo.io/custom-role-bind"] == "true" ? "bind" : ""
+    - name: oldKind
+      expression: >-
+        oldObject == null ? "" : oldObject.metadata.name.startsWith({{ $prefix | quote }}) ? "read"
+          : oldObject.metadata.name.matches("^{{ $customPrefix }}[a-z0-9]([-a-z0-9]*[a-z0-9])?-[0-9a-f]{8}$") && "krateo.io/custom-role" in variables.oldLabels && variables.oldLabels["krateo.io/custom-role"] == "true" ? "custom"
+          : oldObject.metadata.name.matches("^{{ $customPrefix }}[a-z0-9]([-a-z0-9]*[a-z0-9])?-[0-9a-f]{8}-bind$") && "krateo.io/custom-role-bind" in variables.oldLabels && variables.oldLabels["krateo.io/custom-role-bind"] == "true" ? "bind" : ""
+    # no rules can arrive as null
+    - name: rules
+      expression: 'object != null && has(object.rules) && object.rules != null ? object.rules : []'
+    - name: oldRules
+      expression: 'oldObject != null && has(oldObject.rules) && oldObject.rules != null ? oldObject.rules : []'
+    # the denied groups' own label values, as in the selector of {{ $role }}
+    - name: denied
+      expression: >-
+        { {{- range $i, $g := ($denyGroups | uniq) }}{{ if $i }}, {{ end }}{{ $g | quote }}: {{ $g | sha256sum | trunc 32 | quote }}{{ end -}} }
+    # the groups of adminReadAggregatedApis: their resources are in the static role
+    - name: aggregated
+      expression: '[{{ range $i, $a := $aggApis }}{{ if $i }}, {{ end }}{{ $a.group | quote }}{{ end }}]'
+  validations:
+    - expression: >-
+        (object == null || variables.kind != "") && (oldObject == null || variables.oldKind != "")
+          && (object == null || oldObject == null || variables.kind == variables.oldKind)
+      message: "The roles written here are {{ $prefix }}<version>.<group>, a custom role or its companion for binding it, and none becomes another."
+    # the read role of one API group
+    - expression: >-
+        variables.kind != "read" || (!has(object.aggregationRule) && variables.rules.size() == 1 && variables.rules.all(r,
+          has(r.apiGroups) && r.apiGroups.size() == 1 && !(r.apiGroups[0] in ["", "*"]) && r.apiGroups[0] == variables.group && !(variables.group in variables.aggregated)
+          && has(r.resources) && r.resources.size() == 1 && r.resources[0] == "*"
+          && r.verbs.size() > 0 && r.verbs.all(v, v in ["get", "list", "watch"])
+          && (!has(r.resourceNames) || r.resourceNames.size() == 0)
+          && (!has(r.nonResourceURLs) || r.nonResourceURLs.size() == 0)))
+      message: "A role the admins policy writes has no aggregationRule and one rule: get, list and watch on the API group in its name, never a group of adminReadAggregatedApis."
+    - expression: >-
+        variables.kind != "read" || (variables.labels.all(k, k in [{{ $aggLabel | quote }}, {{ $groupLabel | quote }}] || {{ $kyvernoLabel }})
+          && {{ $aggLabel | quote }} in variables.labels && variables.labels[{{ $aggLabel | quote }}] == {{ .Release.Name | quote }}
+          && {{ $groupLabel | quote }} in variables.labels && variables.labels[{{ $groupLabel | quote }}].matches("^[0-9a-f]{32}$")
+          && (!(variables.group in variables.denied) || variables.labels[{{ $groupLabel | quote }}] == variables.denied[variables.group])
+          && "generate.kyverno.io/policy-name" in variables.labels && variables.labels["generate.kyverno.io/policy-name"] == {{ $role | quote }})
+      message: "A role the admins policy writes carries the policy's two labels and Kyverno's own, and no other."
+    # a custom role: aggregated by capability; its rules are filled by the API server's own controller, so an update leaves them out or as they are
+    - expression: >-
+        variables.kind != "custom" || (has(object.aggregationRule) && has(object.aggregationRule.clusterRoleSelectors) && object.aggregationRule.clusterRoleSelectors.size() > 0
+          && object.aggregationRule.clusterRoleSelectors.all(s, has(s.matchLabels) && s.matchLabels.size() == 1 && "krateo.io/capability-id" in s.matchLabels
+            && s.matchLabels["krateo.io/capability-id"].matches("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$") && (!has(s.matchExpressions) || s.matchExpressions.size() == 0)))
+      message: "A custom role selects by the label krateo.io/capability-id only, one value per selector."
+    - expression: variables.kind != "custom" || variables.rules.size() == 0 || (oldObject != null && variables.rules == variables.oldRules)
+      message: "A custom role has no rules of its own: none when it is created, none or the same ones when it is updated."
+    - expression: >-
+        variables.kind != "custom" || (variables.labels.all(k, k in ["krateo.io/custom-role", "krateo.io/aggregated-role"] || {{ $kyvernoLabel }})
+          && "krateo.io/aggregated-role" in variables.labels && variables.labels["krateo.io/aggregated-role"] == "true")
+      message: "A custom role carries its two labels and Kyverno's own, and no other."
+    # its companion: the right to bind that one role
+    - expression: >-
+        variables.kind != "bind" || (!has(object.aggregationRule) && variables.rules.size() == 1 && variables.rules.all(r,
+          has(r.apiGroups) && r.apiGroups == ["rbac.authorization.k8s.io"] && has(r.resources) && r.resources == ["clusterroles"] && r.verbs == ["bind"]
+          && has(r.resourceNames) && r.resourceNames == [object.metadata.name.substring(0, object.metadata.name.size() - 5)]
+          && (!has(r.nonResourceURLs) || r.nonResourceURLs.size() == 0)))
+      message: "The companion of a custom role has one rule: bind on exactly that role."
+    - expression: >-
+        variables.kind != "bind" || variables.labels.all(k, k in ["krateo.io/custom-role-bind"] || {{ $kyvernoLabel }})
+      message: "The companion of a custom role carries its label and Kyverno's own, and no other."
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ $role }}-roles
+spec:
+  policyName: {{ $role }}-roles
+  validationActions: [Deny]
 {{- end }}

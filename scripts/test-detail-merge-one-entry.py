@@ -203,10 +203,10 @@ def scenarios(inp):
     v('catalog entry holds non-objects', lambda x: x['catalog']['entries'].update({'bp-01': [1, None, 'x']}))
     v('operators missing', lambda x: x.pop('operators'))
     v('operators.entries is a string', lambda x: x['operators'].update(entries='x'))
-    v('catalogLive missing', lambda x: [x.pop('catalogLive%d' % i, None) for i in range(8)])
-    v('catalogLive is an error list', lambda x: x.update(catalogLive0=[{'message': 'timeout'}], catalogLive0Error=[{'message': 'timeout'}]))
-    v('catalogLive.entries is a list', lambda x: x['catalogLive0'].update(entries=[1]))
-    v('catalogLive entry not a list', lambda x: x['catalogLive0']['entries'].update({'bp-00': 'x'}))
+    v('catalogLive missing', lambda x: x.pop('catalogPart'))
+    v('catalogLive is an error list', lambda x: x.update(catalogPart=[[{'message': 'timeout'}]] + x['catalogPart'][1:], catalogPartError=[{'message': 'timeout'}]))
+    v('catalogLive.entries is a list', lambda x: x['catalogPart'][0].update(entries=[1]))
+    v('catalogLive entry not a list', lambda x: x['catalogPart'][0]['entries'].update({'bp-00': 'x'}))
     v('registryIndex missing (no step)', lambda x: x.pop('registryIndex'))
     v('registryIndex is a list', lambda x: x.update(registryIndex=[1]))
     v('registryIndex error', lambda x: x.update(registryIndex={}, registryIndexError=[{'message': 'forbidden'}]))
@@ -257,8 +257,8 @@ class JqRunner:
 
 def count_entries(x):
     n = 0
-    for k in ('catalog', *['catalogLive%d' % i for i in range(8)], 'operators'):
-        v = x.get(k)
+    parts = x.get('catalogPart')
+    for v in (x.get('catalog'), *(parts if isinstance(parts, list) else []), x.get('operators')):
         if isinstance(v, dict) and isinstance(v.get('entries'), dict):
             n += len(v['entries'])
     for k, v in (x.get('registryIndex') or {}).items() if isinstance(x.get('registryIndex'), dict) else []:

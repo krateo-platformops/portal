@@ -7,6 +7,9 @@
 # reclassify a reason without touching this repo, and a reason the portal does not know renders as a
 # failure. A red scheduled run says main has moved past the pin: decide how the portal shows the
 # change, then move the pin and regenerate.
+# DAILY as well: does the latest installer release still pin the krateo-capability-roles version of
+# scripts/capability-chart.yaml? Another version with the same shapes of a custom role is a notice, changed shapes
+# are red and say what to do, and what could not be fetched is a warning. No pull request runs it.
 name: ready-reasons
 
 on:
@@ -68,3 +71,12 @@ jobs:
           set -euo pipefail
           python3 scripts/gen-reason-defs.py --fetch "$RUNNER_TEMP/reasons-main" --ref main
           python3 scripts/gen-reason-defs.py --check --json-dir "$RUNNER_TEMP/reasons-main"
+
+      - name: The custom roles of the installer's krateo-capability-roles have the shapes checked here
+        if: ${{ !cancelled() && github.event_name == 'schedule' }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/test-admins-read-cluster.py --upstream

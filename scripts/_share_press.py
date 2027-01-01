@@ -10,7 +10,9 @@ KINDS = {'orders': 'Orders', 'widgets': 'Widget'}
 
 
 class Cluster:
-    def __init__(self, served, objects, crds=True, defs=True, ending=(), denied=()):
+    def __init__(self, served, objects, crds=True, defs=True, ending=(), denied=(), held=()):
+        """held: the shares the person or group already has there, as an access.heldRead RESTAction answers them ({name, ns, composition, bound}); None = they could not be read (403)."""
+        self.held = held
         """objects: {(ns, name): (uid, label)}; ending: versions waiting to be removed; denied: names the person may not read."""
         self.served, self.objects, self.crds, self.defs, self.ending, self.denied = list(served), dict(objects), crds, defs, list(ending), set(denied)
 
@@ -72,6 +74,9 @@ def press(ev, restaction, read_first, submitted, at_fresh, at_live=None):
             path = ev(strip(entry['path']), {'json': json_, 'read': read})
             asked.append(path)
             q = {k: v[0] for k, v in parse_qs(urlsplit(path).query).items()}
+            if q['resource'] == 'restactions' and q['name'].endswith('-held'):
+                answers.append({'status': {'known': at_fresh.held is not None, 'denied': at_fresh.held is None, 'held': list(at_fresh.held or ()), 'taken': [], 'left': []}})
+                continue
             if q['resource'] == 'restactions':
                 answers.append(fresh_answer(ev, restaction, json.loads(q['extras'])['picks'], at_fresh))
                 continue

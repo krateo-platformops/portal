@@ -31,7 +31,7 @@
 {{- $iterator := include "audit.iteratorQ" . -}}
 {{- $search := include "audit.sql.search" . -}}
 {{- $parts := list -}}
-{{- $headA := printf "WITH %s AS gns, %s AS gusr, %s AS goc SELECT multiIf(grouping(gns) = 0, 'ns', grouping(gusr) = 0, 'user', 'outcome') AS dim, multiIf(grouping(gns) = 0, gns, grouping(gusr) = 0, gusr, goc) AS val, " "LogAttributes['k8s.namespace.name']" "LogAttributes['user.name']" (include "audit.attr.outcome" .) -}}
+{{- $headA := printf "WITH %s AS gns, %s AS gusr, %s AS goc SELECT multiIf(grouping(gns) = 0, 'ns', grouping(gusr) = 0, 'user', 'outcome') AS dim, multiIf(grouping(gns) = 0, gns, grouping(gusr) = 0, gusr, goc) AS val, " "LogAttributes['k8s.namespace.name']" (include "audit.attr.actor" .) (include "audit.attr.outcome" .) -}}
 {{- $headB := " AS n FROM krateo_audit WHERE " -}}
 {{- $rid := include "audit.attr.requestId" . -}}
 {{- $nPre := printf "(countIf(%s = '' AND LogAttributes['krateo.audit.source_event.id'] = ''" $rid -}}
@@ -64,7 +64,7 @@ spec:
       endpointRef:
         name: clickhouse-portal-endpoint
         namespace: {{ .Release.Namespace }}
-      path: '${ {{ $window }} | {{ $filters }} | {{ $search }} | "/?query=" + {{ join " + " $parts }} + "{{ include "audit.enc" " FORMAT JSON" }}" + $qP }'
+      path: '${ {{ $window }} | {{ $filters }} | {{ $search }} | "/?query=" + {{ join " + " $parts }} + "{{ include "audit.enc" (printf "%s FORMAT JSON" (include "audit.sql.settings" .)) }}" + $qP }'
       verb: GET
       headers:
         - 'Accept: application/json'

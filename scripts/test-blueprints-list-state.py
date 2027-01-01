@@ -263,7 +263,7 @@ def main():
 
     check('stage line is keyed with its numbers; no stage, only the namespace (BP-2)', [(r['detail'], r['detailKey'], r['detailParams']['count']) for r in out_rows],
           [('n · Stage 2 · 3 tenants', 'app.blueprints.stage.selected-line', 3), ('n', '', 0), ('n', '', 0)])
-    check('tiles: a primary Create, its greyed twin, then a disabled Not ready per class', [(a['label'], a.get('visibleWhenKey') == a.get('disabledWhenKey')) for a in acts][:3], [('Create', False), ('Create', True), ('Not ready', True)])
+    check('tiles: a primary Create, its greyed twin, then a disabled Not ready per class', [(a['label'], a.get('visibleWhenKey') == a.get('disabledWhenKey')) for a in acts][:3], [('Create', False), ('Create', True), ('Being deleted', True)])
     codes = {'chart': 'ChartUnreadable', 'controller': 'ControllerNotRunning', 'other': 'SomethingNew'}
     cls_rows = jq(expr(grid, 'dataSource'), {'cards': [
         {'metadata': {'name': 'c', 'namespace': 'n'}, 'version': '1', 'readyState': 'failed', 'readyCode': 'ChartUnreadable', 'readyCodeStatus': 'False'},
@@ -279,7 +279,7 @@ def main():
           {'c': ['nrChart'], 'k': ['nrController'], 'i': ['nrInstalling'], 'u': ['nrUnobserved'], 'p': ['nrPaused'], 'o': ['nrOther'], 'r': [], 'x': ['nrOther']})
     keys = {a['visibleWhenKey']: a['disabledReasonKey'] for a in acts if a.get('visibleWhenKey', '').startswith('nr')}
     check('one disabled action per class, each with its own catalog key (Italian works); an unknown code keeps the general sentence', keys,
-          {'nrChart': 'app.blueprints.notready.reason-chart', 'nrController': 'app.blueprints.notready.reason-controller', 'nrInstalling': 'app.blueprints.notready.reason-installing',
+          {'nrDeleting': 'app.blueprints.deleting.reason', 'nrChart': 'app.blueprints.notready.reason-chart', 'nrController': 'app.blueprints.notready.reason-controller', 'nrInstalling': 'app.blueprints.notready.reason-installing',
            'nrUnobserved': 'app.blueprints.notready.reason-unobserved', 'nrPaused': 'app.blueprints.notready.reason-paused', 'nrOther': 'app.blueprints.notready.reason'})
     check('no action passes core-provider\u0027s English text as the reason', any('ValueKey' in k for a in acts for k in a), False)
     check('tiles: every disabled action says why, keyed', all(bool(a.get('disabledReason')) and bool(a.get('disabledReasonKey')) for a in acts[1:]), True)

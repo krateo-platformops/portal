@@ -4,7 +4,7 @@
 {{/* RESTAction reads, so they must exist and be filled whether or not an administrator may add registries: marketplace.registries.enabled governs */}}
 {{/* ONLY the additional registries (their kinds, the test fetch, the guards, their index, the Kyverno policies). This file renders with the switch */}}
 {{/* off and below Kubernetes 1.30; it holds: the script (shared with the registries' fetcher when that is on), its own ServiceAccount, the nine */}}
-{{/* objects, a Role that may read the catalog ConfigMap and `get`+`patch` exactly those nine NAMES (no create, no list, no other object), a CronJob */}}
+{{/* objects and the grid's list (portal.catalogListName), a Role that may read the catalog ConfigMap and `get`+`patch` exactly those ten NAMES (no create, no list, no other object), a CronJob */}}
 {{/* that runs MODE=builtin every fetchSchedule, a Job that runs it once at install and whenever the script or its settings change, and a NetworkPolicy */}}
 {{/* that lets its pods reach DNS, the API server and the port of the blueprints address; by default also 443 and 6443, for the API server. */}}
 {{/* */}}
@@ -31,9 +31,9 @@ data:
 {{- $builtin := (.Values.marketplace | default dict).configMapName | default "blueprints-catalog-index" }}
 {{- $live := include "portal.catalogLiveEnabled" . }}
 {{- $env := include "registries.env" . | fromYamlArray }}
-{{- range (include "portal.catalogPartNames" . | fromYamlArray) }}
+{{- range (append (include "portal.catalogPartNames" . | fromYamlArray) (include "portal.catalogListName" .)) }}
 ---
-{{/* A part of the built-in catalog: created EMPTY, written only by the fetcher, read by every signed-in person by its exact name */}}
+{{/* A part of the built-in catalog, or the grid's list: created EMPTY, written only by the fetcher, read by every signed-in person by its exact name */}}
 {{/* (rbac.catalog-index-read.yaml). No `data` here: helm's three-way merge leaves the keys the fetcher wrote, an upgrade never empties it. */}}
 apiVersion: v1
 kind: ConfigMap
@@ -63,7 +63,7 @@ rules:
   resources: [configmaps]
   resourceNames: [{{ $builtin | quote }}]
   verbs: [get]
-{{/* THE NINE OBJECTS: patched by EXACT NAME (the ones portal.catalogPartNames lists, the same list the read right in rbac.catalog-index-read.yaml */}}
+{{/* THE TEN OBJECTS: patched by EXACT NAME (the ones portal.catalogPartNames lists and portal.catalogListName, the same names the read right in rbac.catalog-index-read.yaml */}}
 {{/* uses) and no other. Never create, never list: helm creates them empty. */}}
 - apiGroups: [""]
   resources: [configmaps]
@@ -71,6 +71,7 @@ rules:
   {{- range (include "portal.catalogPartNames" . | fromYamlArray) }}
   - {{ . | quote }}
   {{- end }}
+  - {{ include "portal.catalogListName" . | quote }}
   verbs: [get, patch]
 ---
 apiVersion: rbac.authorization.k8s.io/v1

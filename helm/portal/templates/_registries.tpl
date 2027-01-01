@@ -212,6 +212,7 @@
 {{- end -}}
 {{- define "portal.catalogPartsEnv" -}}
 - {name: CATALOG_PART_NAMES, value: {{ include "portal.catalogPartNames" . | fromYamlArray | join " " | quote }}}
+- {name: CATALOG_LIST_NAME, value: {{ include "portal.catalogListName" . | quote }}}
 - {name: CATALOG_PART_JQ, value: {{ include "portal.catalogPartJq" . | quote }}}
 - {name: BLUEPRINTS_REPO_BASE, value: {{ if include "portal.catalogLiveEnabled" . }}{{ printf "%s/charts/blueprints" (include "portal.blueprintsServerUrl" .) | quote }}{{ else }}""{{ end }}}
 {{- end -}}

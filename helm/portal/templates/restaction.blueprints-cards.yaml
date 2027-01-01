@@ -49,7 +49,8 @@ spec:
         {{ include "portal.cdReadyDefs" . }}
         ([ .compdefs.items[]? | (.metadata.labels // {})["krateo.io/composition-kind"] // "" | select(. != "") ] | unique) as $creators
         | [.compdefs.items[]?
-         | (.status.conditions | cdState) as $st
+         | ((.metadata.deletionTimestamp // "") != "") as $dt
+         | (.status.conditions | cdState($dt)) as $st
          | ((((.metadata.labels // {})["krateo.io/composition-kind"] // "") != "")
             or ((.status.kind // "") as $k | $k != "" and any($creators[]; . == $k))) as $platform
          | {
@@ -78,8 +79,8 @@ spec:
              readyReason: $st.reason,
              readyCode: (([ .status.conditions[]? | select(.type == "Ready") ][0].reason) // ""),
              readyCodeStatus: (([ .status.conditions[]? | select(.type == "Ready") ][0].status) // "" | tostring),
-             readyIcon: {"ready": "", "failed": "fa-circle-xmark", "drift": "fa-circle-xmark", "installing": "fa-clock", "paused": "fa-circle-pause", "unobserved": "fa-clock"}[$st.state],
-             readyColor: {"ready": "", "failed": "red", "drift": "red", "installing": "orange", "paused": "gray", "unobserved": "orange"}[$st.state],
+             readyIcon: {"ready": "", "failed": "fa-circle-xmark", "drift": "fa-circle-xmark", "installing": "fa-clock", "paused": "fa-circle-pause", "unobserved": "fa-clock", "deleting": "fa-trash"}[$st.state],
+             readyColor: {"ready": "", "failed": "red", "drift": "red", "installing": "orange", "paused": "gray", "unobserved": "orange", "deleting": "orange"}[$st.state],
              origin: (if $platform then "platform" else "added" end),
              originTag: (if $platform then "" else "Added" end),
              tier: ((.metadata.labels // {})["krateo.io/tier"] // "" | if . == "" then "blueprint" else . end),
@@ -239,7 +240,7 @@ spec:
          (if $contractSel then "has a blueprint contract" else empty end),
          (if $q != "" then "name or kind matching \"" + ((.q // "") | tostring | cap(60)) + "\"" else empty end) ] | join("; ")) as $view
     | ([ $cards[] | select(.readyState == "failed") ]) as $failing
-    | (def n($st): [ $cards[] | select(.readyState == $st) ] | length; {ready: n("ready"), installing: n("installing"), paused: n("paused"), unobserved: n("unobserved")}) as $n
+    | (def n($st): [ $cards[] | select(.readyState == $st) ] | length; {ready: n("ready"), installing: n("installing"), paused: n("paused"), unobserved: n("unobserved"), deleting: n("deleting")}) as $n
     | (if $readError != "" and ($all | length) == 0 then
          "The blueprints on this platform could not be read (" + $readError + "). Explain what that error means and what to check."
        elif ($cards | length) == 0 then
@@ -253,6 +254,7 @@ spec:
          + (if ($failing | length) > 0 then " (" + ($failing | .[0:8] | map((.metadata.name // "") + " · " + (.metadata.namespace // "") + " — " + (if (.readyReason // "") != "" then (.readyReason | cap(200)) else "Synced=False" end)) | join("; ")) + ")" else "" end)
          + ", " + ($n.installing | tostring) + " still installing"
          + (if $n.paused > 0 then ", " + ($n.paused | tostring) + " paused" else "" end)
+         + (if $n.deleting > 0 then ", " + ($n.deleting | tostring) + " being deleted" else "" end)
          + (if $n.unobserved > 0 then ", " + ($n.unobserved | tostring) + " not observed by core-provider" else "" end) + "."
          + (if ($failing | length) > 0 then " Explain what the failing ones are stuck on and how to fix them."
             else " None is failing to reconcile. Tell me whether any still installing looks stuck, and what each blueprint lets me create." end)

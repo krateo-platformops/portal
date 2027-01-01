@@ -364,7 +364,7 @@ check('grid: a card from an older blueprints-cards (no tier) reads blueprint',
 # One filled button per page: the page header's Create is the filled one, so the cards' Create is the default style (it was
 # primary on 2026-12-04); no card action is filled.
 _acts = [(a['label'], a.get('type')) for a in grid['spec']['widgetData']['itemTemplate']['rowActions']]
-check('blueprints grid: Create is a default button, none of the card actions is filled', _acts, [('Create', 'default')] * 2 + [('Not ready', 'default')] * 6)
+check('blueprints grid: Create is a default button, none of the card actions is filled', _acts, [('Create', 'default')] * 2 + [('Being deleted', 'default')] + [('Not ready', 'default')] * 6)
 check('blueprints grid: at most one filled action', sum(1 for _, t in _acts if t == 'primary') <= 1, True)  # BP-1: a disabled Not ready per reason class, on a tile that is not Ready
 
 # --- /blueprints/{namespace}/{name} ----------------------------------------------------------------

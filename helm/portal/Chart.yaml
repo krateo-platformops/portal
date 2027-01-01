@@ -48,8 +48,8 @@ annotations:
   # 1.8.242 declares allCount on Select (select.project-select names how many entries there are in all).
   krateo.io/requires-frontend-crd: ">= 1.8.242"
   # The read policy (rbac.admins-read.yaml) evaluates an APIService when it is created and when it is updated.
-  krateo.io/requires-krateo-capability-roles: ">= 0.11.0"
-  krateo.io/requires-krateo-capability-roles-reason: "the read policy also reacts to updates of a served API; the admission policy of an older capability-roles does not admit the role it then writes"
+  krateo.io/requires-krateo-capability-roles: ">= 0.13.0"
+  krateo.io/requires-krateo-capability-roles-reason: "the read policy also reacts to updates of a served API; the admission policy of an older capability-roles does not admit the role it then writes; 0.13.0 is the version custom roles and the admins' read roles are tested with together, and it admits the read role of a composition version (v1-0-0)"
   krateo.io/requires-snowplow-crd: ">= 1.12.92"
   krateo.io/requires-snowplow-crd-reason: "the chart ships RESTActions (templates.krateo.io/v1), a kind only the snowplow-crds chart defines; 1.9.0, the first released snowplow-crds, admits every one of them (server-side dry-run of the released versions, scripts/test-server-dry-run.py); 1.12.92 is the first with the `access` stage field that agentiko-licence-access and blueprint-palette declare (spec.api[].access): an older RESTAction CRD prunes it when the RESTAction is applied, so the stage never gets an answer (the rail keeps Activate licence, the palette cannot tell a refusal from an empty list)"
   krateo.io/requires-authn-crd: ">= 0.26.0"
@@ -65,7 +65,7 @@ annotations:
 
   # restaction.user-locale reads the caller's own ConfigMap by a path built with the `sha256` jq builtin
   # (snowplow#1664), the same read the dashboard's layout makes.
-  # marketplace.registries needs Kubernetes 1.30 or later (ValidatingAdmissionPolicy and its authorizer): the chart refuses to render below it. NOT a hard kubeVersion: with the feature off the rest of the portal does not need 1.30.
+  # marketplace.registries and adminGroupReadAccess need Kubernetes 1.30 or later (ValidatingAdmissionPolicy and its authorizer): the chart refuses to render below it with either on. NOT a hard kubeVersion: with both off the rest of the portal does not need 1.30.
   krateo.io/kubernetes-for-registries: ">= 1.30"
   # The sidebar badges (restaction.sidebar-nav step `badges`) fetch a RESTAction by its apiserver path and rely on snowplow resolving it in-process
   # as the caller (spec.api[].resolve, default true). That is in snowplow from commit 416a6206 (feat(resolver): in-process RA/widget resolve, #40),

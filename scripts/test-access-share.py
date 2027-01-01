@@ -29,6 +29,7 @@ if __name__ == '__main__':
 import importlib.util
 import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -223,13 +224,15 @@ def check_a_refused_level_has_its_own_sentence():
     all_ops = ops_of('chosen') + ops_of('kind')
     expect(f, 'four ops: a Role and a RoleBinding for each scope', len(all_ops), 4)
     for op in all_ops:
+        if op['resourceRefId'] == 'create-rolebinding':   # the Roles are written by then: one sentence for every refusal
+            expect(f, 'create-rolebinding: says that part of it may be written', ([(c['status'], c['key']) for c in op.get('errorMessageCases') or []], 'errorMessage' in op), ([('4xx', 'app.settings.access-share.error')], False))
+            continue
         who = op['resourceRefId'] + (' (kind)' if 'scope == "kind"' in op.get('when', '') else ' (chosen)')
         cases = op.get('errorMessageCases') or []
-        expect(f, who + ': a 403 case', [c.get('key') for c in cases if str(c['status']) == '403'], ['app.settings.access-share.refused'])
+        expect(f, who + ': a 403 case', [c.get('key') for c in cases if str(c['status']) == '403'], ['app.settings.access-share.refused-none'])
         c409 = [c for c in cases if str(c['status']) == '409']
-        expect(f, who + ': a 409 case', [c.get('key') for c in c409], ['app.settings.access-share.conflict-restart'])
-        expect(f, who + ': the 409 case names the subject', [sorted((c.get('params') or {}).keys()) for c in c409], [['subject']])
-        expect(f, who + ': its own errorMessage and key', (bool(op.get('errorMessage')), op.get('errorMessageKey')), (True, 'app.settings.access-share.error'))
+        expect(f, who + ': a 409 case', [c.get('key') for c in c409], ['app.settings.access-share.raced'])
+        expect(f, who + ': any other refusal, and nothing for a write nobody knows the end of', ([c['key'] for c in cases if c['status'] == '4xx'], 'errorMessage' in op), (['app.settings.access-share.role-failed'], False))
     # CONTROL: an op without its cases is reported
     bare = {k: v for k, v in all_ops[0].items() if k != 'errorMessageCases'}
     if [c for c in (bare.get('errorMessageCases') or []) if str(c['status']) == '409']:
@@ -280,13 +283,13 @@ def check_kind_scope_writes_exact_rules():
     j = kind_json('delete')
     role = {n: op_expr('kind', 'create-role', n) for n in ('metadata.name', 'metadata.namespace', 'metadata.labels', 'metadata.annotations', 'metadata.ownerReferences')}
     expect(f, 'no ownerReference override on the whole-kind Role', role['metadata.ownerReferences'], None)
-    expect(f, 'Role name', tbi.jq(role['metadata.name'], j), 'krateo-share-kind-widgets-grace')
+    expect(f, 'Role name', bool(re.fullmatch('krateo-sharing-user-grace-[0-9a-f]{16}', tbi.jq(role['metadata.name'], j))), True)
     expect(f, 'Role namespace', tbi.jq(role['metadata.namespace'], j), 'team-a')
     expect(f, 'label read by the list', tbi.jq(role['metadata.labels'], j).get('krateo.io/shared-composition'), 'true')
     ann = tbi.jq(role['metadata.annotations'], j)
     expect(f, 'scope annotations', (ann.get('krateo.io/shared-scope'), ann.get('krateo.io/shared-kind')), ('kind', 'Widget'))
     expect(f, 'binding owner override', op_expr('kind', 'create-rolebinding', 'metadata.ownerReferences'), None)
-    expect(f, 'binding names the Role', tbi.jq(op_expr('kind', 'create-rolebinding', 'roleRef'), j)['name'], 'krateo-share-kind-widgets-grace')
+    expect(f, 'binding names the Role', tbi.jq(op_expr('kind', 'create-rolebinding', 'roleRef'), j)['name'], tbi.jq(role['metadata.name'], j))
     expect(f, 'binding subject', [x['name'] for x in tbi.jq(op_expr('kind', 'create-rolebinding', 'subjects'), j)], ['grace'])
     # CONTROL: planted rules are caught
     prog = rules_expression('kind')

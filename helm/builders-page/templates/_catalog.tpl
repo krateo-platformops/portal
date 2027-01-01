@@ -42,7 +42,8 @@
   Omit postFilter and the behaviour is exactly as before.
 
   args: dict { ctx: $ (root, for .Values/.Release), name: "<step-name>", index: "blueprints"|"operators",
-               postFilter: "<single-line jq>" (optional) }
+               postFilter: "<single-line jq>" (optional), after: "<step it waits for>" (optional),
+               when: "<jq condition over the dictionary, defs before it allowed>" (optional: the step makes no call where it is false) }
 */}}
 {{- define "portal.catalogStep" -}}
 {{- $ctx := .ctx -}}
@@ -56,6 +57,11 @@
 {{- if $after }}
   dependsOn:
     name: {{ $after }}
+{{- with .when }}
+    iterator: >-
+      {{- . | nindent 6 }}
+      | if . then [ {} ] else [] end
+{{- end }}
 {{- end }}
 {{- if eq $src "external" }}
   endpointRef:
@@ -110,6 +116,14 @@
 {{- end }}
 - {{ printf "%s-status" $base }}
 {{- end -}}
+{{/*
+  portal.catalogListName — <configMapName>-list, the ONE more object the fetcher keeps: what the cards, chips and counts of the Marketplace grid show, worked
+  out once from the parts and the catalog ConfigMap (key list.json; its shape is written beside build_list in registry-fetch.sh). Not one of the parts:
+  it holds nothing they do not, and a page that cannot use it reads them. Read by exact name like them (rbac.catalog-index-read.yaml).
+*/}}
+{{- define "portal.catalogListName" -}}
+{{- printf "%s-list" ((.Values.marketplace | default dict).configMapName | default "blueprints-catalog-index") -}}
+{{- end -}}
 {{- define "portal.catalogPartJq" -}}
 def catalogPartOf($n; $count): (reduce ($n | explode[]) as $c (7; (. * 31 + $c) % 1000003)) % $count;
 {{- end -}}
@@ -127,41 +141,51 @@ true
 {{- end -}}
 
 {{/*
-  portal.catalogLiveStep — the `catalogLive0` .. `catalogLive7` api steps: the eight PARTS of the built-in catalog the registry fetcher keeps
-  (portal.catalogPartNames), each a bare-path GET of one ConfigMap BY NAME as the signed-in person, chained one after the other (a later step
-  that reads what they declare waits for the last: portal.catalogBeforeRegistries). Nothing outside the cluster is asked: the fetcher merged the
-  live blueprints index with the catalog ConfigMap once, so a request reads a few hundred KB of JSON and fetches nothing. Each step's filter is
-  tolerant: an object with no `index.json` key (never fetched) is null, never a failed step. snowplow stores a step's filter output UNDER THE STEP'S NAME, so it is the bare value (proved on kind: a filter that wraps it in {name: ..} leaves `.name.name`). continueOnError, with errorKey catalogLive<K>Error
-  (a part that cannot be read says so: `liveErr` in portal.catalogLiveDefs). Renders nothing when portal.catalogLiveEnabled is empty
-  (marketplace.liveIndex false, or source=external): the catalog ConfigMap alone is then the catalog, as before.
+  portal.catalogPartStep — the ONE part of the built-in catalog a page about ONE blueprint needs (a chart is in the part catalogPartOf(name) and in
+  no other), instead of all eight (a reader of the whole catalogue gives all the numbers). An iterator step: `parts` is a jq filter over the
+  dictionary that gives the numbers of the parts to read (catalogPartOf is defined for it), each read by exact name as the signed-in person.
+  The output, under the step's name, is a list of indexes, null for an object that was never filled; portal.catalogLiveDefs reads it beside
+  the snapshot. A part that cannot be read is <name>Error: liveErr and liveUnfetched say so, so the page says the catalog could not be read and
+  never that the blueprint is not in it. `parts` must give at least one number for the page's own part (a missing name reads the part of ""):
+  with no part read at all the list counts as not read. For the parts of other entries (`catalogPartMore`) it may give none: no call is made.
 
-  args: the root context ($), or a dict {ctx, after}: `after` names a step the first one waits for (by name only).
+  args: dict {ctx, after, name (default catalogPart), parts, defs}: `after` names the step it waits for ("" for none), `defs` are jq defs `parts` uses.
+  portal.catalogStatusStep reads what the fetcher's last run did (catalogStatus), for liveUnfetched.
+  The order a page states: catalog, catalogPart, catalogStatus, registryIndex, operators, then catalogPartMore where a page has it:
+    portal.catalogPartRead      the step the registries wait for: catalogStatus when the parts are read, else catalog;
+    portal.catalogPartReadLast  the last of catalog, catalogPart, catalogStatus and registryIndex (the `operators` step waits for it).
+  portal.catalogPartOfName is `parts` for a route that names a blueprint (.name, before the first `~`).
 */}}
-{{- define "portal.catalogLiveStep" -}}
-{{- $ctx := . -}}{{- $after := "" -}}
-{{- if hasKey . "ctx" -}}{{- $ctx = .ctx -}}{{- $after = (.after | default "") -}}{{- end -}}
+{{- define "portal.catalogPartStep" -}}
+{{- $ctx := .ctx -}}{{- $name := .name | default "catalogPart" -}}
 {{- if include "portal.catalogLiveEnabled" $ctx -}}
-{{- $names := include "portal.catalogPartNames" $ctx | fromYamlArray -}}
-{{- range $i := until (include "portal.catalogPartCount" $ctx | int) }}
-- name: catalogLive{{ $i }}
-{{- if $after }}
+{{- $mp := $ctx.Values.marketplace | default dict -}}
+- name: {{ $name }}
   dependsOn:
-    name: {{ $after }}
+    name: {{ .after | default "" | quote }}
+    iterator: >-
+      {{ include "portal.catalogPartJq" $ctx }}
+{{- with .defs }}
+      {{- . | nindent 6 }}
 {{- end }}
-  path: /api/v1/namespaces/{{ $ctx.Release.Namespace }}/configmaps/{{ index $names $i }}
+      [ ({{ .parts }}) | { part: ("{{ $mp.configMapName | default "blueprints-catalog-index" }}-charts-" + tostring) } ] | unique
+  path: ${ "/api/v1/namespaces/{{ $ctx.Release.Namespace }}/configmaps/" + .part }
   verb: GET
   headers:
     - 'Accept: application/json'
-  filter: '(.catalogLive{{ $i }}.data["index.json"]? | if type == "string" then (try fromjson catch null) else null end)'
+  filter: '[ (.{{ $name }}.data["index.json"]? | if type == "string" then (try fromjson catch null) else null end) ]'
   continueOnError: true
-  errorKey: catalogLive{{ $i }}Error
-{{- $after = printf "catalogLive%d" $i }}
+  errorKey: {{ $name }}Error
 {{- end }}
-{{/* What the fetcher's last run did: liveUnfetched (portal.catalogLiveDefs) reads it, so that a list not yet read is never counted as an empty one. */}}
+{{- end -}}
+{{- define "portal.catalogStatusStep" -}}
+{{- if include "portal.catalogLiveEnabled" .ctx -}}
 - name: catalogStatus
+{{- with .after }}
   dependsOn:
-    name: {{ $after }}
-  path: /api/v1/namespaces/{{ $ctx.Release.Namespace }}/configmaps/{{ last $names }}
+    name: {{ . }}
+{{- end }}
+  path: /api/v1/namespaces/{{ .ctx.Release.Namespace }}/configmaps/{{ last (include "portal.catalogPartNames" .ctx | fromYamlArray) }}
   verb: GET
   headers:
     - 'Accept: application/json'
@@ -170,28 +194,38 @@ true
   errorKey: catalogStatusError
 {{- end }}
 {{- end -}}
+{{- define "portal.catalogPartRead" -}}
+{{- if include "portal.catalogLiveEnabled" . -}}catalogStatus{{- else -}}catalog{{- end -}}
+{{- end -}}
+{{- define "portal.catalogPartReadLast" -}}
+{{- if include "portal.registriesEnabled" . -}}registryIndex{{- else -}}{{ include "portal.catalogPartRead" . }}{{- end -}}
+{{- end -}}
+{{- define "portal.catalogPartOfName" -}}
+(((.name // "") | tostring | split("~")[0]) // "") | catalogPartOf(.; {{ include "portal.catalogPartCount" . }})
+{{- end -}}
 
 {{/*
-  portal.catalogLiveDefs — jq defs for the head of a blueprint RESTAction's filter that has the catalogLive0..7 steps beside its catalog step.
+  portal.catalogLiveDefs — jq defs for the head of a blueprint RESTAction's filter that has the catalogPart step beside its
+  catalog step. The parts are read from the list catalogPart; a page that has the catalogPartMore step too joins it to that list first.
   Emits defs only (each ends in `;`) and no comments, so it sits in a literal (|) or a folded (>) filter alike.
 
-    liveOf     {entries} — the eight parts' entries together (a chart is in ONE part, so the union loses nothing): the built-in catalog as the fetcher
+    liveOf     {entries} — the entries of the parts that were read together (a chart is in ONE part, so the union loses nothing): the built-in catalog as the fetcher
                built it, the live index first and the snapshot's other versions below, each newest version carrying only what a reader uses,
                repoBase on the live ones. An unread or never-fetched part adds nothing.
     liveErr    the first read failure of a part, or null.
     liveUnfetched  true while no good list was ever written (no status, a first fill that could not fetch, or no part ever
-               filled): the snapshot's entries stay, and nothing may then be called absent or counted as none. False where the parts are not read at all.
+               filled), and where the one part a page asked for could not be read: the snapshot's entries stay, and nothing may then be called absent or counted as none. False where the parts are not read at all.
     withLive   the input with .catalog.entries = the catalog ConfigMap's entries overlaid by liveOf's (a name in both: the part's). With every
                part unread or never fetched the catalog is unchanged: the ConfigMap alone, as before the first fetch.
     withLiveVer  the sort key of a version.
 */}}
 {{- define "portal.catalogLiveOfDef" -}}
-def liveOf: { entries: ((reduce (({{ range $i := until (include "portal.catalogPartCount" . | int) }}{{ if $i }}, {{ end }}.catalogLive{{ $i }}{{ end }}) | objects | (.entries // {}) | if type == "object" then . else {} end) as $e ({}; . + $e)) | with_entries(.value |= (if type == "array" and (.[0] | type) == "object" and (.[0].repoBase // null) != null then (.[0].repoBase as $rb | map(if type == "object" then (.repoBase //= $rb) else . end)) else . end))) };
+def liveOf: { entries: ((reduce (.catalogPart | arrays | .[] | objects | (.entries // {}) | if type == "object" then . else {} end) as $e ({}; . + $e)) | with_entries(.value |= (if type == "array" and (.[0] | type) == "object" and (.[0].repoBase // null) != null then (.[0].repoBase as $rb | map(if type == "object" then (.repoBase //= $rb) else . end)) else . end))) };
 {{- end -}}
 {{- define "portal.catalogLiveDefs" -}}
 def withLiveVer: (tostring | sub("^v"; "") | (split("-")[0] // "") | split(".") | map(tonumber? // 0));
 {{ include "portal.catalogLiveOfDef" . }}
-def liveErr: ({{ range $i := until (include "portal.catalogPartCount" . | int) }}.catalogLive{{ $i }}Error // {{ end }}null);
+def liveErr: (.catalogPartError // null);
 def withLive:
   (liveOf.entries) as $live
   | (((.catalog // {}) | if type == "object" then . else {} end)) as $cat
@@ -242,22 +276,6 @@ def withLive:
 {{- end -}}
 
 {{/*
-  The catalog sources a page reads (catalog, catalogLive, registryIndex, operators) are independent fetches, and the steps that read what they
-  declare (the prerequisites of a blueprint) must find all of them: the order is stated, not left to the queue. A page chains them with
-  name-only dependsOn, and the step that starts the prerequisite checks waits for the last:
-    portal.catalogBeforeRegistries   the step the registries wait for: catalogLive7 (the last part) when the parts are read, else catalog;
-    portal.catalogSourcesLast        the last of catalog, catalogLive0..7 and registryIndex that the page reads (the `operators` step, when the
-                                     page reads it, waits for this one and is the last).
-  args: the root context ($)
-*/}}
-{{- define "portal.catalogBeforeRegistries" -}}
-{{- if include "portal.catalogLiveEnabled" . -}}catalogLive{{ sub (include "portal.catalogPartCount" . | int) 1 }}{{- else -}}catalog{{- end -}}
-{{- end -}}
-{{- define "portal.catalogSourcesLast" -}}
-{{- if include "portal.registriesEnabled" . -}}registryIndex{{- else -}}{{ include "portal.catalogBeforeRegistries" . }}{{- end -}}
-{{- end -}}
-
-{{/*
   portal.registriesDefs — jq defs for the head of a blueprint RESTAction's filter that has the registriesSteps beside its catalog
   step. Defs only (each ends in `;`), no comments, so it sits in a literal (|) or a folded (>) filter alike.
 
@@ -303,5 +321,5 @@ def withRegistries:
 {{- end -}}
 {{/* liveUnfetched, on its own: only a filter that asks for it includes it, so no other step names catalogStatus without waiting for it. */}}
 {{- define "portal.catalogUnfetchedDef" }}
-def liveUnfetched: {{ if include "portal.catalogLiveEnabled" . }}((.catalogStatus | objects) // {} | .result != "OK" and .source != "live") or ([ {{ range $i := until (include "portal.catalogPartCount" . | int) }}{{ if $i }}, {{ end }}.catalogLive{{ $i }}{{ end }} ] | all(. == null)){{ else }}false{{ end }};
+def liveUnfetched: {{ if include "portal.catalogLiveEnabled" . }}((.catalogStatus | objects) // {} | .result != "OK" and .source != "live") or ([ .catalogPart | arrays | .[] ] | all(. == null)) or (.catalogPartError != null){{ else }}false{{ end }};
 {{- end }}

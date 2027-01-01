@@ -19,12 +19,27 @@
      snowplow answered "context deadline exceeded". The lists are read into ONE object each, by `from_entries` (native, linear; a `reduce` that sets one key at a time copies the
      whole object at every key in snowplow's gojq and is square again), and the rows read the object. A KEY IS THE JSON TEXT OF AN ARRAY ([namespace, name]), so two names cannot
      collide whatever characters they hold. test-share-scale.py turns red when a program grows faster than about linearly. */}}
+{{/* WHOM A GROUP'S SHARE IS REALLY FOR: the subjects of its RoleBinding (without one, the names its Role carries), compared with the names the platform's list has NOW for the group of that id.
+     When they are not the same set the row says so, names them and can't be finished (`otherNames`); a list that could not be read compares nothing, and the row shows the names (`groupNames`).
+     `namesUnsure`: nothing is written from these names. Both lookups are objects, as above. */}}
 {{- define "share.stateDef" -}}
 def shareBoundRole($bindings): [ $bindings[] | {key: ([.namespace, .roleName] | tojson), value: true} ] | from_entries;
 def shareBoundName($bindings): [ $bindings | group_by([.namespace, .name] | tojson)[] | {key: (.[0] | [.namespace, .name] | tojson), value: map(.roleName)} ] | from_entries;
 def shareState($boundRole; $r): (if $boundRole[([$r.namespace, $r.name] | tojson)] == true then "shared" else "unfinished" end);
 def shareElsewhere($boundName; $r): (([ ($boundName[([$r.namespace, $r.name] | tojson)] // [])[] | select(. != $r.name) ] | length) > 0);
 def shareDenied($deniedNs): [ $deniedNs[] | {key: tojson, value: true} ] | from_entries;
+def shareSubjects($bindings): [ $bindings | group_by([.namespace, .roleName] | tojson)[] | {key: (.[0] | [.namespace, .roleName] | tojson), value: ([ .[] | (.names // [])[] ] | unique)} ] | from_entries;
+def shareGroups($cm): (try (($cm.groups // "") | fromjson | select(type == "array")) catch null) as $list
+  | if $list == null then null else ([ $list[] | objects | {key: ((.id // "") | tostring), value: ([ (.names // []) | (if type == "array" then .[] else . end) | tostring ] | unique)} ] | from_entries) end;
+def shareCheck($groups; $named; $r): ($r.subjectName // "") as $id
+  | ($named[([$r.namespace, $r.name] | tojson)] // [] | if length > 0 then . else accessNamesOf($r.subjectNames; $id) end) as $names
+  | (if $r.subjectKind != "Group" or $names == null then false
+     elif $groups != null and $groups[$id] != null then ($names | unique) != $groups[$id]
+     elif $groups != null then $names != [$id] else false end) as $other
+  | ($names // [] | map("“" + . + "”") | join(", ")) as $text
+  | { otherNames: (if $other then $text else "" end),
+      groupNames: (if $r.subjectKind == "Group" and $groups == null and $names != null and $names != [$id] then $text else "" end),
+      namesUnsure: ($names == null or $other or ($r.subjectKind == "Group" and ($groups == null or $groups[$id] == null) and $names != [$id] and (($r.subjectNames // "") | startswith("[") | not))) };
 def shareKinds($k): $k | reverse | map(objects | {key: ([.kind, .version] | tojson), value: .}) | from_entries;
 def shareKind($kBy; $c): $kBy[([$c.kind, ($c.av | split("/")[1])] | tojson)];
 {{- end -}}
@@ -117,15 +132,7 @@ spec:
 {{- if not $fixed }}
 {{ include "share.sharedStages" $ctx }}
 {{- end }}
-  {{/* The groups the platform names for sharing. Read as the caller; a refusal or a missing ConfigMap leaves `free`. */}}
-  - name: groupsCm
-    path: /api/v1/namespaces/krateo-system/configmaps/krateo-access-groups
-    verb: GET
-    headers:
-      - 'Accept: application/json'
-    continueOnError: true
-    errorKey: groupsCmError
-    filter: '{found: ((.groupsCm.data // null) != null), groups: (.groupsCm.data.groups // "")}'
+{{ include "share.groupsStage" $ctx }}
   {{/* May the caller create roles in the active namespace, and delete them in each namespace a shared pair lives in? Both are
        `access` stages (snowplow 1.12.92): answered from the caller's own RBAC, no POST, so the RESTAction stays stored and
        pushed. A stage that failed is an errorKey and no answer; the apiserver still refuses a write the caller may not make. */}}
@@ -292,6 +299,7 @@ spec:
 {{- end }}
   filter: >
     {{- include "portal.readFailureDefs" $ctx | nindent 4 }}
+    {{- include "access.subjectDefs" $ctx | nindent 4 }}
     {{- include "share.stateDef" $ctx | nindent 4 }}
 {{- if $fixed }}
     (if (.namespace // "") != "" then .namespace else {{ $ctx.Release.Namespace | quote }} end) as $ns
@@ -320,6 +328,8 @@ spec:
 {{- end }}
     | (shareBoundRole($bindings)) as $boundRole
     | (shareBoundName($bindings)) as $boundName
+    | (shareSubjects($bindings)) as $named
+    | (shareGroups(.groupsCm)) as $groups
     | (shareDenied($deniedNs)) as $deniedBy
     | (shareDenied($unfinishableNs)) as $unfinishableBy
     | (shareKinds($k)) as $kBy
@@ -330,7 +340,7 @@ spec:
     | (try ((.groupsCm.groups // "") | fromjson) catch null) as $map
 {{- if $fixed }}
     | ({{ include "share.ops" (dict "ctx" $ctx "fixed" true "live" true "inert" false) | fromYamlArray | toJson }}) as $ops
-    | ({{ include "share.readFirst" (dict "ctx" $ctx "name" "composition-fresh-read" "live" true "picks" "@@C@@") | fromYaml | toJson }}) as $rf
+    | ({{ include "share.readFirst" (dict "ctx" $ctx "name" "composition-fresh-read" "live" true "picks" "@@C@@" "held" "composition-share-held") | fromYaml | toJson }}) as $rf
 {{- end }}
     | {
 {{- if not $fixed }}
@@ -341,7 +351,7 @@ spec:
       groups: (def yes($p): ([ ($p // []) | [ . ] | flatten | .[] | objects | select(has("allowed")) ] | .[0]) as $r | ($r != null and $r.allowed == true);
                ([ ($map | if type == "array" then . else [] end)[] | select((.names // []) | length > 0) ]) as $listed
                | if (.groupsCm.found // false) and ($listed | length) > 0
-                   then {mode: "set", options: [ $listed[] | {id: (.id | tostring), label: ((.label // .id) | tostring), names: .names} ]}
+                   then {mode: "set", options: [ $listed[] | {id: (.id | tostring), label: ((.label // .id) | tostring), names: (.names | if type == "array" then . else [.] end)} ]}
                  elif (.groupsCm.found // false) then {mode: "person", options: []}
                  elif yes(.mayReadGroups) and yes(.isClusterAdmin) then {mode: "free", options: []}
                  else {mode: "person", options: []} end),
@@ -373,7 +383,7 @@ spec:
                      state: shareState($boundRole; $r),
                      bindingElsewhere: shareElsewhere($boundName; $r),
                      cannotRemove: ($deniedBy[($r.namespace | tojson)] == true),
-                     cannotCreate: ($unfinishableBy[($r.namespace | tojson)] == true) } ]
+                     cannotCreate: ($unfinishableBy[($r.namespace | tojson)] == true) } + shareCheck($groups; $named; $r) ]
                | sort_by(.namespace, .composition))
     }
 {{- if $fixed }}
@@ -400,6 +410,7 @@ metadata:
 spec:
   api:
 {{ include "share.sharedStages" $ctx }}
+{{ include "share.groupsStage" $ctx }}
   - name: mayListRoles
     dependsOn:
       name: ""
@@ -469,12 +480,15 @@ spec:
       resource: rolebindings
       namespace: ${ .namespace }
   filter: >
+    {{- include "access.subjectDefs" $ctx | nindent 4 }}
     {{- include "share.stateDef" $ctx | nindent 4 }}
     (.namespace // "") as $ns | (.kind // "") as $kind | (.name // "") as $n
     | ([ ((.sharedRoles // []) | if type == "array" then . else [.] end)[] | objects ]) as $roles
     | ([ ((.sharedBindings // []) | if type == "array" then . else [.] end)[] | objects ]) as $bindings
     | (shareBoundRole($bindings)) as $boundRole
     | (shareBoundName($bindings)) as $boundName
+    | (shareSubjects($bindings)) as $named
+    | (shareGroups(.groupsCm)) as $groups
     | def yes($p): ([ ($p // []) | [ . ] | flatten | .[] | objects | select(has("allowed")) ] | .[0]) as $r | ($r != null and $r.allowed == true);
       ([ ((.mayRemove // []), (.mayRemoveBinding // [])) | [ . ] | flatten | .[] | objects | select(has("allowed")) | select(.allowed != true) ] | length > 0) as $cannotRemove
       | ([ ((.mayCreateRole // []), (.mayCreateRoleBinding // [])) | [ . ] | flatten | .[] | objects | select(has("allowed")) | select(.allowed != true) ] | length > 0) as $deniedCreate
@@ -489,8 +503,21 @@ spec:
                      bindingElsewhere: shareElsewhere($boundName; $r),
                      cannotRemove: $cannotRemove,
                      rights: (if (.verbs | index("delete")) != null then "delete" elif (.verbs | index("patch")) != null then "change" else "open" end),
-                     state: shareState($boundRole; $r) } ]
+                     state: shareState($boundRole; $r) } + shareCheck($groups; $named; $r) ]
                | sort_by(.subject)) }
+{{- end -}}
+
+{{/* The groups the platform names for sharing (the ConfigMap krateo-access-groups), written once, used by share.api and share.who. */}}
+{{- define "share.groupsStage" -}}
+  {{/* The groups the platform names for sharing. Read as the caller; a refusal or a missing ConfigMap leaves `free`. */}}
+  - name: groupsCm
+    path: /api/v1/namespaces/krateo-system/configmaps/krateo-access-groups
+    verb: GET
+    headers:
+      - 'Accept: application/json'
+    continueOnError: true
+    errorKey: groupsCmError
+    filter: '{found: ((.groupsCm.data // null) != null), groups: (.groupsCm.data.groups // "")}'
 {{- end -}}
 
 {{/* The reads of the labelled Roles and RoleBindings, as the caller: written once, used by share.api and share.who. */}}

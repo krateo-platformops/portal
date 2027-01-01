@@ -29,7 +29,9 @@ and aggregation, a generated role per APIService the way the policy's template w
      (its role goes with it), a role without the aggregate label is not aggregated;
   5. Kyverno's grants: read APIServices; write ClusterRoles (the only write verbs, on clusterroles only); no secrets;
   6. the ClusterRoleBinding targets only Group `admins`; deny-list unset or without `secrets`: the chart refuses to render;
-  7. flag off: nothing renders; enableAdminUser on, flag off: the cluster-admin binding is unchanged.
+  7. the roles the admins policy writes are checked by the API server: a ValidatingAdmissionPolicy and its binding (Deny, Fail), for
+     the marked writer, whose conditions name what the policy's template writes;
+  8. flag off: nothing renders; enableAdminUser on, flag off: the cluster-admin binding is unchanged.
 
 Then it proves the checks can fail: each in-memory mutation of the render must produce a finding. A guard that has never
 been seen to fail is a guard that might not look. --repo <checkout of main> shows it fail on the old design.
@@ -41,8 +43,12 @@ if __name__ == '__main__':
     _args.check(valued=('--repo', '--kubeconfig', '--context'))
 import copy
 import hashlib
+import os
+import re
+import shutil
 import subprocess
 import sys
+import tempfile
 
 import yaml
 
@@ -83,6 +89,12 @@ SERVED = ['apps', 'batch', 'rbac.authorization.k8s.io', 'apiextensions.k8s.io', 
 SERVICE_BACKED = ['metrics.k8s.io', 'subresources.unlisted.example.com']
 SKIP_EXPR = 'has(object.spec.group) && object.spec.group != ""'
 LOCAL_EXPR = '!has(object.spec.service)'
+LISTED_EXPR = '!(object.spec.group in ["metrics.k8s.io"])'
+CUSTOM_PREFIX = 'krateo-custom-role-'
+# marks the writer whose roles are checked
+MARK = ('roles.portal.krateo.io', 'adminsreadroles')
+# the labels of a custom role and of its companion (krateo-capability-roles)
+CUSTOM, AGGREGATED, BIND = 'krateo.io/custom-role', 'krateo.io/aggregated-role', 'krateo.io/custom-role-bind'
 HASH_EXPR = 'hash.sha256(object.spec.group).substring(0, 32)'
 REPO = ar.REPO
 
@@ -113,7 +125,7 @@ def generated(pol, apiservice):
     conds = {c['expression'] for c in spec.get('matchConditions') or []}
     if SKIP_EXPR in conds and not apiservice['group']:
         return None
-    if LOCAL_EXPR in conds and apiservice.get('service'):
+    if LOCAL_EXPR in conds and apiservice.get('service') or LISTED_EXPR in conds and apiservice['group'] == 'metrics.k8s.io':
         return None
     tv = spec['generate'][0]['template']['value']
     expr = {v['name']: v['expression'] for v in spec.get('variables') or []}
@@ -202,6 +214,137 @@ def simulate(docs, name, f):
         f.append(f'simulation: one role per LOCAL APIService expected, got {len(names)} names for {len(SERVED)} local APIServices')
 
 
+def squeeze(e):
+    return ' '.join((e or '').split())
+
+
+def check_roles_policy(docs, name, f, denied):
+    """The roles the admins policy writes are checked by the API server: the ValidatingAdmissionPolicy and its binding. The expressions
+    themselves are run by a real API server in test-admins-read-cluster.py; here every condition must be present, word for word."""
+    vap, vb = get(docs, 'ValidatingAdmissionPolicy', name + '-roles'), get(docs, 'ValidatingAdmissionPolicyBinding', name + '-roles')
+    if vap is None or vb is None:
+        f.append(f'ValidatingAdmissionPolicy {name}-roles and its binding must be rendered')
+        return
+    if vb['spec'] != {'policyName': name + '-roles', 'validationActions': ['Deny']}:
+        f.append(f'the binding must be exactly policyName {name}-roles with Deny, for every object, got {vb["spec"]}')
+    spec = vap['spec']
+    if spec.get('failurePolicy') != 'Fail':
+        f.append('the roles policy must have failurePolicy Fail')
+    if spec.get('matchConstraints') != {'resourceRules': [{'apiGroups': ['rbac.authorization.k8s.io'], 'apiVersions': ['v1'],
+                                                           'operations': ['CREATE', 'UPDATE', 'DELETE'], 'resources': ['clusterroles']}]}:
+        f.append(f'the roles policy must match create, update and delete of clusterroles, got {spec.get("matchConstraints")}')
+    if [squeeze(c['expression']) for c in spec.get('matchConditions') or []] != [
+            f'authorizer.group("{MARK[0]}").resource("{MARK[1]}").name("{name}").check("write").allowed() '
+            '&& !authorizer.group("*").resource("*").check("*").allowed()']:
+        f.append(f'the condition of the roles policy changed, got {spec.get("matchConditions")}')
+    pre = name + '-api-'
+    n = f'object.metadata.name.substring({len(pre)})'
+    var = {v['name']: squeeze(v['expression']) for v in spec.get('variables') or []}
+    plain = '[a-z0-9]([-a-z0-9]*[a-z0-9])?'
+    own = 'k in [LABELS] || k == "app.kubernetes.io/managed-by" || k.startsWith("generate.kyverno.io/")'
+
+    def kind_of(o, lab):
+        return (f'{o} == null ? "" : {o}.metadata.name.startsWith("{pre}") ? "read" '
+                f': {o}.metadata.name.matches("^{CUSTOM_PREFIX}{plain}-[0-9a-f]{{8}}$") && "{CUSTOM}" in {lab} && {lab}["{CUSTOM}"] == "true" ? "custom" '
+                f': {o}.metadata.name.matches("^{CUSTOM_PREFIX}{plain}-[0-9a-f]{{8}}-bind$") && "{BIND}" in {lab} && {lab}["{BIND}"] == "true" ? "bind" : ""')
+    want_var = {
+        'group': f'object != null && object.metadata.name.startsWith("{pre}") && {n}.contains(".") ? {n}.split(".", 2)[1] : ""',
+        'labels': 'object != null && has(object.metadata.labels) ? object.metadata.labels : {}',
+        'oldLabels': 'oldObject != null && has(oldObject.metadata.labels) ? oldObject.metadata.labels : {}',
+        'kind': kind_of('object', 'variables.labels'),
+        'oldKind': kind_of('oldObject', 'variables.oldLabels'),
+        'rules': 'object != null && has(object.rules) && object.rules != null ? object.rules : []',
+        'oldRules': 'oldObject != null && has(oldObject.rules) && oldObject.rules != null ? oldObject.rules : []',
+        'denied': '{' + ', '.join(f'"{g}": "{h(g)}"' for g in denied) + '}',
+        'aggregated': '["metrics.k8s.io"]'}
+    if var != want_var:
+        f.append(f'the roles policy\'s variables must be {want_var}, got {var}')
+    lab, sel, val = 'variables.labels', 'object.aggregationRule.clusterRoleSelectors', 's.matchLabels["krateo.io/capability-id"]'
+    want = [
+        '(object == null || variables.kind != "") && (oldObject == null || variables.oldKind != "") '
+        '&& (object == null || oldObject == null || variables.kind == variables.oldKind)',
+        'variables.kind != "read" || (!has(object.aggregationRule) && variables.rules.size() == 1 && variables.rules.all(r, has(r.apiGroups) && r.apiGroups.size() == 1 '
+        '&& !(r.apiGroups[0] in ["", "*"]) && r.apiGroups[0] == variables.group && !(variables.group in variables.aggregated) && has(r.resources) && r.resources.size() == 1 '
+        '&& r.resources[0] == "*" && r.verbs.size() > 0 && r.verbs.all(v, v in ["get", "list", "watch"]) '
+        '&& (!has(r.resourceNames) || r.resourceNames.size() == 0) && (!has(r.nonResourceURLs) || r.nonResourceURLs.size() == 0)))',
+        f'variables.kind != "read" || ({lab}.all(k, {own}) && "{AGG}" in {lab} && {lab}["{AGG}"] == "{REL}" '
+        f'&& "{GL}" in {lab} && {lab}["{GL}"].matches("^[0-9a-f]{{32}}$") '
+        f'&& (!(variables.group in variables.denied) || {lab}["{GL}"] == variables.denied[variables.group]) '
+        f'&& "generate.kyverno.io/policy-name" in {lab} && {lab}["generate.kyverno.io/policy-name"] == "{name}")',
+        f'variables.kind != "custom" || (has(object.aggregationRule) && has({sel}) && {sel}.size() > 0 '
+        f'&& {sel}.all(s, has(s.matchLabels) && s.matchLabels.size() == 1 && "krateo.io/capability-id" in s.matchLabels '
+        f'&& {val}.matches("^{plain}$") && (!has(s.matchExpressions) || s.matchExpressions.size() == 0)))',
+        'variables.kind != "custom" || variables.rules.size() == 0 || (oldObject != null && variables.rules == variables.oldRules)',
+        f'variables.kind != "custom" || ({lab}.all(k, {own}) && "{AGGREGATED}" in {lab} && {lab}["{AGGREGATED}"] == "true")',
+        'variables.kind != "bind" || (!has(object.aggregationRule) && variables.rules.size() == 1 && variables.rules.all(r, '
+        'has(r.apiGroups) && r.apiGroups == ["rbac.authorization.k8s.io"] && has(r.resources) && r.resources == ["clusterroles"] && r.verbs == ["bind"] '
+        '&& has(r.resourceNames) && r.resourceNames == [object.metadata.name.substring(0, object.metadata.name.size() - 5)] '
+        '&& (!has(r.nonResourceURLs) || r.nonResourceURLs.size() == 0)))',
+        f'variables.kind != "bind" || {lab}.all(k, {own})']
+    got = [squeeze(v['expression']) for v in spec.get('validations') or []]
+    keys = {}
+    for i, x in enumerate(got):
+        m = re.search(r'all\(k, k in \[([^\]]*)\]', x)
+        if m:
+            keys[re.match(r'variables\.kind != "(\w+)"', x).group(1)] = sorted(re.findall(r'"([^"]+)"', m.group(1)))
+            got[i] = x.replace(m.group(0), 'all(k, k in [LABELS]')
+    want_keys = {k: sorted(mine) for k, mine in (('read', [AGG, GL]), ('custom', [CUSTOM, AGGREGATED]), ('bind', [BIND]))}
+    if keys != want_keys:
+        f.append(f'each kind of role must accept exactly its own labels, {want_keys}, and Kyverno\'s, got {keys}')
+    if got != want:
+        f.append(f'the roles policy\'s conditions must be {want}, got {got}')
+    # what the generating policy writes is what the roles policy accepts
+    pol = get(docs, 'GeneratingPolicy', name)
+    role = generated(pol, {'name': 'v1.apps', 'group': 'apps'}) if pol else None
+    if role and (not role['metadata']['name'].startswith(pre) or set(role['metadata'].get('labels') or {}) - set(keys.get('read') or [])):
+        f.append(f'the roles policy does not accept the role the policy\'s template writes: {role["metadata"]}')
+
+
+def gives(rule, group, resource, verb, name=None):
+    """Whether an RBAC rule gives `verb` on `resource` of `group`, wildcards included."""
+    return (bool({group, '*'} & set(rule.get('apiGroups') or [])) and bool({resource, '*'} & set(rule.get('resources') or []))
+            and bool({verb, '*'} & set(rule.get('verbs') or [])) and (not rule.get('resourceNames') or name is None or name in rule['resourceNames']))
+
+
+def check_other_roles(docs, name, f):
+    """One writer only, and its rights are the ones this chart lists."""
+    rbac = 'rbac.authorization.k8s.io'
+    for d in docs:
+        if d['kind'] not in ('ClusterRole', 'Role'):
+            continue
+        rules, who = d.get('rules') or [], d['metadata']['name']
+        if who != writer(name) and any(gives(r, MARK[0], MARK[1], 'write', name) for r in rules):
+            f.append(f'one writer only: {who}')
+        if (d['metadata'].get('labels') or {}).get('rbac.kyverno.io/aggregate-to-background-controller') == 'true':
+            for r in rules:
+                more = [f'{v} {x}' for x in ('clusterrolebindings', 'rolebindings') for v in ('create', 'update', 'patch', 'delete') if gives(r, rbac, x, v)]
+                more += [f'bind {x}' for x in ('clusterroles', 'roles') if gives(r, rbac, x, 'bind')]
+                more += [f'impersonate {x}' for x in ('users', 'groups', 'serviceaccounts') if gives(r, '', x, 'impersonate')]
+                more += ['impersonate userextras'] if any(gives(r, 'authentication.k8s.io', x, 'impersonate') for x in ('uids', 'userextras/scopes')) else []
+                if more:
+                    f.append(f'{who} has other rights than listed: {", ".join(more)}')
+
+
+def refuses(values, kube, release=REL, edit=None):
+    """Whether the chart refuses to render the read policy for this Kubernetes version and release name; `edit` changes the template first."""
+    with tempfile.TemporaryDirectory() as tmp:
+        shutil.copytree(f'{REPO}/helm/portal', f'{tmp}/c')
+        for x in os.listdir(f'{tmp}/c/templates'):
+            if not x.startswith('_') and x != 'rbac.admins-read.yaml':
+                os.remove(f'{tmp}/c/templates/{x}')
+        for path, change in ((f'{tmp}/c/Chart.yaml', lambda t: t.replace('CHART_VERSION', '0.0.0').replace('APP_VERSION', '0.0.0')),
+                             (f'{tmp}/c/templates/rbac.admins-read.yaml', edit or (lambda t: t))):
+            with open(path) as fh:
+                text = change(fh.read())
+            with open(path, 'w') as fh:
+                fh.write(text)
+        cmd = ['helm', 'template', release, f'{tmp}/c', '--namespace', ar.NS, '--kube-version', kube]
+        out = subprocess.run(cmd + [x for v in values for x in ('--set', v)], capture_output=True, text=True)
+        if out.returncode and 'adminGroupReadAccess needs' not in out.stderr:
+            raise SystemExit(f'helm template failed for another reason:\n{out.stderr[-1000:]}')
+        return out.returncode != 0
+
+
 def check(docs, name, cluster_core=None):
     f = []
     agg, core, bind = get(docs, 'ClusterRole', name), get(docs, 'ClusterRole', name + '-core'), get(docs, 'ClusterRoleBinding', name)
@@ -280,6 +423,10 @@ def check(docs, name, cluster_core=None):
         f.append('orphanDownstreamOnPolicyDelete must not be enabled: the roles go with the policy')
     if not any(c['expression'] == SKIP_EXPR for c in spec.get('matchConditions') or []):
         f.append(f'a matchCondition `{SKIP_EXPR}` must skip the core APIService (no spec.group: reading it is an evaluation error that Kyverno retries every second)')
+    if not any(c['expression'] == LISTED_EXPR for c in spec.get('matchConditions') or []):
+        f.append(f'a matchCondition `{LISTED_EXPR}` must skip the groups of adminReadAggregatedApis (the static role has them)')
+    if generated(pol, {'name': 'v1.metrics.k8s.io', 'group': 'metrics.k8s.io'}) is not None:
+        f.append('a group of adminReadAggregatedApis this cluster serves itself must be skipped too')
     if not any(c['expression'] == LOCAL_EXPR for c in spec.get('matchConditions') or []):
         f.append(f'a matchCondition `{LOCAL_EXPR}` must skip service-backed APIServices (a GET on an extension apiserver\'s subresource can be an action)')
     if len(spec.get('generate') or []) != 1 or (spec['generate'][0].get('template') or {}).get('interpolate') != 'cel':
@@ -307,10 +454,11 @@ def check(docs, name, cluster_core=None):
         f.append(f'ClusterRoles {writer(name)} and {reader(name)} must be rendered (Kyverno\'s grants)')
     else:
         want_bg = {('apiregistration.k8s.io', 'apiservices'): {'get', 'list', 'watch'},
-                   ('rbac.authorization.k8s.io', 'clusterroles'): {'get', 'list', 'watch', 'create', 'update', 'delete', 'escalate'}}
+                   ('rbac.authorization.k8s.io', 'clusterroles'): {'get', 'list', 'watch', 'create', 'update', 'delete', 'escalate'},
+                   MARK: {'write'}}
         got = {}
         for r in kyv.get('rules') or []:
-            if r.get('resourceNames') or r.get('nonResourceURLs'):
+            if r.get('resourceNames') != ([name] if r['apiGroups'] == [MARK[0]] else None) or r.get('nonResourceURLs'):
                 f.append(f'unexpected resourceNames / nonResourceURLs in {kyv["metadata"]["name"]}: {r}')
             for g in r['apiGroups']:
                 for res in r['resources']:
@@ -333,6 +481,8 @@ def check(docs, name, cluster_core=None):
             f.append(f'{r_["metadata"]["name"]} carries no krateo.io/purpose sentence (what for, bound to nobody)')
     if any(d.get('kind') in ('ClusterRoleBinding', 'RoleBinding') and any(r.get('name') in (writer(name), reader(name)) for r in [d.get('roleRef') or {}]) for d in docs):
         f.append(f'{writer(name)} must be bound to nobody, only aggregated into the background controller')
+    check_other_roles(docs, name, f)
+    check_roles_policy(docs, name, f, DENIED_GROUPS + [LONG_GROUP])
     simulate(docs, name, f)
     return f
 
@@ -343,6 +493,37 @@ def render_fails(extra):
         return False
     except SystemExit:
         return True
+
+
+def key(d):
+    return d['kind'], d['metadata']['name']
+
+
+# what the read policy's template renders
+READ_OBJECTS = {('ClusterRole', NAME), ('ClusterRole', NAME + '-core'), ('ClusterRole', NAME + '-compositions'),
+                ('ClusterRole', writer(NAME)), ('ClusterRole', reader(NAME)), ('ClusterRoleBinding', NAME),
+                ('GeneratingPolicy', NAME), ('ValidatingAdmissionPolicy', NAME + '-roles'),
+                ('ValidatingAdmissionPolicyBinding', NAME + '-roles')}
+ACCOUNT = ['marketplace.registries.kyverno.serviceAccount.namespace=policies', 'marketplace.registries.kyverno.serviceAccount.name=bg']
+
+
+def account_dependent(repo, base):
+    """(the objects that render only with adminGroupReadAccess on, those of them that change with the registries' account value)."""
+    off = {key(d) for d in ar.render('portal', repo, base + ['adminGroupReadAccess=false'])}
+    one, two = ({key(d): d for d in ar.render('portal', repo, base + extra) if key(d) not in off} for extra in ([], ACCOUNT))
+    return set(one) & set(two), {k for k in set(one) | set(two) if one.get(k) != two.get(k)}
+
+
+def account_control(base):
+    """The same comparison on a copy of the chart whose read template really uses the value, in every object: the objects it misses."""
+    with tempfile.TemporaryDirectory() as tmp:
+        shutil.copytree(f'{REPO}/helm/portal', f'{tmp}/helm/portal')
+        path = f'{tmp}/helm/portal/templates/rbac.admins-read.yaml'
+        with open(path) as fh:
+            text = fh.read()
+        with open(path, 'w') as fh:
+            fh.write(re.sub(r'(?m)^kind: ', 'x-account: {{ ((((.Values.marketplace).registries).kyverno).serviceAccount) | toJson | quote }}\nkind: ', text))
+        return READ_OBJECTS - account_dependent(tmp, base)[1]
 
 
 def main():
@@ -381,10 +562,11 @@ def main():
     noreg = ar.render('portal', REPO, base + ['adminReadDenyGroups={apiregistration.k8s.io,k8s.keycloak.org}'])
     if ((get(noreg, 'ClusterRole', NAME + '-core') or {}).get('rules')) != STATIC_RULES[:2]:
         fails.append('a denied apiregistration.k8s.io must not be in the static role')
+    both_on = ar.render('portal', REPO, ['adminGroupReadAccess=true', 'enableAdminUser=true', 'adminGroupWriteAccess=true'])
     # the policy's UPDATE trigger needs an admission policy that admits the roles it writes: the floor is declared, with its reason
     ann = yaml.safe_load(open(f'{REPO}/helm/portal/Chart.yaml')).get('annotations') or {}
-    if ann.get('krateo.io/requires-krateo-capability-roles') != '>= 0.11.0' or not ann.get('krateo.io/requires-krateo-capability-roles-reason'):
-        fails.append('Chart.yaml must declare krateo.io/requires-krateo-capability-roles ">= 0.11.0" with its -reason')
+    if ann.get('krateo.io/requires-krateo-capability-roles') != '>= 0.13.0' or not ann.get('krateo.io/requires-krateo-capability-roles-reason'):
+        fails.append('Chart.yaml must declare krateo.io/requires-krateo-capability-roles ">= 0.13.0" with its -reason')
     # a denied compositions group: no static role either
     nocomp = ar.render('portal', REPO, base + ['adminReadDenyGroups={composition.krateo.io,k8s.keycloak.org}'])
     if get(nocomp, 'ClusterRole', NAME + '-compositions') is not None or get(nocomp, 'ClusterRoleBinding', NAME) is None:
@@ -403,8 +585,35 @@ def main():
         fails.append('adminGroupReadAccess with no adminReadDenyGroups must refuse to render')
     if not render_fails(base + ['adminReadDenyCoreResources={configmaps}']):
         fails.append('adminReadDenyCoreResources without `secrets` must refuse to render')
+    # Kyverno's account is not named in the read policy's objects: a value set for the Marketplace registries changes none of them
+    found, differ = account_dependent(REPO, base)
+    fails += [f'the check of the account value does not see {kind} {name}' for kind, name in sorted(READ_OBJECTS - found)]
+    fails += [f"{kind} {name} must not depend on marketplace.registries.kyverno.serviceAccount" for kind, name in sorted(differ)]
+    # the prefix of custom roles follows its value, and one that is no prefix is refused
+    other = get(ar.render('portal', REPO, base + ['adminReadCustomRolePrefix=other-']), 'ValidatingAdmissionPolicy', NAME + '-roles')
+    if sum(v['expression'].count('"^other-[a-z0-9]') for v in other['spec']['variables']) != 4 or CUSTOM_PREFIX in str(other):
+        fails.append('adminReadCustomRolePrefix must be the prefix of custom roles and their companions, new and stored')
+    own = [f'{r}-' for r in (REL, f'{REL}-admins', NAME, f'{NAME}-api', f'{REL}-groups', f'{REL}-kyverno', 'krateo-role', 'krateo-role-x', 'krateo-capability', 'marketplace-registries')]
+    for good in ('krateo-custom-', 'krateo-roles-', f'{REL}y-', f'{REL}-custom-role-', 'team-', 'a-'):
+        if render_fails(base + [f'adminReadCustomRolePrefix={good}']):
+            fails.append(f'adminReadCustomRolePrefix={good} overlaps no built-in role and must render')
+    for bad in ['Other-', 'other', '.*-', 'krateo-'] + own:
+        if not render_fails(base + [f'adminReadCustomRolePrefix={bad}']):
+            fails.append(f'adminReadCustomRolePrefix={bad} must refuse to render')
+    # a group listed twice: a CEL map with the same key twice would refuse every write
+    twice = ar.render('portal', REPO, base + ['adminReadDenyGroups={' + ','.join(DENIED_GROUPS + DENIED_GROUPS[:1]) + '}'])
+    tf = []
+    check_roles_policy(twice, NAME, tf, DENIED_GROUPS)
+    fails += [f'a denied group listed twice: {x}' for x in tf]
+    # one writer only, with everything on too (`on` is looked at in check)
+    check_other_roles(both_on, NAME, fails)
+    # below Kubernetes 1.30, or with a release name whose policy name is no label value, the chart refuses to render
+    for what, kube, release, want in (('Kubernetes 1.29', '1.29.0', REL, True), ('Kubernetes 1.30', '1.30.0', REL, False),
+                                      ('a release name of 52 characters', '1.30.0', 'r' * 52, True), ('one of 51', '1.30.0', 'r' * 51, False)):
+        if refuses(base, kube, release) != want:
+            fails.append(f'{what}: the chart must {"refuse to render" if want else "render"}')
     off = ar.render('portal', REPO, ['adminGroupReadAccess=false', 'enableAdminUser=false', 'adminGroupWriteAccess=false'])
-    if [d['metadata']['name'] for d in off if d['metadata']['name'].endswith('admins-read') or '-admins-read-' in d['metadata']['name'] and d['kind'] in ('ClusterRole', 'ClusterRoleBinding', 'GeneratingPolicy')]:
+    if [d['metadata']['name'] for d in off if d['metadata']['name'].endswith('admins-read') or '-admins-read-' in d['metadata']['name'] and d['kind'] in ('ClusterRole', 'ClusterRoleBinding', 'GeneratingPolicy', 'ValidatingAdmissionPolicy', 'ValidatingAdmissionPolicyBinding')]:
         fails.append('flag off: an admins-read object renders')
     both = ar.render('portal', REPO, ['adminGroupReadAccess=false', 'enableAdminUser=true', 'adminGroupWriteAccess=false'])
     if not any(d['kind'] == 'ClusterRoleBinding' and d['roleRef']['name'] == 'cluster-admin' for d in both):
@@ -428,6 +637,21 @@ def main():
 
         def kyv(i):
             return lambda d: get(d, 'ClusterRole', writer(NAME))['rules'][i]
+
+        bg = {'rbac.kyverno.io/aggregate-to-background-controller': 'true'}
+
+        def role(name, rules, labels=None):
+            return {'apiVersion': 'rbac.authorization.k8s.io/v1', 'kind': 'ClusterRole', 'metadata': {'name': name, 'labels': labels or {}}, 'rules': rules}
+
+        def rspec(d):
+            return get(d, 'ValidatingAdmissionPolicy', NAME + '-roles')['spec']
+
+        def vexpr(i, old, new):
+            def fn(d):
+                v = rspec(d)['validations'][i]
+                assert old in v['expression'], f'mutation target {old!r} not in condition {i + 1}'
+                v['expression'] = v['expression'].replace(old, new)
+            return fn
 
         def pspec(d):
             return get(d, 'GeneratingPolicy', NAME)['spec']
@@ -489,12 +713,51 @@ def main():
             'add a subject': lambda d: get(d, 'ClusterRoleBinding', NAME)['subjects'].append(
                 {'kind': 'Group', 'name': 'system:authenticated', 'apiGroup': 'rbac.authorization.k8s.io'}),
             'point the binding at another role': lambda d: get(d, 'ClusterRoleBinding', NAME)['roleRef'].update(name='cluster-admin'),
+            'the roles policy dropped': lambda d: d.remove(get(d, 'ValidatingAdmissionPolicy', NAME + '-roles')),
+            'its binding dropped': lambda d: d.remove(get(d, 'ValidatingAdmissionPolicyBinding', NAME + '-roles')),
+            'its binding only audits': lambda d: get(d, 'ValidatingAdmissionPolicyBinding', NAME + '-roles')['spec'].update(validationActions=['Audit']),
+            'its binding limited to some objects': lambda d: get(d, 'ValidatingAdmissionPolicyBinding', NAME + '-roles')['spec'].update(matchResources={'objectSelector': {'matchLabels': {'a': 'b'}}}),
+            'the roles policy ignores its own failure': lambda d: rspec(d).update(failurePolicy='Ignore'),
+            'the roles policy does not see deletes': lambda d: rspec(d)['matchConstraints']['resourceRules'][0]['operations'].remove('DELETE'),
+            'the roles policy looks at another account': lambda d: rspec(d)['matchConditions'][0].update(expression='request.userInfo.username == "x"'),
+            'the writer, case 1': lambda d: get(d, 'ClusterRole', writer(NAME))['rules'].pop(2),
+            'the writer, case 2': lambda d: kyv(2)(d).pop('resourceNames'),
+            'the condition changed': lambda d: rspec(d)['matchConditions'][0].update(expression=rspec(d)['matchConditions'][0]['expression'].replace('group("*").resource("*")', 'group("rbac.authorization.k8s.io").resource("clusterroles")')),
+            **{f'the roles policy without its condition {i + 1}': (lambda i: lambda d: rspec(d)['validations'].pop(i))(i) for i in range(8)},
+            **{f'the roles policy accepts one more label on {what}': vexpr(i, 'k in [', 'k in ["a", ') for what, i in (('a read role', 2), ('a custom role', 5), ('its companion', 7))},
+            'a listed group generated too': lambda d: pspec(d)['matchConditions'].pop(2),
+            'the roles policy accepts any label of Kyverno\'s domain': vexpr(2, 'k.startsWith("generate.kyverno.io/")', 'k.contains("kyverno.io/")'),
+            'the prefix of custom roles, case 1': lambda d: rspec(d)['variables'][3].update(expression=rspec(d)['variables'][3]['expression'].replace(CUSTOM_PREFIX, '')),
+            'the prefix of custom roles, case 2': lambda d: rspec(d)['variables'][4].update(expression=rspec(d)['variables'][4]['expression'].replace(CUSTOM_PREFIX, '')),
+            'the roles policy accepts a write verb': vexpr(1, '"watch"]', '"watch", "delete"]'),
+            'the roles policy accepts an aggregationRule on a read role': vexpr(1, '!has(object.aggregationRule) && ', ''),
+            'the roles policy accepts a role of no kind': vexpr(0, 'variables.kind != ""', 'true'),
+            'the roles policy lets one kind become another': vexpr(0, 'variables.kind == variables.oldKind', 'true'),
+            'the roles policy accepts a custom role by its name alone': lambda d: rspec(d)['variables'][3].update(expression=rspec(d)['variables'][3]['expression'].replace('&& variables.labels["krateo.io/custom-role"] == "true"', '')),
+            'the roles policy accepts new rules on a custom role': vexpr(4, 'variables.rules == variables.oldRules', 'true'),
+            'the roles policy accepts selectors with expressions': vexpr(3, 's.matchExpressions.size() == 0', 'true'),
+            'the roles policy accepts a companion of another role': vexpr(6, 'r.resourceNames == [', 'r.resourceNames != ['),
+            'a denied group missing from the roles policy': lambda d: rspec(d)['variables'][7].update(expression=rspec(d)['variables'][7]['expression'].replace(DENIED_GROUPS[0], 'x')),
+            'one writer only, case 1': lambda d: get(d, 'ClusterRole', reader(NAME))['rules'].append({'apiGroups': [MARK[0]], 'resources': [MARK[1]], 'verbs': ['write']}),
+            'one writer only, case 2': lambda d: d.append(role('w', [{'apiGroups': ['*'], 'resources': ['*'], 'verbs': ['*']}])),
+            'one writer only, case 3': lambda d: d.append(role('w', [{'apiGroups': [MARK[0]], 'resources': ['*'], 'verbs': ['*']}])),
+            'the writer\'s rights, case 1': lambda d: d.append(role('w', [{'apiGroups': ['rbac.authorization.k8s.io'], 'resources': ['clusterrolebindings'], 'verbs': ['create']}], bg)),
+            'the writer\'s rights, case 2': lambda d: d.append(role('w', [{'apiGroups': ['rbac.authorization.k8s.io'], 'resources': ['clusterroles'], 'verbs': ['bind']}], bg)),
+            'the writer\'s rights, case 3': lambda d: d.append(role('w', [{'apiGroups': [''], 'resources': ['groups'], 'verbs': ['impersonate']}], bg)),
+            'the roles policy accepts an aggregated group': lambda d: rspec(d)['variables'][8].update(expression='[]'),
             'drop the policy': lambda d: d.remove(get(d, 'GeneratingPolicy', NAME)),
         }
         for label, fn in controls.items():
             if not mut(fn):
                 fails.append(f'CONTROL FAILED: the guard did not notice: {label}')
         print(f'controls: {len(controls) - sum(1 for x in fails if x.startswith("CONTROL FAILED"))}/{len(controls)} mutations caught')
+        # without its line in the template, each refusal is gone: the check above looks at that line
+        for what, line, kube, release in (('Kubernetes 1.29', 'if semverCompare "<1.30.0-0"', '1.29.0', REL), ('a long release name', 'if gt (len $role) 63', '1.30.0', 'r' * 52)):
+            if refuses(base, kube, release, edit=lambda t: ''.join(x for x in t.splitlines(True) if line not in x)):
+                fails.append(f'CONTROL FAILED: the chart refuses {what} for another reason than its own line')
+        for kind, name in sorted(account_control(base)):
+            fails.append(f'CONTROL FAILED: the guard did not notice: {kind} {name} uses the account value')
+        print(f'account value: {len(READ_OBJECTS)} objects made to use it, {sum(1 for x in fails if x.endswith("uses the account value"))} missed')
 
     for x in fails:
         print('  ' + x)

@@ -7,7 +7,7 @@ metadata:
   annotations:
     "krateo.io/verbose": "true"
 spec:
-  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, auditSignins, recTime, recUser, recAction, recRawAction, recResource, recResourceBase, recResourceServer, recMemberGroup, recName, recNamespace, recOutcome, recCode, recGroup, recDenial, recStatus, recMethod, recGrant, recApprover, recIdpClient, recIdpCred, recIdpFields, recIdpBroker, recIdpAccount, recSubresource, recIncomplete, recRid, recPhase, recTraceKept, recTraceId]
+  keyExtras: [projects, range, auditNamespace, auditUser, auditOutcome, auditKind, auditName, q, view, auditSignins, recTime, recUser, recAction, recRawAction, recResource, recResourceBase, recResourceServer, recMemberGroup, recName, recNamespace, recOutcome, recCode, recGroup, recDenial, recStatus, recMethod, recGrant, recApprover, recGrantName, recGrantRight, recGrantTarget, recGrantFrom, recGrantTo, recGrantFor, recIdpClient, recIdpCred, recIdpFields, recIdpBroker, recIdpAccount, recSubresource, recIncomplete, recRid, recPhase, recTraceKept, recTraceId, recAt, recObject]
   widgetData:
     text: Some details of this record couldn’t be read.
     textKey: app.audit.drawer.details-unread

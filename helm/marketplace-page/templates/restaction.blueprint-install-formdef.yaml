@@ -42,10 +42,14 @@ spec:
          catalog declares, finds all of them (_catalog.tpl): the order is stated, not left to the queue. */}}
     {{/* The live blueprints index (marketplace.liveIndex): the pre-fill for a card the marketplace */}}
     {{/* grid shows from it (withLive, _catalog.tpl), which neither index above carries yet. */}}
-    {{- include "portal.catalogLiveStep" (dict "ctx" $ "after" "catalog") | nindent 4 }}
+    {{/* Only the ONE part this name is in. */}}
+    {{- include "portal.catalogPartStep" (dict "ctx" $ "after" "catalog" "parts" (include "portal.catalogPartOfName" $)) | nindent 4 }}
+    {{- include "portal.catalogStatusStep" (dict "ctx" $ "after" "catalogPart") | nindent 4 }}
     {{/* The registries an admin added in Settings > Marketplace, read as the caller (withLive adds their charts). */}}
-    {{- include "portal.registriesSteps" (dict "ctx" $ "after" (include "portal.catalogBeforeRegistries" $)) | nindent 4 }}
-    {{- include "portal.catalogStep" (dict "ctx" $ "name" "operators" "index" "operators" "after" (include "portal.catalogSourcesLast" $)) | nindent 4 }}
+    {{- include "portal.registriesSteps" (dict "ctx" $ "after" (include "portal.catalogPartRead" $)) | nindent 4 }}
+    {{- include "portal.catalogStep" (dict "ctx" $ "name" "operators" "index" "operators" "after" (include "portal.catalogPartReadLast" $)) | nindent 4 }}
+    {{/* Only for a deprecated entry that names a successor: the part that chart is in. */}}
+    {{- include "portal.catalogPartStep" (dict "ctx" $ "name" "catalogPartMore" "after" "operators" "parts" (include "marketplace.successorPart" $) "defs" (include "marketplace.catalogDefs" $)) | nindent 4 }}
     {{/* COMPONENT RANGES (krateo.io/requires-<component>), checked AS THE CALLER against the Deployments a Helm install leaves (label */}}
     {{/* app.kubernetes.io/name=<component>, version from helm.sh/chart): _required-components.tpl, the entry page's read. */}}
     {{/* THE DEFINITIONS THAT EXIST, as the caller, projected as the grid projects them (repo and url for chart identity, */}}
@@ -73,7 +77,7 @@ spec:
       errorKey: servedKindsError
     - name: compdefs
       dependsOn:
-        name: operators
+        name: {{ if include "portal.catalogLiveEnabled" $ }}catalogPartMore{{ else }}operators{{ end }}
       path: /apis/core.krateo.io/v1alpha1/compositiondefinitions
       verb: GET
       headers:
@@ -216,6 +220,7 @@ spec:
     # with restaction.blueprint-install-origin so the note and the pre-fill cannot disagree.
     {{- include "portal.builderRegistrationDefs" . | nindent 4 }}
     {{- include "marketplace.catalogDefs" . | nindent 4 }}
+    {{- include "marketplace.catalogMoreDef" . | nindent 4 }}
     {{- include "portal.catalogUnfetchedDef" . | nindent 4 }}
     {{- include "marketplace.levelDefs" . | nindent 4 }}
     {{- include "marketplace.deprecatedDefs" . | nindent 4 }}
@@ -231,7 +236,8 @@ spec:
     {{- include "portal.targetHealthDefs" . | nindent 4 }}
     # Drop statusDataTemplate — it's a blueprint-author field (status projection), not something
     # the installer sets; remove it from the fetched CRD schema so it doesn't render in the form.
-    (.crd.spec.versions[]? | select(.name == "v1alpha1") | .schema.openAPIV3Schema.properties.spec | del(.properties.statusDataTemplate)) as $spec0
+    withMore
+    | (.crd.spec.versions[]? | select(.name == "v1alpha1") | .schema.openAPIV3Schema.properties.spec | del(.properties.statusDataTemplate)) as $spec0
     # Strip nested `required` arrays so the optional objects (apiRef / deploy / chart.credentials)
     # don't block submit when left empty. chart.url is pre-filled so it still rides through; only
     # the synthetic top-level `name` stays required (set below).

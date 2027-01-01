@@ -73,14 +73,13 @@ spec:
       exportJwt: true
       continueOnError: true
       errorKey: allError
-    {{/* The Roles "Give access" would find already in place, read AS THE CALLER (no endpoint: the person's own right), by the exact names the form
-         gives them (krateo-access-<slug>-<8 of the id>-<preset>), in every namespace: the form reuses such a Role only when its rules are the preset's. Nothing is
-         dialled without a group id. */}}
+    {{/* The Roles the portal made for grants, read AS THE CALLER (no endpoint: the person's own right): the level of each access of this group is told by what its Role holds, and "Give access"
+         reuses a Role that was left without a binding only when its rules are the preset's. Nothing is dialled without a group id. */}}
     - name: accessRoles
       dependsOn:
         name: group
-        iterator: '[ ((.group // {}) | if type == "array" then (.[0] // {}) else . end | objects) as $g | (($g.id // "") | ascii_downcase | gsub("[^a-z0-9]"; "") | .[0:8]) as $i | (($g.name // "") | ascii_downcase | gsub("[^a-z0-9]+"; "-") | gsub("^-+|-+$"; "") | .[0:40] | gsub("-+$"; "")) as $sl | select($i != "") | ("viewer", "operator", "editor") as $pr | { name: ("krateo-access-" + $sl + "-" + $i + "-" + $pr) } ]'
-      path: ${ "/apis/rbac.authorization.k8s.io/v1/roles?fieldSelector=metadata.name%3D" + .name }
+        iterator: '[ ((.group // {}) | if type == "array" then (.[0] // {}) else . end | objects) as $g | select(($g.id // "") != "") | { id: $g.id } ]'
+      path: /apis/rbac.authorization.k8s.io/v1/roles?labelSelector=krateo.io%2Fmanaged-by%3Dportal-access
       verb: GET
       headers:
         - 'Accept: application/json'
@@ -99,7 +98,7 @@ spec:
         - 'Accept: application/json'
       continueOnError: true
       errorKey: grantBindingsError
-      filter: '{ items: [ .grantBindings.items[]? | { name: (.metadata.name // ""), namespace: (.metadata.namespace // ""), managed: (((.metadata.labels // {})["krateo.io/managed-by"] // "") == "portal-access"), roleKind: (.roleRef.kind // ""), roleName: (.roleRef.name // ""), groups: [ (.subjects // [])[]? | select(.kind == "Group") | (.name // "") ] } ], truncated: ((.grantBindings.metadata.continue // "") != "") }'
+      filter: '{ items: [ .grantBindings.items[]? | { name: (.metadata.name // ""), namespace: (.metadata.namespace // ""), managed: (((.metadata.labels // {})["krateo.io/managed-by"] // "") == "portal-access"), roleKind: (.roleRef.kind // ""), roleName: (.roleRef.name // ""), groups: [ (.subjects // [])[]? | select(.kind == "Group") | (.name // "") ], subjects: ((.subjects // []) | length) } ], truncated: ((.grantBindings.metadata.continue // "") != "") }'
     {{/* The right to delete a role binding, and a Role, in each namespace the rows name, as the caller (snowplow's access stage: RBAC only; no answer leaves the action usable and the apiserver decides). */}}
     - name: mayDeleteBindings
       dependsOn:
@@ -128,6 +127,7 @@ spec:
 {{- end }}
   filter: |
     {{- include "portal.readFailureDefs" . | nindent 4 }}
+    {{- include "access.subjectDefs" . | nindent 4 }}
     # When a change reaches what a person may do: the service's own number (`effectiveWithinSeconds`), never a fixed one. Hours when it is
     # whole hours, else minutes (rounded up); no number, no time named.
     def effect($sec): (if $sec >= 3600 and ($sec % 3600) == 0 then {u: "hours", n: ($sec / 3600)}
@@ -144,15 +144,12 @@ spec:
     def one(k): (.[k] // {}) | if type == "array" then (.[0] // {}) else . end | if type == "object" then . else {} end;
     # A rule is ONE sentence per shape and per number of conditions, each its own catalog key, so a language that joins differently (Italian "e")
     # reads well: no sentence is glued from parts here. ALL conditions must be true. Three or more are listed in one parameter.
-    # The name a "Give access" grant takes for THIS group: a DNS-safe slug of the real name (at most 40 characters, no leading or trailing hyphen) and the
-    # first 8 letters and digits of the group's own id, so two groups whose names differ only in punctuation never collide. Empty when there is no id.
-    def slug: ascii_downcase | gsub("[^a-z0-9]+"; "-") | gsub("^-+|-+$"; "") | .[0:40] | gsub("-+$"; "");
     # What a Role holds, in one comparable shape: each rule's groups, resources, verbs, names and URLs sorted, the rules sorted. A Role with one verb too many, or a
     # resource name, is not the preset's.
     def normRules: [ .[]? | { a: ((.apiGroups // []) | sort), r: ((.resources // []) | sort), v: ((.verbs // []) | sort), n: ((.resourceNames // []) | sort), u: ((.nonResourceURLs // []) | sort) } ] | sort;
     def presetRules($pr): ({ json: { preset: $pr } } | ({{ include "access.presetRules" . }}));
-    def accessName($g): (($g.id // "") | ascii_downcase | gsub("[^a-z0-9]"; "") | .[0:8]) as $i
-      | if $i == "" then "" else ("krateo-access-" + (($g.name // "") | slug) + "-" + $i) end;
+    # The name of this group's grant, in every namespace: the one every door gives it (_access-subject.tpl).
+    def accessName($g): if ($g.id // "") == "" or ($g.name // "") == "" then "" else accessGrantName("Group"; $g.name) end;
     def bindingHref:
       if .kind == "RoleBinding" and (.namespace // "") != "" then "/resources/" + .namespace + "/rbac.authorization.k8s.io/v1/rolebindings/" + .name
       elif .kind == "ClusterRoleBinding" then "/resources/cluster/rbac.authorization.k8s.io/v1/clusterrolebindings/" + .name
@@ -166,7 +163,12 @@ spec:
         else "/resources/" + .namespace + "/" + $d.apiVersion + "/" + $d.plural + "/" + .name end;
     # TAKE ACCESS AWAY: what each row the groups service names allows. The access stage's answer is a list, one entry per namespace asked; a namespace it did not answer is absent (unknown, not "no").
     def accessByNs($v): ([ ($v // empty) | [ . ] | flatten | .[] | objects ] | map({ key: (.namespace // ""), value: (.allowed == true) }) | from_entries);
-    def levelOf($roleName): ($roleName | split("-") | .[-1]) | if . == "viewer" or . == "operator" or . == "editor" then . else "" end;
+    # The level of a Role: the preset whose rules it holds, exactly; "" when it holds something else; "unread" when the Role was not read. A name says nothing about what a Role allows.
+    # The rule for reading audit records is not part of the comparison: Give access writes it with operator and editor, Change on the Access page does not.
+    def levelRules: normRules | map(select(. != { a: ["audit.krateo.io"], r: ["auditrecords"], v: ["get", "list"], n: [], u: [] }));
+    def levelOf($roles; $ns; $roleName): ([ $roles[] | select(.metadata.name == $roleName and .metadata.namespace == $ns) ][0]) as $r
+      | if $r == null then "unread"
+        else ([ ("viewer", "operator", "editor") as $p | select(($r.rules | levelRules) == (presetRules($p) | levelRules)) | $p ] | first // "") end;
     def cond($c): ($c.attribute // "") + " = " + ($c.value // "");
     def condp($c): ($c.attribute // "") + ": " + ($c.value // "");
     def ruleLine:
@@ -203,6 +205,7 @@ spec:
     | ((.grantBindings // {}) | if type == "array" then (.[0] // {}) else . end | if type == "object" then . else {} end) as $gbAns
     | (($gbAns.items // []) | if type == "array" then . else [] end) as $gbi
     | ((.grantBindingsError // null) != null or ($gbAns.truncated // false) or ((.grantBindings // null) == null)) as $gbUnread
+    | ([ (.accessRoles // []) | if type == "array" then .[] else . end | objects | .items[]? | select(type == "object") ]) as $accessRoles
     | accessByNs(.mayDeleteBindings) as $mayB
     | accessByNs(.mayDeleteRoles) as $mayR
     # NOT READ: the call is configured and there is neither an answer nor an error. snowplow stops the whole RESTAction when a step cannot start
@@ -250,11 +253,13 @@ spec:
           declaredBy: [ ($g.declaredBy // [])[]? | select(type == "object") | { kind: (.kind // ""), name: (.name // ""), namespace: (.namespace // "") } | . + { href: objectHref } ],
           allows: $allows,
           accessName: accessName($g),
+          accessLabels: { "krateo.io/managed-by": "portal-access", "krateo.io/subject-kind": "Group", "krateo.io/subject": accessSubject("Group"; ($g.name // "")) },
+          accessAnnotations: { "krateo.io/subject-kind": "Group", "krateo.io/subject-name": ($g.name // "") },
           # what is already in place under the names Give access uses: `different` are the Roles whose rules are not the preset's (by namespace and preset); `unreadable`
-          # is true when any of the reads failed, so nothing can be compared. A role that was not found is not listed.
-          access: ( ([ (.accessRoles // []) | if type == "array" then .[] else . end | objects | .items[]? | select(type == "object") ]) as $roles
+          # is true when the read failed, so nothing can be compared. A role that was not found is not listed.
+          access: (accessName($g) as $an
                     | { unreadable: ((.accessRolesError // null) != null),
-                        different: [ $roles[] | ((.metadata.name // "") | split("-") | .[-1]) as $pr | select(($pr == "viewer" or $pr == "operator" or $pr == "editor") and ((.rules | normRules) != (presetRules($pr) | normRules)))
+                        different: [ $accessRoles[] | ("viewer", "operator", "editor") as $pr | select($an != "" and .metadata.name == ($an + "-" + $pr) and ((.rules | normRules) != (presetRules($pr) | normRules)))
                                      | { name: (.metadata.name // ""), namespace: (.metadata.namespace // ""), preset: $pr, key: ((.metadata.namespace // "") + "/" + $pr) } ] } ),
           canPeople: (($g.can.change // false) and ($allows | index("people")) != null),
           canRemove: (($g.can.change // false) and ((($allows | index("people")) != null) or (($allows | index("removePeople")) != null))),
@@ -339,20 +344,20 @@ spec:
                    | ([ $gbi[] | select(.name == $r.name and .namespace == $r.namespace) ][0]) as $b
                    | (if $r.kind != "RoleBinding" or $r.namespace == "" then "outside"
                       elif $gbUnread or $b == null then "unchecked"
-                      elif $b.managed and $b.roleKind == "Role" and (($b.groups | index($g.name)) != null) then "own"
+                      elif $b.managed and $b.roleKind == "Role" and (($b.groups | index($g.name)) != null) and (($b.subjects // 1) <= 1) then "own"
                       else "outside" end) as $state
                    | (if $state == "own" then ([ $gbi[] | select(.roleKind == "Role" and .roleName == $b.roleName and .namespace == $b.namespace and .name != $b.name) ] | length > 0) else false end) as $shared
                    | (if $state != "own" then false
                       elif ($mayB[$r.namespace] == false) or (($shared | not) and ($mayR[$r.namespace] == false)) then true else false end) as $denied
                    | . + { grant: $state, bindingName: (if $state == "own" then $b.name else "" end), roleName: (if $state == "own" then $b.roleName else "" end),
-                           level: (if $state == "own" then levelOf($b.roleName) else "" end), roleShared: ($shared | tostring),
+                           level: (if $state == "own" then levelOf($accessRoles; $r.namespace; $b.roleName) else "" end), roleShared: ($shared | tostring),
                            removeBlocked: (if $state != "own" or $denied then "true" else "false" end),
                            removeReasonKey: (if $state == "outside" then "app.groups.group-bound.remove-outside" elif $state == "unchecked" then "app.groups.group-bound.remove-unchecked" elif $denied then "app.groups.group-bound.remove-denied" else "" end),
                            groupName: ($g.name // ""), removeReasonParams: { namespace: $r.namespace },
                            # What the row says first: for an access the portal made, the level and the place (the binding's own name is long and alike across rows); any other row keeps its name.
-                           title: (if $state == "own" then ("Access in " + $r.namespace) else $r.name end),
-                           titleKey: (if $state == "own" then "app.groups.group-bound.own-title" else "" end),
-                           titleParams: { level: (if $state == "own" then levelOf($b.roleName) else "" end), namespace: $r.namespace } } ]
+                           title: (if $state != "own" then $r.name else ("Access in " + $r.namespace + (if levelOf($accessRoles; $r.namespace; $b.roleName) == "unread" then " · level not read" else "" end)) end),
+                           titleKey: (if $state != "own" then "" elif levelOf($accessRoles; $r.namespace; $b.roleName) == "unread" then "app.groups.group-bound.own-title-unread" else "app.groups.group-bound.own-title" end),
+                           titleParams: { level: (if $state == "own" then levelOf($accessRoles; $r.namespace; $b.roleName) else "" end), namespace: $r.namespace } } ]
                  | sort_by(if .kind == "RoleBinding" then 0 elif .kind == "ClusterRoleBinding" then 1 else 2 end),
         inside: [ ($all.items // [])[]? | select((.parentId // "") == ($g.id // "x")) | { id: (.id // ""), name: (.name // "") } ]
       }

@@ -79,7 +79,9 @@ spec:
 {{- end -}}
 
 {{/* The `readFirst` of a write that names compositions (dict: ctx, name = the RESTAction above, live = read the composition itself too, each = with `live`: the array field that holds the picks, one read per entry; without it there is one pick, picks = a jq expression that gives the list of the compositions the write names,
-     each as "apiVersion|Kind|plural|namespace|name|uid" as the list carried them). Four checks, in order; the first that does not hold says its own words and nothing is sent:
+     each as "apiVersion|Kind|plural|namespace|name|uid" as the list carried them). Four checks, in order; the first that does not hold says its own words and nothing is sent
+     (with `held` = the name of an access.heldRead RESTAction four more follow: what is shared already was read; the person or group has no share of the same composition, or of the same
+     whole kind, in effect; none that was never finished; and nothing of somebody else stands where the write goes. Subjects are compared, never names):
        a. the answer is there at all (items, gone and unread are lists), else the unread sentence
        b. `unread` is empty (a pick that could not be read: no right, a server error, a time limit), else the unread sentence
        c. `gone` is empty (a definite 404 for exactly that composition), else the gone sentence: it is said only when it is true
@@ -99,6 +101,10 @@ reads:
     each: {{ .each }}
 {{- end }}
     path: '${ ({{ $one }} | map(split("|")) | first // []) as $x | ([ (.read.fresh.status.items // [])[] | select(.name == $x[4] and .ns == $x[3] and .kind == $x[1]) ] | first) as $f | if $f == null then "/call?resource=restactions&apiVersion=templates.krateo.io/v1&name={{ .name }}&namespace={{ .ctx.Values.namespace }}&extras=" + ({picks: [ {{ $one }} | .[] | split("|") | {name: .[4], ns: .[3], plural: .[2], version: (.[0] | split("/") | .[1] // "")} ]} | tojson | @uri) else "/call?resource=" + ($x[2] | @uri) + "&apiVersion=" + ($f.apiVersion | @uri) + "&namespace=" + ($x[3] | @uri) + "&name=" + ($x[4] | @uri) end }'
+{{- end }}
+{{- if .held }}
+  - name: held
+    path: '${ {{ include "access.subjectDefsLine" .ctx }} accessChosen(.json) as $s | [ (if .json.scope == "kind" then [(.json.kind // "")] else {{ .picks }} end)[] | split("|") | {ns: (.[3] // ""), plural: (.[2] // ""), composition: (.[4] // "")} ] as $picks | "/call?resource=restactions&apiVersion=templates.krateo.io/v1&name={{ .held }}&namespace={{ .ctx.Values.namespace }}&extras=" + ({subjectKind: $s.kind, subjectName: $s.display, subjectNames: $s.names, picks: $picks, namespaces: ([ $picks[].ns ] | unique)} | tojson | @uri) }'
 {{- end }}
 mustHold:
   - that: '${ ((.read.fresh.status.items | type) == "array") and ((.read.fresh.status.unread | type) == "array") and ((.read.fresh.status.gone | type) == "array") }'
@@ -121,4 +127,31 @@ mustHold:
     messageKey: app.common.read-first.recreated
     messageParams:
       name: '${ ({{ .picks }} | map(split("|"))) as $p | {{ include "share.readItems" (dict "live" .live) }} as $i | ([ $p[] | . as $x | select(([ $i[] | select(.name == $x[4] and .ns == $x[3] and .kind == $x[1] and .uid == $x[5]) ] | length) != 1) | $x[4] ] | first // "") }'
+{{- if .held }}
+  {{/* A caller who may share but may not list what is shared (403) goes on: the page says beside the form that the list can't be seen, and the names of the objects keep two grants apart. Any other failed read stops it. */}}
+  - that: '${ (.read.held.status.known == true) or (.read.held.status.denied == true) }'
+    message: "Nothing was changed: {name} couldn’t be read just now. Try again in a moment; if it stays like this, tell an administrator."
+    messageKey: app.common.read-first.unread
+    messageParams:
+      name: '${ {{ include "access.subjectDefsLine" .ctx }} accessChosen(.json).label }'
+  - that: '${ [ (.read.held.status.held // [])[] | select(.bound == true) ] | length == 0 }'
+    message: "Nothing was changed. {subject} already has access to {composition}. To change what they can do, stop that share in the list below, then share again."
+    messageKey: app.settings.access-share.held
+    messageParams:
+      subject: '${ {{ include "access.subjectDefsLine" .ctx }} accessChosen(.json).label }'
+      composition: '${ (([ (.read.held.status.held // [])[] | select(.bound == true) ] | first // {}).composition // "") as $c | if $c == "" then ((.json.kind // "") | split("|") | .[1] // "") else $c end }'
+  - that: '${ [ (.read.held.status.held // [])[] | select(.bound != true) ] | length == 0 }'
+    message: "Nothing was changed. {composition} was shared with {subject} before, but that share isn’t in effect. Finish it or remove it in the list below."
+    messageKey: app.settings.access-share.held-unfinished
+    messageParams:
+      subject: '${ {{ include "access.subjectDefsLine" .ctx }} accessChosen(.json).label }'
+      composition: '${ (([ (.read.held.status.held // [])[] | select(.bound == false) ] | first // {}).composition // "") as $c | if $c == "" then ((.json.kind // "") | split("|") | .[1] // "") else $c end }'
+  - that: '${ (.read.held.status.taken // []) | length == 0 }'
+    message: "Nothing was changed. {name} in {namespace} stands where this share would go, and it is for {holder}. Leave it as it is and ask an administrator to check it."
+    messageKey: app.settings.access-share.taken
+    messageParams:
+      name: '${ ([ (.read.held.status.taken // [])[] ] | first // {}) | (.name // "") | if . == "" then "-" else . end }'
+      namespace: '${ ([ (.read.held.status.taken // [])[] ] | first // {}) | (.ns // "") | if . == "" then "-" else . end }'
+      holder: '${ ([ (.read.held.status.taken // [])[] ] | first // {}) | (.holder // "") | if . == "" then "-" else . end }'
+{{- end }}
 {{- end -}}

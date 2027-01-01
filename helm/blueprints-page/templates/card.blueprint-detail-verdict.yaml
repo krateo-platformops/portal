@@ -27,7 +27,7 @@ spec:
        not run is the exception: the notice says what to fix, the sentence what it means for new and for existing compositions. */}}
   widgetDataTemplate:
     - forPath: items
-      expression: '${ (if (.definitionAlert // null) != null and (.verdict.state // "") != "blocked" then [] else [ { resourceRefId: "paragraph-blueprint-detail-verdict-title" } ] + (if ((.verdict.descriptionKey // "") != "") then [ { resourceRefId: "paragraph-blueprint-detail-verdict-meaning" } ] else [] end) end) + [ { resourceRefId: "listy-blueprint-detail-facts" } ] }'
+      expression: '${ (if (.definitionAlert // null) != null and (.verdict.state // "") != "blocked" then [] else [ { resourceRefId: "paragraph-blueprint-detail-verdict-title" } ] + (if ((.verdict.descriptionKey // "") != "") then [ { resourceRefId: "paragraph-blueprint-detail-verdict-meaning" } ] else [] end) end) + (if (.stillExist // null) != null then [ { resourceRefId: "paragraph-blueprint-detail-verdict-instances" } ] else [] end) + [ { resourceRefId: "listy-blueprint-detail-facts" } ] }'
   resourcesRefs:
     items:
       - id: paragraph-blueprint-detail-verdict-title
@@ -39,6 +39,12 @@ spec:
       - id: paragraph-blueprint-detail-verdict-meaning
         apiVersion: widgets.templates.krateo.io/v1beta1
         name: blueprint-detail-verdict-meaning
+        namespace: {{ $.Values.namespace }}
+        resource: paragraphs
+        verb: GET
+      - id: paragraph-blueprint-detail-verdict-instances
+        apiVersion: widgets.templates.krateo.io/v1beta1
+        name: blueprint-detail-verdict-instances
         namespace: {{ $.Values.namespace }}
         resource: paragraphs
         verb: GET

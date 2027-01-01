@@ -103,7 +103,7 @@ def access_change():
     check('access-change: no placeholder reference is left', ch.get('Form', 'access-change')['spec']['resourcesRefs']['items'], [])
     stage = next(a for a in ch.get('RESTAction', 'access-grants')['spec']['api'] if a['name'] == 'mayChange')
     check('access-change: the right asked is patch on that Role', (stage['access']['verb'], stage['access']['resource'], bool(stage['access'].get('namespace')), bool(stage['access'].get('name'))), ('patch', 'roles', True, True))
-    check('access-change: it is asked for the Role in the chosen namespace only', tbi.jq(stage['dependsOn']['iterator'], dict(ex, bindings=[{'subject': 'sam', 'namespace': 'other', 'roleName': 'o'}, {'subject': 'sam', 'namespace': 'dev', 'roleName': 'r'}])), [{'namespace': 'dev', 'name': 'r'}])
+    check('access-change: it is asked for the Role in the chosen namespace only', tbi.jq(stage['dependsOn']['iterator'], dict(ex, bindings=[{'subject': 'sam', 'subjects': [{'kind': 'User', 'name': 'sam'}], 'namespace': 'other', 'roleName': 'o'}, {'subject': 'sam', 'subjects': [{'kind': 'User', 'name': 'sam'}], 'namespace': 'dev', 'roleName': 'r'}])), [{'namespace': 'dev', 'name': 'r'}])
     for lbl, may, locked in (('may patch it', [{'allowed': True}], False), ('may not', [{'allowed': False}], True), ('no answer', [], False)):
         wd = form(ch, 'access-change', tbi.resolve(ch, 'access-grants', {**ok, 'mayChange': may}, ex), ex, 'ac-may-' + lbl)
         check(f'access-change ({lbl}): locked only on a clear no', (wd.get('submitDisabled'), wd.get('disabled')), (locked, locked))
