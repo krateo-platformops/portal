@@ -289,7 +289,8 @@ class NotChecked(Exception):
 def pinned_chart():
     with open(f'{REPO}/{CAPABILITY_FILE}', encoding='utf-8') as fh:
         d = yaml.safe_load(fh)
-    return d['repo'], d['chart'], str(d['version'])
+    repo, chart = d['chart'].rsplit('/', 1)
+    return repo, chart, str(d['version'])
 
 
 def shape_variables(tmp, version):
