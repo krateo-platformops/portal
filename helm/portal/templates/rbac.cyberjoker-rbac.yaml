@@ -101,6 +101,8 @@ rules:
   - templates.krateo.io
   resources:
   - restactions
+  resourceNames:
+  {{- include "portal.readerRestactions" . | nindent 2 }}
   verbs:
   - get
 ---

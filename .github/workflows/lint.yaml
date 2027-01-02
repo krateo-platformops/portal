@@ -594,6 +594,14 @@ jobs:
           python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
           python3 scripts/lint-ra-write-readers.py
 
+      # The portal's reader roles name the RESTActions of the release namespace they use, from one list
+      # (helm/portal/templates/_reader-restactions.tpl). A RESTAction added to the portal chart is added to it.
+      - name: The portal's reader roles name the RESTActions they use
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || pip3 install --user pyyaml
+          python3 scripts/lint-reader-restactions.py
+
       # The repository never names the old demo cluster (a comment, a fixture note or a test value): write "the demo cluster" or a placeholder.
       # The lint runs its own control first (a file holding the name is refused).
       - name: No file names the old demo cluster
