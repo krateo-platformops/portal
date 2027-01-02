@@ -21,7 +21,7 @@ Under the installer, overrides ride in through the Installer CR's
 | Value | Type | Default | Effect |
 |---|---|---|---|
 | `enableAdminUser` | bool | `true` | `admin` User (basic-auth) + `admin-password` Secret in the release namespace; group `admins` bound to the `cluster-admin` ClusterRole (binding name `cluster-admin-binding-<ns>`). |
-| `enableCyberjokerUser` | bool | `true` | `cyberjoker` User + `cyberjoker-password` Secret; group `devs` granted: `get/list` widgets and `get` restactions in the release namespace, `list` namespaces and `get/list` CRDs cluster-wide (+ the demo-system grants below when the demo namespace is enabled). |
+| `enableCyberjokerUser` | bool | `true` | `cyberjoker` User + `cyberjoker-password` Secret; group `devs` granted: `get/list` widgets and `get` on the RESTActions the portal ships in the release namespace, `list` namespaces and `get/list` CRDs cluster-wide (+ the demo-system grants below when the demo namespace is enabled). |
 
 Both password Secrets are `lookup`-guarded: the `randAlphaNum 12` password is
 generated **once** and re-read from the live Secret on every subsequent render, so
@@ -32,6 +32,12 @@ password with:
 ```sh
 kubectl get secret admin-password -n krateo-system -o jsonpath='{.data.password}' | base64 -d
 ```
+
+**What a reader group reads.** The roles of `readerGroups`, `devs` and `sre` in the
+release namespace read its widgets, and the RESTActions this chart ships there, by name
+([`_reader-restactions.tpl`](../helm/portal/templates/_reader-restactions.tpl)). A chart
+that installs a RESTAction of its own in the release namespace brings the role for its
+readers.
 
 ## Demo system
 
