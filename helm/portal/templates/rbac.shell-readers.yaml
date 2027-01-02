@@ -1,5 +1,6 @@
 {{/* WHO SEES THE CHROME (#261). The shell renders the layout, the theme, the header and the
      sidebar Menu, plus the sidebar-nav RESTAction and the shared data RESTActions the pages read.
+     The role names those RESTActions (portal.readerRestactions).
      None of that is a page: every page root lives in its own chart and namespace now. But a group
      with NO grant here gets no layout at all, so this is the floor beneath every page grant --
      a group needs this AND the readerGroups of each page it should see.
@@ -28,6 +29,8 @@ rules:
   - templates.krateo.io
   resources:
   - restactions
+  resourceNames:
+  {{- include "portal.readerRestactions" $ | nindent 2 }}
   verbs:
   - get
 ---
